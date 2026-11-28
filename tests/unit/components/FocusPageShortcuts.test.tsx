@@ -89,6 +89,14 @@ vi.mock("@/lib/hooks/useTodayFocusSessions", () => ({
   useTodayFocusSessions: () => ({ data: 0 }),
 }));
 
+vi.mock("@/lib/hooks/useTasks", () => ({
+  useTask: () => ({ data: null }),
+}));
+
+vi.mock("@/lib/hooks/useTaskMutations", () => ({
+  useToggleTask: () => ({ mutate: vi.fn() }),
+}));
+
 vi.mock("@/lib/hooks/usePrefersReducedMotion", () => ({
   usePrefersReducedMotion: () => true,
 }));

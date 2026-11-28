@@ -36,6 +36,8 @@ import { usePrefersReducedMotion } from "@/lib/hooks/usePrefersReducedMotion";
 import { useEffect, useRef, useState } from "react";
 import { ResetCycleButton } from "@/components/ResetCycleButton";
 import { notify } from "@/lib/notify";
+import { useTask } from "@/lib/hooks/useTasks";
+import { useToggleTask } from "@/lib/hooks/useTaskMutations";
 
 const MODE_LABELS: Record<TimerMode, string> = {
   focus: "Focus",
@@ -61,6 +63,13 @@ export default function FocusPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [closurePrompt, setClosurePrompt] = useState<{
+    taskId: string | null;
+    durationMinutes: number;
+  } | null>(null);
+
+  const { data: closureTask } = useTask(closurePrompt?.taskId ?? null);
+  const toggleTask = useToggleTask();
 
   // Auto-starts only on an explicit "play focus" intent; plain navigation must never auto-start.
   useEffect(() => {
@@ -135,13 +144,29 @@ export default function FocusPage() {
   }, [state.isRunning, state.remainingSeconds, totalSeconds]);
 
   useEffect(() => {
+    if (state.isRunning) {
+      setClosurePrompt(null);
+    }
+  }, [state.isRunning]);
+
+  useEffect(() => {
     const onComplete = (event: Event) => {
-      const custom = event as CustomEvent<{ prevState: TimerState }>;
-      const prevMode = custom.detail?.prevState?.mode ?? state.mode;
+      const custom = event as CustomEvent<{
+        prevState: TimerState & { totalSeconds?: number };
+        options?: { skipLog?: boolean };
+      }>;
+      const prevState = custom.detail?.prevState;
+      const prevMode = prevState?.mode ?? state.mode;
       setLiveAnnouncement(
         prevMode === "focus" ? "Focus session completed" : "Break completed",
       );
       announcedMilestoneRef.current = null;
+      if (prevState?.mode === "focus" && !custom.detail?.options?.skipLog) {
+        setClosurePrompt({
+          taskId: prevState.activeTaskId,
+          durationMinutes: Math.round((prevState.totalSeconds || 1500) / 60),
+        });
+      }
     };
     window.addEventListener("timer-complete", onComplete);
     return () => window.removeEventListener("timer-complete", onComplete);
@@ -160,6 +185,12 @@ export default function FocusPage() {
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT")
       ) {
+        return;
+      }
+
+      if (e.key === "Escape" && closurePrompt) {
+        e.preventDefault();
+        setClosurePrompt(null);
         return;
       }
 
@@ -214,6 +245,7 @@ export default function FocusPage() {
   }, [
     settingsOpen,
     stopConfirmOpen,
+    closurePrompt,
     state.isRunning,
     isSessionActive,
     start,
@@ -403,26 +435,110 @@ export default function FocusPage() {
             </m.button>
           </div>
 
-          {!state.isRunning && !isPausedMidSession && (
-            <p className="hidden md:block mt-4 font-mono text-[11px] text-muted-foreground">
-              Space to start
-            </p>
+          {closurePrompt ? (
+            <div className="mt-8 max-w-md w-full rounded-xl border border-border bg-card p-5 text-left">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                SESSION COMPLETE · {closurePrompt.durationMinutes}M
+              </p>
+              <p className="mt-1.5 text-sm font-medium text-foreground">
+                {closureTask?.content ?? "Focus session finished."}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {closurePrompt.taskId && !closureTask?.is_completed && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-brand text-brand-foreground hover:bg-brand/90"
+                    onClick={() => {
+                      if (!closurePrompt.taskId) return;
+                      toggleTask.mutate({
+                        id: closurePrompt.taskId,
+                        is_completed: true,
+                      });
+                      useTimerStore.getState().setActiveTaskId(null);
+                      setClosurePrompt(null);
+                    }}
+                  >
+                    Mark task done
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="border border-border bg-secondary text-foreground hover:bg-accent"
+                  onClick={() => {
+                    useTimerStore.setState((s) => ({
+                      state: {
+                        ...s.state,
+                        mode: "shortBreak",
+                        remainingSeconds: 5 * 60,
+                        sessionDurationSeconds: 5 * 60,
+                      },
+                    }));
+                    setClosurePrompt(null);
+                    start();
+                  }}
+                >
+                  5m pause
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="border border-border bg-secondary text-foreground hover:bg-accent"
+                  onClick={() => {
+                    const targetTaskId = closurePrompt.taskId;
+                    useTimerStore.setState((s) => ({
+                      state: {
+                        ...s.state,
+                        mode: "focus",
+                        remainingSeconds: 15 * 60,
+                        sessionDurationSeconds: 15 * 60,
+                        activeTaskId: targetTaskId,
+                      },
+                    }));
+                    setClosurePrompt(null);
+                    start(targetTaskId ?? undefined);
+                  }}
+                >
+                  +15m
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-foreground hover:bg-accent"
+                  onClick={() => setClosurePrompt(null)}
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {!state.isRunning && !isPausedMidSession && (
+                <p className="hidden md:block mt-4 font-mono text-[11px] text-muted-foreground">
+                  Space to start
+                </p>
+              )}
+
+              <div className={chromeDimCls}>
+                <ResetCycleButton
+                  onResetExecuted={() => {
+                    if (isPiPActive) closePiP();
+                  }}
+                />
+              </div>
+
+              <div className={cn("mt-16", chromeDimCls)}>
+                <FocusSettingsDialog
+                  open={settingsOpen}
+                  onOpenChange={setSettingsOpen}
+                />
+              </div>
+            </>
           )}
-
-          <div className={chromeDimCls}>
-            <ResetCycleButton
-              onResetExecuted={() => {
-                if (isPiPActive) closePiP();
-              }}
-            />
-          </div>
-
-          <div className={cn("mt-16", chromeDimCls)}>
-            <FocusSettingsDialog
-              open={settingsOpen}
-              onOpenChange={setSettingsOpen}
-            />
-          </div>
         </div>
       ) : (
         <div

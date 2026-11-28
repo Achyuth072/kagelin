@@ -8,6 +8,7 @@ import {
   CalendarIcon,
   HomeIcon,
   CheckCircle2,
+  ClipboardCopy,
   Columns,
   LogOut,
   FolderPlus,
@@ -65,6 +66,7 @@ import type { Habit } from "@/lib/types/habit";
 import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
 import { formatModChord } from "@/lib/utils/platform";
+import { formatTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { ReadableText } from "@/components/encryption/ReadableText";
 
 interface CommandMenuProps {
@@ -226,6 +228,7 @@ function CommandSearchResults({
 export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: tasks = [] } = useTasks();
   const [showSignOutConfirm, setShowSignOutConfirm] = React.useState(false);
   const { setTheme, resolvedTheme } = useTheme();
   const { openAddTask } = useTaskActions();
@@ -339,6 +342,19 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               <CheckCircle2 strokeWidth={2.25} />
               <span>Show Completed Tasks</span>
               <CommandShortcut>C</CommandShortcut>
+            </CommandItem>
+            <CommandItem
+              keywords={["copy", "markdown", "today", "plan", "export"]}
+              onSelect={() =>
+                runCommand(() => {
+                  const markdown = formatTodayAsMarkdown(tasks);
+                  void navigator.clipboard.writeText(markdown);
+                  notify.success("Copied today's plan as Markdown");
+                })
+              }
+            >
+              <ClipboardCopy strokeWidth={2.25} />
+              <span>Copy Today as Markdown</span>
             </CommandItem>
             <CommandItem
               keywords={["tutorial", "help", "learn", "guide"]}

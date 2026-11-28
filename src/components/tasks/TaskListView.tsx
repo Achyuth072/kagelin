@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useState, useEffect } from "react";
-import { Moon, Plus } from "lucide-react";
+import { Check, Moon, Plus } from "lucide-react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -165,7 +165,7 @@ function TaskListViewBase({
       className="px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation"
       data-testid="task-list-container"
     >
-      {onAddTask && (
+      {onAddTask && !(active.length === 0 && completed.length > 0) && (
         <button
           type="button"
           onClick={() => {
@@ -243,20 +243,50 @@ function TaskListViewBase({
           );
         })}
 
-      {!groups && (
-        <section className="first:mt-2">
-          <SortableContext
-            id="active-section"
-            items={activeIds}
-            strategy={verticalListSortingStrategy}
-          >
-            <DroppableContainer id="active-section" className="flex flex-col">
-              <div className="flex flex-col gap-0 rounded-xl border border-border bg-background/50 overflow-hidden">
-                {active.map((task) => renderSortableTask(task))}
-              </div>
-            </DroppableContainer>
-          </SortableContext>
-        </section>
+      {!groups && active.length === 0 && completed.length > 0 ? (
+        <div className="my-4 rounded-xl border border-border bg-card px-6 py-8 text-center">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
+            <Check
+              className="h-5 w-5 text-muted-foreground"
+              strokeWidth={2.25}
+            />
+          </div>
+          <h3 className="text-base font-medium tracking-tight text-foreground">
+            All clear for now.
+          </h3>
+          <p className="mt-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+            {completed.length} {completed.length === 1 ? "task" : "tasks"}{" "}
+            finished · Leave when you&apos;re done.
+          </p>
+          {onAddTask && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("toggle");
+                onAddTask();
+              }}
+              className="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-border bg-secondary px-3.5 text-sm font-medium text-foreground hover:bg-accent transition-colors duration-150"
+            >
+              Add another task
+            </button>
+          )}
+        </div>
+      ) : (
+        !groups && (
+          <section className="first:mt-2">
+            <SortableContext
+              id="active-section"
+              items={activeIds}
+              strategy={verticalListSortingStrategy}
+            >
+              <DroppableContainer id="active-section" className="flex flex-col">
+                <div className="flex flex-col gap-0 rounded-xl border border-border bg-background/50 overflow-hidden">
+                  {active.map((task) => renderSortableTask(task))}
+                </div>
+              </DroppableContainer>
+            </SortableContext>
+          </section>
+        )
       )}
 
       {!groups && (
