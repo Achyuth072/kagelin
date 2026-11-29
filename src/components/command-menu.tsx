@@ -375,7 +375,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   return (
     <>
-      <CommandDialog open={open} onOpenChange={onOpenChange}>
+      <CommandDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        onEscapeKeyDown={(e) => {
+          if (actionTargetTask) {
+            e.preventDefault();
+            setActionTargetTask(null);
+          }
+        }}
+      >
         <div
           onKeyDown={handleDialogKeyDown}
           onKeyUp={syncSelectedValue}

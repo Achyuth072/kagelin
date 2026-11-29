@@ -26,12 +26,18 @@ const Command = React.forwardRef<
 ));
 Command.displayName = CommandPrimitive.displayName;
 
-type CommandDialogProps = DialogProps;
+type CommandDialogProps = DialogProps & {
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+};
 
 const commandClassName =
   "[&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-4 [&_[cmdk-input-wrapper]_svg]:w-4 [&_[cmdk-input]]:h-11";
 
-const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
+const CommandDialog = ({
+  children,
+  onEscapeKeyDown,
+  ...props
+}: CommandDialogProps) => {
   const isMobile = useMediaQuery("(max-width: 640px)");
 
   if (isMobile) {
@@ -51,6 +57,7 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
     <Dialog {...props}>
       <DialogContent
         showClose={false}
+        onEscapeKeyDown={onEscapeKeyDown}
         className="overflow-hidden p-0 sm:max-w-[480px] sm:rounded-lg"
       >
         <DialogTitle className="sr-only">Command Menu</DialogTitle>
