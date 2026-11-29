@@ -4,10 +4,11 @@ import { useContext } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QueryClientContext } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Timer, X } from "lucide-react";
+import { Calendar, CheckCircle2, Scissors, Timer, X } from "lucide-react";
 import { isBefore, isSameDay, parseISO } from "date-fns";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
+import { getLingeringTasks } from "@/lib/utils/day-cut";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 import { useTodayFocusSessions } from "@/lib/hooks/useTodayFocusSessions";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
@@ -80,8 +81,11 @@ function DailyBriefStripView({
   const router = useRouter();
   const { trigger } = useHaptic();
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
+  const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
   const now = useCurrentTime(60_000);
   const { formatTime } = useTimeFormat();
+
+  const lingeringCount = getLingeringTasks(tasks, now).length;
 
   let todayCount = 0;
   let overdueCount = 0;
@@ -145,6 +149,23 @@ function DailyBriefStripView({
           </span>
         )}
       </button>
+
+      {lingeringCount > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            trigger("toggle");
+            setDayCutOpen(true);
+          }}
+          className={PILL_CLASS}
+        >
+          <Scissors
+            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+            strokeWidth={2.25}
+          />
+          <span>Day cut · {lingeringCount}</span>
+        </button>
+      )}
 
       <Link href="/calendar" prefetch={true} className={PILL_CLASS}>
         <Calendar

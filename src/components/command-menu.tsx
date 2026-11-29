@@ -33,6 +33,7 @@ import {
   Play,
   CalendarArrowUp,
   ArrowRight,
+  Scissors,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -53,6 +54,7 @@ import { useCompletedTasks } from "@/components/CompletedTasksProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { useSidebar } from "@/components/ui/sidebar";
 import { SignOutConfirmation } from "@/components/auth/SignOutConfirmation";
+import { DayCutDialog } from "@/components/tasks/DayCutDialog";
 import { useDocumentPiP } from "@/lib/hooks/useDocumentPiP";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useUiStore } from "@/lib/store/uiStore";
@@ -261,6 +263,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const setArchivedProjectsOpen = useUiStore(
     (state) => state.setArchivedProjectsOpen,
   );
+  const dayCutOpen = useUiStore((state) => state.dayCutOpen);
+  const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
   const setSelectedTaskId = useUiStore((state) => state.setSelectedTaskId);
   const { addAndOpen: addMeetKagelin } = useAddMeetKagelin();
   const [copied, setCopied] = React.useState(false);
@@ -591,6 +595,19 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <CommandShortcut>P</CommandShortcut>
                   </CommandItem>
                   <CommandItem
+                    keywords={[
+                      "day cut",
+                      "kire",
+                      "rollover",
+                      "overdue",
+                      "triage",
+                    ]}
+                    onSelect={() => runCommand(() => setDayCutOpen(true))}
+                  >
+                    <Scissors strokeWidth={2.25} />
+                    <span>Day Cut — Close lingering tasks</span>
+                  </CommandItem>
+                  <CommandItem
                     onSelect={() =>
                       runCommand(() => setArchivedProjectsOpen(true))
                     }
@@ -884,6 +901,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
           setShowSignOutConfirm(false);
         }}
       />
+
+      {dayCutOpen && (
+        <DayCutDialog open={dayCutOpen} onOpenChange={setDayCutOpen} />
+      )}
     </>
   );
 }

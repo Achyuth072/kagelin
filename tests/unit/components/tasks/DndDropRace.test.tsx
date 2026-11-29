@@ -334,6 +334,8 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         activeDialogCount: 0,
         openDialogIds: {},
         registerOpenDialog: vi.fn(),
+        dayCutOpen: false,
+        setDayCutOpen: vi.fn(),
       }),
     );
   });

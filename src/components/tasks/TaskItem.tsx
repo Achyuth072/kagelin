@@ -21,11 +21,12 @@ import { notify } from "@/lib/notify";
 
 interface TaskItemProps {
   task: Task;
-  onSelect?: (task: Task) => void;
+  onSelect?: (task: Task, event?: React.MouseEvent) => void;
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   isDragging?: boolean;
   isKeyboardSelected?: boolean;
+  isMultiSelected?: boolean;
   viewMode?: TaskViewMode;
   dragActivatorRef?: (element: HTMLElement | null) => void;
   isDndActive?: boolean;
@@ -44,6 +45,7 @@ function TaskItemBase({
   dragAttributes,
   isDragging = false,
   isKeyboardSelected = false,
+  isMultiSelected = false,
   viewMode = "list",
   dragActivatorRef,
   isDndActive,
@@ -179,7 +181,7 @@ function TaskItemBase({
         <div
           className={cn(contentClassName, "overflow-hidden")}
           style={{ isolation: "isolate" }}
-          onClick={() => onSelect?.(task)}
+          onClick={(e) => onSelect?.(task, e)}
         >
           <ListTaskCard
             task={task}
@@ -201,6 +203,7 @@ function TaskItemBase({
             dragActivatorRef={dragActivatorRef}
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
+            isMultiSelected={isMultiSelected}
           />
         </div>
       ) : (
@@ -224,9 +227,9 @@ function TaskItemBase({
           onSwipeStart={() => setIsSwipeDragging(true)}
           onSwipeEnd={() => setIsSwipeDragging(false)}
           className={contentClassName}
-          onClick={() => {
+          onClick={(e) => {
             if (!isSwipeDragging && onSelect) {
-              onSelect(task);
+              onSelect(task, e);
             }
           }}
           suspended={isDndActive}
@@ -251,6 +254,7 @@ function TaskItemBase({
             dragActivatorRef={dragActivatorRef}
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
+            isMultiSelected={isMultiSelected}
           />
         </SwipeableTaskContent>
       )}

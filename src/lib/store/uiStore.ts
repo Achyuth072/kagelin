@@ -116,6 +116,9 @@ interface UiState {
   isArchivedProjectsOpen: boolean;
   setArchivedProjectsOpen: (open: boolean) => void;
 
+  dayCutOpen: boolean;
+  setDayCutOpen: (open: boolean) => void;
+
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
   editingTaskId: string | null;
@@ -274,6 +277,9 @@ export const useUiStore = create<UiState>()(
       isArchivedProjectsOpen: false,
       setArchivedProjectsOpen: (open) => set({ isArchivedProjectsOpen: open }),
 
+      dayCutOpen: false,
+      setDayCutOpen: (open) => set({ dayCutOpen: open }),
+
       selectedTaskId: null,
       setSelectedTaskId: (id) => set({ selectedTaskId: id }),
       editingTaskId: null,
@@ -382,6 +388,8 @@ export const useUiStore = create<UiState>()(
           setShortcutsHelpOpen: _setShortcutsHelpOpen,
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           setArchivedProjectsOpen: _setArchivedProjectsOpen,
+          dayCutOpen: _dayCutOpen,
+          setDayCutOpen: _setDayCutOpen,
           isChangelogOpen: _isChangelogOpen,
           setChangelogOpen: _setChangelogOpen,
           shortcutMouseCounts: _shortcutMouseCounts,
@@ -410,6 +418,7 @@ export const useUiStore = create<UiState>()(
         const {
           isShortcutsHelpOpen: _isShortcutsHelpOpen,
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
+          dayCutOpen: _dayCutOpen,
           isChangelogOpen: _isChangelogOpen,
           ...rest
         } = (persisted ?? {}) as Partial<UiState>;

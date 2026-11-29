@@ -75,8 +75,9 @@ interface TaskListViewProps {
   activeTasks: Task[];
   eveningTasks: Task[];
   groupTasks: TaskGroup[] | null;
-  handleTaskClick: (task: Task) => void;
+  handleTaskClick: (task: Task, event?: React.MouseEvent) => void;
   keyboardSelectedId: string | null;
+  selectedIds?: Set<string>;
   isDndActive?: boolean;
   isDndDisabled?: boolean;
   scrollParent?: HTMLDivElement | null;
@@ -94,6 +95,7 @@ function TaskListViewBase({
   groupTasks,
   handleTaskClick,
   keyboardSelectedId,
+  selectedIds,
   isDndActive,
   isDndDisabled = false,
   scrollParent,
@@ -136,6 +138,7 @@ function TaskListViewBase({
         task={task}
         onSelect={handleTaskClick}
         isKeyboardSelected={task.id === keyboardSelectedId}
+        isMultiSelected={selectedIds?.has(task.id) ?? false}
         isDndActive={isDndActive}
         isDndDisabled={isDndDisabled}
         project={project}
@@ -338,6 +341,7 @@ function TaskListViewBase({
                   task={task}
                   onSelect={handleTaskClick}
                   isKeyboardSelected={task.id === keyboardSelectedId}
+                  isMultiSelected={selectedIds?.has(task.id) ?? false}
                   isDndActive={isDndActive}
                   project={project}
                   isDesktop={isDesktop}

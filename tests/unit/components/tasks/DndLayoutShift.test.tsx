@@ -258,6 +258,8 @@ describe("TaskList DnD layout shift protection", () => {
         activeDialogCount: 0,
         openDialogIds: {},
         registerOpenDialog: vi.fn(),
+        dayCutOpen: false,
+        setDayCutOpen: vi.fn(),
       }),
     );
   });

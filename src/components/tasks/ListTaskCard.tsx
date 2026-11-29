@@ -30,6 +30,7 @@ interface ListTaskCardProps {
   dragActivatorRef?: (element: HTMLElement | null) => void;
   shouldAnimate?: boolean;
   isKeyboardSelected?: boolean;
+  isMultiSelected?: boolean;
 }
 
 export function ListTaskCard({
@@ -48,6 +49,7 @@ export function ListTaskCard({
   dragActivatorRef,
   shouldAnimate = false,
   isKeyboardSelected = false,
+  isMultiSelected = false,
 }: ListTaskCardProps) {
   const completedSteps =
     task.subtasks?.filter((s) => s.is_completed).length ?? 0;
@@ -57,7 +59,7 @@ export function ListTaskCard({
     <div
       id={taskDomId(task.id)}
       role="row"
-      aria-selected={isKeyboardSelected}
+      aria-selected={isMultiSelected || isKeyboardSelected}
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       aria-description={
@@ -71,9 +73,10 @@ export function ListTaskCard({
           (isKeyboardSelected
             ? "border-b border-border"
             : "border-b border-border/40"),
+        isMultiSelected && "bg-accent border-l-2 border-l-brand",
         isKeyboardSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10 rounded-xl"
-          : "hover:bg-secondary/10",
+          : !isMultiSelected && "hover:bg-secondary/10",
       )}
       data-task-row
       data-testid="task-list-row"

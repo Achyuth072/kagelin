@@ -9,8 +9,9 @@ import { useSortableRow, dropLineClasses } from "@/lib/hooks/useSortableRow";
 
 interface SortableListTaskCardProps {
   task: Task;
-  onSelect?: (task: Task) => void;
+  onSelect?: (task: Task, event?: React.MouseEvent) => void;
   isKeyboardSelected?: boolean;
+  isMultiSelected?: boolean;
   viewMode?: TaskViewMode;
   isDndActive?: boolean;
   isDndDisabled?: boolean;
@@ -28,6 +29,7 @@ const TaskItemContent = memo(
     task,
     onSelect,
     isKeyboardSelected,
+    isMultiSelected,
     viewMode,
     attributes,
     listeners,
@@ -54,6 +56,7 @@ const TaskItemContent = memo(
         dragAttributes={attributes}
         isDragging={isDragging}
         isKeyboardSelected={isKeyboardSelected}
+        isMultiSelected={isMultiSelected}
         viewMode={viewMode}
         dragActivatorRef={setActivatorNodeRef}
         isDndActive={isDndActive}
@@ -74,6 +77,7 @@ const TaskItemContent = memo(
       prev.task.priority === next.task.priority &&
       prev.task.subtasks === next.task.subtasks &&
       prev.isKeyboardSelected === next.isKeyboardSelected &&
+      prev.isMultiSelected === next.isMultiSelected &&
       prev.viewMode === next.viewMode &&
       prev.isDragging === next.isDragging &&
       prev.isDndActive === next.isDndActive &&
@@ -90,6 +94,7 @@ export default function SortableListTaskCard({
   task,
   onSelect,
   isKeyboardSelected,
+  isMultiSelected,
   viewMode,
   isDndActive,
   isDndDisabled = false,
@@ -128,6 +133,7 @@ export default function SortableListTaskCard({
         task={task}
         onSelect={onSelect}
         isKeyboardSelected={isKeyboardSelected}
+        isMultiSelected={isMultiSelected}
         viewMode={viewMode}
         attributes={attributes}
         listeners={listeners}
