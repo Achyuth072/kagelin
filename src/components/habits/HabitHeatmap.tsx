@@ -8,11 +8,15 @@ import {
 } from "react-activity-calendar";
 import { useTheme } from "next-themes";
 import { subMonths, format } from "date-fns";
-import { ENTRY_VALUE_SKIPPED, type Habit } from "@/lib/types/habit";
+import {
+  ENTRY_VALUE_REST,
+  ENTRY_VALUE_SKIPPED,
+  type Habit,
+} from "@/lib/types/habit";
 import { dayValue } from "@/lib/utils/habit-score";
 
 interface HabitHeatmapProps {
-  entries: Array<{ date: string; value: number }>;
+  entries: Array<{ date: string; value: number; notes?: string | null }>;
   color: string;
   className?: string;
   blockSize?: number;
@@ -22,23 +26,41 @@ interface HabitHeatmapProps {
   habit?: Pick<Habit, "habit_type" | "target_type" | "target_value">;
 }
 
-function renderBlock(block: BlockElement, activity: Activity, color: string) {
+function renderBlock(
+  block: BlockElement,
+  activity: Activity,
+  color: string,
+  notesByDate: Map<string, string>,
+) {
   if (activity.level !== 0) return block;
-  return React.cloneElement(block, {
-    // Inset so the stroke stays inside the SVG viewBox at the edges.
-    x: (block.props.x as number) + 0.5,
-    y: (block.props.y as number) + 0.5,
-    width: (block.props.width as number) - 1,
-    height: (block.props.height as number) - 1,
-    style: {
-      ...block.props.style,
-      stroke:
-        activity.count === ENTRY_VALUE_SKIPPED
-          ? color
-          : "hsl(var(--border) / 0.5)",
-      strokeWidth: 1,
+  const isRest = activity.count === ENTRY_VALUE_REST;
+  const note = isRest ? notesByDate.get(activity.date) : undefined;
+  return React.cloneElement(
+    block,
+    {
+      // Inset so the stroke stays inside the SVG viewBox at the edges.
+      x: (block.props.x as number) + 0.5,
+      y: (block.props.y as number) + 0.5,
+      width: (block.props.width as number) - 1,
+      height: (block.props.height as number) - 1,
+      style: {
+        ...block.props.style,
+        fill: isRest ? "hsl(var(--secondary))" : block.props.style?.fill,
+        stroke: isRest
+          ? "hsl(var(--border-strong))"
+          : activity.count === ENTRY_VALUE_SKIPPED
+            ? color
+            : "hsl(var(--border) / 0.5)",
+        strokeWidth: 1,
+        strokeDasharray: isRest ? "2 2" : undefined,
+      },
     },
-  });
+    isRest ? (
+      <title>{note ? `Rest · ${note}` : "Rest"}</title>
+    ) : (
+      block.props.children
+    ),
+  );
 }
 
 export const HabitHeatmap = React.memo(function HabitHeatmap({
@@ -86,6 +108,16 @@ export const HabitHeatmap = React.memo(function HabitHeatmap({
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [entries, startDate, habit_type, target_type, target_value]);
 
+  const notesByDate = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const e of entries) {
+      if (e.value === ENTRY_VALUE_REST && e.notes) {
+        map.set(e.date, e.notes);
+      }
+    }
+    return map;
+  }, [entries]);
+
   const theme = useMemo(
     () => ({
       dark: ["#262626", `${color}33`, `${color}66`, `${color}99`, color],
@@ -104,7 +136,9 @@ export const HabitHeatmap = React.memo(function HabitHeatmap({
         blockMargin={blockMargin}
         blockRadius={2}
         fontSize={12}
-        renderBlock={(block, activity) => renderBlock(block, activity, color)}
+        renderBlock={(block, activity) =>
+          renderBlock(block, activity, color, notesByDate)
+        }
         showColorLegend={false}
         showMonthLabels={false}
         showTotalCount={false}

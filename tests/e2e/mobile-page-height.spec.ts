@@ -87,17 +87,39 @@ test.describe("fixed-height routes have no hidden overflow", () => {
 });
 
 test("a scrolling route's last content clears the nav", async ({ page }) => {
-  await seedGuestMode(page, "http://localhost:3000/stats");
-  const m = await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="scroll-container"]')!;
-    el.scrollTop = el.scrollHeight;
-    const nav = document.querySelector("nav.fixed.bottom-0")!;
-    return {
-      scrolls: el.scrollHeight > el.clientHeight,
-      contentBottom: el.firstElementChild!.getBoundingClientRect().bottom,
-      navTop: nav.getBoundingClientRect().top,
-    };
+  await page.addInitScript(() => {
+    const raw = localStorage.getItem("kanso_guest_data_v11");
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      if (!data.tasks?.length && !data.habits?.length) {
+        data.tasks = [
+          {
+            id: "e2e-seed-task",
+            title: "Seed Task",
+            status: "todo",
+            user_id: "guest",
+            created_at: new Date().toISOString(),
+          },
+        ];
+        localStorage.setItem("kanso_guest_data_v11", JSON.stringify(data));
+      }
+    } catch {}
   });
-  expect(m.scrolls).toBe(true);
-  expect(m.contentBottom).toBeLessThanOrEqual(m.navTop);
+  await seedGuestMode(page, "http://localhost:3000/stats");
+  await expect
+    .poll(async () => {
+      return page.evaluate(() => {
+        const el = document.querySelector('[data-testid="scroll-container"]');
+        const nav = document.querySelector("nav.fixed.bottom-0");
+        if (!el || !nav || !el.firstElementChild) return false;
+        el.scrollTop = el.scrollHeight;
+        const scrolls = el.scrollHeight > el.clientHeight;
+        const clearsNav =
+          el.firstElementChild.getBoundingClientRect().bottom <=
+          nav.getBoundingClientRect().top;
+        return scrolls && clearsNav;
+      });
+    })
+    .toBe(true);
 });

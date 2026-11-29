@@ -47,7 +47,7 @@ export function useBackAnchor() {
           : null;
 
         if (safeRedirect && safeRedirect !== "/") {
-          anchor.current = null;
+          anchor.current = safeRedirect;
           anchorSettled = new Promise((resolve) => {
             resolveAnchorSettled = resolve;
           });
@@ -56,8 +56,13 @@ export function useBackAnchor() {
           // the URL directly instead.
           window.history.replaceState({}, "", "/");
           router.push(safeRedirect);
-          settle();
-          return;
+          const backstop = setTimeout(() => {
+            if (anchor.current) {
+              anchor.current = null;
+              settle();
+            }
+          }, SETTLE_BACKSTOP_MS);
+          return () => clearTimeout(backstop);
         }
       }
 
@@ -94,21 +99,28 @@ export function useBackAnchor() {
         anchorSettled = new Promise((resolve) => {
           resolveAnchorSettled = resolve;
         });
-        router.replace("/");
-        const backstop = setTimeout(() => {
-          anchor.current = null;
-          settle();
-        }, SETTLE_BACKSTOP_MS);
-        return () => clearTimeout(backstop);
+        const target = anchor.current;
+        anchor.current = null;
+        window.history.replaceState({}, "", "/");
+        router.push(target);
+        settle();
+        return;
       }
       return;
     }
     if (!anchor.current) return;
 
+    if (anchor.current === pathname) {
+      anchor.current = null;
+      settle();
+      return;
+    }
+
+    if (pathname !== "/") return;
+
     const target = anchor.current;
     anchor.current = null;
-    // Landing elsewhere means the user navigated mid-bounce; settle() still fires.
-    if (pathname === "/") router.push(target);
+    router.push(target);
     settle();
   }, [pathname, router]);
 }

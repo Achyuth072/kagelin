@@ -48,10 +48,14 @@ describe("useBackAnchor", () => {
     // rewrites the URL directly.
     const replaceStateSpy = vi.spyOn(window.history, "replaceState");
 
-    renderHook(() => useBackAnchor());
+    const { rerender } = renderHook(() => useBackAnchor());
 
     expect(replaceStateSpy).toHaveBeenCalledWith({}, "", "/");
     expect(mockPush).toHaveBeenCalledWith("/focus");
+
+    // Anchor settles once target route renders
+    vi.mocked(usePathname).mockReturnValue("/focus");
+    rerender();
     expect(window.__backAnchorSettled).toBe(true);
   });
 
@@ -78,16 +82,11 @@ describe("useBackAnchor", () => {
   it("performs synthetic replace bounce on cold non-root route without redirect param", () => {
     vi.mocked(usePathname).mockReturnValue("/focus");
     setLocation("http://localhost:3000/focus");
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
 
-    const { rerender } = renderHook(() => useBackAnchor());
+    renderHook(() => useBackAnchor());
 
-    expect(mockReplace).toHaveBeenCalledWith("/");
-    expect(mockPush).not.toHaveBeenCalled();
-
-    // Next render on "/"
-    vi.mocked(usePathname).mockReturnValue("/");
-    rerender();
-
+    expect(replaceStateSpy).toHaveBeenCalledWith({}, "", "/");
     expect(mockPush).toHaveBeenCalledWith("/focus");
     expect(window.__backAnchorSettled).toBe(true);
   });
@@ -116,10 +115,14 @@ describe("useBackAnchor", () => {
     vi.mocked(usePathname).mockReturnValue("/");
     setLocation("http://localhost:3000/?redirect=%2Ffocus");
 
-    renderHook(() => useBackAnchor());
+    const { rerender } = renderHook(() => useBackAnchor());
 
     const { result } = renderHook(() => useAnchoredBack());
     result.current();
+
+    // Target route lands, settling anchor
+    vi.mocked(usePathname).mockReturnValue("/focus");
+    rerender();
 
     await vi.waitFor(() => {
       expect(mockBack).toHaveBeenCalledTimes(1);

@@ -9,6 +9,7 @@ import {
   Check,
   X,
   Minus,
+  Pause,
   Flame,
   type LucideIcon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import { useEntryAnnouncement } from "@/lib/hooks/useEntryAnnouncement";
 import {
   ENTRY_VALUE_DONE,
   ENTRY_VALUE_NOT_DONE,
+  ENTRY_VALUE_REST,
   ENTRY_VALUE_SKIPPED,
 } from "@/lib/types/habit";
 import { HabitQuantityPopover } from "./HabitQuantityPopover";
@@ -247,12 +249,16 @@ function CompactMatrixCell({
   const stored = hasEntry ? value : null;
   const complete = !isMeasurable && stored === ENTRY_VALUE_DONE;
   const missed = !isMeasurable && stored === ENTRY_VALUE_NOT_DONE;
+  const resting = stored === ENTRY_VALUE_REST;
   const skipped = stored === ENTRY_VALUE_SKIPPED;
   const loggedValue =
-    isMeasurable && stored !== null && !skipped ? stored : null;
+    isMeasurable && stored !== null && !skipped && !resting ? stored : null;
   const filled =
     complete || (loggedValue !== null && dayValue(loggedValue, habit) >= 1);
 
+  const entryNotes = resting
+    ? habit.entries.find((e) => e.date === date)?.notes
+    : undefined;
   const stateText = entryStateName(stored, habit);
   const { liveRegion, onActivate } = useEntryAnnouncement(stored, stateText);
 
@@ -265,7 +271,14 @@ function CompactMatrixCell({
     );
   }
 
-  const cellLabel = `${format(parseISO(date), "EEEE MMM d")}, ${stateText}${isMeasurable ? " — log amount" : ""}`;
+  const cellLabel = resting
+    ? `${format(parseISO(date), "EEEE MMM d")}, rest`
+    : `${format(parseISO(date), "EEEE MMM d")}, ${stateText}${isMeasurable ? " — log amount" : ""}`;
+  const cellTitle = resting
+    ? entryNotes
+      ? `Rest · ${entryNotes}`
+      : "Rest season"
+    : stateText;
 
   const buttonContent = (
     <span
@@ -275,11 +288,13 @@ function CompactMatrixCell({
           ? "border-transparent text-white"
           : missed
             ? "bg-destructive-surface border border-destructive-surface-border text-destructive-surface-foreground"
-            : skipped
-              ? "bg-secondary border border-border text-muted-foreground"
-              : isToday
-                ? "border-2 border-border-strong bg-secondary hover:border-brand"
-                : "border border-border bg-background hover:border-border-strong",
+            : resting
+              ? "bg-secondary border border-dashed border-border-strong text-muted-foreground"
+              : skipped
+                ? "bg-secondary border border-border text-muted-foreground"
+                : isToday
+                  ? "border-2 border-border-strong bg-secondary hover:border-brand"
+                  : "border border-border bg-background hover:border-border-strong",
       )}
       style={filled ? { backgroundColor: color } : undefined}
     >
@@ -291,6 +306,7 @@ function CompactMatrixCell({
         />
       )}
       {missed && <X className="h-3 w-3" strokeWidth={2.25} />}
+      {resting && <Pause className="h-3 w-3" strokeWidth={2.25} />}
       {skipped && <Minus className="h-3 w-3" strokeWidth={2.25} />}
       {isMeasurable && loggedValue !== null && !filled && (
         <span className="text-[10px] font-mono font-semibold tabular-nums leading-none">
@@ -314,7 +330,7 @@ function CompactMatrixCell({
         }
       }}
       aria-label={cellLabel}
-      title={stateText}
+      title={cellTitle}
       className={cn(
         "relative flex h-8 w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0",
         coarse && "before:absolute before:-inset-1.5 before:content-['']",

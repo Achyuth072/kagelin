@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, LayoutGrid, Rows3 } from "lucide-react";
+import { Plus, LayoutGrid, Rows3, Pause } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHaptic } from "@/lib/hooks/useHaptic";
@@ -13,12 +13,14 @@ interface HabitsPageHeaderProps {
   viewMode: "grid" | "compact";
   onViewModeChange: (mode: "grid" | "compact") => void;
   onNewHabit: () => void;
+  onRestSeason?: () => void;
 }
 
 export function HabitsPageHeader({
   viewMode,
   onViewModeChange,
   onNewHabit,
+  onRestSeason,
 }: HabitsPageHeaderProps) {
   const [activeView, setActiveView] = useState(viewMode);
   useEffect(() => {
@@ -76,6 +78,18 @@ export function HabitsPageHeader({
           </TabsTrigger>
         </TabsList>
       </Tabs>
+      {onRestSeason && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onRestSeason}
+          aria-label="Rest season"
+          className="h-9 px-2.5 sm:px-3.5 rounded-lg bg-secondary border border-border text-foreground hover:bg-accent transition-seijaku-fast text-[13px] font-medium inline-flex items-center gap-1.5"
+        >
+          <Pause className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+          <span className="hidden sm:inline">Rest season</span>
+        </Button>
+      )}
       <Button
         onClick={onNewHabit}
         className="hidden md:flex h-9 items-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku text-[13px] font-semibold"
