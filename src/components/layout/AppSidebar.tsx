@@ -43,7 +43,11 @@ import {
   Sparkles,
   Search,
   Keyboard,
+  ShieldCheck,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
+import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
 import { formatModChord } from "@/lib/utils/platform";
 import { KeyHint } from "@/components/ui/key-hint";
 import { useCompletedTasks } from "@/components/CompletedTasksProvider";
@@ -139,6 +143,17 @@ function NavKey({ keys, always }: { keys: string; always?: boolean }) {
   );
 }
 
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+const getOnlineSnapshot = () => navigator.onLine;
+const getOnlineServerSnapshot = () => true;
+
 interface AppSidebarProps {
   onOpenSearch: () => void;
 }
@@ -168,6 +183,28 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
   const [mobileActionProject, setMobileActionProject] =
     useState<Project | null>(null);
   const setArchivedProjectsOpen = useUiStore((s) => s.setArchivedProjectsOpen);
+
+  const { isGuestMode } = useAuth();
+  const { status: encryptionStatus } = useEncryptionGate();
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const isOnline = useSyncExternalStore(
+    subscribeOnline,
+    getOnlineSnapshot,
+    getOnlineServerSnapshot,
+  );
+
+  const statusMeta = !isOnline
+    ? { label: "Offline · Local", dotClass: "bg-destructive" }
+    : isGuestMode || encryptionStatus === "not-applicable"
+      ? { label: "Local · On device", dotClass: "bg-foreground/60" }
+      : encryptionStatus === "unlocked"
+        ? { label: "Encrypted · Local key", dotClass: "bg-brand" }
+        : encryptionStatus === "needs-unlock" ||
+            encryptionStatus === "needs-setup" ||
+            encryptionStatus === "needs-migration" ||
+            encryptionStatus === "needs-passphrase-reset"
+          ? { label: "Vault locked", dotClass: "bg-destructive" }
+          : { label: "Local · Saved", dotClass: "bg-foreground/60" };
 
   const currentProjectId = searchParams.get("project");
 
@@ -627,6 +664,37 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
             </SidebarMenu>
           )}
 
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => {
+                  trigger("toggle");
+                  if (isMobile) setOpenMobile(false);
+                  setInspectorOpen(true);
+                }}
+                tooltip={statusMeta.label}
+                aria-label={`Workspace ownership and status: ${statusMeta.label}`}
+                className="text-muted-foreground hover:text-foreground touch-manipulation min-h-[36px] sm:min-h-8"
+              >
+                <div className="flex items-center justify-center w-5 h-5 shrink-0">
+                  <ShieldCheck
+                    className="h-4 w-4 hidden group-data-[state=collapsed]:block"
+                    strokeWidth={2.25}
+                  />
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full group-data-[state=collapsed]:hidden",
+                      statusMeta.dotClass,
+                    )}
+                  />
+                </div>
+                <span className="text-xs font-mono text-muted-foreground truncate">
+                  {statusMeta.label}
+                </span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+
           <div
             className={cn(
               "relative flex flex-col justify-center",
@@ -738,6 +806,12 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
+
+      <OwnershipInspectorDialog
+        open={inspectorOpen}
+        onOpenChange={setInspectorOpen}
+        encryptionStatus={encryptionStatus}
+      />
     </>
   );
 }
