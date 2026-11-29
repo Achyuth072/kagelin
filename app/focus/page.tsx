@@ -436,7 +436,7 @@ export default function FocusPage() {
           </div>
 
           {closurePrompt ? (
-            <div className="mt-8 max-w-md w-full rounded-xl border border-border bg-card p-5 text-left">
+            <div className="mt-8 max-w-md w-full rounded-xl border border-border bg-card p-4 sm:p-5 text-left shadow-xs">
               <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                 SESSION COMPLETE · {closurePrompt.durationMinutes}M
               </p>
@@ -448,7 +448,7 @@ export default function FocusPage() {
                   <Button
                     type="button"
                     size="sm"
-                    className="bg-brand text-brand-foreground hover:bg-brand/90"
+                    className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 bg-brand text-brand-foreground hover:bg-brand/90 touch-manipulation"
                     onClick={() => {
                       if (!closurePrompt.taskId) return;
                       toggleTask.mutate({
@@ -466,7 +466,7 @@ export default function FocusPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="border border-border bg-secondary text-foreground hover:bg-accent"
+                  className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 border border-border bg-secondary text-foreground hover:bg-accent touch-manipulation"
                   onClick={() => {
                     useTimerStore.setState((s) => ({
                       state: {
@@ -486,7 +486,7 @@ export default function FocusPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="border border-border bg-secondary text-foreground hover:bg-accent"
+                  className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 border border-border bg-secondary text-foreground hover:bg-accent touch-manipulation"
                   onClick={() => {
                     const targetTaskId = closurePrompt.taskId;
                     useTimerStore.setState((s) => ({
@@ -508,7 +508,7 @@ export default function FocusPage() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-muted-foreground hover:text-foreground hover:bg-accent"
+                  className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation"
                   onClick={() => setClosurePrompt(null)}
                 >
                   Close

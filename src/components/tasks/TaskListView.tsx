@@ -244,7 +244,7 @@ function TaskListViewBase({
         })}
 
       {!groups && active.length === 0 && completed.length > 0 ? (
-        <div className="my-4 rounded-xl border border-border bg-card px-6 py-8 text-center">
+        <div className="my-4 rounded-xl border border-border bg-card px-4 py-6 sm:px-6 sm:py-8 text-center shadow-xs">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
             <Check
               className="h-5 w-5 text-muted-foreground"
@@ -265,7 +265,7 @@ function TaskListViewBase({
                 triggerHaptic("toggle");
                 onAddTask();
               }}
-              className="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-border bg-secondary px-3.5 text-sm font-medium text-foreground hover:bg-accent transition-colors duration-150"
+              className="mt-4 inline-flex h-9 min-h-[36px] items-center justify-center rounded-lg border border-border bg-secondary px-3.5 text-sm font-medium text-foreground hover:bg-accent active:scale-[0.98] transition-[color,background-color,border-color,transform] duration-150 touch-manipulation"
             >
               Add another task
             </button>
