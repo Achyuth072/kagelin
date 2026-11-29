@@ -77,29 +77,43 @@ function formatCacheSize(bytes: number | null): string {
   return `${Math.round(kb).toLocaleString()} KB`;
 }
 
-function getCryptoStatusText(
+function getCryptoMeta(
   isGuestMode: boolean,
   encryptionStatus: EncryptionGateStatus,
-): string {
+): { label: string; status: string; statusClass: string } {
   if (isGuestMode || encryptionStatus === "not-applicable") {
-    return "On-device only — never leaves browser";
+    return {
+      label: "Local device storage",
+      status: "On-device only",
+      statusClass: "font-mono text-xs text-muted-foreground shrink-0",
+    };
   }
   if (encryptionStatus === "unlocked") {
-    return "Key active locally";
+    return {
+      label: "Encrypted content",
+      status: "Key active",
+      statusClass: "font-mono text-xs text-foreground shrink-0",
+    };
   }
   if (encryptionStatus === "needs-unlock") {
-    return "Vault locked — unlock required";
+    return {
+      label: "Encrypted content",
+      status: "Vault locked",
+      statusClass: "font-mono text-xs text-destructive shrink-0",
+    };
   }
   if (encryptionStatus === "needs-setup") {
-    return "Encryption setup required";
+    return {
+      label: "Encrypted content",
+      status: "Setup required",
+      statusClass: "font-mono text-xs text-destructive shrink-0",
+    };
   }
-  if (
-    encryptionStatus === "needs-migration" ||
-    encryptionStatus === "needs-passphrase-reset"
-  ) {
-    return "Key attention required";
-  }
-  return "Checking local key";
+  return {
+    label: "Encrypted content",
+    status: "Key attention needed",
+    statusClass: "font-mono text-xs text-destructive shrink-0",
+  };
 }
 
 export function OwnershipInspectorDialog({
@@ -190,6 +204,7 @@ export function OwnershipInspectorDialog({
   };
 
   const isLocalOnly = isGuestMode || encryptionStatus === "not-applicable";
+  const cryptoMeta = getCryptoMeta(isGuestMode, encryptionStatus);
   const modeLabel = isGuestMode
     ? "Guest · Local IndexedDB only"
     : "Synced · Zero-Knowledge Cloud";
@@ -200,16 +215,16 @@ export function OwnershipInspectorDialog({
         <ResponsiveDialogHeader className="p-4 sm:p-6 pb-3 border-b border-border/80 shrink-0 text-left">
           <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-muted-foreground font-medium mb-1">
             <ShieldCheck
-              className="h-3.5 w-3.5 text-brand"
+              className="h-3.5 w-3.5 text-muted-foreground"
               strokeWidth={2.25}
             />
             <span>DATA OWNERSHIP · LOCAL-FIRST</span>
           </div>
           <ResponsiveDialogTitle className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.02em] text-foreground">
-            Your workspace, verified.
+            Data &amp; Ownership
           </ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className="text-[12px] sm:text-[13px] text-muted-foreground pt-1">
-            Live local footprint, cryptographic boundaries, and instant export.
+          <ResponsiveDialogDescription className="sr-only">
+            Data ownership, local footprint, and cryptographic boundaries
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
@@ -282,14 +297,12 @@ export function OwnershipInspectorDialog({
 
             <div className="border border-border/80 rounded-lg bg-card divide-y divide-border/80 text-xs">
               <div className="px-3.5 py-3 space-y-1">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
-                  <span className="font-mono font-medium text-foreground">
-                    {isLocalOnly
-                      ? "Local storage (unencrypted)"
-                      : "Encrypted (libsodium)"}
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-foreground">
+                    {cryptoMeta.label}
                   </span>
-                  <span className="font-mono text-[11px] text-brand">
-                    {getCryptoStatusText(isGuestMode, encryptionStatus)}
+                  <span className={cryptoMeta.statusClass}>
+                    {cryptoMeta.status}
                   </span>
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
@@ -300,11 +313,11 @@ export function OwnershipInspectorDialog({
               </div>
 
               <div className="px-3.5 py-3 space-y-1">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2">
-                  <span className="font-mono font-medium text-foreground">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-foreground">
                     Scheduling metadata
                   </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
+                  <span className="font-mono text-xs text-muted-foreground shrink-0">
                     Legible locally
                   </span>
                 </div>
@@ -318,14 +331,14 @@ export function OwnershipInspectorDialog({
         </div>
 
         {/* Section 3: Portability Actions */}
-        <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-3.5 bg-secondary/40 border-t border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3.5">
+        <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-3.5 bg-secondary/40 border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleCopyToday}
-              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-mono bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation flex-1 sm:flex-none"
+              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-medium bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation"
             >
               <Copy className="h-3.5 w-3.5 mr-1.5" strokeWidth={2.25} />
               Copy Today (.md)
@@ -335,7 +348,7 @@ export function OwnershipInspectorDialog({
               variant="outline"
               size="sm"
               onClick={handleExportICS}
-              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-mono bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation flex-1 sm:flex-none"
+              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-medium bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation"
             >
               <Download className="h-3.5 w-3.5 mr-1.5" strokeWidth={2.25} />
               Export .ics
@@ -346,7 +359,7 @@ export function OwnershipInspectorDialog({
             asChild
             variant="ghost"
             size="sm"
-            className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-mono text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation w-full sm:w-auto justify-center"
+            className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation"
           >
             <Link
               href="/settings?tab=account"

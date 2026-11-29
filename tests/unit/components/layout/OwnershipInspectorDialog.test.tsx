@@ -164,12 +164,8 @@ describe("OwnershipInspectorDialog", () => {
       expect(
         screen.getByText("Guest · Local IndexedDB only"),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText("Local storage (unencrypted)"),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText("On-device only — never leaves browser"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Local device storage")).toBeInTheDocument();
+      expect(screen.getByText("On-device only")).toBeInTheDocument();
       expect(
         screen.getByText(
           "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud sync.",
@@ -185,8 +181,8 @@ describe("OwnershipInspectorDialog", () => {
       expect(
         screen.getByText("Synced · Zero-Knowledge Cloud"),
       ).toBeInTheDocument();
-      expect(screen.getByText("Encrypted (libsodium)")).toBeInTheDocument();
-      expect(screen.getByText("Key active locally")).toBeInTheDocument();
+      expect(screen.getByText("Encrypted content")).toBeInTheDocument();
+      expect(screen.getByText("Key active")).toBeInTheDocument();
       expect(
         screen.getByText(
           "Task titles, notes, steps, habit names, event titles & descriptions",
@@ -366,9 +362,7 @@ describe("OwnershipInspectorDialog", () => {
         expect(
           screen.getByText("DATA OWNERSHIP · LOCAL-FIRST"),
         ).toBeInTheDocument();
-        expect(
-          screen.getByText("Your workspace, verified."),
-        ).toBeInTheDocument();
+        expect(screen.getByText("Data & Ownership")).toBeInTheDocument();
       } finally {
         window.matchMedia = originalMatchMedia;
       }

@@ -44,6 +44,8 @@ import {
   Search,
   Keyboard,
   ShieldCheck,
+  HardDrive,
+  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
@@ -193,18 +195,41 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
     getOnlineServerSnapshot,
   );
 
-  const statusMeta = !isOnline
-    ? { label: "Offline · Local", dotClass: "bg-destructive" }
+  const isLocked =
+    encryptionStatus === "needs-unlock" ||
+    encryptionStatus === "needs-setup" ||
+    encryptionStatus === "needs-migration" ||
+    encryptionStatus === "needs-passphrase-reset";
+
+  const ownershipMeta = !isOnline
+    ? {
+        icon: HardDrive,
+        iconClass: "text-muted-foreground",
+        label: "Offline",
+        status: "Local",
+      }
     : isGuestMode || encryptionStatus === "not-applicable"
-      ? { label: "Local · On device", dotClass: "bg-foreground/60" }
-      : encryptionStatus === "unlocked"
-        ? { label: "Encrypted · Local key", dotClass: "bg-brand" }
-        : encryptionStatus === "needs-unlock" ||
-            encryptionStatus === "needs-setup" ||
-            encryptionStatus === "needs-migration" ||
-            encryptionStatus === "needs-passphrase-reset"
-          ? { label: "Vault locked", dotClass: "bg-destructive" }
-          : { label: "Local · Saved", dotClass: "bg-foreground/60" };
+      ? {
+          icon: HardDrive,
+          iconClass: "text-muted-foreground",
+          label: "Local data",
+          status: "On device",
+        }
+      : isLocked
+        ? {
+            icon: ShieldAlert,
+            iconClass: "text-destructive",
+            label: "Vault locked",
+            status: "Action",
+          }
+        : {
+            icon: ShieldCheck,
+            iconClass: "text-muted-foreground",
+            label: "Encrypted",
+            status: "Synced",
+          };
+
+  const OwnershipIcon = ownershipMeta.icon;
 
   const currentProjectId = searchParams.get("project");
 
@@ -672,24 +697,21 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                   if (isMobile) setOpenMobile(false);
                   setInspectorOpen(true);
                 }}
-                tooltip={statusMeta.label}
-                aria-label={`Workspace ownership and status: ${statusMeta.label}`}
-                className="text-muted-foreground hover:text-foreground touch-manipulation min-h-[36px] sm:min-h-8"
+                tooltip={`${ownershipMeta.label} · ${ownershipMeta.status}`}
+                aria-label={`Data & Ownership: ${ownershipMeta.label}`}
+                className="text-foreground/70"
               >
                 <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                  <ShieldCheck
-                    className="h-4 w-4 hidden group-data-[state=collapsed]:block"
+                  <OwnershipIcon
+                    className={cn("h-4 w-4", ownershipMeta.iconClass)}
                     strokeWidth={2.25}
                   />
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full group-data-[state=collapsed]:hidden",
-                      statusMeta.dotClass,
-                    )}
-                  />
                 </div>
-                <span className="text-xs font-mono text-muted-foreground truncate">
-                  {statusMeta.label}
+                <span className="flex flex-1 items-center">
+                  <span>{ownershipMeta.label}</span>
+                  <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                    {ownershipMeta.status}
+                  </span>
                 </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -698,7 +720,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           <div
             className={cn(
               "relative flex flex-col justify-center",
-              isMobile ? "px-4 py-4 pt-2" : "h-[48px] px-4 py-3",
+              isMobile ? "px-3 py-2" : "h-9 px-2",
             )}
           >
             {!isMobile && (
@@ -709,43 +731,18 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
 
             <div
               className={cn(
-                "w-full transition-opacity duration-200 ease-seijaku",
+                "w-full transition-opacity duration-200 ease-seijaku flex items-center gap-1.5",
                 !isMobile &&
-                  "group-data-[state=collapsed]:opacity-0 group-data-[state=collapsed]:pointer-events-none flex flex-col gap-1.5",
+                  "group-data-[state=collapsed]:opacity-0 group-data-[state=collapsed]:pointer-events-none",
               )}
             >
-              {isMobile ? (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 w-full">
-                    <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest leading-none">
-                      Build
-                    </span>
-                    {version.includes("preview") && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-widest border border-brand/20 leading-none">
-                        Preview
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[13px] font-medium text-muted-foreground tracking-tight leading-none">
-                    v{version}
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2 w-full">
-                    <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest leading-none">
-                      Build
-                    </span>
-                    {version.includes("preview") && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-widest border border-brand/20 leading-none">
-                        Preview
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[13px] font-medium text-muted-foreground tracking-tight leading-none">
-                    v{version}
-                  </span>
-                </>
+              <span className="text-[11px] font-medium text-muted-foreground tracking-tight whitespace-nowrap leading-none">
+                v{version}
+              </span>
+              {version.includes("preview") && (
+                <span className="shrink-0 px-1.5 py-0.5 rounded-[3px] bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-[0.08em] border border-brand/20 leading-none">
+                  Preview
+                </span>
               )}
             </div>
           </div>
