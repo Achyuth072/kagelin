@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { parseISO } from "date-fns";
+import { parseISO, addDays } from "date-fns";
 import {
   CalendarIcon,
   HomeIcon,
@@ -29,6 +29,10 @@ import {
   SunIcon,
   SearchX,
   GraduationCap,
+  Trash2,
+  Play,
+  CalendarArrowUp,
+  ArrowRight,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -63,11 +67,20 @@ import { useHabits } from "@/lib/hooks/useHabits";
 import { useCalendarEventsList } from "@/lib/hooks/useCalendarEventsList";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
 import type { Habit } from "@/lib/types/habit";
+import type { Task } from "@/lib/types/task";
 import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
 import { formatModChord } from "@/lib/utils/platform";
 import { formatTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { parseTaskInput, formatTaskNlpChip } from "@/lib/utils/nlp-task";
+import {
+  useCreateTask,
+  useToggleTask,
+  useUpdateTask,
+  useDeleteTask,
+} from "@/lib/hooks/useTaskMutations";
+import { useTimerStore } from "@/lib/store/timerStore";
 
 interface CommandMenuProps {
   open: boolean;
@@ -252,330 +265,605 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { addAndOpen: addMeetKagelin } = useAddMeetKagelin();
   const [copied, setCopied] = React.useState(false);
   const [search, setSearch] = React.useState("");
+  const [selectedValue, setSelectedValue] = React.useState("");
+  const [actionTargetTask, setActionTargetTask] = React.useState<Task | null>(
+    null,
+  );
+
+  const createTask = useCreateTask();
+  const toggleTask = useToggleTask();
+  const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
+  const setActiveTaskId = useTimerStore((state) => state.setActiveTaskId);
+
+  React.useEffect(() => {
+    if (!open) {
+      setActionTargetTask(null);
+      setSearch("");
+      setSelectedValue("");
+    }
+  }, [open]);
+
+  const trimmedStart = search.trimStart();
+  const isQuickCapture = !actionTargetTask && trimmedStart.startsWith(">");
+  const rawQuickCapture = isQuickCapture
+    ? trimmedStart.slice(1).trimStart()
+    : "";
+  const parsedQuickCapture = isQuickCapture
+    ? parseTaskInput(rawQuickCapture, new Date())
+    : null;
+
+  const trimmedSearch = search.trim();
+  const lowerSearch = trimmedSearch.toLowerCase();
+  const showFallbackCreate =
+    !actionTargetTask &&
+    !isQuickCapture &&
+    trimmedSearch.length > 0 &&
+    !lowerSearch.startsWith("h:") &&
+    !lowerSearch.startsWith("e:");
+
+  const handleCreateQuickTask = (inputText: string, keepOpen: boolean) => {
+    const cleanRaw = inputText.trim();
+    if (!cleanRaw) return;
+    const parsed = parseTaskInput(cleanRaw, new Date());
+    const content = parsed ? parsed.cleanedTitle : cleanRaw;
+    const datePayload = parsed
+      ? { [parsed.field]: parsed.date.toISOString() }
+      : {};
+    createTask.mutate({
+      content,
+      ...datePayload,
+    });
+    notify.success("Task created");
+    if (keepOpen) {
+      setSearch("> ");
+    } else {
+      setSearch("");
+      onOpenChange(false);
+    }
+  };
 
   useBackNavigation(open, () => onOpenChange(false));
 
-  const runCommand = React.useCallback(
-    (command: () => void) => {
-      onOpenChange(false);
-      runAfterModalBack(command);
-    },
-    [onOpenChange],
-  );
+  const runCommand = (command: () => void) => {
+    onOpenChange(false);
+    runAfterModalBack(command);
+  };
+
+  const syncSelectedValue = () => {
+    requestAnimationFrame(() => {
+      const el = document.querySelector('[cmdk-item][aria-selected="true"]');
+      const val = el?.getAttribute("data-value") ?? "";
+      setSelectedValue(val);
+    });
+  };
+
+  const handleDialogKeyDown = (e: React.KeyboardEvent) => {
+    if (actionTargetTask) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setActionTargetTask(null);
+        return;
+      }
+      if (e.key === "Backspace" && search === "") {
+        setActionTargetTask(null);
+        return;
+      }
+    }
+
+    if (isQuickCapture && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      handleCreateQuickTask(rawQuickCapture, true);
+      return;
+    }
+
+    if (!actionTargetTask && e.key === "Tab") {
+      const el = document.querySelector('[cmdk-item][aria-selected="true"]');
+      const currentVal = el?.getAttribute("data-value") ?? selectedValue;
+      if (currentVal.startsWith("task-")) {
+        e.preventDefault();
+        const taskId = currentVal.slice(5).split(" ")[0];
+        const matched = tasks.find((t) => t.id === taskId);
+        if (matched) {
+          setActionTargetTask(matched);
+          setSearch("");
+        }
+      }
+    }
+  };
 
   return (
     <>
       <CommandDialog open={open} onOpenChange={onOpenChange}>
-        <CommandInput
-          placeholder={
-            isMobile
-              ? "Type a command or search..."
-              : "Type a command or search (or t:, h:, e:)..."
-          }
-          value={search}
-          onValueChange={setSearch}
-        />
-        <CommandList className="pb-2">
-          <CommandEmpty>
-            <EmptyState
-              icon={SearchX}
-              title="No results found"
-              description="Try a different search term or prefix (t:, h:, e:)."
-              className="py-8 gap-3"
-            />
-          </CommandEmpty>
+        <div
+          onKeyDown={handleDialogKeyDown}
+          onKeyUp={syncSelectedValue}
+          onMouseMove={syncSelectedValue}
+          className="contents"
+        >
+          {actionTargetTask && (
+            <div className="flex items-center justify-between border-b border-border bg-secondary px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2
+                  className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  strokeWidth={2.25}
+                />
+                <span className="truncate font-medium">
+                  <ReadableText text={actionTargetTask.content} />
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionTargetTask(null)}
+                className="shrink-0 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                Esc back
+              </button>
+            </div>
+          )}
+          <CommandInput
+            placeholder={
+              actionTargetTask
+                ? "Filter task actions..."
+                : isMobile
+                  ? "Type a command or search..."
+                  : "Type a command, > to add task, or t:, h:, e:..."
+            }
+            value={search}
+            onValueChange={setSearch}
+          />
+          <CommandList className="pb-2">
+            <CommandEmpty>
+              <EmptyState
+                icon={SearchX}
+                title="No results found"
+                description="Try a different search term or prefix (t:, h:, e:)."
+                className="py-8 gap-3"
+              />
+            </CommandEmpty>
 
-          {search === "" && (
-            <>
-              <CommandGroup heading="Filter by Type">
-                <CommandItem onSelect={() => setSearch("t: ")}>
+            {actionTargetTask ? (
+              <CommandGroup heading="Task Actions">
+                <CommandItem
+                  onSelect={() =>
+                    runCommand(() => {
+                      setSelectedTaskId(actionTargetTask.id);
+                      router.push("/");
+                    })
+                  }
+                >
+                  <ArrowRight strokeWidth={2.25} />
+                  <span>Open task</span>
+                </CommandItem>
+                <CommandItem
+                  onSelect={() => {
+                    toggleTask.mutate({
+                      id: actionTargetTask.id,
+                      is_completed: !actionTargetTask.is_completed,
+                    });
+                    onOpenChange(false);
+                  }}
+                >
                   <CheckCircle2 strokeWidth={2.25} />
-                  <span>Filter Tasks (t:)</span>
-                  <CommandShortcut>t:</CommandShortcut>
+                  <span>
+                    {actionTargetTask.is_completed
+                      ? "Mark incomplete"
+                      : "Mark done"}
+                  </span>
                 </CommandItem>
-                <CommandItem onSelect={() => setSearch("h: ")}>
-                  <Layers strokeWidth={2.25} />
-                  <span>Filter Habits (h:)</span>
-                  <CommandShortcut>h:</CommandShortcut>
+                <CommandItem
+                  onSelect={() => {
+                    updateTask.mutate({
+                      id: actionTargetTask.id,
+                      do_date: new Date().toISOString(),
+                    });
+                    notify.success("Moved to Today");
+                    onOpenChange(false);
+                  }}
+                >
+                  <CalendarArrowUp strokeWidth={2.25} />
+                  <span>Move to Today</span>
                 </CommandItem>
-                <CommandItem onSelect={() => setSearch("e: ")}>
-                  <CalendarIcon strokeWidth={2.25} />
-                  <span>Filter Events (e:)</span>
-                  <CommandShortcut>e:</CommandShortcut>
+                <CommandItem
+                  onSelect={() => {
+                    updateTask.mutate({
+                      id: actionTargetTask.id,
+                      do_date: addDays(new Date(), 1).toISOString(),
+                    });
+                    notify.success("Moved to Tomorrow");
+                    onOpenChange(false);
+                  }}
+                >
+                  <CalendarPlus strokeWidth={2.25} />
+                  <span>Move to Tomorrow</span>
+                </CommandItem>
+                <CommandItem
+                  onSelect={() =>
+                    runCommand(() => {
+                      setActiveTaskId(actionTargetTask.id);
+                      router.push("/focus");
+                    })
+                  }
+                >
+                  <Play strokeWidth={2.25} />
+                  <span>Start Focus session</span>
+                </CommandItem>
+                <CommandItem
+                  onSelect={() => {
+                    deleteTask.mutate(actionTargetTask.id);
+                    onOpenChange(false);
+                  }}
+                  className="sumi-red-action"
+                >
+                  <Trash2 className="text-destructive" strokeWidth={2.25} />
+                  <span>Delete task</span>
                 </CommandItem>
               </CommandGroup>
-              <CommandSeparator />
-            </>
-          )}
-
-          <CommandGroup heading="Actions">
-            <CommandItem onSelect={() => runCommand(() => openAddTask())}>
-              <PlusIcon strokeWidth={2.25} />
-              <span>New Task</span>
-              <CommandShortcut>N</CommandShortcut>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => openAddHabit())}>
-              <PlusIcon strokeWidth={2.25} />
-              <span>New Habit</span>
-              <CommandShortcut>H</CommandShortcut>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => openCreateEvent())}>
-              <CalendarPlus strokeWidth={2.25} />
-              <span>New Event</span>
-              <CommandShortcut>E</CommandShortcut>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => openCreateProject())}>
-              <FolderPlus strokeWidth={2.25} />
-              <span>New Project</span>
-              <CommandShortcut>P</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => setArchivedProjectsOpen(true))}
-            >
-              <ArchiveRestore strokeWidth={2.25} />
-              <span>Archived Projects</span>
-              <CommandShortcut>A</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => openCompletedSheet())}
-            >
-              <CheckCircle2 strokeWidth={2.25} />
-              <span>Show Completed Tasks</span>
-              <CommandShortcut>C</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              keywords={["copy", "markdown", "today", "plan", "export"]}
-              onSelect={() =>
-                runCommand(() => {
-                  const markdown = formatTodayAsMarkdown(tasks);
-                  void navigator.clipboard.writeText(markdown);
-                  notify.success("Copied today's plan as Markdown");
-                })
-              }
-            >
-              <ClipboardCopy strokeWidth={2.25} />
-              <span>Copy Today as Markdown</span>
-            </CommandItem>
-            <CommandItem
-              keywords={["tutorial", "help", "learn", "guide"]}
-              onSelect={() => runCommand(() => void addMeetKagelin())}
-            >
-              <GraduationCap strokeWidth={2.25} />
-              <span>Add Meet Kagelin Project</span>
-            </CommandItem>
-            {user && !isGuestMode && (
-              <CommandItem
-                onSelect={() =>
-                  runCommand(() => {
-                    queryClient.invalidateQueries();
-                    notify.success("Syncing...");
-                  })
-                }
-              >
-                <RefreshCw strokeWidth={2.25} />
-                <span>Sync Now</span>
-              </CommandItem>
-            )}
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => {
-                  if (isPiPActive) closePiP();
-                  else openPiP();
-                })
-              }
-            >
-              <Monitor strokeWidth={2.25} />
-              <span>
-                {isPiPActive ? "Close PiP Window" : "Open PiP Window"}
-              </span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => toggleSidebar())}>
-              <Columns strokeWidth={2.25} />
-              <span>Toggle Sidebar</span>
-              <CommandShortcut>{formatModChord("B")}</CommandShortcut>
-            </CommandItem>
-          </CommandGroup>
-
-          {open && (
-            <CommandSearchResults
-              search={search}
-              runCommand={runCommand}
-              setSelectedTaskId={setSelectedTaskId}
-              openEditHabit={openEditHabit}
-              setDate={setDate}
-            />
-          )}
-
-          <CommandSeparator />
-
-          <CommandGroup heading="Focus Sessions">
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => router.push("/focus?duration=25"))
-              }
-            >
-              <Clock strokeWidth={2.25} />
-              <span>Pomodoro (25m)</span>
-              <CommandShortcut>F</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => router.push("/focus?duration=50"))
-              }
-            >
-              <Clock strokeWidth={2.25} />
-              <span>Deep Work (50m)</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => router.push("/focus"))}
-            >
-              <Clock strokeWidth={2.25} />
-              <span>Focus Session</span>
-              <CommandShortcut>5</CommandShortcut>
-            </CommandItem>
-          </CommandGroup>
-
-          <CommandSeparator />
-
-          <CommandGroup heading="View Options">
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => {
-                  setSortBy("date");
-                  router.push("/");
-                })
-              }
-            >
-              <ListFilter strokeWidth={2.25} />
-              <span>Sort by Date</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => {
-                  setSortBy("priority");
-                  router.push("/");
-                })
-              }
-            >
-              <ListFilter strokeWidth={2.25} />
-              <span>Sort by Priority</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => {
-                  setGroupBy("project");
-                  router.push("/");
-                })
-              }
-            >
-              <Layers strokeWidth={2.25} />
-              <span>Group by Project</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() =>
-                runCommand(() => {
-                  setGroupBy("none");
-                  router.push("/");
-                })
-              }
-            >
-              <Layers strokeWidth={2.25} />
-              <span>Ungroup Tasks</span>
-            </CommandItem>
-            <CommandItem
-              onSelect={() =>
-                runCommand(() =>
-                  setTheme(resolvedTheme === "light" ? "dark" : "light"),
-                )
-              }
-            >
-              {resolvedTheme === "light" ? (
-                <MoonIcon strokeWidth={2.25} />
-              ) : (
-                <SunIcon strokeWidth={2.25} />
-              )}
-              <span>Toggle Dark Mode</span>
-              <CommandShortcut>T</CommandShortcut>
-            </CommandItem>
-          </CommandGroup>
-
-          <CommandSeparator />
-
-          <CommandGroup heading="Navigation">
-            <CommandItem onSelect={() => runCommand(() => router.push("/"))}>
-              <HomeIcon strokeWidth={2.25} />
-              <span>Home</span>
-              <CommandShortcut>1</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => router.push("/habits"))}
-            >
-              <Layers strokeWidth={2.25} />
-              <span>Habits</span>
-              <CommandShortcut>2</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => router.push("/calendar"))}
-            >
-              <CalendarIcon strokeWidth={2.25} />
-              <span>Calendar</span>
-              <CommandShortcut>3</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => router.push("/stats"))}
-            >
-              <LayoutGridIcon strokeWidth={2.25} />
-              <span>Statistics</span>
-              <CommandShortcut>4</CommandShortcut>
-            </CommandItem>
-          </CommandGroup>
-
-          <CommandSeparator />
-
-          <CommandGroup heading="Account">
-            <CommandItem
-              onSelect={() => runCommand(() => router.push("/settings"))}
-            >
-              <SettingsIcon strokeWidth={2.25} />
-              <span>Settings</span>
-              <CommandShortcut>6</CommandShortcut>
-            </CommandItem>
-            <CommandItem
-              onSelect={() => runCommand(() => setShortcutsHelpOpen(true))}
-            >
-              <Keyboard strokeWidth={2.25} />
-              <span>Keyboard Shortcuts</span>
-              <CommandShortcut>?</CommandShortcut>
-            </CommandItem>
-            {user && (
-              <CommandItem
-                onSelect={() =>
-                  runCommand(() => {
-                    navigator.clipboard.writeText(user.id);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  })
-                }
-              >
-                {copied ? (
-                  <Check className="text-green-500" strokeWidth={2.25} />
-                ) : (
-                  <Copy strokeWidth={2.25} />
+            ) : (
+              <>
+                {isQuickCapture && (
+                  <CommandGroup heading="Quick Capture">
+                    <CommandItem
+                      forceMount
+                      value="quick-capture-create"
+                      onSelect={() =>
+                        handleCreateQuickTask(rawQuickCapture, false)
+                      }
+                    >
+                      <PlusIcon strokeWidth={2.25} />
+                      <span className="font-medium">Create task:</span>
+                      <span className="truncate">
+                        {parsedQuickCapture
+                          ? parsedQuickCapture.cleanedTitle
+                          : rawQuickCapture.trim() || "Type a task title…"}
+                      </span>
+                      {parsedQuickCapture?.date && (
+                        <span className="ml-auto font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5">
+                          {formatTaskNlpChip(
+                            parsedQuickCapture.field,
+                            parsedQuickCapture.date,
+                            parsedQuickCapture.hasTime,
+                          )}
+                        </span>
+                      )}
+                    </CommandItem>
+                  </CommandGroup>
                 )}
-                <span>Copy My User ID</span>
-              </CommandItem>
+
+                {search === "" && (
+                  <>
+                    <CommandGroup heading="Filter by Type">
+                      <CommandItem onSelect={() => setSearch("t: ")}>
+                        <CheckCircle2 strokeWidth={2.25} />
+                        <span>Filter Tasks (t:)</span>
+                        <CommandShortcut>t:</CommandShortcut>
+                      </CommandItem>
+                      <CommandItem onSelect={() => setSearch("h: ")}>
+                        <Layers strokeWidth={2.25} />
+                        <span>Filter Habits (h:)</span>
+                        <CommandShortcut>h:</CommandShortcut>
+                      </CommandItem>
+                      <CommandItem onSelect={() => setSearch("e: ")}>
+                        <CalendarIcon strokeWidth={2.25} />
+                        <span>Filter Events (e:)</span>
+                        <CommandShortcut>e:</CommandShortcut>
+                      </CommandItem>
+                    </CommandGroup>
+                    <CommandSeparator />
+                  </>
+                )}
+
+                <CommandGroup heading="Actions">
+                  <CommandItem onSelect={() => runCommand(() => openAddTask())}>
+                    <PlusIcon strokeWidth={2.25} />
+                    <span>New Task</span>
+                    <CommandShortcut>N</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => openAddHabit())}
+                  >
+                    <PlusIcon strokeWidth={2.25} />
+                    <span>New Habit</span>
+                    <CommandShortcut>H</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => openCreateEvent())}
+                  >
+                    <CalendarPlus strokeWidth={2.25} />
+                    <span>New Event</span>
+                    <CommandShortcut>E</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => openCreateProject())}
+                  >
+                    <FolderPlus strokeWidth={2.25} />
+                    <span>New Project</span>
+                    <CommandShortcut>P</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => setArchivedProjectsOpen(true))
+                    }
+                  >
+                    <ArchiveRestore strokeWidth={2.25} />
+                    <span>Archived Projects</span>
+                    <CommandShortcut>A</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => openCompletedSheet())}
+                  >
+                    <CheckCircle2 strokeWidth={2.25} />
+                    <span>Show Completed Tasks</span>
+                    <CommandShortcut>C</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["copy", "markdown", "today", "plan", "export"]}
+                    onSelect={() =>
+                      runCommand(() => {
+                        const markdown = formatTodayAsMarkdown(tasks);
+                        void navigator.clipboard.writeText(markdown);
+                        notify.success("Copied today's plan as Markdown");
+                      })
+                    }
+                  >
+                    <ClipboardCopy strokeWidth={2.25} />
+                    <span>Copy Today as Markdown</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["tutorial", "help", "learn", "guide"]}
+                    onSelect={() => runCommand(() => void addMeetKagelin())}
+                  >
+                    <GraduationCap strokeWidth={2.25} />
+                    <span>Add Meet Kagelin Project</span>
+                  </CommandItem>
+                  {user && !isGuestMode && (
+                    <CommandItem
+                      onSelect={() =>
+                        runCommand(() => {
+                          queryClient.invalidateQueries();
+                          notify.success("Syncing...");
+                        })
+                      }
+                    >
+                      <RefreshCw strokeWidth={2.25} />
+                      <span>Sync Now</span>
+                    </CommandItem>
+                  )}
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => {
+                        if (isPiPActive) closePiP();
+                        else openPiP();
+                      })
+                    }
+                  >
+                    <Monitor strokeWidth={2.25} />
+                    <span>
+                      {isPiPActive ? "Close PiP Window" : "Open PiP Window"}
+                    </span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => toggleSidebar())}
+                  >
+                    <Columns strokeWidth={2.25} />
+                    <span>Toggle Sidebar</span>
+                    <CommandShortcut>{formatModChord("B")}</CommandShortcut>
+                  </CommandItem>
+                </CommandGroup>
+
+                {open && (
+                  <CommandSearchResults
+                    search={search}
+                    runCommand={runCommand}
+                    setSelectedTaskId={setSelectedTaskId}
+                    openEditHabit={openEditHabit}
+                    setDate={setDate}
+                  />
+                )}
+
+                <CommandSeparator />
+
+                <CommandGroup heading="Focus Sessions">
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => router.push("/focus?duration=25"))
+                    }
+                  >
+                    <Clock strokeWidth={2.25} />
+                    <span>Pomodoro (25m)</span>
+                    <CommandShortcut>F</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => router.push("/focus?duration=50"))
+                    }
+                  >
+                    <Clock strokeWidth={2.25} />
+                    <span>Deep Work (50m)</span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/focus"))}
+                  >
+                    <Clock strokeWidth={2.25} />
+                    <span>Focus Session</span>
+                    <CommandShortcut>5</CommandShortcut>
+                  </CommandItem>
+                </CommandGroup>
+
+                <CommandSeparator />
+
+                <CommandGroup heading="View Options">
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => {
+                        setSortBy("date");
+                        router.push("/");
+                      })
+                    }
+                  >
+                    <ListFilter strokeWidth={2.25} />
+                    <span>Sort by Date</span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => {
+                        setSortBy("priority");
+                        router.push("/");
+                      })
+                    }
+                  >
+                    <ListFilter strokeWidth={2.25} />
+                    <span>Sort by Priority</span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => {
+                        setGroupBy("project");
+                        router.push("/");
+                      })
+                    }
+                  >
+                    <Layers strokeWidth={2.25} />
+                    <span>Group by Project</span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => {
+                        setGroupBy("none");
+                        router.push("/");
+                      })
+                    }
+                  >
+                    <Layers strokeWidth={2.25} />
+                    <span>Ungroup Tasks</span>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() =>
+                        setTheme(resolvedTheme === "light" ? "dark" : "light"),
+                      )
+                    }
+                  >
+                    {resolvedTheme === "light" ? (
+                      <MoonIcon strokeWidth={2.25} />
+                    ) : (
+                      <SunIcon strokeWidth={2.25} />
+                    )}
+                    <span>Toggle Dark Mode</span>
+                    <CommandShortcut>T</CommandShortcut>
+                  </CommandItem>
+                </CommandGroup>
+
+                <CommandSeparator />
+
+                <CommandGroup heading="Navigation">
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/"))}
+                  >
+                    <HomeIcon strokeWidth={2.25} />
+                    <span>Home</span>
+                    <CommandShortcut>1</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/habits"))}
+                  >
+                    <Layers strokeWidth={2.25} />
+                    <span>Habits</span>
+                    <CommandShortcut>2</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/calendar"))}
+                  >
+                    <CalendarIcon strokeWidth={2.25} />
+                    <span>Calendar</span>
+                    <CommandShortcut>3</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/stats"))}
+                  >
+                    <LayoutGridIcon strokeWidth={2.25} />
+                    <span>Statistics</span>
+                    <CommandShortcut>4</CommandShortcut>
+                  </CommandItem>
+                </CommandGroup>
+
+                <CommandSeparator />
+
+                <CommandGroup heading="Account">
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/settings"))}
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings</span>
+                    <CommandShortcut>6</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => setShortcutsHelpOpen(true))
+                    }
+                  >
+                    <Keyboard strokeWidth={2.25} />
+                    <span>Keyboard Shortcuts</span>
+                    <CommandShortcut>?</CommandShortcut>
+                  </CommandItem>
+                  {user && (
+                    <CommandItem
+                      onSelect={() =>
+                        runCommand(() => {
+                          navigator.clipboard.writeText(user.id);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 2000);
+                        })
+                      }
+                    >
+                      {copied ? (
+                        <Check className="text-green-500" strokeWidth={2.25} />
+                      ) : (
+                        <Copy strokeWidth={2.25} />
+                      )}
+                      <span>Copy My User ID</span>
+                    </CommandItem>
+                  )}
+                  <CommandItem
+                    onSelect={() =>
+                      runCommand(() => setShowSignOutConfirm(true))
+                    }
+                    className="sumi-red-action"
+                  >
+                    <LogOut strokeWidth={2.25} />
+                    <span>Sign Out</span>
+                  </CommandItem>
+                </CommandGroup>
+
+                {showFallbackCreate && (
+                  <CommandGroup>
+                    <CommandItem
+                      forceMount
+                      value={`fallback-create-${trimmedSearch}`}
+                      onSelect={() =>
+                        handleCreateQuickTask(trimmedSearch, false)
+                      }
+                    >
+                      <PlusIcon strokeWidth={2.25} />
+                      <span>Create task: &ldquo;{trimmedSearch}&rdquo;</span>
+                    </CommandItem>
+                  </CommandGroup>
+                )}
+              </>
             )}
-            <CommandItem
-              onSelect={() => runCommand(() => setShowSignOutConfirm(true))}
-              className="sumi-red-action"
-            >
-              <LogOut strokeWidth={2.25} />
-              <span>Sign Out</span>
-            </CommandItem>
-          </CommandGroup>
-        </CommandList>
-        <div className="hidden sm:flex h-8 items-center justify-between border-t border-border/80 bg-sidebar px-3 text-[11px] leading-none font-mono text-muted-foreground">
-          <span>↑↓ Navigate · ↵ Select · Esc Close</span>
+          </CommandList>
+          <div className="hidden sm:flex h-8 items-center justify-between border-t border-border/80 bg-sidebar px-3 text-[11px] leading-none font-mono text-muted-foreground">
+            <span>
+              {actionTargetTask
+                ? "↑↓ Select · ↵ Run action · Esc Back"
+                : isQuickCapture
+                  ? "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
+                  : selectedValue.startsWith("task-")
+                    ? "↑↓ Navigate · ↵ Open · Tab Actions · > Quick add"
+                    : "↑↓ Navigate · ↵ Open · > Quick add"}
+            </span>
+          </div>
         </div>
       </CommandDialog>
 
