@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.55.0-preview.1",
+    "date": "2026-11-29",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Keep propped screens awake during focus sessions via screen wake lock",
+        "Peripheral storage and encryption status pill and ownership inspector dialog",
+        "Add calm closure prompt, all-clear state, and today markdown export"
+      ],
+      "Improved": [
+        "Tighten ownership inspector sidebar trigger and dialog ui"
+      ]
+    }
+  },
+  {
     "version": "1.55.0-preview.0",
     "date": "2026-11-28",
     "channel": "preview",
@@ -866,23 +881,6 @@
         "Show Can't be read for unreadable notes, location and habit card",
         "Skip pushing a calendar event whose content can't be read",
         "Show an unreadable value as Can't be read in its row instead of failing the whole list"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.4",
-    "date": "2026-10-07",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Drop the retired key from a device that could not save the rotated one",
-        "Stop toasting retired keys and show one Reload toast for an outdated app",
-        "Lock a stale device without a loading flash when the server refuses its key",
-        "Announce server key rejections from the supabase wrapper"
-      ],
-      "Fixed": [
-        "Toast a refused save when the gate does not lock the device",
-        "Purge once for a burst of refused writes and explain a key change on load"
       ]
     }
   }
