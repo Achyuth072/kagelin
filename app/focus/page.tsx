@@ -33,6 +33,7 @@ import { useFullscreen } from "@/lib/hooks/useFullscreen";
 import { Minimize2, Target, PictureInPicture2 } from "lucide-react";
 import { useTodayFocusSessions } from "@/lib/hooks/useTodayFocusSessions";
 import { usePrefersReducedMotion } from "@/lib/hooks/usePrefersReducedMotion";
+import { useWakeLock } from "@/lib/hooks/useWakeLock";
 import { useEffect, useRef, useState } from "react";
 import { ResetCycleButton } from "@/components/ResetCycleButton";
 import { notify } from "@/lib/notify";
@@ -53,6 +54,7 @@ const sideControlCls = cn(
 export default function FocusPage() {
   const anchoredBack = useAnchoredBack();
   const { state, settings, start, pause, cancel, skip } = useTimer();
+  useWakeLock(state.isRunning);
   const { trigger, isPhone } = useHaptic();
   const { isPiPSupported, isPiPActive, openPiP, closePiP } = usePiP();
   const { isFullscreen } = useFullscreen();
