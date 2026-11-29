@@ -43,6 +43,8 @@ describe("uiStore Hydration", () => {
     expect(state.viewMode).toBe("list");
     expect(state.sortBy).toBe("date");
     expect(state.showDailyBrief).toBe(true);
+    expect(state.density).toBe("comfortable");
+    expect(state.quietChrome).toBe(false);
   });
 
   it("should rehydrate values from localStorage and set _hasHydrated to true", async () => {
@@ -52,6 +54,7 @@ describe("uiStore Hydration", () => {
         viewMode: "list",
         sortBy: "priority",
         showDailyBrief: false,
+        density: "compact",
       },
       1,
     );
@@ -60,6 +63,27 @@ describe("uiStore Hydration", () => {
     expect(state.timeFormat).toBe("24h");
     expect(state.viewMode).toBe("list");
     expect(state.showDailyBrief).toBe(false);
+    expect(state.density).toBe("compact");
+  });
+
+  it("persists density across reload but does not persist quietChrome", async () => {
+    useUiStore.setState({ density: "compact", quietChrome: true });
+    const raw = localStorage.getItem("kanso-ui-state");
+    if (raw) {
+      const parsed = JSON.parse(raw) as { state: Record<string, unknown> };
+      expect(parsed.state.density).toBe("compact");
+      expect(parsed.state.quietChrome).toBeUndefined();
+    }
+
+    const rehydrated = await rehydrateFrom(
+      {
+        density: "compact",
+        quietChrome: true,
+      },
+      1,
+    );
+    expect(rehydrated.density).toBe("compact");
+    expect(rehydrated.quietChrome).toBe(false);
   });
 
   it.each(["grid", "split"])(

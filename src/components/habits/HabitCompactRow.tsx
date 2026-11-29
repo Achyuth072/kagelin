@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiStore } from "@/lib/store/uiStore";
+
 import React from "react";
 import { format, parseISO } from "date-fns";
 import {
@@ -88,6 +90,8 @@ export function HabitCompactRow({
     ? getLastDoneNext(habit, habit.entries, today)
     : null;
 
+  const density = useUiStore((s) => s.density);
+
   return (
     <div
       role="button"
@@ -103,7 +107,12 @@ export function HabitCompactRow({
       }}
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}
-      className="group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 px-4 py-3 sm:py-2.5 sm:min-h-[52px] transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none"
+      className={cn(
+        "group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
+        density === "compact"
+          ? "py-2 sm:py-1.5 sm:min-h-[42px]"
+          : "py-3 sm:py-2.5 sm:min-h-[52px]",
+      )}
     >
       {/* Left: Desktop Drag Handle + Icon + Stacked Name & Cadence */}
       <div className="order-1 flex min-w-0 flex-1 items-center gap-2.5">

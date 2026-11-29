@@ -34,6 +34,7 @@ import {
   CalendarArrowUp,
   ArrowRight,
   Scissors,
+  SlidersHorizontal,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -266,6 +267,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const dayCutOpen = useUiStore((state) => state.dayCutOpen);
   const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
   const setSelectedTaskId = useUiStore((state) => state.setSelectedTaskId);
+  const toggleQuietChrome = useUiStore((state) => state.toggleQuietChrome);
   const { addAndOpen: addMeetKagelin } = useAddMeetKagelin();
   const [copied, setCopied] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -593,6 +595,13 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <FolderPlus strokeWidth={2.25} />
                     <span>New Project</span>
                     <CommandShortcut>P</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => toggleQuietChrome())}
+                  >
+                    <SlidersHorizontal strokeWidth={2.25} />
+                    <span>Toggle Quiet Chrome</span>
+                    <CommandShortcut>[</CommandShortcut>
                   </CommandItem>
                   <CommandItem
                     keywords={[

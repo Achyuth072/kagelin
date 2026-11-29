@@ -35,6 +35,7 @@ export function GlobalHotkeys({
   const { openCreateProject } = useProjectActions();
   const { openCreateEvent } = useCalendarStore();
   const setViewMode = useUiStore((state) => state.setViewMode);
+  const toggleQuietChrome = useUiStore((state) => state.toggleQuietChrome);
   const setArchivedProjectsOpen = useUiStore(
     (state) => state.setArchivedProjectsOpen,
   );
@@ -139,6 +140,16 @@ export function GlobalHotkeys({
       setTheme(nextTheme);
     },
     options,
+  );
+
+  // Quiet Chrome ([)
+  useHotkeys(
+    "[",
+    (event) => {
+      if (event.repeat) return;
+      toggleQuietChrome();
+    },
+    { ...options, useKey: true },
   );
 
   const toggleHelp = (event: KeyboardEvent) => {

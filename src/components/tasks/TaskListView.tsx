@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiStore } from "@/lib/store/uiStore";
+
 import React, { memo, useState, useEffect } from "react";
 import { Check, Moon, Plus } from "lucide-react";
 import { useDroppable } from "@dnd-kit/core";
@@ -151,6 +153,7 @@ function TaskListViewBase({
     );
   };
 
+  const quietChrome = useUiStore((s) => s.quietChrome);
   const totalGroupedTasks =
     groups?.reduce((acc, g) => acc + g.tasks.length, 0) ?? 0;
   const shouldVirtualizeGroups =
@@ -167,6 +170,9 @@ function TaskListViewBase({
     <div
       className="px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation"
       data-testid="task-list-container"
+      data-spotlight={
+        quietChrome && Boolean(keyboardSelectedId) ? "active" : undefined
+      }
     >
       {onAddTask && !(active.length === 0 && completed.length > 0) && (
         <button

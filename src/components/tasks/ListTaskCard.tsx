@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiStore } from "@/lib/store/uiStore";
+
 import React from "react";
 import { Check, ChevronDown, Calendar, Moon, Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,6 +53,7 @@ export function ListTaskCard({
   isKeyboardSelected = false,
   isMultiSelected = false,
 }: ListTaskCardProps) {
+  const density = useUiStore((s) => s.density);
   const completedSteps =
     task.subtasks?.filter((s) => s.is_completed).length ?? 0;
   const totalSteps = task.subtasks?.length ?? 0;
@@ -68,7 +71,10 @@ export function ListTaskCard({
           : undefined
       }
       className={cn(
-        "group relative flex items-start p-3.5 sm:p-4 pl-4 sm:pl-5 transition-colors cursor-pointer select-none w-full touch-manipulation",
+        "group relative flex items-start transition-colors cursor-pointer select-none w-full touch-manipulation",
+        density === "compact"
+          ? "py-2 px-3 pl-3.5 sm:pl-4"
+          : "p-3.5 sm:p-4 pl-4 sm:pl-5",
         !isExpanded &&
           (isKeyboardSelected
             ? "border-b border-border"
@@ -78,7 +84,7 @@ export function ListTaskCard({
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10 rounded-xl"
           : !isMultiSelected && "hover:bg-secondary/10",
       )}
-      data-task-row
+      data-task-row="true"
       data-testid="task-list-row"
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}

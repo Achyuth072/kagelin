@@ -73,6 +73,11 @@ interface UiState {
   setStatsPeriod: (period: StatsPeriod) => void;
   timeFormat: "12h" | "24h" | "system";
   setTimeFormat: (format: "12h" | "24h" | "system") => void;
+  density: "comfortable" | "compact";
+  setDensity: (density: "comfortable" | "compact") => void;
+  quietChrome: boolean;
+  setQuietChrome: (enabled: boolean) => void;
+  toggleQuietChrome: () => void;
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => void;
   notificationsEnabled: boolean;
@@ -185,6 +190,12 @@ export const useUiStore = create<UiState>()(
 
       timeFormat: "system",
       setTimeFormat: (format) => set({ timeFormat: format }),
+      density: "comfortable",
+      setDensity: (density) => set({ density }),
+      quietChrome: false,
+      setQuietChrome: (enabled) => set({ quietChrome: enabled }),
+      toggleQuietChrome: () =>
+        set((state) => ({ quietChrome: !state.quietChrome })),
       hapticsEnabled: true,
       setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
       notificationsEnabled: false,
@@ -396,6 +407,9 @@ export const useUiStore = create<UiState>()(
           activeDialogCount: _activeDialogCount,
           openDialogIds: _openDialogIds,
           registerOpenDialog: _registerOpenDialog,
+          quietChrome: _quietChrome,
+          setQuietChrome: _setQuietChrome,
+          toggleQuietChrome: _toggleQuietChrome,
           ...rest
         } = state as typeof state & { _openDialogIds?: unknown };
         delete (rest as Record<string, unknown>)._openDialogIds;
@@ -420,9 +434,10 @@ export const useUiStore = create<UiState>()(
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           dayCutOpen: _dayCutOpen,
           isChangelogOpen: _isChangelogOpen,
+          quietChrome: _quietChrome,
           ...rest
         } = (persisted ?? {}) as Partial<UiState>;
-        return { ...current, ...rest };
+        return { ...current, ...rest, quietChrome: false };
       },
     },
   ),

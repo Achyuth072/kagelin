@@ -586,3 +586,20 @@ input[type="password"]:has(+ button)::-ms-clear {
     opacity: 0.45;
   }
 }
+
+[data-spotlight="active"] [data-task-row="true"] {
+  transition: opacity 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spotlight="active"] [data-task-row="true"] {
+    transition: none;
+  }
+}
+
+[data-spotlight="active"]
+  [data-task-row="true"]:not([data-vim-focused="true"]):not(
+    [aria-selected="true"]
+  ):not(:hover):not(:focus-within) {
+  opacity: 0.48;
+}

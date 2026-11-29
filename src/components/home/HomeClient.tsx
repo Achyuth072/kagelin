@@ -37,6 +37,7 @@ export function HomeClient() {
   const setGroupBy = useUiStore((state) => state.setGroupBy);
   const setViewMode = useUiStore((state) => state.setViewMode);
   const showDailyBrief = useUiStore((state) => state.showDailyBrief);
+  const quietChrome = useUiStore((state) => state.quietChrome);
   const { openAddTask } = useTaskActions();
   const { trigger } = useHaptic();
 
@@ -137,7 +138,7 @@ export function HomeClient() {
 
       <StartHereCard />
 
-      {showDailyBrief && (
+      {showDailyBrief && !quietChrome && (
         <DailyBriefStrip projectId={currentProjectId} filter={filter} />
       )}
 
