@@ -6,14 +6,20 @@ import { useAuth } from "@/components/AuthProvider";
 import { handleMutationError } from "@/lib/utils/mutation-error";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
 import type { HabitEntry, HabitWithEntries } from "@/lib/types/habit";
-import { REMINDER_EVERY_DAY } from "@/lib/types/habit";
+import { REMINDER_EVERY_DAY, ENTRY_VALUE_REST } from "@/lib/types/habit";
 import { getCurrentStreak } from "@/lib/utils/habit-streak";
+import { expandRestSeasonDates } from "@/lib/utils/habit-rest-season";
 import { trackTelemetry } from "@/lib/telemetry/client";
 import { markFirstAction } from "@/lib/telemetry/store";
 import { mockStore } from "@/lib/mock/mock-store";
 
 import { habitMutations } from "@/lib/mutations/habit";
-import type { CreateHabitInput, UpdateHabitInput } from "@/lib/mutations/habit";
+import type {
+  CreateHabitInput,
+  UpdateHabitInput,
+  ApplyRestSeasonInput,
+} from "@/lib/mutations/habit";
+export type { ApplyRestSeasonInput };
 
 export function useCreateHabit() {
   const queryClient = useQueryClient();
@@ -357,6 +363,84 @@ export function useMarkHabitComplete() {
           ["habits", { includeArchived: false, isGuestMode }],
           context.previousHabits,
         );
+      }
+      handleMutationError(err);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["habits"] });
+    },
+  });
+}
+
+export function useApplyRestSeason() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["applyRestSeason"],
+    scope: { id: "habits" },
+    mutationFn: habitMutations.applyRestSeason,
+    onMutate: async ({ habitIds, startDate, endDate, reason, mode }) => {
+      await queryClient.cancelQueries({ queryKey: ["habits"] });
+
+      const dates = expandRestSeasonDates(startDate, endDate);
+      const habitIdSet = new Set(habitIds);
+      const dateSet = new Set(dates);
+
+      const snapshot = queryClient.getQueriesData<HabitWithEntries[]>({
+        queryKey: ["habits"],
+      });
+
+      queryClient.setQueriesData<HabitWithEntries[]>(
+        { queryKey: ["habits"] },
+        (old) => {
+          if (!old) return old;
+          return old.map((habit) => {
+            if (!habitIdSet.has(habit.id)) return habit;
+
+            if (mode === "clear") {
+              return {
+                ...habit,
+                entries: habit.entries.filter(
+                  (e) => !(dateSet.has(e.date) && e.value === ENTRY_VALUE_REST),
+                ),
+              };
+            }
+
+            const updatedEntries = [...habit.entries];
+            const notes = reason || "Rest season";
+            for (const date of dates) {
+              const existingIdx = updatedEntries.findIndex(
+                (e) => e.date === date,
+              );
+              if (existingIdx >= 0) {
+                updatedEntries[existingIdx] = {
+                  ...updatedEntries[existingIdx],
+                  value: ENTRY_VALUE_REST,
+                  notes,
+                };
+              } else {
+                updatedEntries.push({
+                  id: crypto.randomUUID(),
+                  habit_id: habit.id,
+                  date,
+                  value: ENTRY_VALUE_REST,
+                  notes,
+                  created_at: new Date().toISOString(),
+                });
+              }
+            }
+            return { ...habit, entries: updatedEntries };
+          });
+        },
+      );
+
+      return { snapshot };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.snapshot) {
+        context.snapshot.forEach(([queryKey, data]) => {
+          queryClient.setQueryData(queryKey, data);
+        });
       }
       handleMutationError(err);
     },

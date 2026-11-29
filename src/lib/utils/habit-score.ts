@@ -3,11 +3,12 @@ import {
   type Habit,
   type HabitEntry,
   ENTRY_VALUE_SKIPPED,
+  ENTRY_VALUE_REST,
 } from "@/lib/types/habit";
 import { frequencyWindowDays } from "@/lib/utils/habit-frequency";
 
 export function isLoggedEntry(entryValue: number): boolean {
-  return entryValue !== ENTRY_VALUE_SKIPPED;
+  return entryValue !== ENTRY_VALUE_SKIPPED && entryValue !== ENTRY_VALUE_REST;
 }
 
 export function dayValue(
@@ -68,7 +69,7 @@ export function computeScores(
     const key = format(day, "yyyy-MM-dd");
     const raw = entryMap.get(key) ?? 0;
     let score: number;
-    if (raw === ENTRY_VALUE_SKIPPED) {
+    if (raw === ENTRY_VALUE_SKIPPED || raw === ENTRY_VALUE_REST) {
       score = prevScore;
     } else {
       const val = dayValue(raw, habit);

@@ -3,10 +3,12 @@ import { createClient } from "@/lib/supabase/client";
 import { mockStore } from "@/lib/mock/mock-store";
 import {
   REMINDER_EVERY_DAY,
+  ENTRY_VALUE_REST,
   type Habit,
   type HabitEntry,
   type HabitType,
 } from "@/lib/types/habit";
+import { expandRestSeasonDates } from "@/lib/utils/habit-rest-season";
 import {
   frequencyWindowDays,
   periodForFrequencyDays,
@@ -57,6 +59,14 @@ export interface MarkHabitCompleteInput {
   date: string;
   value?: number | null;
   notes?: string | null;
+}
+
+export interface ApplyRestSeasonInput {
+  habitIds: string[];
+  startDate: string;
+  endDate: string;
+  reason?: string;
+  mode: "apply" | "clear";
 }
 
 // Writers keep both columns in step during the transition window (ADR 0019).
@@ -307,6 +317,89 @@ export const habitMutations = {
       if (error?.hint === "habit_entry_id_changed" && attempt === 0) continue;
       if (error) throw new Error(error.message);
       return data as HabitEntry;
+    }
+  },
+
+  applyRestSeason: async (input: ApplyRestSeasonInput): Promise<void> => {
+    const isGuest =
+      typeof window !== "undefined" &&
+      localStorage.getItem("kanso_guest_mode") === "true";
+
+    const { habitIds, startDate, endDate, reason, mode } = input;
+    const dates = expandRestSeasonDates(startDate, endDate);
+    if (habitIds.length === 0 || dates.length === 0) return;
+
+    if (isGuest) {
+      if (mode === "clear") {
+        for (const habitId of habitIds) {
+          for (const date of dates) {
+            const existing = mockStore
+              .getHabitEntries(habitId)
+              .find((e) => e.date === date);
+            if (existing && existing.value === ENTRY_VALUE_REST) {
+              mockStore.clearHabitEntry(habitId, date);
+            }
+          }
+        }
+      } else {
+        const notes = reason || "Rest season";
+        for (const habitId of habitIds) {
+          for (const date of dates) {
+            mockStore.setHabitEntry(habitId, date, ENTRY_VALUE_REST, notes);
+          }
+        }
+      }
+      return;
+    }
+
+    const supabase = createClient();
+
+    if (mode === "clear") {
+      const { error } = await supabase
+        .from("habit_entries")
+        .delete()
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .eq("value", ENTRY_VALUE_REST);
+      if (error) throw new Error(error.message);
+      return;
+    }
+
+    // mode === "apply"
+    // Fetch existing entries to reuse row IDs so the row-preserving trigger doesn't reject updates
+    const { data: existingEntries, error: fetchError } = await supabase
+      .from("habit_entries")
+      .select("id, habit_id, date")
+      .in("habit_id", habitIds)
+      .in("date", dates)
+      .limit(habitIds.length * dates.length);
+    if (fetchError) throw new Error(fetchError.message);
+
+    const existingMap = new Map<string, string>();
+    for (const entry of existingEntries ?? []) {
+      existingMap.set(`${entry.habit_id}:${entry.date}`, entry.id);
+    }
+
+    const notes = reason || "Rest season";
+    const payloads = [];
+    for (const habitId of habitIds) {
+      for (const date of dates) {
+        const existingId = existingMap.get(`${habitId}:${date}`);
+        payloads.push({
+          id: existingId ?? crypto.randomUUID(),
+          habit_id: habitId,
+          date,
+          value: ENTRY_VALUE_REST,
+          notes,
+        });
+      }
+    }
+
+    if (payloads.length > 0) {
+      const { error: upsertError } = await supabase
+        .from("habit_entries")
+        .upsert(payloads, { onConflict: "habit_id,date" });
+      if (upsertError) throw new Error(upsertError.message);
     }
   },
 };
