@@ -728,6 +728,37 @@ class MockStore {
     return this.data.tasks[index];
   }
 
+  updateTasks(ids: string[], updates: Partial<Task>): Task[] {
+    if (ids.length === 0) return [];
+    const idSet = new Set(ids);
+    const now = new Date().toISOString();
+    const updatedTasks: Task[] = [];
+
+    this.data.tasks = this.data.tasks.map((task) => {
+      if (idSet.has(task.id)) {
+        const updated: Task = {
+          ...task,
+          ...updates,
+          updated_at: now,
+        };
+        if (
+          updates.is_completed !== undefined &&
+          updates.completed_at === undefined
+        ) {
+          updated.completed_at = updates.is_completed ? now : null;
+        }
+        updatedTasks.push(updated);
+        return updated;
+      }
+      return task;
+    });
+
+    if (updatedTasks.length > 0) {
+      this.saveToStorage();
+    }
+    return updatedTasks;
+  }
+
   deleteTask(id: string): boolean {
     const index = this.data.tasks.findIndex((t) => t.id === id);
     if (index === -1) return false;

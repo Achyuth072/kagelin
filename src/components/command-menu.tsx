@@ -417,7 +417,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                 ? "Filter task actions..."
                 : isMobile
                   ? "Type a command or search..."
-                  : "Type a command, > to add task, or t:, h:, e:..."
+                  : "Type a command or search, > to add task, or t:, h:, e:..."
             }
             value={search}
             onValueChange={setSearch}
