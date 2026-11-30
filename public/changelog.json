@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.55.0-preview.2",
+    "date": "2026-11-30",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add keep screen awake toggle defaulted to off",
+        "Implement rest seasons UI, calm resting states, and e2e stability fixes",
+        "Habit rest seasons data layer, anti-guilt math, and batch mutation hook",
+        "Density modes and quiet chrome spotlight with validation",
+        "Batch triage bar and day cut rollover dialog with unit tests",
+        "Add batch task mutations and pure day-cut rollover helpers",
+        "Verb-first quick capture and contextual task actions in command menu"
+      ]
+    }
+  },
+  {
     "version": "1.55.0-preview.1",
     "date": "2026-11-29",
     "channel": "preview",
@@ -868,19 +884,6 @@
       "Fixed": [
         "Ignore retired keys written back after the Re-seal cleared them",
         "Refuse a rolled-back key row and -v1 or plaintext values after Re-seal"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.5",
-    "date": "2026-10-08",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Head an unreadable project's group with Can't be read and a short id",
-        "Show Can't be read for unreadable notes, location and habit card",
-        "Skip pushing a calendar event whose content can't be read",
-        "Show an unreadable value as Can't be read in its row instead of failing the whole list"
       ]
     }
   }
