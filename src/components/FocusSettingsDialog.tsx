@@ -13,6 +13,7 @@ import {
   ListRestart,
   Save,
   RotateCcw,
+  MonitorSmartphone,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useHaptic } from "@/lib/hooks/useHaptic";
@@ -90,6 +91,7 @@ function SettingsForm() {
   const autoStartBreak = useWatch({ control, name: "autoStartBreak" });
   const autoStartFocus = useWatch({ control, name: "autoStartFocus" });
   const taskSwitchBehavior = useWatch({ control, name: "taskSwitchBehavior" });
+  const keepScreenAwake = useWatch({ control, name: "keepScreenAwake" });
 
   const isRunning = useTimerStore((s) => s.state.isRunning);
   const remainingSeconds = useTimerStore((s) => s.state.remainingSeconds);
@@ -440,6 +442,34 @@ function SettingsForm() {
         </div>
       </div>
 
+      <div className={cn(rowCls, "items-center")}>
+        <IconCell>
+          <MonitorSmartphone
+            className="h-4 w-4 text-muted-foreground"
+            strokeWidth={2.25}
+          />
+        </IconCell>
+        <div className="flex-1 min-w-0">
+          <label
+            htmlFor="keep-screen-awake-switch"
+            className="text-sm font-medium text-foreground cursor-pointer block"
+          >
+            Keep Screen Awake
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Prevent screen from dimming during focus sessions
+          </p>
+        </div>
+        <Switch
+          id="keep-screen-awake-switch"
+          aria-label="Keep Screen Awake"
+          checked={keepScreenAwake}
+          onCheckedChange={(checked) =>
+            setValue("keepScreenAwake", checked, { shouldValidate: true })
+          }
+        />
+      </div>
+
       <div className="h-1" />
     </div>
   );
@@ -546,6 +576,7 @@ export function FocusSettingsDialog({
       autoStartBreak: settings.autoStartBreak,
       autoStartFocus: settings.autoStartFocus,
       taskSwitchBehavior: settings.taskSwitchBehavior,
+      keepScreenAwake: settings.keepScreenAwake,
     },
   });
 

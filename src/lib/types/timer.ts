@@ -11,6 +11,7 @@ export interface TimerSettings {
   autoStartBreak: boolean; // Auto-start break after focus session
   autoStartFocus: boolean; // Auto-start focus after break
   taskSwitchBehavior: TaskSwitchBehavior; // Behavior when switching tasks during active timer
+  keepScreenAwake: boolean; // Prevent screen from dimming during focus sessions
 }
 
 export interface TimerState {
@@ -33,6 +34,7 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   autoStartBreak: false,
   autoStartFocus: false,
   taskSwitchBehavior: "keepRunning",
+  keepScreenAwake: false,
 };
 
 export function getDurationForMode(

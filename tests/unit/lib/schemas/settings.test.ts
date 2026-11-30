@@ -11,6 +11,7 @@ describe("FocusSettingsSchema", () => {
       autoStartBreak: true,
       autoStartFocus: false,
       taskSwitchBehavior: "keepRunning",
+      keepScreenAwake: false,
     };
     const result = FocusSettingsSchema.safeParse(input);
     expect(result.success).toBe(true);

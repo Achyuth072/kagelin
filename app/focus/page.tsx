@@ -54,7 +54,7 @@ const sideControlCls = cn(
 export default function FocusPage() {
   const anchoredBack = useAnchoredBack();
   const { state, settings, start, pause, cancel, skip } = useTimer();
-  useWakeLock(state.isRunning);
+  useWakeLock(state.isRunning && settings.keepScreenAwake);
   const { trigger, isPhone } = useHaptic();
   const { isPiPSupported, isPiPActive, openPiP, closePiP } = usePiP();
   const { isFullscreen } = useFullscreen();
