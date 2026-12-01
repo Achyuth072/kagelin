@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.55.0-preview.3",
+    "date": "2026-12-01",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Dock add action in mobile nav, remove FABs, and restore recessed drawer footers",
+        "Mobile long-press multi-select, recessed dialog footers, and shortcut and triage bar fixes"
+      ],
+      "Fixed": [
+        "Align header buttons, ownership inspector, and daily brief strip",
+        "Opaque matte surfaces and ultrawide reading measures",
+        "Batch select click after first selection, align rest season UI, drop redundant add-task row"
+      ]
+    }
+  },
+  {
     "version": "1.55.0-preview.2",
     "date": "2026-11-30",
     "channel": "preview",
@@ -873,17 +889,6 @@
         "Keep reminders, undo, habit entries and backup restores intact around unreadable content",
         "Require proof of the content key to rotate it, and keep a key another tab saved",
         "Finish Re-seal reliably and keep migrations in order"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.6",
-    "date": "2026-10-08",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Ignore retired keys written back after the Re-seal cleared them",
-        "Refuse a rolled-back key row and -v1 or plaintext values after Re-seal"
       ]
     }
   }
