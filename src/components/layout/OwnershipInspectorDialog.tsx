@@ -335,26 +335,36 @@ export function OwnershipInspectorDialog({
           </div>
         </div>
 
-        <div className="shrink-0 px-5 py-3.5 bg-background border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-3.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="shrink-0 px-4 sm:px-5 py-3.5 bg-background border-t border-border/80 flex items-center justify-between gap-1.5 sm:gap-2 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-3.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              aria-label="Copy Today (.md)"
               onClick={handleCopyToday}
-              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-medium bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation"
+              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation"
             >
-              <Copy className="h-3.5 w-3.5 mr-1.5" strokeWidth={2.25} />
-              Copy Today (.md)
+              <Copy
+                className="h-3.5 w-3.5 mr-1 sm:mr-1.5 shrink-0"
+                strokeWidth={2.25}
+              />
+              <span>
+                Copy <span className="hidden sm:inline">Today (</span>.md
+                <span className="hidden sm:inline">)</span>
+              </span>
             </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleExportICS}
-              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-medium bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation"
+              className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap bg-card border-border/80 hover:bg-accent text-foreground touch-manipulation"
             >
-              <Download className="h-3.5 w-3.5 mr-1.5" strokeWidth={2.25} />
+              <Download
+                className="h-3.5 w-3.5 mr-1 sm:mr-1.5 shrink-0"
+                strokeWidth={2.25}
+              />
               Export .ics
             </Button>
           </div>
@@ -363,17 +373,23 @@ export function OwnershipInspectorDialog({
             asChild
             variant="ghost"
             size="sm"
-            className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation"
+            className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 px-2 sm:px-3 text-xs font-medium whitespace-nowrap text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation shrink-0"
           >
             <Link
               href="/settings?tab=account"
+              aria-label="Backup & Cloud"
               onClick={() => {
                 trigger("toggle");
                 onOpenChange(false);
               }}
             >
-              Backup &amp; Cloud
-              <ArrowRight className="h-3.5 w-3.5 ml-1.5" strokeWidth={2.25} />
+              <span>
+                Backup<span className="hidden sm:inline"> &amp; Cloud</span>
+              </span>
+              <ArrowRight
+                className="h-3.5 w-3.5 ml-1 sm:ml-1.5 shrink-0"
+                strokeWidth={2.25}
+              />
             </Link>
           </Button>
         </div>
