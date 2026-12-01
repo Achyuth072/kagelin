@@ -1,10 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import { MobileNav } from "@/components/layout/MobileNav";
 
+const mockUsePathname = vi.fn(() => "/");
+const mockOpenAddTask = vi.fn();
+const mockOpenAddHabit = vi.fn();
+const mockOpenCreateEvent = vi.fn();
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => mockUsePathname(),
 }));
 
 vi.mock("next/link", () => ({
@@ -23,6 +28,18 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+vi.mock("@/components/TaskActionsProvider", () => ({
+  useTaskActions: () => ({ openAddTask: mockOpenAddTask }),
+}));
+
+vi.mock("@/components/habits/HabitActionsProvider", () => ({
+  useHabitActions: () => ({ openAddHabit: mockOpenAddHabit }),
+}));
+
+vi.mock("@/lib/calendar/store", () => ({
+  useCalendarStore: () => ({ openCreateEvent: mockOpenCreateEvent }),
+}));
+
 vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: vi.fn(), isPhone: false }),
 }));
@@ -30,13 +47,15 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
 describe("MobileNav", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUsePathname.mockReturnValue("/");
   });
 
-  it("renders 3 core tabs as links to each route", () => {
+  it("renders 4 core tabs and a centered contextual add action", () => {
     render(<MobileNav />);
 
     const expected = [
-      { label: "All Tasks", path: "/" },
+      { label: "Tasks", path: "/" },
+      { label: "Habits", path: "/habits" },
       { label: "Calendar", path: "/calendar" },
       { label: "Stats", path: "/stats" },
     ];
@@ -47,6 +66,44 @@ describe("MobileNav", () => {
       expect(link).toHaveAttribute("href", item.path);
     }
 
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(screen.getByTestId("mobile-add-action")).toHaveAttribute(
+      "aria-label",
+      "New task",
+    );
+  });
+
+  it("triggers the route-appropriate create action on tap", () => {
+    mockUsePathname.mockReturnValue("/");
+    const { rerender } = render(<MobileNav />);
+    fireEvent.click(screen.getByTestId("mobile-add-action"));
+    expect(mockOpenAddTask).toHaveBeenCalledTimes(1);
+
+    mockUsePathname.mockReturnValue("/habits");
+    rerender(<MobileNav />);
+    expect(screen.getByTestId("mobile-add-action")).toHaveAttribute(
+      "aria-label",
+      "New habit",
+    );
+    fireEvent.click(screen.getByTestId("mobile-add-action"));
+    expect(mockOpenAddHabit).toHaveBeenCalledTimes(1);
+
+    mockUsePathname.mockReturnValue("/calendar");
+    rerender(<MobileNav />);
+    expect(screen.getByTestId("mobile-add-action")).toHaveAttribute(
+      "aria-label",
+      "New event",
+    );
+    fireEvent.click(screen.getByTestId("mobile-add-action"));
+    expect(mockOpenCreateEvent).toHaveBeenCalledTimes(1);
+
+    mockUsePathname.mockReturnValue("/stats");
+    rerender(<MobileNav />);
+    expect(screen.getByTestId("mobile-add-action")).toHaveAttribute(
+      "aria-label",
+      "New task",
+    );
+    fireEvent.click(screen.getByTestId("mobile-add-action"));
+    expect(mockOpenAddTask).toHaveBeenCalledTimes(2);
   });
 });

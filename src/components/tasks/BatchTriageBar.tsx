@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Calendar,
   CalendarArrowUp,
@@ -22,6 +22,7 @@ import {
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import type { Project } from "@/lib/types/task";
 import { notify } from "@/lib/notify";
+import { useMeasuredOffset } from "@/lib/hooks/useMeasuredOffset";
 
 interface BatchTriageBarProps {
   selectedIds: Set<string>;
@@ -43,6 +44,8 @@ function BatchTriageBarContent({
   onClear,
 }: BatchTriageBarProps) {
   const [moveOpen, setMoveOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  useMeasuredOffset(barRef, true, "--batch-triage-offset");
   const batchUpdate = useBatchUpdateTasks();
   const batchDelete = useBatchDeleteTasks();
 
@@ -107,10 +110,11 @@ function BatchTriageBarContent({
 
   return (
     <div
+      ref={barRef}
       role="toolbar"
       aria-label="Batch task actions"
       data-testid="batch-triage-bar"
-      className="fixed bottom-20 md:bottom-[calc(1.5rem+var(--offline-pill-offset,0px))] left-1/2 -translate-x-1/2 z-[var(--z-floating)] max-w-[calc(100vw-2rem)]"
+      className="fixed bottom-[calc(var(--mobile-nav-height)+0.75rem)] md:bottom-[calc(1.5rem+var(--offline-pill-offset,0px))] left-1/2 -translate-x-1/2 z-[var(--z-floating)] max-w-[calc(100vw-2rem)]"
     >
       <div className="flex items-center gap-1.5 rounded-xl border border-border-strong bg-card px-3 py-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span className="font-mono text-xs tabular-nums text-foreground px-1.5 shrink-0">

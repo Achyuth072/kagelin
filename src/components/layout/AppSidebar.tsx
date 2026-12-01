@@ -295,7 +295,9 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                     .filter((item) => {
                       if (isMobile) {
                         return (
-                          item.label !== "Stats" && item.label !== "Calendar"
+                          item.label !== "Habits" &&
+                          item.label !== "Stats" &&
+                          item.label !== "Calendar"
                         );
                       }
                       return true;

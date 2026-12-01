@@ -149,9 +149,6 @@ vi.mock("@/components/layout/MobileNav", () => ({
 vi.mock("@/components/layout/GlobalHotkeys", () => ({
   GlobalHotkeys: () => <div data-testid="global-hotkeys" />,
 }));
-vi.mock("@/components/layout/GlobalFabs", () => ({
-  GlobalFabs: () => <div data-testid="global-fabs" />,
-}));
 vi.mock("@/components/habits/HabitSheet", () => ({ HabitSheet: () => null }));
 vi.mock("@/components/tasks/TaskSheet", () => ({ TaskSheet: () => null }));
 vi.mock("@/components/projects/CreateProjectDialog", () => ({

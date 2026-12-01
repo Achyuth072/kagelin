@@ -209,7 +209,10 @@ async function assertAllBottomOverlaysDoNotIntersect(page: Page) {
     locator: Locator;
     measureChild?: boolean;
   }[] = [
-    { name: "FAB", locator: page.locator('[data-testid="fab"]') },
+    {
+      name: "BatchTriageBar",
+      locator: page.locator('[data-testid="batch-triage-bar"]'),
+    },
     {
       name: "FloatingTimer",
       locator: page.locator('[data-testid="floating-timer"]'),

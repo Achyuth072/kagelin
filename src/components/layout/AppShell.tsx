@@ -51,7 +51,6 @@ import {
 } from "@/lib/changelog-cache";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useWeeklyBackup } from "@/lib/hooks/useWeeklyBackup";
-import { GlobalFabs } from "@/components/layout/GlobalFabs";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { Toaster } from "@/components/ui/toaster";
 import { useIsBoardViewOnTasks } from "@/lib/hooks/useIsBoardViewOnTasks";
@@ -457,8 +456,6 @@ function AppShellContent({ children }: AppShellProps) {
         </SidebarInset>
 
         {!hideMobileNav && <MobileNav />}
-
-        <GlobalFabs />
 
         <GlobalOverlays
           commandOpen={commandOpen}

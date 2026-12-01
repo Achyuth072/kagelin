@@ -26,7 +26,7 @@ export function Toaster() {
     left: 16,
     right: 16,
     bottom:
-      "calc(var(--mobile-nav-height) + 0.75rem + max(3.75rem, var(--telemetry-prompt-offset, 0px), var(--floating-timer-offset, 0px)))",
+      "calc(var(--mobile-nav-height) + 0.75rem + max(var(--telemetry-prompt-offset, 0px), var(--floating-timer-offset, 0px), var(--batch-triage-offset, 0px)))",
   };
 
   const position = isDesktop ? "bottom-right" : "bottom-center";
