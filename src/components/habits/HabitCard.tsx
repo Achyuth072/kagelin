@@ -155,7 +155,7 @@ export const HabitCard = React.memo(function HabitCard({
   return (
     <Card
       onClick={onEdit}
-      className="bg-card border border-border dark:border-border/40 p-4 sm:p-5 rounded-xl overflow-hidden shadow-none transition-seijaku-fast hover:border-border/60 hover:shadow-sm cursor-pointer active:scale-[0.995] min-w-0"
+      className="bg-card border border-border p-4 sm:p-5 rounded-xl overflow-hidden shadow-none transition-seijaku-fast hover:border-border-strong hover:shadow-sm cursor-pointer active:scale-[0.995] min-w-0"
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">

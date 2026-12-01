@@ -89,6 +89,7 @@ interface TaskListViewProps {
   triggerHaptic: (signature?: "tick" | "toggle" | "thud" | "success") => void;
   setActiveTaskId: (taskId: string) => void;
   onAddTask?: () => void;
+  isInspectorOpen?: boolean;
 }
 
 function TaskListViewBase({
@@ -108,6 +109,7 @@ function TaskListViewBase({
   triggerHaptic,
   setActiveTaskId,
   onAddTask,
+  isInspectorOpen = false,
 }: TaskListViewProps) {
   const { completed } = processedTasks;
   const groups = groupTasks;
@@ -171,7 +173,10 @@ function TaskListViewBase({
 
   return (
     <div
-      className="px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation"
+      className={cn(
+        "px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation",
+        !isInspectorOpen && "max-w-4xl",
+      )}
       data-testid="task-list-container"
       data-spotlight={
         quietChrome && Boolean(keyboardSelectedId) ? "active" : undefined
@@ -206,7 +211,7 @@ function TaskListViewBase({
               );
             }}
             itemContent={(_index, _groupIndex, task) => (
-              <div className="rounded-xl border border-border bg-background/50 overflow-hidden mb-1">
+              <div className="rounded-xl border border-border bg-card overflow-hidden mb-1 [&_[data-task-row]]:border-b-transparent">
                 {renderSortableTask(task)}
               </div>
             )}
@@ -228,7 +233,7 @@ function TaskListViewBase({
               >
                 <DroppableContainer
                   id={group.title}
-                  className="flex flex-col gap-0 rounded-xl border border-border bg-background/50 overflow-hidden"
+                  className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent"
                 >
                   {group.tasks.map((task: Task) => renderSortableTask(task))}
                 </DroppableContainer>
@@ -274,7 +279,7 @@ function TaskListViewBase({
               strategy={verticalListSortingStrategy}
             >
               <DroppableContainer id="active-section" className="flex flex-col">
-                <div className="flex flex-col gap-0 rounded-xl border border-border bg-background/50 overflow-hidden">
+                <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent">
                   {active.map((task) => renderSortableTask(task))}
                 </div>
               </DroppableContainer>
@@ -301,7 +306,7 @@ function TaskListViewBase({
             strategy={verticalListSortingStrategy}
           >
             <DroppableContainer id="evening-section" className="flex flex-col">
-              <div className="flex flex-col gap-0 rounded-xl border border-border bg-background/50 overflow-hidden">
+              <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent">
                 {evening.map((task) => renderSortableTask(task))}
                 {evening.length === 0 && (
                   <div className="h-12 flex items-center justify-center border-2 border-dashed border-primary/20 rounded-xl mx-1">
@@ -323,7 +328,7 @@ function TaskListViewBase({
             count={completed.length}
             variant="muted"
           />
-          <div className="flex flex-col gap-0 rounded-xl border border-border bg-background/50 overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent">
+          <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent">
             {completed.map((task) => {
               const project = projectsMap?.get?.(task.project_id || "inbox");
               return (

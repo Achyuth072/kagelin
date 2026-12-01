@@ -154,7 +154,7 @@ export function StatsClient() {
 
   return (
     <div className="px-4 md:px-6 py-6 pb-12 md:pb-6 scrollbar-hide">
-      <div className="space-y-6 md:space-y-8">
+      <div className="max-w-7xl mx-auto space-y-6 md:space-y-8">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="type-h1 text-2xl md:text-3xl">Statistics</h1>

@@ -135,10 +135,7 @@ export function ListTaskCard({
         density === "compact"
           ? "py-2 px-3 pl-3.5 sm:pl-4"
           : "p-3.5 sm:p-4 pl-4 sm:pl-5",
-        !isExpanded &&
-          (isKeyboardSelected
-            ? "border-b border-border"
-            : "border-b border-border/40"),
+        !isExpanded && "border-b border-border",
         isMultiSelected && "bg-accent border-l-2 border-l-brand",
         isKeyboardSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10 rounded-xl"

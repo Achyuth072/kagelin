@@ -236,7 +236,7 @@ export function OwnershipInspectorDialog({
               <span>Storage &amp; Footprint</span>
             </div>
 
-            <div className="border border-border/80 rounded-lg bg-secondary/40 divide-y divide-border/80 text-xs">
+            <div className="border border-border/80 rounded-lg bg-secondary divide-y divide-border/80 text-xs">
               <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
                 <span className="text-muted-foreground">Mode</span>
                 <span className="font-mono text-foreground text-right">

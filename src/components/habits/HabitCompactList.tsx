@@ -167,7 +167,7 @@ export function HabitCompactList({
       // idle, which is pure overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
     >
-      <div className="w-full flex flex-col rounded-xl border border-border bg-card overflow-hidden">
+      <div className="w-full max-w-5xl flex flex-col rounded-xl border border-border bg-card overflow-hidden">
         {/* Synchronized Timeline Header */}
         <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border select-none">
           <div className="flex items-center gap-2.5 min-w-0">
