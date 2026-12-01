@@ -10,6 +10,7 @@ import { useSortableRow, dropLineClasses } from "@/lib/hooks/useSortableRow";
 interface SortableListTaskCardProps {
   task: Task;
   onSelect?: (task: Task, event?: React.MouseEvent) => void;
+  onLongPressSelect?: (taskId: string) => void;
   isKeyboardSelected?: boolean;
   isMultiSelected?: boolean;
   viewMode?: TaskViewMode;
@@ -28,6 +29,7 @@ const TaskItemContent = memo(
   ({
     task,
     onSelect,
+    onLongPressSelect,
     isKeyboardSelected,
     isMultiSelected,
     viewMode,
@@ -52,6 +54,7 @@ const TaskItemContent = memo(
       <TaskItem
         task={task}
         onSelect={onSelect}
+        onLongPressSelect={onLongPressSelect}
         dragListeners={listeners}
         dragAttributes={attributes}
         isDragging={isDragging}
@@ -83,7 +86,8 @@ const TaskItemContent = memo(
       prev.isDndActive === next.isDndActive &&
       prev.project?.color === next.project?.color &&
       prev.isDesktop === next.isDesktop &&
-      prev.shouldShowHint === next.shouldShowHint
+      prev.shouldShowHint === next.shouldShowHint &&
+      prev.onLongPressSelect === next.onLongPressSelect
     );
   },
 );
@@ -93,6 +97,7 @@ TaskItemContent.displayName = "TaskItemContent";
 export default function SortableListTaskCard({
   task,
   onSelect,
+  onLongPressSelect,
   isKeyboardSelected,
   isMultiSelected,
   viewMode,
@@ -132,6 +137,7 @@ export default function SortableListTaskCard({
       <TaskItemContent
         task={task}
         onSelect={onSelect}
+        onLongPressSelect={onLongPressSelect}
         isKeyboardSelected={isKeyboardSelected}
         isMultiSelected={isMultiSelected}
         viewMode={viewMode}

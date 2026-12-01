@@ -192,7 +192,7 @@ export function RestSeasonDialog({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-sm font-mono text-foreground focus:outline-none focus:border-border-strong"
+                  className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-base sm:text-sm font-mono text-foreground focus:outline-none focus:border-border-strong"
                 />
               </label>
               <label className="space-y-1">
@@ -204,7 +204,7 @@ export function RestSeasonDialog({
                   value={endDate}
                   min={startDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-sm font-mono text-foreground focus:outline-none focus:border-border-strong"
+                  className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-base sm:text-sm font-mono text-foreground focus:outline-none focus:border-border-strong"
                 />
               </label>
             </div>
@@ -241,13 +241,13 @@ export function RestSeasonDialog({
               onChange={(e) => setCustomNote(e.target.value)}
               placeholder="Optional note (e.g. Diwali break)"
               maxLength={80}
-              className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-border-strong"
+              className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-border-strong"
             />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-border bg-secondary/40 flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-border/80 bg-background flex items-center justify-between gap-2">
           <Button
             type="button"
             variant="outline"

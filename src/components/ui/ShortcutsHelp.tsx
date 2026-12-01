@@ -81,6 +81,7 @@ const getShortcuts = (
     shortcuts: [
       { keys: ["Shift", "1"], description: "List View" },
       { keys: ["Shift", "2"], description: "Board View" },
+      { keys: ["["], description: "Toggle Quiet Chrome" },
     ],
   },
   {
@@ -130,6 +131,14 @@ const getShortcuts = (
         keyRelation: "sequence",
       },
       { keys: ["p"], description: "Paste Yanked Task" },
+      {
+        keys: [platformKey, "Click"],
+        description: "Multi-Select Task (List)",
+      },
+      {
+        keys: ["Shift", "Click"],
+        description: "Select Task Range (List)",
+      },
       { keys: ["Esc"], description: "Clear Selection" },
     ],
   },

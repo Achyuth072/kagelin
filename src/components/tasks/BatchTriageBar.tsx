@@ -30,7 +30,7 @@ interface BatchTriageBarProps {
 }
 
 const ACTION_BTN_CLASS =
-  "h-8 px-2.5 rounded-lg text-xs font-medium bg-secondary hover:bg-accent border border-border inline-flex items-center gap-1.5 shrink-0 text-foreground transition-colors duration-150";
+  "h-8 px-2.5 rounded-lg text-xs font-medium bg-secondary hover:bg-accent border border-border inline-flex items-center gap-1.5 shrink-0 text-foreground transition-seijaku-fast";
 
 export function BatchTriageBar(props: BatchTriageBarProps) {
   if (props.selectedIds.size === 0) return null;
@@ -110,7 +110,7 @@ function BatchTriageBarContent({
       role="toolbar"
       aria-label="Batch task actions"
       data-testid="batch-triage-bar"
-      className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)]"
+      className="fixed bottom-20 md:bottom-[calc(1.5rem+var(--offline-pill-offset,0px))] left-1/2 -translate-x-1/2 z-[var(--z-floating)] max-w-[calc(100vw-2rem)]"
     >
       <div className="flex items-center gap-1.5 rounded-xl border border-border-strong bg-card px-3 py-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span className="font-mono text-xs tabular-nums text-foreground px-1.5 shrink-0">

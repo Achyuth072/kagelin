@@ -22,6 +22,7 @@ import { notify } from "@/lib/notify";
 interface TaskItemProps {
   task: Task;
   onSelect?: (task: Task, event?: React.MouseEvent) => void;
+  onLongPressSelect?: (taskId: string) => void;
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   isDragging?: boolean;
@@ -41,6 +42,7 @@ interface TaskItemProps {
 function TaskItemBase({
   task,
   onSelect,
+  onLongPressSelect,
   dragListeners,
   dragAttributes,
   isDragging = false,
@@ -255,6 +257,8 @@ function TaskItemBase({
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
             isMultiSelected={isMultiSelected}
+            onLongPressSelect={onLongPressSelect}
+            triggerHaptic={triggerHaptic}
           />
         </SwipeableTaskContent>
       )}

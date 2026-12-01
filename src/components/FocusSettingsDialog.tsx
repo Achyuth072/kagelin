@@ -492,7 +492,7 @@ function FocusSettingsBody({
         <div className="p-4 sm:p-6 pt-2 overflow-y-auto flex-1 min-h-0 scrollbar-hide">
           <SettingsForm />
         </div>
-        <DrawerFooter className="flex-row items-center gap-3 pt-2 shrink-0 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <DrawerFooter className="flex-row items-center gap-3 pt-3 shrink-0 border-t border-border/80 bg-background pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <Button
             type="button"
             variant="outline"
@@ -528,7 +528,7 @@ function FocusSettingsBody({
       <div className="flex-1">
         <SettingsForm />
       </div>
-      <div className="flex items-center gap-3 pt-4 border-t border-border/80 mt-4 shrink-0">
+      <div className="flex items-center gap-3 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-4 border-t border-border/80 bg-background mt-4 shrink-0">
         <div className="flex-1" />
         <Button
           type="button"

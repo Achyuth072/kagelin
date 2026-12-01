@@ -1154,6 +1154,7 @@ function TaskListBase({
                 eveningTasks={dnd.displayPresentation.evening}
                 groupTasks={dnd.displayPresentation.groups}
                 handleTaskClick={handleTaskClick}
+                onLongPressSelect={toggleBatchSelectId}
                 keyboardSelectedId={keyboardSelectedId}
                 selectedIds={selectedIds}
                 isDndActive={dnd.isDragging}

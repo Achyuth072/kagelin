@@ -331,7 +331,7 @@ export function OwnershipInspectorDialog({
         </div>
 
         {/* Section 3: Portability Actions */}
-        <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-3.5 bg-secondary/40 border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3.5">
+        <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-3.5 bg-background border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"

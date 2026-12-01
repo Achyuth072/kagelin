@@ -218,93 +218,98 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
         </DialogHeader>
 
         {remaining > 0 && currentTask ? (
-          <div className="p-6 flex flex-col gap-5">
-            <div className="bg-secondary border border-border rounded-lg p-4">
-              <p className="text-base font-medium text-foreground leading-snug break-words">
-                <ReadableText text={currentTask.content} />
-              </p>
-              {taskMetaParts.length > 0 && (
-                <p className="font-mono text-xs text-muted-foreground mt-2">
-                  {taskMetaParts.join(" · ")}
+          <>
+            <div className="p-6 flex flex-col gap-5">
+              <div className="bg-secondary border border-border rounded-lg p-4">
+                <p className="text-base font-medium text-foreground leading-snug break-words">
+                  <ReadableText text={currentTask.content} />
                 </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2.5">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleScheduleDecision("today")}
-                  className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                >
-                  <Calendar
-                    className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                    strokeWidth={2.25}
-                  />
-                  <span>Today</span>
-                  <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                    T
-                  </kbd>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleScheduleDecision("tomorrow")}
-                  className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                >
-                  <CalendarArrowUp
-                    className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                    strokeWidth={2.25}
-                  />
-                  <span>Tomorrow</span>
-                  <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                    M
-                  </kbd>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleScheduleDecision("someday")}
-                  className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                >
-                  <Archive
-                    className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                    strokeWidth={2.25}
-                  />
-                  <span>Someday</span>
-                  <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                    S
-                  </kbd>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDrop}
-                  className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                >
-                  <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
-                  <span>Drop</span>
-                  <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                    X
-                  </kbd>
-                </button>
+                {taskMetaParts.length > 0 && (
+                  <p className="font-mono text-xs text-muted-foreground mt-2">
+                    {taskMetaParts.join(" · ")}
+                  </p>
+                )}
               </div>
 
-              <p className="text-xs text-muted-foreground text-center">
-                Dropping unneeded work is progress.
-              </p>
+              <div className="flex flex-col gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleDecision("today")}
+                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+                  >
+                    <Calendar
+                      className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                      strokeWidth={2.25}
+                    />
+                    <span>Today</span>
+                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                      T
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleDecision("tomorrow")}
+                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+                  >
+                    <CalendarArrowUp
+                      className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                      strokeWidth={2.25}
+                    />
+                    <span>Tomorrow</span>
+                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                      M
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleScheduleDecision("someday")}
+                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+                  >
+                    <Archive
+                      className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                      strokeWidth={2.25}
+                    />
+                    <span>Someday</span>
+                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                      S
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDrop}
+                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+                  >
+                    <Trash2
+                      className="h-3.5 w-3.5 shrink-0"
+                      strokeWidth={2.25}
+                    />
+                    <span>Drop</span>
+                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                      X
+                    </kbd>
+                  </button>
+                </div>
+
+                <p className="text-xs text-muted-foreground text-center">
+                  Dropping unneeded work is progress.
+                </p>
+              </div>
             </div>
 
-            <div className="pt-3 border-t border-border flex items-center justify-end">
+            <div className="px-6 py-3.5 border-t border-border/80 bg-background flex items-center justify-end">
               <button
                 type="button"
                 onClick={handleMoveRemainingToday}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors duration-150"
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-seijaku-fast"
               >
                 Move remaining ({remaining}) to Today
               </button>
             </div>
-          </div>
+          </>
         ) : (
           <div className="px-6 py-10 text-center">
             <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
