@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { usePathname } from "next/navigation";
 import { WifiOff } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -16,16 +17,17 @@ import { cn } from "@/lib/utils";
 import { SEIJAKU_SPRING } from "@/lib/motion";
 
 export function OfflineIndicator() {
+  const pathname = usePathname();
   const isOnline = useIsOnline();
   const isMobile = useIsMobile();
   const prefersReducedMotion = usePrefersReducedMotion();
   const cardRef = useRef<HTMLDivElement>(null);
   const isVisible = !isOnline;
+  const isFocus = pathname === "/focus";
 
   useStatusPillOffset(cardRef, isVisible);
 
-  // Mobile enters from above the header, desktop rises from the bottom of the content column
-  const offscreenY = isMobile ? -16 : 16;
+  const offscreenY = isMobile || isFocus ? -16 : 16;
 
   return (
     <AnimatePresence>
@@ -36,7 +38,10 @@ export function OfflineIndicator() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: offscreenY, opacity: 0 }}
           transition={prefersReducedMotion ? { duration: 0 } : SEIJAKU_SPRING}
-          className={BANNER_SLOT_WRAPPER_CLASS}
+          className={cn(
+            BANNER_SLOT_WRAPPER_CLASS,
+            isFocus && "md:top-6 md:bottom-auto",
+          )}
         >
           <div
             ref={cardRef}

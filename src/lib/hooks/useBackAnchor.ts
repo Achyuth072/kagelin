@@ -35,10 +35,11 @@ export function useBackAnchor() {
 
   useEffect(() => {
     const here = pathname + location.search;
-    const wasPending = sessionStorage.getItem(PENDING_BOUNCE_KEY) === here;
-    if (wasPending) sessionStorage.removeItem(PENDING_BOUNCE_KEY);
 
     if (anchor.current === undefined) {
+      const wasPending = sessionStorage.getItem(PENDING_BOUNCE_KEY) === here;
+      if (wasPending) sessionStorage.removeItem(PENDING_BOUNCE_KEY);
+
       if (pathname === "/") {
         const searchParams = new URLSearchParams(window.location.search);
         const redirectParam = searchParams.get("redirect");

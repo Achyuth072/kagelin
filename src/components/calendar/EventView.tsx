@@ -200,7 +200,7 @@ export function EventView({
     );
   }, [events, locationHistory]);
 
-  const { register, handleSubmit, control, setValue, reset } =
+  const { handleSubmit, control, setValue, reset } =
     useForm<CreateEventFormData>({
       resolver: zodResolver(CreateEventSchema),
       mode: "onChange",
@@ -444,15 +444,22 @@ export function EventView({
           >
             {eventIdBadge}
           </span>
-          <input
-            {...register("title")}
-            id="event-title"
-            placeholder="Add title"
-            autoFocus={isFinePointer && !isRecurring}
-            disabled={isRecurring}
-            className={cn(
-              "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
-              errors.title && "placeholder:text-destructive/60",
+          <Controller
+            name="title"
+            control={control}
+            render={({ field }) => (
+              <input
+                {...field}
+                value={field.value ?? ""}
+                id="event-title"
+                placeholder="Add title"
+                autoFocus={isFinePointer && !isRecurring}
+                disabled={isRecurring}
+                className={cn(
+                  "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
+                  errors.title && "placeholder:text-destructive/60",
+                )}
+              />
             )}
           />
           {errors.title && (
@@ -462,7 +469,6 @@ export function EventView({
           )}
         </div>
 
-        {/* Property Strip — All-Day & Reminder in a Single Horizontal Line */}
         <div className="px-4 py-1.5 flex flex-col gap-1 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-5 shrink-0 flex items-center justify-center text-muted-foreground">
@@ -473,7 +479,6 @@ export function EventView({
               data-testid="property-strip"
               className="py-1 px-0.5 flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0 flex-1 pr-2"
             >
-              {/* All day switch chip */}
               <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2.5 py-1 border border-border/80 shrink-0 min-h-10">
                 <Sun
                   className="h-3.5 w-3.5 text-muted-foreground"
@@ -494,7 +499,6 @@ export function EventView({
                 />
               </div>
 
-              {/* Reminder chip button */}
               <button
                 type="button"
                 aria-label="Reminder"
@@ -535,7 +539,6 @@ export function EventView({
             </div>
           </div>
 
-          {/* Reminder Inline Expansion */}
           <CollapsibleReveal
             id="event-reminder-expansion"
             open={reminderOpen && !isGuestMode && !isRecurring}
@@ -955,18 +958,25 @@ export function EventView({
                   strokeWidth={2.25}
                 />
               </IconCell>
-              <textarea
-                {...register("description")}
-                id="event-description"
-                placeholder="Add notes"
-                aria-label="Event notes"
-                disabled={isRecurring}
-                rows={1}
-                style={{ fontSize: "0.875rem" }}
-                className={cn(
-                  "flex-1 bg-transparent border-0 outline-none resize-none",
-                  "text-sm text-foreground placeholder:text-muted-foreground",
-                  "leading-normal p-0 min-h-6 field-sizing-content max-h-32",
+              <Controller
+                name="description"
+                control={control}
+                render={({ field }) => (
+                  <textarea
+                    {...field}
+                    value={field.value ?? ""}
+                    id="event-description"
+                    placeholder="Add notes"
+                    aria-label="Event notes"
+                    disabled={isRecurring}
+                    rows={1}
+                    style={{ fontSize: "0.875rem" }}
+                    className={cn(
+                      "flex-1 bg-transparent border-0 outline-none resize-none",
+                      "text-sm text-foreground placeholder:text-muted-foreground",
+                      "leading-normal p-0 min-h-6 field-sizing-content max-h-32",
+                    )}
+                  />
                 )}
               />
             </div>
@@ -976,9 +986,7 @@ export function EventView({
         </div>
 
         <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background sm:rounded-b-lg w-full max-w-full">
-          <div className="flex items-center gap-2">
-            {/* Left slot aligned with TaskView */}
-          </div>
+          <div className="flex items-center gap-2"></div>
 
           <div className="flex items-center gap-2">
             {event && (

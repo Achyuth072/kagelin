@@ -176,14 +176,14 @@ test.describe("Task Quick Add NLP, Rapid Capture & Matte Surfaces", () => {
 
   test("4. Matte surface check (Light and Dark mode screenshots)", async ({
     page,
-  }) => {
+  }, testInfo) => {
     // 4a. Light mode: open task view and capture property strip
     await openNewTaskViaShortcut(page);
     const strip = page.getByTestId("property-strip");
     await expect(strip).toBeVisible();
 
     await page.screenshot({
-      path: "/home/achyuth/.gemini/antigravity-cli/brain/a5b81a1c-6537-473e-b1f2-6bd9a6c3cbf2/taskview-light.png",
+      path: testInfo.outputPath("taskview-light.png"),
       fullPage: false,
     });
 
@@ -203,7 +203,7 @@ test.describe("Task Quick Add NLP, Rapid Capture & Matte Surfaces", () => {
     await expect(page.getByTestId("property-strip")).toBeVisible();
 
     await page.screenshot({
-      path: "/home/achyuth/.gemini/antigravity-cli/brain/a5b81a1c-6537-473e-b1f2-6bd9a6c3cbf2/taskview-dark.png",
+      path: testInfo.outputPath("taskview-dark.png"),
       fullPage: false,
     });
   });
