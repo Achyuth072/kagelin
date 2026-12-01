@@ -45,7 +45,6 @@ import {
   Keyboard,
   ShieldCheck,
   HardDrive,
-  ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
@@ -195,12 +194,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
     getOnlineServerSnapshot,
   );
 
-  const isLocked =
-    encryptionStatus === "needs-unlock" ||
-    encryptionStatus === "needs-setup" ||
-    encryptionStatus === "needs-migration" ||
-    encryptionStatus === "needs-passphrase-reset";
-
   const ownershipMeta = !isOnline
     ? {
         icon: HardDrive,
@@ -215,19 +208,12 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           label: "Local data",
           status: "On device",
         }
-      : isLocked
-        ? {
-            icon: ShieldAlert,
-            iconClass: "text-destructive",
-            label: "Vault locked",
-            status: "Action",
-          }
-        : {
-            icon: ShieldCheck,
-            iconClass: "text-muted-foreground",
-            label: "Encrypted",
-            status: "Synced",
-          };
+      : {
+          icon: ShieldCheck,
+          iconClass: "text-muted-foreground",
+          label: "Encrypted",
+          status: "Synced",
+        };
 
   const OwnershipIcon = ownershipMeta.icon;
 
@@ -592,9 +578,9 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           )}
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-border overflow-hidden md:p-2 p-0">
+        <SidebarFooter className="border-t border-border overflow-hidden p-2">
           {isMobile && (
-            <SidebarMenu className="p-2 pb-2">
+            <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
@@ -709,12 +695,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                     strokeWidth={2.25}
                   />
                 </div>
-                <span className="flex flex-1 items-center">
-                  <span>{ownershipMeta.label}</span>
-                  <span className="ml-auto font-mono text-[11px] text-muted-foreground">
-                    {ownershipMeta.status}
-                  </span>
-                </span>
+                <span className="truncate">{ownershipMeta.label}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -722,7 +703,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           <div
             className={cn(
               "relative flex flex-col justify-center",
-              isMobile ? "px-3 py-2" : "h-9 px-2",
+              isMobile ? "px-2 py-1.5" : "h-9 px-2",
             )}
           >
             {!isMobile && (

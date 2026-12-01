@@ -207,7 +207,7 @@ function DailyBriefStripView({
         }}
         aria-label="Hide Daily Brief"
         title="Hide brief (re-enable in Preferences)"
-        className="ml-auto shrink-0 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-150"
+        className="shrink-0 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-150"
       >
         <X className="h-3.5 w-3.5" strokeWidth={2.25} />
       </button>

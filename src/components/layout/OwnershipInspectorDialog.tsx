@@ -32,6 +32,7 @@ import {
 } from "@/lib/types/calendar-event";
 import { formatTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { downloadICS } from "@/lib/utils/ics-generator";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
 
 interface OwnershipInspectorDialogProps {
@@ -122,6 +123,7 @@ export function OwnershipInspectorDialog({
   encryptionStatus,
 }: OwnershipInspectorDialogProps) {
   const { isGuestMode } = useAuth();
+  const { trigger } = useHaptic();
   const queryClient = useQueryClient();
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
   const [lastBackupRaw, setLastBackupRaw] = useState<string | null>(null);
@@ -185,8 +187,10 @@ export function OwnershipInspectorDialog({
     try {
       const markdown = formatTodayAsMarkdown(snapshot.tasks);
       await navigator.clipboard.writeText(markdown);
+      trigger("success");
       notify.success("Copied today's tasks as Markdown");
     } catch {
+      trigger("thud");
       notify.error("Could not copy to clipboard");
     }
   };
@@ -196,10 +200,12 @@ export function OwnershipInspectorDialog({
       .filter((e) => !e.is_archived)
       .map((e) => toCalendarEventUI(e));
     if (eventsUI.length === 0) {
+      trigger("toggle");
       notify.info("No active calendar events to export");
       return;
     }
     downloadICS(eventsUI);
+    trigger("success");
     notify.success("Exported calendar events (.ics)");
   };
 
@@ -211,16 +217,17 @@ export function OwnershipInspectorDialog({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="sm:max-w-130 border-border/80 shadow-none p-0 overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[90dvh]">
-        <ResponsiveDialogHeader className="p-4 sm:p-6 pb-3 border-b border-border/80 shrink-0 text-left">
-          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-muted-foreground font-medium mb-1">
+      <ResponsiveDialogContent className="sm:max-w-130 bg-card border border-border rounded-xl shadow-none p-0 overflow-hidden gap-0 flex flex-col max-h-[85dvh] sm:max-h-[90dvh]">
+        <ResponsiveDialogHeader className="px-5 pt-5 pb-4 border-b border-border/80 shrink-0 text-left">
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand">
             <ShieldCheck
-              className="h-3.5 w-3.5 text-muted-foreground"
+              className="h-3.5 w-3.5"
               strokeWidth={2.25}
+              aria-hidden="true"
             />
             <span>DATA OWNERSHIP · LOCAL-FIRST</span>
           </div>
-          <ResponsiveDialogTitle className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.02em] text-foreground">
+          <ResponsiveDialogTitle className="mt-1 text-lg sm:text-xl font-semibold tracking-tight text-foreground">
             Data &amp; Ownership
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription className="sr-only">
@@ -228,7 +235,7 @@ export function OwnershipInspectorDialog({
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-5 py-4 space-y-4 sm:space-y-5">
           {/* Section 1: Storage & Footprint */}
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-muted-foreground font-medium">
@@ -331,7 +338,7 @@ export function OwnershipInspectorDialog({
         </div>
 
         {/* Section 3: Portability Actions */}
-        <div className="shrink-0 px-4 py-3 sm:px-6 sm:py-3.5 bg-background border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3.5">
+        <div className="shrink-0 px-5 py-3.5 bg-background border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -363,7 +370,10 @@ export function OwnershipInspectorDialog({
           >
             <Link
               href="/settings?tab=account"
-              onClick={() => onOpenChange(false)}
+              onClick={() => {
+                trigger("toggle");
+                onOpenChange(false);
+              }}
             >
               Backup &amp; Sync
               <ArrowRight className="h-3.5 w-3.5 ml-1.5" strokeWidth={2.25} />

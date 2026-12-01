@@ -82,15 +82,20 @@ export function HabitsPageHeader({
         <Button
           type="button"
           variant="ghost"
+          size="sm"
           onClick={() => {
             trigger("toggle");
             onRestSeason();
           }}
           aria-label="Rest season"
           title="Rest season"
-          className="h-9 px-2.5 sm:px-3 rounded-lg border border-border/60 bg-transparent text-muted-foreground hover:text-foreground hover:bg-accent transition-seijaku-fast text-[13px] font-medium inline-flex items-center gap-1.5"
+          className="h-9 inline-flex items-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 sm:px-3 text-[13px] font-medium text-foreground"
         >
-          <Pause className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+          <Pause
+            className="h-4 w-4 text-foreground/70"
+            strokeWidth={2.25}
+            aria-hidden="true"
+          />
           <span className="hidden sm:inline">Rest season</span>
         </Button>
       )}
