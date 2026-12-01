@@ -446,7 +446,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                           </SidebarMenuButton>
 
                           {/* Project Actions */}
-                          {/* Project Actions */}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <SidebarMenuAction
@@ -532,108 +531,51 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
             </div>
           </SidebarGroup>
 
-          {!isMobile && (
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {secondaryNavItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = pathname === item.path;
-                    return (
-                      <SidebarMenuItem key={item.label}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isActive}
-                          tooltip={`${item.label} · ${item.shortcut}`}
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {secondaryNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.path;
+                  return (
+                    <SidebarMenuItem key={item.label}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        tooltip={`${item.label} · ${item.shortcut}`}
+                      >
+                        <Link
+                          aria-keyshortcuts={item.shortcut}
+                          prefetch={true}
+                          href={item.path}
+                          onClick={() => {
+                            handleMobileRouteIntent();
+                          }}
                         >
-                          <Link
-                            aria-keyshortcuts={item.shortcut}
-                            prefetch={true}
-                            href={item.path}
-                            onClick={() => {
-                              trigger("toggle");
-                            }}
-                          >
-                            <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                              <Icon
-                                className={cn(
-                                  "h-4 w-4",
-                                  isActive && "text-brand-text",
-                                )}
-                                strokeWidth={2.25}
-                              />
-                            </div>
-                            <span className="flex flex-1 items-center">
-                              {item.label}
-                              <NavKey keys={item.shortcut} />
-                            </span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
+                          <div className="flex items-center justify-center w-5 h-5 shrink-0">
+                            <Icon
+                              className={cn(
+                                "h-4 w-4",
+                                isActive && "text-brand-text",
+                              )}
+                              strokeWidth={2.25}
+                            />
+                          </div>
+                          <span className="flex flex-1 items-center">
+                            {item.label}
+                            {!isMobile && <NavKey keys={item.shortcut} />}
+                          </span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
         </SidebarContent>
 
         <SidebarFooter className="border-t border-border overflow-hidden p-2">
-          {isMobile && (
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === "/focus"}
-                  tooltip="Focus"
-                >
-                  <Link
-                    href="/focus"
-                    onClick={() => {
-                      handleMobileRouteIntent();
-                    }}
-                  >
-                    <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                      <Timer
-                        className={cn(
-                          "h-4 w-4",
-                          pathname === "/focus" && "text-brand-text",
-                        )}
-                        strokeWidth={2.25}
-                      />
-                    </div>
-                    <span>Focus</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === "/settings"}
-                  tooltip="Settings"
-                >
-                  <Link
-                    href="/settings"
-                    onClick={() => {
-                      handleMobileRouteIntent();
-                    }}
-                  >
-                    <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                      <Settings
-                        className={cn(
-                          "h-4 w-4",
-                          pathname === "/settings" && "text-brand-text",
-                        )}
-                        strokeWidth={2.25}
-                      />
-                    </div>
-                    <span>Settings</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          )}
-
           {!isMobile && (
             <SidebarMenu>
               <SidebarMenuItem>
