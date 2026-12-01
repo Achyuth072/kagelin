@@ -26,20 +26,37 @@ interface RestSeasonDialogProps {
   habits: HabitWithEntries[];
 }
 
+function getDefaultDateRange() {
+  const today = new Date();
+  return {
+    startDate: format(today, "yyyy-MM-dd"),
+    endDate: format(addDays(today, 6), "yyyy-MM-dd"),
+  };
+}
+
 export function RestSeasonDialog({
   open,
   onOpenChange,
   habits,
 }: RestSeasonDialogProps) {
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-  const defaultEndStr = format(addDays(new Date(), 6), "yyyy-MM-dd");
-
+  const [prevOpen, setPrevOpen] = useState(open);
   const [scope, setScope] = useState<"all" | "selected">("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [startDate, setStartDate] = useState(todayStr);
-  const [endDate, setEndDate] = useState(defaultEndStr);
+  const [startDate, setStartDate] = useState(
+    () => getDefaultDateRange().startDate,
+  );
+  const [endDate, setEndDate] = useState(() => getDefaultDateRange().endDate);
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const [customNote, setCustomNote] = useState("");
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      const defaults = getDefaultDateRange();
+      setStartDate(defaults.startDate);
+      setEndDate(defaults.endDate);
+    }
+  }
 
   const applyRestSeason = useApplyRestSeason();
   const { trigger } = useHaptic();
@@ -53,8 +70,11 @@ export function RestSeasonDialog({
   const isRangeTooLong = rawSpanDays > MAX_REST_SEASON_DAYS;
   const isRangeInvalid = !startDate || !endDate || dayCount === 0;
 
+  const habitIdSet = new Set(habits.map((h) => h.id));
   const targetHabitIds =
-    scope === "all" ? habits.map((h) => h.id) : selectedIds;
+    scope === "all"
+      ? habits.map((h) => h.id)
+      : selectedIds.filter((id) => habitIdSet.has(id));
 
   const canSubmit =
     !isRangeInvalid &&
