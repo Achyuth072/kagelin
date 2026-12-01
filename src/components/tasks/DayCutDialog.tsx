@@ -1,12 +1,6 @@
 "use client";
 
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Archive,
   Calendar,
@@ -15,11 +9,12 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/ui/responsive-dialog";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { useProjects } from "@/lib/hooks/useProjects";
@@ -78,13 +73,10 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     prevOpenRef.current = open;
   }, [open, tasks]);
 
-  const projectsMap = useMemo(() => {
-    const map = new Map<string, Project>();
-    for (const p of projects) {
-      map.set(p.id, p);
-    }
-    return map;
-  }, [projects]);
+  const projectsMap = new Map<string, Project>();
+  for (const p of projects) {
+    projectsMap.set(p.id, p);
+  }
 
   const remaining = Math.max(0, queue.length - index);
   const currentTask = remaining > 0 ? queue[index] : null;
@@ -115,7 +107,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     setIndex((prev) => prev + 1);
   }, [currentTask, deleteTask]);
 
-  const handleMoveRemainingToday = useCallback(() => {
+  const handleMoveRemainingToday = () => {
     if (remaining === 0) return;
     const remainingIds = queue.slice(index).map((t) => t.id);
     batchUpdateTasks.mutate({
@@ -130,7 +122,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     notify.success(
       `Moved ${remainingIds.length} remaining ${remainingIds.length === 1 ? "task" : "tasks"} to today`,
     );
-  }, [batchUpdateTasks, index, queue, remaining]);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -204,18 +196,21 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-card border border-border rounded-xl p-0 overflow-hidden gap-0">
-        <DialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="sm:max-w-lg bg-card border border-border rounded-xl p-0 overflow-hidden gap-0">
+        <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
+          <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand">
             {remaining > 0
               ? `DAY CUT · ${remaining} REMAINING`
               : "DAY CUT · COMPLETE"}
           </p>
-          <DialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
+          <ResponsiveDialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
             Close lingering work.
-          </DialogTitle>
-        </DialogHeader>
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription className="sr-only">
+            Triage lingering tasks into today, tomorrow, someday, or drop them.
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         {remaining > 0 && currentTask ? (
           <>
@@ -281,14 +276,14 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
                   <button
                     type="button"
                     onClick={handleDrop}
-                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+                    className="h-10 px-3 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
                   >
                     <Trash2
                       className="h-3.5 w-3.5 shrink-0"
                       strokeWidth={2.25}
                     />
                     <span>Drop</span>
-                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-destructive-foreground/90 bg-destructive-foreground/15 border border-destructive-foreground/25 rounded px-1 py-0.5 leading-none">
                       X
                     </kbd>
                   </button>
@@ -337,7 +332,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
             </button>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

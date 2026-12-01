@@ -308,7 +308,7 @@ function QuietChromeSync() {
     <button
       type="button"
       onClick={() => setQuietChrome(false)}
-      className="hidden md:inline-flex fixed bottom-4 right-4 z-30 items-center gap-1.5 h-7 px-2.5 rounded-lg bg-card border border-border text-[11px] font-mono text-muted-foreground hover:text-foreground hover:bg-accent"
+      className="hidden md:inline-flex fixed bottom-4 right-4 z-[var(--z-status)] items-center gap-1.5 h-7 px-2.5 rounded-lg bg-card border border-border text-[11px] font-mono text-muted-foreground hover:text-foreground hover:bg-accent"
       aria-label="Exit Quiet Chrome"
     >
       Quiet · [

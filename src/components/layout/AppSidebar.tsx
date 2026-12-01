@@ -212,7 +212,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           icon: ShieldCheck,
           iconClass: "text-muted-foreground",
           label: "Encrypted",
-          status: "Synced",
+          status: "Cloud-persisted",
         };
 
   const OwnershipIcon = ownershipMeta.icon;

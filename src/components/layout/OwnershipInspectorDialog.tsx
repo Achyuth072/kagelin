@@ -30,7 +30,7 @@ import {
   type CalendarEvent,
   toCalendarEventUI,
 } from "@/lib/types/calendar-event";
-import { formatTodayAsMarkdown } from "@/lib/utils/today-markdown";
+import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { downloadICS } from "@/lib/utils/ics-generator";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
@@ -100,20 +100,20 @@ function getCryptoMeta(
     return {
       label: "Encrypted content",
       status: "Vault locked",
-      statusClass: "font-mono text-xs text-destructive shrink-0",
+      statusClass: "font-mono text-xs text-brand shrink-0",
     };
   }
   if (encryptionStatus === "needs-setup") {
     return {
       label: "Encrypted content",
       status: "Setup required",
-      statusClass: "font-mono text-xs text-destructive shrink-0",
+      statusClass: "font-mono text-xs text-brand shrink-0",
     };
   }
   return {
     label: "Encrypted content",
     status: "Key attention needed",
-    statusClass: "font-mono text-xs text-destructive shrink-0",
+    statusClass: "font-mono text-xs text-brand shrink-0",
   };
 }
 
@@ -184,12 +184,11 @@ export function OwnershipInspectorDialog({
   }, [open, isGuestMode, queryClient]);
 
   const handleCopyToday = async () => {
-    try {
-      const markdown = formatTodayAsMarkdown(snapshot.tasks);
-      await navigator.clipboard.writeText(markdown);
+    const copied = await copyTodayAsMarkdown(snapshot.tasks);
+    if (copied) {
       trigger("success");
       notify.success("Copied today's tasks as Markdown");
-    } catch {
+    } else {
       trigger("thud");
       notify.error("Could not copy to clipboard");
     }
@@ -213,7 +212,7 @@ export function OwnershipInspectorDialog({
   const cryptoMeta = getCryptoMeta(isGuestMode, encryptionStatus);
   const modeLabel = isGuestMode
     ? "Guest · Local IndexedDB only"
-    : "Synced · Zero-Knowledge Cloud";
+    : "Registered · Zero-Knowledge Cloud";
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -236,7 +235,6 @@ export function OwnershipInspectorDialog({
         </ResponsiveDialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-5 py-4 space-y-4 sm:space-y-5">
-          {/* Section 1: Storage & Footprint */}
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-muted-foreground font-medium">
               <HardDrive className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -295,7 +293,6 @@ export function OwnershipInspectorDialog({
             </div>
           </div>
 
-          {/* Section 2: Cryptographic Transparency Table */}
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.06em] text-muted-foreground font-medium">
               <Lock className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -314,7 +311,7 @@ export function OwnershipInspectorDialog({
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
                   {isLocalOnly
-                    ? "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud sync."
+                    ? "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud persistence."
                     : "Task titles, notes, steps, habit names, event titles & descriptions"}
                 </p>
               </div>
@@ -325,19 +322,19 @@ export function OwnershipInspectorDialog({
                     Scheduling metadata
                   </span>
                   <span className="font-mono text-xs text-muted-foreground shrink-0">
-                    Legible locally
+                    {isLocalOnly ? "On-device only" : "Plaintext metadata"}
                   </span>
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
-                  Dates, priorities, completion flags (kept legible so local
-                  &amp; background reminders work reliably)
+                  {isLocalOnly
+                    ? "Dates, priorities, completion flags (stored on this device)"
+                    : "Dates, priorities, completion flags (kept legible on device and server so local & background reminders work reliably)"}
                 </p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Section 3: Portability Actions */}
         <div className="shrink-0 px-5 py-3.5 bg-background border-t border-border/80 flex flex-wrap items-center justify-between gap-2 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -375,7 +372,7 @@ export function OwnershipInspectorDialog({
                 onOpenChange(false);
               }}
             >
-              Backup &amp; Sync
+              Backup &amp; Cloud
               <ArrowRight className="h-3.5 w-3.5 ml-1.5" strokeWidth={2.25} />
             </Link>
           </Button>

@@ -210,7 +210,7 @@ function BatchTriageBarContent({
         <button
           type="button"
           onClick={handleDelete}
-          className="h-8 px-2.5 rounded-lg text-xs font-medium bg-secondary hover:bg-accent border border-border inline-flex items-center gap-1.5 shrink-0 text-destructive transition-colors duration-150"
+          className="h-8 px-2.5 rounded-lg text-xs font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90 inline-flex items-center gap-1.5 shrink-0 transition-colors duration-150"
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
           <span>Delete</span>

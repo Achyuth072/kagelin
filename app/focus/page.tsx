@@ -18,6 +18,7 @@ import { Play, Pause, SkipForward, X } from "lucide-react";
 import { FocusSettingsDialog } from "@/components/FocusSettingsDialog";
 import { FocusTaskPicker } from "@/components/FocusTaskPicker";
 import { FocusSubtaskList } from "@/components/FocusSubtaskList";
+import { SessionClosureCard } from "@/components/focus/SessionClosureCard";
 import { FocusSyncIndicator } from "@/components/FocusSyncIndicator";
 import { StopSessionButton } from "@/components/StopSessionButton";
 import { FullscreenToggle } from "@/components/FullscreenToggle";
@@ -438,85 +439,18 @@ export default function FocusPage() {
           </div>
 
           {closurePrompt ? (
-            <div className="mt-8 max-w-md w-full rounded-xl border border-border bg-card p-4 sm:p-5 text-left shadow-xs">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                SESSION COMPLETE · {closurePrompt.durationMinutes}M
-              </p>
-              <p className="mt-1.5 text-sm font-medium text-foreground">
-                {closureTask?.content ?? "Focus session finished."}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                {closurePrompt.taskId && !closureTask?.is_completed && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 bg-brand text-brand-foreground hover:bg-brand/90 touch-manipulation"
-                    onClick={() => {
-                      if (!closurePrompt.taskId) return;
-                      toggleTask.mutate({
-                        id: closurePrompt.taskId,
-                        is_completed: true,
-                      });
-                      useTimerStore.getState().setActiveTaskId(null);
-                      setClosurePrompt(null);
-                    }}
-                  >
-                    Mark task done
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 border border-border bg-secondary text-foreground hover:bg-accent touch-manipulation"
-                  onClick={() => {
-                    useTimerStore.setState((s) => ({
-                      state: {
-                        ...s.state,
-                        mode: "shortBreak",
-                        remainingSeconds: 5 * 60,
-                        sessionDurationSeconds: 5 * 60,
-                      },
-                    }));
-                    setClosurePrompt(null);
-                    start();
-                  }}
-                >
-                  5m pause
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 border border-border bg-secondary text-foreground hover:bg-accent touch-manipulation"
-                  onClick={() => {
-                    const targetTaskId = closurePrompt.taskId;
-                    useTimerStore.setState((s) => ({
-                      state: {
-                        ...s.state,
-                        mode: "focus",
-                        remainingSeconds: 15 * 60,
-                        sessionDurationSeconds: 15 * 60,
-                        activeTaskId: targetTaskId,
-                      },
-                    }));
-                    setClosurePrompt(null);
-                    start(targetTaskId ?? undefined);
-                  }}
-                >
-                  +15m
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 sm:h-8 min-h-[36px] sm:min-h-8 text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation"
-                  onClick={() => setClosurePrompt(null)}
-                >
-                  Close
-                </Button>
-              </div>
-            </div>
+            <SessionClosureCard
+              prompt={closurePrompt}
+              task={closureTask}
+              onMarkTaskDone={(taskId) => {
+                toggleTask.mutate({
+                  id: taskId,
+                  is_completed: true,
+                });
+              }}
+              onStartTimer={start}
+              onDismiss={() => setClosurePrompt(null)}
+            />
           ) : (
             <>
               {!state.isRunning && !isPausedMidSession && (

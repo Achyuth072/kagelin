@@ -100,3 +100,16 @@ export function formatTodayAsMarkdown(
 
   return `# Today — ${dateHeading}\n\n${sections.join("\n\n")}`;
 }
+
+export async function copyTodayAsMarkdown(
+  tasks: Task[],
+  now: Date = new Date(),
+): Promise<boolean> {
+  try {
+    const markdown = formatTodayAsMarkdown(tasks, now);
+    await navigator.clipboard.writeText(markdown);
+    return true;
+  } catch {
+    return false;
+  }
+}

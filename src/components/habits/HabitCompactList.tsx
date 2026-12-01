@@ -57,6 +57,39 @@ interface HabitCompactListProps {
  * - Mobile: Full-width synchronized 7-day column strip with 32px tap tiles.
  * - Drag-to-reorder via dnd-kit hybrid (desktop left-edge handle, mobile long-press).
  */
+function CompactHeaderDayCells({
+  days,
+}: {
+  days: ReturnType<typeof getRolling7Days>;
+}) {
+  return (
+    <>
+      {days.map((d) => {
+        const dateNum = format(parseISO(d.date), "d");
+        return (
+          <div
+            key={d.date}
+            data-today={d.isToday ? "true" : undefined}
+            className={cn(
+              "flex flex-col items-center justify-center leading-none py-1 rounded-md transition-colors",
+              d.isToday
+                ? "bg-foreground text-background font-semibold px-1 py-0.5"
+                : "text-muted-foreground",
+            )}
+          >
+            <span className="text-[10px] font-bold uppercase tracking-wider">
+              {d.weekdayLabel}
+            </span>
+            <span className="text-xs font-mono tabular-nums font-semibold mt-0.5">
+              {dateNum}
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function HabitCompactList({
   habits,
   onEditHabit,
@@ -179,67 +212,22 @@ export function HabitCompactList({
             </span>
           </div>
 
-          {/* Desktop 7-Day Calendar Strip Header (Synchronized with 236px squircle grid) */}
           <div className="hidden sm:flex items-center gap-x-3 shrink-0">
             <div className="grid grid-cols-7 gap-1.5 w-[236px] text-center">
-              {headerDays.map((d) => {
-                const dateNum = format(parseISO(d.date), "d");
-                return (
-                  <div
-                    key={d.date}
-                    data-today={d.isToday ? "true" : undefined}
-                    className={cn(
-                      "flex flex-col items-center justify-center leading-none py-1 rounded-md transition-colors",
-                      d.isToday
-                        ? "bg-foreground text-background font-semibold px-1 py-0.5"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    <span className="text-[10px] font-bold uppercase tracking-wider">
-                      {d.weekdayLabel}
-                    </span>
-                    <span className="text-xs font-mono tabular-nums font-semibold mt-0.5">
-                      {dateNum}
-                    </span>
-                  </div>
-                );
-              })}
+              <CompactHeaderDayCells days={headerDays} />
             </div>
             {/* Spacer matching row's onViewInsights button (w-7) for column alignment */}
             {onViewInsights && <div className="w-7 shrink-0" />}
           </div>
         </div>
 
-        {/* Mobile Synchronized 7-Day Calendar Strip */}
         <div
           data-testid="mobile-timeline-header"
           className="sm:hidden grid grid-cols-7 gap-1.5 px-4 py-1.5 border-b border-border bg-secondary text-center select-none"
         >
-          {headerDays.map((d) => {
-            const dateNum = format(parseISO(d.date), "d");
-            return (
-              <div
-                key={d.date}
-                data-today={d.isToday ? "true" : undefined}
-                className={cn(
-                  "flex flex-col items-center justify-center leading-none py-1 rounded-md transition-colors",
-                  d.isToday
-                    ? "bg-foreground text-background font-semibold px-1 py-0.5"
-                    : "text-muted-foreground",
-                )}
-              >
-                <span className="text-[10px] font-bold uppercase tracking-wider">
-                  {d.weekdayLabel}
-                </span>
-                <span className="text-xs font-mono tabular-nums font-semibold mt-0.5">
-                  {dateNum}
-                </span>
-              </div>
-            );
-          })}
+          <CompactHeaderDayCells days={headerDays} />
         </div>
 
-        {/* Sortable Rows */}
         <SortableContext
           items={habitIds}
           strategy={verticalListSortingStrategy}

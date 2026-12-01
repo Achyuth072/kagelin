@@ -165,24 +165,25 @@ describe("OwnershipInspectorDialog", () => {
         screen.getByText("Guest · Local IndexedDB only"),
       ).toBeInTheDocument();
       expect(screen.getByText("Local device storage")).toBeInTheDocument();
-      expect(screen.getByText("On-device only")).toBeInTheDocument();
+      expect(screen.getAllByText("On-device only")).toHaveLength(2);
       expect(
         screen.getByText(
-          "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud sync.",
+          "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud persistence.",
         ),
       ).toBeInTheDocument();
     });
 
-    it("renders libsodium encrypted status rows for unlocked cloud sync mode", async () => {
+    it("renders libsodium encrypted status rows for unlocked cloud persistence mode", async () => {
       mockUseAuth.mockReturnValue({ isGuestMode: false });
 
       await renderDialog({ encryptionStatus: "unlocked" });
 
       expect(
-        screen.getByText("Synced · Zero-Knowledge Cloud"),
+        screen.getByText("Registered · Zero-Knowledge Cloud"),
       ).toBeInTheDocument();
       expect(screen.getByText("Encrypted content")).toBeInTheDocument();
       expect(screen.getByText("Key active")).toBeInTheDocument();
+      expect(screen.getByText("Plaintext metadata")).toBeInTheDocument();
       expect(
         screen.getByText(
           "Task titles, notes, steps, habit names, event titles & descriptions",

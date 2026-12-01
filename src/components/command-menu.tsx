@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { parseISO, addDays } from "date-fns";
+import { parseISO } from "date-fns";
 import {
   CalendarIcon,
   HomeIcon,
@@ -74,7 +74,8 @@ import type { Task } from "@/lib/types/task";
 import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
 import { formatModChord } from "@/lib/utils/platform";
-import { formatTodayAsMarkdown } from "@/lib/utils/today-markdown";
+import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
+import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { parseTaskInput, formatTaskNlpChip } from "@/lib/utils/nlp-task";
 import {
@@ -471,7 +472,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   onSelect={() => {
                     updateTask.mutate({
                       id: actionTargetTask.id,
-                      do_date: new Date().toISOString(),
+                      ...buildDayCutUpdate("today"),
                     });
                     notify.success("Moved to Today");
                     onOpenChange(false);
@@ -484,7 +485,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   onSelect={() => {
                     updateTask.mutate({
                       id: actionTargetTask.id,
-                      do_date: addDays(new Date(), 1).toISOString(),
+                      ...buildDayCutUpdate("tomorrow"),
                     });
                     notify.success("Moved to Tomorrow");
                     onOpenChange(false);
@@ -636,9 +637,13 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     keywords={["copy", "markdown", "today", "plan", "export"]}
                     onSelect={() =>
                       runCommand(() => {
-                        const markdown = formatTodayAsMarkdown(tasks);
-                        void navigator.clipboard.writeText(markdown);
-                        notify.success("Copied today's plan as Markdown");
+                        void copyTodayAsMarkdown(tasks).then((copied) => {
+                          if (copied) {
+                            notify.success("Copied today's plan as Markdown");
+                          } else {
+                            notify.error("Could not copy to clipboard");
+                          }
+                        });
                       })
                     }
                   >
