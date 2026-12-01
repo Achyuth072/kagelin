@@ -87,6 +87,7 @@ const TaskItemContent = memo(
       prev.project?.color === next.project?.color &&
       prev.isDesktop === next.isDesktop &&
       prev.shouldShowHint === next.shouldShowHint &&
+      prev.onSelect === next.onSelect &&
       prev.onLongPressSelect === next.onLongPressSelect
     );
   },

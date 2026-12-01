@@ -3,7 +3,7 @@
 import { useUiStore } from "@/lib/store/uiStore";
 
 import React, { memo, useState, useEffect } from "react";
-import { Check, Moon, Plus } from "lucide-react";
+import { Check, Moon } from "lucide-react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -177,24 +177,6 @@ function TaskListViewBase({
         quietChrome && Boolean(keyboardSelectedId) ? "active" : undefined
       }
     >
-      {onAddTask && !(active.length === 0 && completed.length > 0) && (
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic("toggle");
-            onAddTask();
-          }}
-          className="w-full flex items-center justify-between h-10 px-3 -mb-4 rounded-lg border border-dashed border-border hover:border-border-strong hover:bg-accent text-sm text-muted-foreground hover:text-foreground transition-colors duration-150"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Plus className="h-4 w-4" strokeWidth={2.25} />
-            <span>Add a task…</span>
-          </span>
-          <kbd className="hidden sm:inline-flex font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5">
-            N
-          </kbd>
-        </button>
-      )}
       {groups && shouldVirtualizeGroups && (
         <SortableContext
           id="grouped-tasks"
