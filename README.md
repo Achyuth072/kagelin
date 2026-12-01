@@ -55,38 +55,28 @@ Most productivity apps want your email before you've written a single task, and 
 
 ## Features
 
-- **Tasks**: Board and List views, projects, recurring tasks, steps, Todoist import and export, and Vim-style keyboard navigation.
-- **Focus & habits**: a Pomodoro timer with floating overlay that follows you across devices, habits with flexible frequencies and reminders, and Loop Habit Tracker import and export.
-- **Calendar**: month, week, and multi-day views, Google and Outlook sync, event reminders, and `.ics` import and export.
-- **Reminders**: push notifications for tasks, events, and habits, plus a morning brief and an evening plan.
-- **Data ownership**: guest mode, zero-knowledge content encryption with key rotation, WebDAV backup, and full export.
-- **Stats & insights**: period breakdowns, focus and task trends, per-habit insights, and goal tracking.
+- **Tasks & projects**: board and list views, recurring tasks, subtasks, batch triage, and Day Cut.
+- **Focus & habits**: a cross-device Pomodoro timer, flexible habit frequencies, and rest seasons.
+- **Calendar**: year, month, week, day, and schedule views with Google and Outlook sync.
+- **Capture & search**: a command menu with quick capture and OS share-to-task.
+- **Reminders**: push notifications plus morning and evening briefings.
+- **Data ownership & portability**: guest mode, zero-knowledge encryption, WebDAV backup, migration from other apps, and full export.
+- **Stats & insights**: trends, projections, per-item insights, and goal tracking.
 
 See the [full feature list](docs/features.md).
 
 ## Shortcuts
 
-| Shortcut        | Action                                                            |
-| --------------- | ----------------------------------------------------------------- |
-| `1–6`           | Quick navigation (Home, Habits, Calendar, Stats, Focus, Settings) |
-| `Shift+1 / 2`   | Switch view (List / Board)                                        |
-| `j / k`         | Select next / previous task                                       |
-| `h / l`         | Select column left / right (Board)                                |
-| `gg / G`        | Jump to top / bottom of task list or board                        |
-| `Enter / o`     | Open selected task                                                |
-| `Space / x`     | Toggle task completion                                            |
-| `d / Backspace` | Delete selected task                                              |
-| `yy / p / u`    | Yank task / paste task / undo action                              |
-| `Ctrl/Cmd+K`    | Open Command Palette                                              |
-| `Ctrl/Cmd+B`    | Toggle Sidebar                                                    |
-| `N / H / E / P` | Create new (Task, Habit, Event, Project)                          |
-| `Shift+Enter`   | Add another task (task dialog)                                    |
-| `Space`         | Focus timer: Start / Pause                                        |
-| `s`             | Focus timer: Skip session                                         |
-| `Shift+R`       | Focus timer: Stop session                                         |
-| `,`             | Focus timer: Timer settings                                       |
-| `Esc`           | Clear selection / Close dialogs / Exit focus mode                 |
-| `? / Shift+H`   | View all shortcuts                                                |
+A few essentials — see the [full shortcut list](docs/shortcuts.md) for everything.
+
+| Shortcut      | Action                                                             |
+| ------------- | ------------------------------------------------------------------ |
+| `1–6`         | Quick navigation (Tasks, Habits, Calendar, Stats, Focus, Settings) |
+| `Ctrl/Cmd+K`  | Open search / command menu                                         |
+| `n`           | Create a task                                                      |
+| `j / k`       | Select next / previous task                                        |
+| `Space / x`   | Toggle task completion                                             |
+| `? / Shift+H` | View all shortcuts                                                 |
 
 <details>
 <summary><strong>Stack</strong></summary>
