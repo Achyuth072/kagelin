@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
@@ -18,6 +18,8 @@ import {
   SIGNUP_DISABLED_MESSAGE,
   isSignupDisabledError,
 } from "@/lib/auth/format-auth-error";
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 // Same confirmation copy for every sign-up success — Supabase gives no
 // signal to distinguish a new email from an already-registered one.
@@ -37,6 +39,12 @@ export function PasswordAuth({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signedUp, setSignedUp] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendStatus, setResendStatus] = useState<"idle" | "sent" | "error">(
+    "idle",
+  );
+  const [resendError, setResendError] = useState<string | null>(null);
   const {
     siteKey,
     captchaToken,
@@ -47,7 +55,16 @@ export function PasswordAuth({
     captchaMissing,
   } = useTurnstileCaptcha();
   const { breached, checkOnBlur, clearBreach } = usePasswordBreachCheck();
-  const { signUpWithPassword, signInWithPassword } = useAuth();
+  const { signUpWithPassword, signInWithPassword, resendSignupConfirmation } =
+    useAuth();
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   const passwordTooShort = isPasswordTooShort(password);
   const showForgotPassword = mode === "sign-in" && !!onForgotPassword;
@@ -76,6 +93,7 @@ export function PasswordAuth({
         );
       } else if (mode === "sign-up") {
         setSignedUp(true);
+        setResendCooldown(RESEND_COOLDOWN_SECONDS);
       }
     } catch (err) {
       setError("An unexpected error occurred");
@@ -86,19 +104,91 @@ export function PasswordAuth({
     }
   };
 
+  const handleResend = async () => {
+    if (resending || resendCooldown > 0 || captchaMissing) return;
+
+    setResending(true);
+    setResendStatus("idle");
+    setResendError(null);
+
+    try {
+      const { error: authError } = await resendSignupConfirmation(
+        email,
+        captchaToken || undefined,
+      );
+      if (authError) {
+        setResendStatus("error");
+        setResendError(
+          authError.message || "Could not resend confirmation email.",
+        );
+      } else {
+        setResendStatus("sent");
+        setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      }
+    } catch (err) {
+      setResendStatus("error");
+      setResendError("Could not resend confirmation email.");
+      console.error(err);
+    } finally {
+      resetCaptcha();
+      setResending(false);
+    }
+  };
+
   if (signedUp) {
     return (
       <AuthConfirmationCard
         motionKey="signup-confirmation"
         title="Check your inbox"
+        descriptionMaxWidthClassName="max-w-[300px]"
         description={
           <>
             {"If "}
             <span className="font-medium text-foreground">{email}</span>
-            {
-              " is new, we've sent a link to finish setting up your account. Already have an account? Sign in instead."
-            }
+            {" is new, we've sent a confirmation link from "}
+            <span className="font-mono text-xs text-foreground">
+              noreply@kagelin.app
+            </span>
+            {". Check your spam or junk folder if you don't see it."}
           </>
+        }
+        extraContent={
+          <div className="w-full flex flex-col items-center space-y-2">
+            {siteKey && resendCooldown === 0 && (
+              <AuthCaptcha
+                siteKey={siteKey}
+                turnstileRef={turnstileRef}
+                setCaptchaToken={setCaptchaToken}
+                handleCaptchaExpire={handleCaptchaExpire}
+              />
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleResend}
+              disabled={resending || resendCooldown > 0 || captchaMissing}
+              className="text-xs"
+            >
+              {resending ? (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin mr-1.5"
+                  strokeWidth={2.25}
+                />
+              ) : null}
+              {resendCooldown > 0
+                ? `Resend in ${resendCooldown}s`
+                : "Resend confirmation email"}
+            </Button>
+            {resendStatus === "sent" && (
+              <p className="text-xs text-muted-foreground" role="status">
+                Confirmation email resent.
+              </p>
+            )}
+            {resendStatus === "error" && resendError && (
+              <AuthErrorMessage error={resendError} />
+            )}
+          </div>
         }
         actionLabel="Sign in instead"
         onAction={onSwitchToSignIn}

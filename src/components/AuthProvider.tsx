@@ -40,6 +40,10 @@ type AuthContextType = {
     password: string,
     captchaToken: string,
   ) => Promise<{ error: AuthError | null }>;
+  resendSignupConfirmation: (
+    email: string,
+    captchaToken?: string,
+  ) => Promise<{ error: AuthError | null }>;
   signInWithPassword: (
     email: string,
     password: string,
@@ -227,6 +231,21 @@ export function AuthProvider({
     [supabase.auth],
   );
 
+  const resendSignupConfirmation = useCallback(
+    async (email: string, captchaToken?: string) => {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(EMAIL_CONFIRMED_PATH)}`,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
+      });
+      return { error };
+    },
+    [supabase.auth],
+  );
+
   const signInWithPassword = useCallback(
     async (email: string, password: string, captchaToken: string) => {
       const { error } = await supabase.auth.signInWithPassword({
@@ -356,6 +375,7 @@ export function AuthProvider({
         signInWithOAuth,
         signInWithMagicLink,
         signUpWithPassword,
+        resendSignupConfirmation,
         signInWithPassword,
         resetPasswordForEmail,
         updatePassword,

@@ -59,6 +59,7 @@ describe("AccountSection", () => {
       signInWithOAuth: vi.fn(),
       signInWithMagicLink: vi.fn(),
       signUpWithPassword: vi.fn(),
+      resendSignupConfirmation: vi.fn(),
       signInWithPassword: vi.fn(),
       resetPasswordForEmail: vi.fn(),
       updatePassword: mockUpdatePassword,
