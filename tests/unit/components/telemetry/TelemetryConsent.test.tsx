@@ -127,6 +127,17 @@ describe("Telemetry Consent UI and Privacy Settings", () => {
       });
     });
 
+    it("stays centered on both mobile and desktop", async () => {
+      render(<TelemetryConsentPrompt />);
+
+      const prompt = await screen.findByTestId("telemetry-consent-prompt");
+      expect(prompt.className).toContain("inset-x-0");
+      expect(prompt.className).toContain("justify-center");
+      expect(prompt.className).not.toContain("md:justify-end");
+      expect(prompt.className).not.toContain("md:inset-x-auto");
+      expect(prompt.className).not.toContain("md:right-6");
+    });
+
     it("renders prompt when telemetry consent is unprompted after a first action", async () => {
       render(<TelemetryConsentPrompt />);
 
