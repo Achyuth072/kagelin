@@ -113,6 +113,25 @@ describe("AuthProvider", () => {
     expect(result.current.user?.id).toBe("guest");
   });
 
+  it("syncs initialIsGuest into localStorage when localStorage is empty", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase(null) as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={true}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.isGuestMode).toBe(true);
+    expect(localStorage.getItem("kanso_guest_mode")).toBe("true");
+  });
+
   it("passes the given Provider straight through to supabase.auth.signInWithOAuth, redirect included", async () => {
     const supabase = mockSupabase(null);
     vi.mocked(createClient).mockReturnValue(

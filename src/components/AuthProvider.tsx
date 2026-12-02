@@ -139,7 +139,8 @@ export function AuthProvider({
     };
 
     const applyNoRealSession = () => {
-      if (hasGuestFlag()) {
+      if (initialIsGuest || hasGuestFlag()) {
+        setGuestFlag();
         setUser(makeGuestUser());
         setIsGuestMode(true);
       } else {
@@ -175,7 +176,7 @@ export function AuthProvider({
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase.auth, queryClient]);
+  }, [supabase.auth, queryClient, initialIsGuest]);
 
   const getCallbackUrl = () => {
     if (typeof window === "undefined") return "/auth/callback";

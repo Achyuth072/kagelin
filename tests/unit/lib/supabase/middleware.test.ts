@@ -84,3 +84,60 @@ describe("updateSession cookie propagation on redirect", () => {
     expect(mockGetUser).not.toHaveBeenCalled();
   });
 });
+
+describe("updateSession direct guest entry and /robots.txt", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("redirects unauthenticated GET /?start=guest to / and sets kanso_guest_mode=true", async () => {
+    mockGetClaims.mockResolvedValue({ data: null, error: null });
+
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/?start=guest"),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/");
+    expect(res.cookies.get("kanso_guest_mode")?.value).toBe("true");
+  });
+
+  it("preserves other query params on GET /?start=guest&ref=reddit and sets kanso_guest_mode=true", async () => {
+    mockGetClaims.mockResolvedValue({ data: null, error: null });
+
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/?start=guest&ref=reddit"),
+    );
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(
+      "http://localhost:3000/?ref=reddit",
+    );
+    expect(res.cookies.get("kanso_guest_mode")?.value).toBe("true");
+  });
+
+  it("does not set kanso_guest_mode=true when an authenticated user visits /?start=guest", async () => {
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: "user-1" } },
+      error: null,
+    });
+
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/?start=guest"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.cookies.get("kanso_guest_mode")).toBeUndefined();
+  });
+
+  it("allows unauthenticated GET /robots.txt without redirecting to /login", async () => {
+    mockGetClaims.mockResolvedValue({ data: null, error: null });
+
+    const res = await updateSession(
+      new NextRequest("http://localhost:3000/robots.txt"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+});
