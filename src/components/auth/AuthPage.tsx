@@ -23,15 +23,23 @@ export type AuthMode = "sign-in" | "sign-up";
 
 const MODE_COPY: Record<
   AuthMode,
-  { heading: string; toggleLabel: string; toggleTarget: AuthMode }
+  {
+    heading: string;
+    subtitle: string;
+    toggleLabel: string;
+    toggleTarget: AuthMode;
+  }
 > = {
   "sign-in": {
-    heading: "Welcome back",
+    heading: "Welcome to Kagelin",
+    subtitle: "Work quietly. Own everything.",
     toggleLabel: "New here? Create an account",
     toggleTarget: "sign-up",
   },
   "sign-up": {
     heading: "Create your account",
+    subtitle:
+      "An account adds encrypted sync across devices. Everything else works in guest mode.",
     toggleLabel: "Already have an account? Sign in",
     toggleTarget: "sign-in",
   },
@@ -122,8 +130,8 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
             >
               Terms of Service
             </a>{" "}
-            and <PrivacyPolicyLink />. Guest data is stored locally and will be
-            lost if cleared.
+            and <PrivacyPolicyLink />. Guest data stays on this device. Export a
+            ZIP or back it up to your own WebDAV server anytime.
           </p>
         </div>
       }
@@ -132,8 +140,14 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
           {copy.heading}
         </h1>
-        <p className="text-[13px] font-medium text-muted-foreground/80 lowercase tracking-wide">
-          Work quietly. Own everything.
+        <p
+          className={
+            mode === "sign-in"
+              ? "text-[13px] font-medium text-muted-foreground/80 lowercase tracking-wide"
+              : "text-sm text-muted-foreground leading-relaxed"
+          }
+        >
+          {copy.subtitle}
         </p>
         <button
           type="button"
@@ -156,6 +170,30 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
             ? SIGNUP_DISABLED_MESSAGE
             : "Authentication failed. Please try again."}
         </p>
+      )}
+
+      {mode === "sign-in" && (
+        <>
+          <Button
+            type="button"
+            variant="default"
+            onClick={handleGuestSignIn}
+            className="w-full h-11 text-base font-medium transition-all"
+          >
+            Continue as guest
+          </Button>
+
+          <div className="relative w-full">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-card px-3 text-muted-foreground font-medium">
+                Or sign in to sync
+              </span>
+            </div>
+          </div>
+        </>
       )}
 
       {view === "reset" ? (
@@ -188,14 +226,16 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
 
       <OAuthProviderRow />
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={handleGuestSignIn}
-        className="w-full h-11 text-base font-medium transition-all"
-      >
-        Continue as guest
-      </Button>
+      {mode === "sign-up" && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleGuestSignIn}
+          className="w-full h-11 text-base font-medium transition-all"
+        >
+          Continue as guest
+        </Button>
+      )}
     </AuthShell>
   );
 }
