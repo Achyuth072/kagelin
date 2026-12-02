@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.56.0-preview.0",
+    "date": "2026-12-02",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Invert /login to guest-first CTA and ownership footer",
+        "Support direct guest entry via ?start=guest and serve /robots.txt"
+      ],
+      "Fixed": [
+        "Center telemetry consent prompt on desktop",
+        "Prevent guest re-entry on sign-out and clarify auth sync copy"
+      ]
+    }
+  },
+  {
     "version": "1.55.0",
     "date": "2026-12-02",
     "channel": "stable",
@@ -888,16 +903,6 @@
         "Drop clipped nav spacers that left hidden scroll overflow on fixed-height mobile pages",
         "Size mobile calendar, habits and home to the real header, banner and nav heights",
         "Save, edit and delete calendar events in guest mode"
-      ]
-    }
-  },
-  {
-    "version": "1.47.1",
-    "date": "2026-10-09",
-    "channel": "stable",
-    "sections": {
-      "Fixed": [
-        "Show encryption upgrade progress as a themed toast"
       ]
     }
   }
