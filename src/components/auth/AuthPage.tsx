@@ -39,11 +39,45 @@ const MODE_COPY: Record<
   "sign-up": {
     heading: "Create your account",
     subtitle:
-      "An account adds encrypted sync across devices. Everything else works in guest mode.",
+      "An account backs up your tasks, habits, and focus data to the cloud across devices. Everything else works in guest mode.",
     toggleLabel: "Already have an account? Sign in",
     toggleTarget: "sign-in",
   },
 };
+
+function SectionDivider({ label }: { label: string }) {
+  return (
+    <div className="relative w-full">
+      <div className="absolute inset-0 flex items-center">
+        <span className="w-full border-t border-border" />
+      </div>
+      <div className="relative flex justify-center text-xs uppercase">
+        <span className="bg-card px-3 text-muted-foreground font-medium">
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function GuestContinueButton({
+  variant,
+  onClick,
+}: {
+  variant: "default" | "outline";
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      onClick={onClick}
+      className="w-full h-11 text-base font-medium transition-all"
+    >
+      Continue as guest
+    </Button>
+  );
+}
 
 function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
   const { user, loading, isGuestMode, signInAsGuest } = useAuth();
@@ -174,25 +208,8 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
 
       {mode === "sign-in" && (
         <>
-          <Button
-            type="button"
-            variant="default"
-            onClick={handleGuestSignIn}
-            className="w-full h-11 text-base font-medium transition-all"
-          >
-            Continue as guest
-          </Button>
-
-          <div className="relative w-full">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-border" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-3 text-muted-foreground font-medium">
-                Or sign in to sync
-              </span>
-            </div>
-          </div>
+          <GuestContinueButton variant="default" onClick={handleGuestSignIn} />
+          <SectionDivider label="Or sign in to your account" />
         </>
       )}
 
@@ -213,28 +230,12 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
         />
       )}
 
-      <div className="relative w-full">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-3 text-muted-foreground font-medium">
-            Or continue with
-          </span>
-        </div>
-      </div>
+      <SectionDivider label="Or continue with" />
 
       <OAuthProviderRow />
 
       {mode === "sign-up" && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={handleGuestSignIn}
-          className="w-full h-11 text-base font-medium transition-all"
-        >
-          Continue as guest
-        </Button>
+        <GuestContinueButton variant="outline" onClick={handleGuestSignIn} />
       )}
     </AuthShell>
   );

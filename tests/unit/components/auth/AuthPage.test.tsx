@@ -88,7 +88,7 @@ describe("AuthPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "An account adds encrypted sync across devices. Everything else works in guest mode.",
+        "An account backs up your tasks, habits, and focus data to the cloud across devices. Everything else works in guest mode.",
       ),
     ).toBeInTheDocument();
   });

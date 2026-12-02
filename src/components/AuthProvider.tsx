@@ -138,8 +138,8 @@ export function AuthProvider({
       setIsGuestMode(false);
     };
 
-    const applyNoRealSession = () => {
-      if (initialIsGuest || hasGuestFlag()) {
+    const applyNoRealSession = (allowInitialGuest = false) => {
+      if ((allowInitialGuest && initialIsGuest) || hasGuestFlag()) {
         setGuestFlag();
         setUser(makeGuestUser());
         setIsGuestMode(true);
@@ -160,7 +160,7 @@ export function AuthProvider({
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) applyRealSession(session);
-      else applyNoRealSession();
+      else applyNoRealSession(true);
       setLoading(false);
     });
 

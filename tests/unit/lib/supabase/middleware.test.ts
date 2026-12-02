@@ -99,7 +99,13 @@ describe("updateSession direct guest entry and /robots.txt", () => {
 
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("http://localhost:3000/");
-    expect(res.cookies.get("kanso_guest_mode")?.value).toBe("true");
+    expect(res.cookies.get("kanso_guest_mode")).toMatchObject({
+      name: "kanso_guest_mode",
+      value: "true",
+      path: "/",
+      maxAge: 31536000,
+      sameSite: "lax",
+    });
   });
 
   it("preserves other query params on GET /?start=guest&ref=reddit and sets kanso_guest_mode=true", async () => {
