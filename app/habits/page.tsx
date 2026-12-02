@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useTransition } from "react";
+import { Suspense, useState, useTransition } from "react";
 import { HabitCard } from "@/components/habits/HabitCard";
 import { HabitCompactList } from "@/components/habits/HabitCompactList";
 import { useHabits, type HabitWithEntries } from "@/lib/hooks/useHabits";
@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useHabitActions } from "@/components/habits/HabitActionsProvider";
 import { HabitsPageHeader } from "@/components/habits/HabitsPageHeader";
 import { HabitDeepLink } from "@/components/habits/HabitDeepLink";
+import { RestSeasonDialog } from "@/components/habits/RestSeasonDialog";
 
 export default function HabitsPage() {
   const { data: habits, isLoading, error } = useHabits();
@@ -23,6 +24,7 @@ export default function HabitsPage() {
   const habitViewMode = useUiStore((s) => s.habitViewMode);
   const setHabitViewMode = useUiStore((s) => s.setHabitViewMode);
   const [, startTransition] = useTransition();
+  const [restSeasonOpen, setRestSeasonOpen] = useState(false);
 
   const handleViewModeChange = (mode: "grid" | "compact") => {
     startTransition(() => {
@@ -107,8 +109,22 @@ export default function HabitsPage() {
           viewMode={habitViewMode}
           onViewModeChange={handleViewModeChange}
           onNewHabit={handleOpenCreate}
+          onRestSeason={
+            hasHabits
+              ? () => {
+                  trigger("toggle");
+                  setRestSeasonOpen(true);
+                }
+              : undefined
+          }
         />
       </div>
+
+      <RestSeasonDialog
+        open={restSeasonOpen}
+        onOpenChange={setRestSeasonOpen}
+        habits={habits ?? []}
+      />
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 scrollbar-hide">
         {!hasHabits ? (

@@ -65,15 +65,21 @@ export function StatsExportMenu({ stats, period }: StatsExportMenuProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={noData || busy}
-          className="gap-2 h-9 border-border/60 hover:bg-secondary/40 transition-colors duration-150 font-medium"
+          className="h-9 inline-flex items-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 sm:px-3 text-[13px] font-medium text-foreground"
         >
           {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />
+            <Loader2
+              className="h-4 w-4 animate-spin text-foreground/70"
+              strokeWidth={2.25}
+            />
           ) : (
-            <Download className="h-4 w-4" strokeWidth={2.25} />
+            <Download
+              className="h-4 w-4 text-foreground/70"
+              strokeWidth={2.25}
+            />
           )}
           <span className="hidden sm:inline">Export</span>
           <span className="sr-only">Export statistics</span>

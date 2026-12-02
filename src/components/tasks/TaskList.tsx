@@ -49,8 +49,17 @@ import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTaskViewData, getBoardColumns } from "@/lib/hooks/useTaskViewData";
 import { TaskListView } from "./TaskListView";
-import { TaskBoard } from "./TaskBoard";
+import { BatchTriageBar } from "./BatchTriageBar";
+import dynamic from "next/dynamic";
 import { TaskGhost } from "./TaskGhost";
+
+const TaskBoard = dynamic(
+  () => import("./TaskBoard").then((m) => m.TaskBoard),
+  {
+    ssr: false,
+    loading: () => <BoardViewSkeleton />,
+  },
+);
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -207,6 +216,8 @@ function TaskListBase({
   const [keyboardSelectedId, setKeyboardSelectedId] = useState<string | null>(
     null,
   );
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const lastAnchorIdRef = useRef<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [scrollParent, setScrollParent] = useState<HTMLDivElement | null>(null);
   const handleScrollContainerRef = useCallback((el: HTMLDivElement | null) => {
@@ -378,9 +389,73 @@ function TaskListBase({
     }
   }, [pendingFocusTitle, selectedTask]);
 
+  const clearBatchSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    lastAnchorIdRef.current = null;
+  }, []);
+
+  const toggleBatchSelectId = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+    lastAnchorIdRef.current = id;
+  }, []);
+
+  useEffect(() => {
+    clearBatchSelection();
+  }, [viewMode, projectId, filter, clearBatchSelection]);
+
+  const navigableTasks = useMemo(() => {
+    const activeOrGrouped = processedTasks.groups
+      ? processedTasks.groups.flatMap((g) => g.tasks)
+      : processedTasks.active;
+    return [
+      ...activeOrGrouped,
+      ...processedTasks.evening,
+      ...processedTasks.completed,
+    ];
+  }, [processedTasks]);
+
   const handleTaskClick = useCallback(
-    (task: Task) => {
+    (task: Task, event?: React.MouseEvent) => {
       if (isAnyModalOpen) return;
+      const isShift = !!event?.shiftKey;
+      const isMetaOrCtrl = !!(event?.metaKey || event?.ctrlKey);
+
+      if (
+        viewMode === "list" &&
+        (isShift || isMetaOrCtrl || selectedIds.size > 0)
+      ) {
+        event?.preventDefault();
+        if (isShift && lastAnchorIdRef.current) {
+          const anchorIdx = navigableTasks.findIndex(
+            (t) => t.id === lastAnchorIdRef.current,
+          );
+          const targetIdx = navigableTasks.findIndex((t) => t.id === task.id);
+          if (anchorIdx !== -1 && targetIdx !== -1) {
+            const start = Math.min(anchorIdx, targetIdx);
+            const end = Math.max(anchorIdx, targetIdx);
+            setSelectedIds((prev) => {
+              const next = new Set(prev);
+              for (let i = start; i <= end; i++) {
+                next.add(navigableTasks[i].id);
+              }
+              return next;
+            });
+            lastAnchorIdRef.current = task.id;
+            return;
+          }
+        }
+        toggleBatchSelectId(task.id);
+        return;
+      }
+
       (document.activeElement as HTMLElement)?.blur();
       if (onTaskSelect) {
         onTaskSelect(task);
@@ -391,7 +466,15 @@ function TaskListBase({
         }
       }
     },
-    [onTaskSelect, isDesktopInspector, isAnyModalOpen],
+    [
+      onTaskSelect,
+      isDesktopInspector,
+      isAnyModalOpen,
+      viewMode,
+      selectedIds.size,
+      navigableTasks,
+      toggleBatchSelectId,
+    ],
   );
 
   // Wait for the task to load before consuming the requested id.
@@ -404,17 +487,6 @@ function TaskListBase({
     handleTaskClick(task);
     setSelectedTaskId(null);
   }, [selectedTaskId, tasks, setSelectedTaskId, handleTaskClick]);
-
-  const navigableTasks = useMemo(() => {
-    const activeOrGrouped = processedTasks.groups
-      ? processedTasks.groups.flatMap((g) => g.tasks)
-      : processedTasks.active;
-    return [
-      ...activeOrGrouped,
-      ...processedTasks.evening,
-      ...processedTasks.completed,
-    ];
-  }, [processedTasks]);
 
   const boardColumns = useMemo<TaskGroup[]>(
     () => getBoardColumns(processedTasks),
@@ -634,7 +706,11 @@ function TaskListBase({
     (e) => {
       if (keyboardSelectedId) {
         e.preventDefault();
-        toggleSelected();
+        if (viewMode === "list" && selectedIds.size > 0) {
+          toggleBatchSelectId(keyboardSelectedId);
+        } else {
+          toggleSelected();
+        }
       }
     },
     arrowHotkeyOptions,
@@ -790,6 +866,10 @@ function TaskListBase({
     "escape",
     () => {
       clearPendingDoublePress();
+      if (selectedIds.size > 0) {
+        clearBatchSelection();
+        return;
+      }
       setKeyboardSelectedId(null);
       setSelectedTask(null);
       // Clear yanked task on Escape so GlobalHotkeys 'p' is not suppressed.
@@ -797,7 +877,11 @@ function TaskListBase({
     },
     {
       enabled:
-        !isAnyModalOpen && (hasSelection || hasYankedTask || !!selectedTask),
+        !isAnyModalOpen &&
+        (selectedIds.size > 0 ||
+          hasSelection ||
+          hasYankedTask ||
+          !!selectedTask),
     },
   );
 
@@ -1070,7 +1154,9 @@ function TaskListBase({
                 eveningTasks={dnd.displayPresentation.evening}
                 groupTasks={dnd.displayPresentation.groups}
                 handleTaskClick={handleTaskClick}
+                onLongPressSelect={toggleBatchSelectId}
                 keyboardSelectedId={keyboardSelectedId}
+                selectedIds={selectedIds}
                 isDndActive={dnd.isDragging}
                 isDndDisabled={isAnyModalOpen}
                 scrollParent={scrollParent}
@@ -1078,6 +1164,8 @@ function TaskListBase({
                 isDesktop={isDesktop}
                 triggerHaptic={triggerHaptic}
                 setActiveTaskId={setActiveTaskId}
+                onAddTask={() => openAddTask()}
+                isInspectorOpen={isDockedSplit && Boolean(selectedTask)}
               />
             )}
           </div>
@@ -1147,6 +1235,14 @@ function TaskListBase({
         onClose={() => setSelectedTask(null)}
         initialTask={selectedTask}
       />
+
+      {viewMode === "list" && selectedIds.size > 0 && (
+        <BatchTriageBar
+          selectedIds={selectedIds}
+          projects={projectsData ?? []}
+          onClear={clearBatchSelection}
+        />
+      )}
     </>
   );
 }

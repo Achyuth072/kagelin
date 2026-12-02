@@ -18,6 +18,7 @@ import {
   KeyRound,
   LogOut,
   Palette,
+  PanelTop,
   RotateCcw,
   Shield,
   Sliders,
@@ -51,6 +52,7 @@ import {
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { PwaInstallRow } from "@/components/settings/PwaInstallRow";
 import { ShortcutTipsRow } from "@/components/settings/ShortcutTipsRow";
+import { ToggleRow } from "@/components/settings/ToggleRow";
 import { DeleteUserDataDialog } from "@/components/settings/DeleteUserDataDialog";
 import { BackupSyncSettings } from "@/components/settings/BackupSyncSettings";
 import { AccountSection } from "@/components/settings/AccountSection";
@@ -125,6 +127,7 @@ const ACCOUNT_SECTION_KEYS = [
 ] as const;
 
 const TIME_FORMAT_OPTIONS = ["12h", "24h", "system"] as const;
+const DENSITY_OPTIONS = ["comfortable", "compact"] as const;
 
 const SECTION_MAX_WIDTH = "max-w-4xl";
 
@@ -340,6 +343,10 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const setHapticsEnabled = useUiStore((state) => state.setHapticsEnabled);
   const timeFormat = useUiStore((state) => state.timeFormat);
   const setTimeFormat = useUiStore((state) => state.setTimeFormat);
+  const density = useUiStore((state) => state.density);
+  const setDensity = useUiStore((state) => state.setDensity);
+  const showDailyBrief = useUiStore((state) => state.showDailyBrief);
+  const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const goals = useUiStore((state) => state.goals);
   const setGoals = useUiStore((state) => state.setGoals);
   const { user, signOut, signOutAllDevices, isGuestMode } = useAuth();
@@ -740,7 +747,64 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 </div>
               </div>
 
+              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border/60 bg-background">
+                <div className="flex items-center gap-3">
+                  <Sliders
+                    className="h-4 w-4 text-muted-foreground"
+                    strokeWidth={2.25}
+                  />
+                  <div>
+                    <p className="text-sm font-medium">Interface Density</p>
+                    <p className="type-micro text-muted-foreground">
+                      Adjust row spacing in task lists and compact habits
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="grid grid-cols-2 gap-2 pt-0.5"
+                  role="radiogroup"
+                  aria-label="Interface Density"
+                >
+                  {DENSITY_OPTIONS.map((opt) => {
+                    const isActive = density === opt;
+                    return (
+                      <button
+                        key={opt}
+                        id={`density-option-${opt}`}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => {
+                          trigger("toggle");
+                          setDensity(opt);
+                        }}
+                        className={cn(
+                          "py-1.5 px-3 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isActive
+                            ? "bg-brand text-brand-foreground border-brand"
+                            : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
+                        )}
+                      >
+                        {opt === "comfortable" ? "Comfortable" : "Compact"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {isDesktop && <ShortcutTipsRow />}
+
+              <ToggleRow
+                icon={PanelTop}
+                title="Daily Brief"
+                description="Show today's tasks, next event, and focus summary on Home"
+                checked={showDailyBrief}
+                onChange={(checked) => {
+                  trigger("toggle");
+                  setShowDailyBrief(checked);
+                }}
+              />
             </div>
           </CollapsibleSection>
 

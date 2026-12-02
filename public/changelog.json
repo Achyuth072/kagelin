@@ -1,5 +1,83 @@
 [
   {
+    "version": "1.55.0-preview.4",
+    "date": "2026-12-01",
+    "channel": "preview",
+    "sections": {
+      "Fixed": [
+        "Tighten mobile layouts for ownership footer and habits header",
+        "Keep Focus and Settings in SidebarContent on mobile and desktop",
+        "Address pre-main standards review findings and DayCut eyebrow styling",
+        "Refresh rest season default dates on open and filter stale selected IDs",
+        "Resolve pre-main E2E regressions, EventView form sync, and offline focus overlap"
+      ]
+    }
+  },
+  {
+    "version": "1.55.0-preview.3",
+    "date": "2026-12-01",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Dock add action in mobile nav, remove FABs, and restore recessed drawer footers",
+        "Mobile long-press multi-select, recessed dialog footers, and shortcut and triage bar fixes"
+      ],
+      "Fixed": [
+        "Align header buttons, ownership inspector, and daily brief strip",
+        "Opaque matte surfaces and ultrawide reading measures",
+        "Batch select click after first selection, align rest season UI, drop redundant add-task row"
+      ]
+    }
+  },
+  {
+    "version": "1.55.0-preview.2",
+    "date": "2026-11-30",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add keep screen awake toggle defaulted to off",
+        "Implement rest seasons UI, calm resting states, and e2e stability fixes",
+        "Habit rest seasons data layer, anti-guilt math, and batch mutation hook",
+        "Density modes and quiet chrome spotlight with validation",
+        "Batch triage bar and day cut rollover dialog with unit tests",
+        "Add batch task mutations and pure day-cut rollover helpers",
+        "Verb-first quick capture and contextual task actions in command menu"
+      ]
+    }
+  },
+  {
+    "version": "1.55.0-preview.1",
+    "date": "2026-11-29",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Keep propped screens awake during focus sessions via screen wake lock",
+        "Peripheral storage and encryption status pill and ownership inspector dialog",
+        "Add calm closure prompt, all-clear state, and today markdown export"
+      ],
+      "Improved": [
+        "Tighten ownership inspector sidebar trigger and dialog ui"
+      ]
+    }
+  },
+  {
+    "version": "1.55.0-preview.0",
+    "date": "2026-11-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add daily brief strip, settings toggle, and inline add task trigger",
+        "Redesign compact habits view into ink and matte ledger"
+      ],
+      "Improved": [
+        "Eliminate route-switching and view-switching lag across navigation and views"
+      ],
+      "Fixed": [
+        "Align notes row with steps icon column"
+      ]
+    }
+  },
+  {
     "version": "1.54.0",
     "date": "2026-11-27",
     "channel": "stable",
@@ -811,76 +889,6 @@
         "Reminders, undo, habit check-ins and backup restores keep working around unreadable content",
         "Calendar sync no longer pushes an event it can't read",
         "The daily briefing's next-up item always matches the right task"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.7",
-    "date": "2026-10-09",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Drop a refused save instead of retrying it after the device unlocks",
-        "Require proof of the content key for every key-row change and report a mismatched proof",
-        "Keep reminders, undo, habit entries and backup restores intact around unreadable content",
-        "Require proof of the content key to rotate it, and keep a key another tab saved",
-        "Finish Re-seal reliably and keep migrations in order"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.6",
-    "date": "2026-10-08",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Ignore retired keys written back after the Re-seal cleared them",
-        "Refuse a rolled-back key row and -v1 or plaintext values after Re-seal"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.5",
-    "date": "2026-10-08",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Head an unreadable project's group with Can't be read and a short id",
-        "Show Can't be read for unreadable notes, location and habit card",
-        "Skip pushing a calendar event whose content can't be read",
-        "Show an unreadable value as Can't be read in its row instead of failing the whole list"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.4",
-    "date": "2026-10-07",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Drop the retired key from a device that could not save the rotated one",
-        "Stop toasting retired keys and show one Reload toast for an outdated app",
-        "Lock a stale device without a loading flash when the server refuses its key",
-        "Announce server key rejections from the supabase wrapper"
-      ],
-      "Fixed": [
-        "Toast a refused save when the gate does not lock the device",
-        "Purge once for a burst of refused writes and explain a key change on load"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0-preview.3",
-    "date": "2026-10-07",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Disclose passphrase and recovery code change in rotation"
-      ],
-      "Fixed": [
-        "Cancel a replaced Re-seal run and cover the retired-key calendar pull",
-        "Finish Re-seal for imports, block stale key-row writes, purge rotated-out devices",
-        "Guard key-row markers, keep -v1 rejection through rotation, report unreadable values in Re-seal"
       ]
     }
   }

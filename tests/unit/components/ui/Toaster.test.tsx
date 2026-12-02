@@ -27,7 +27,7 @@ describe("Toaster component", () => {
     vi.clearAllMocks();
   });
 
-  it("renders mobile toasts with collapsed stack, visibleToasts=2, and FAB-lifted bottom offset", () => {
+  it("renders mobile toasts with collapsed stack, visibleToasts=2, and nav-derived bottom offset", () => {
     useUiStore.setState({ isDesktop: false, isChangelogOpen: false });
 
     render(<Toaster />);
@@ -43,7 +43,7 @@ describe("Toaster component", () => {
     expect(lastCall?.swipeDirections).toEqual(["left", "right", "bottom"]);
 
     const expectedMobileBottom =
-      "calc(var(--mobile-nav-height) + 0.75rem + max(3.75rem, var(--telemetry-prompt-offset, 0px), var(--floating-timer-offset, 0px)))";
+      "calc(var(--mobile-nav-height) + 0.75rem + max(var(--telemetry-prompt-offset, 0px), var(--floating-timer-offset, 0px), var(--batch-triage-offset, 0px)))";
 
     expect(lastCall?.offset).toEqual({
       left: 16,

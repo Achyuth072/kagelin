@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import { useUiStore } from "@/lib/store/uiStore";
+
+import React, { useEffect, useRef } from "react";
 import { Check, ChevronDown, Calendar, Moon, Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
@@ -30,7 +32,13 @@ interface ListTaskCardProps {
   dragActivatorRef?: (element: HTMLElement | null) => void;
   shouldAnimate?: boolean;
   isKeyboardSelected?: boolean;
+  isMultiSelected?: boolean;
+  onLongPressSelect?: (taskId: string) => void;
+  triggerHaptic?: (signature?: "tick" | "toggle" | "thud" | "success") => void;
 }
+
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 8;
 
 export function ListTaskCard({
   task,
@@ -48,37 +56,103 @@ export function ListTaskCard({
   dragActivatorRef,
   shouldAnimate = false,
   isKeyboardSelected = false,
+  isMultiSelected = false,
+  onLongPressSelect,
+  triggerHaptic,
 }: ListTaskCardProps) {
+  const density = useUiStore((s) => s.density);
   const completedSteps =
     task.subtasks?.filter((s) => s.is_completed).length ?? 0;
   const totalSteps = task.subtasks?.length ?? 0;
+
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  };
+
+  useEffect(() => clearLongPress, []);
+
+  const handleRowPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDesktop || !onLongPressSelect) return;
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, [data-testid='task-drag-handle']")) {
+      return;
+    }
+    longPressTriggeredRef.current = false;
+    longPressOriginRef.current = { x: e.clientX, y: e.clientY };
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressTriggeredRef.current = true;
+      triggerHaptic?.("toggle");
+      onLongPressSelect(task.id);
+    }, LONG_PRESS_MS);
+  };
+
+  const handleRowPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!longPressOriginRef.current || longPressTimerRef.current === null) {
+      return;
+    }
+    const dx = Math.abs(e.clientX - longPressOriginRef.current.x);
+    const dy = Math.abs(e.clientY - longPressOriginRef.current.y);
+    if (
+      dx > LONG_PRESS_MOVE_TOLERANCE_PX ||
+      dy > LONG_PRESS_MOVE_TOLERANCE_PX
+    ) {
+      clearLongPress();
+    }
+  };
+
+  const handleRowClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
 
   return (
     <div
       id={taskDomId(task.id)}
       role="row"
-      aria-selected={isKeyboardSelected}
+      aria-selected={isMultiSelected || isKeyboardSelected}
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       aria-description={
         !isDesktop && !task.is_completed
-          ? "Swipe right to complete, swipe left to delete"
+          ? "Long-press to multi-select, swipe right to complete, swipe left to delete"
           : undefined
       }
       className={cn(
-        "group relative flex items-start p-3.5 sm:p-4 pl-4 sm:pl-5 transition-colors cursor-pointer select-none w-full touch-manipulation",
-        !isExpanded &&
-          (isKeyboardSelected
-            ? "border-b border-border"
-            : "border-b border-border/40"),
+        "group relative flex items-start transition-colors cursor-pointer select-none w-full touch-manipulation",
+        density === "compact"
+          ? "py-2 px-3 pl-3.5 sm:pl-4"
+          : "p-3.5 sm:p-4 pl-4 sm:pl-5",
+        !isExpanded && "border-b border-border",
+        isMultiSelected && "bg-accent border-l-2 border-l-brand",
         isKeyboardSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10 rounded-xl"
-          : "hover:bg-secondary/10",
+          : !isMultiSelected && "hover:bg-secondary/10",
       )}
-      data-task-row
+      data-task-row="true"
       data-testid="task-list-row"
-      {...(!isDesktop ? dragAttributes : {})}
-      {...(!isDesktop ? dragListeners : {})}
+      onPointerDown={handleRowPointerDown}
+      onPointerMove={handleRowPointerMove}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onClickCapture={handleRowClickCapture}
+      onContextMenu={(e) => {
+        if (!isDesktop && onLongPressSelect) {
+          e.preventDefault();
+        }
+      }}
     >
       {project && !isExpanded && (
         <div
@@ -87,15 +161,18 @@ export function ListTaskCard({
         />
       )}
 
-      {isDesktop && (
+      {(isDesktop || dragListeners || dragAttributes) && (
         <DragHandle
           ref={dragActivatorRef}
           dragListeners={dragListeners}
           dragAttributes={dragAttributes}
-          variant="desktop"
+          variant={isDesktop ? "desktop" : "mobile"}
           onPointerDown={onHandlePointerDown}
           onPointerUp={onHandlePointerUp}
-          className="-ml-1 mr-0.5 shrink-0 self-center"
+          className={cn(
+            "shrink-0 self-center",
+            isDesktop ? "-ml-1 mr-0.5" : "-ml-1.5 mr-1",
+          )}
         />
       )}
 

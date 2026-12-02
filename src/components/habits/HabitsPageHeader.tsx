@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, LayoutGrid, Rows3 } from "lucide-react";
+import { Plus, LayoutGrid, Rows3, Pause } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHaptic } from "@/lib/hooks/useHaptic";
@@ -13,12 +13,14 @@ interface HabitsPageHeaderProps {
   viewMode: "grid" | "compact";
   onViewModeChange: (mode: "grid" | "compact") => void;
   onNewHabit: () => void;
+  onRestSeason?: () => void;
 }
 
 export function HabitsPageHeader({
   viewMode,
   onViewModeChange,
   onNewHabit,
+  onRestSeason,
 }: HabitsPageHeaderProps) {
   const [activeView, setActiveView] = useState(viewMode);
   useEffect(() => {
@@ -76,14 +78,37 @@ export function HabitsPageHeader({
           </TabsTrigger>
         </TabsList>
       </Tabs>
-      <Button
-        onClick={onNewHabit}
-        className="hidden md:flex h-9 items-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku text-[13px] font-semibold"
-      >
-        <Plus className="h-4 w-4" strokeWidth={2.25} />
-        <span>New Habit</span>
-      </Button>
-      <HabitOptionsMenu />
+      <div className="flex items-center gap-2">
+        {onRestSeason && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              trigger("toggle");
+              onRestSeason();
+            }}
+            aria-label="Rest season"
+            title="Rest season"
+            className="h-9 inline-flex items-center gap-1.5 sm:gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 sm:px-3 text-[13px] font-medium text-foreground whitespace-nowrap"
+          >
+            <Pause
+              className="h-4 w-4 text-foreground/70 shrink-0"
+              strokeWidth={2.25}
+              aria-hidden="true"
+            />
+            <span>Rest season</span>
+          </Button>
+        )}
+        <Button
+          onClick={onNewHabit}
+          className="hidden md:flex h-9 items-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku text-[13px] font-semibold"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2.25} />
+          <span>New Habit</span>
+        </Button>
+        <HabitOptionsMenu />
+      </div>
     </div>
   );
 }

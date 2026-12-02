@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, startTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
@@ -144,7 +144,7 @@ export function CalendarToolbar({
               trigger("tick");
               goToToday();
             }}
-            className="h-9 bg-secondary/40 hover:bg-secondary/60 border border-border/50 shadow-none transition-seijaku-fast text-[13px] font-medium rounded-lg px-3 lg:px-3"
+            className="h-9 bg-secondary hover:bg-accent border border-border shadow-none transition-seijaku-fast text-[13px] font-medium rounded-lg px-3 lg:px-3"
           >
             <CalendarIcon className="h-4 w-4 lg:mr-2" strokeWidth={2.25} />
             <span className="hidden lg:inline">Today</span>
@@ -184,7 +184,7 @@ export function CalendarToolbar({
             variant="ghost"
             size="icon"
             aria-label="Go to today"
-            className="h-9 w-9 bg-secondary/40 hover:bg-secondary/60 border border-border/50 shadow-none transition-seijaku-fast rounded-lg"
+            className="h-9 w-9 bg-secondary hover:bg-accent border border-border shadow-none transition-seijaku-fast rounded-lg"
             onClick={() => {
               trigger("tick");
               goToToday();
@@ -218,12 +218,14 @@ export function CalendarToolbar({
           value={view}
           onValueChange={(v) => {
             trigger("toggle");
-            setView(v as CalendarView);
+            startTransition(() => {
+              setView(v as CalendarView);
+            });
           }}
         >
           <SelectTrigger
             className={cn(
-              "h-9 text-[13px] px-2 md:px-3 font-medium bg-secondary/40 border-border/50 shadow-none hover:bg-secondary/60 transition-seijaku-fast shrink-0 rounded-lg",
+              "h-9 text-[13px] px-2 md:px-3 font-medium bg-secondary border border-border shadow-none hover:bg-accent transition-seijaku-fast shrink-0 rounded-lg",
               "w-[94px] md:w-[110px]",
             )}
           >
@@ -250,7 +252,7 @@ export function CalendarToolbar({
             onClick={handleSync}
             disabled={isSyncing}
             title="Sync calendars"
-            className="h-9 w-9 p-0 items-center justify-center bg-secondary/40 hover:bg-secondary/60 border border-border/50 shadow-none rounded-lg"
+            className="h-9 w-9 p-0 items-center justify-center bg-secondary hover:bg-accent border border-border shadow-none rounded-lg"
           >
             <RefreshCw
               className={cn("h-4 w-4", isSyncing && "animate-spin")}

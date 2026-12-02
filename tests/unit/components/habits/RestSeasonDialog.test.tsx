@@ -1,0 +1,183 @@
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { RestSeasonDialog } from "@/components/habits/RestSeasonDialog";
+import type { HabitWithEntries } from "@/lib/hooks/useHabits";
+import * as useHabitMutationsModule from "@/lib/hooks/useHabitMutations";
+import { notify } from "@/lib/notify";
+
+vi.mock("@/lib/hooks/useHabitMutations");
+vi.mock("@/lib/notify", () => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+describe("RestSeasonDialog", () => {
+  const mutateAsync = vi.fn();
+  const onOpenChange = vi.fn();
+
+  const mockHabits: HabitWithEntries[] = [
+    {
+      id: "h1",
+      user_id: "user-1",
+      name: "Meditation",
+      description: null,
+      color: "#3b82f6",
+      icon: "Sparkles",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+      archived_at: null,
+      start_date: "2026-01-01",
+      sort_order: 0,
+      entries: [],
+    },
+    {
+      id: "h2",
+      user_id: "user-1",
+      name: "Running",
+      description: null,
+      color: "#10b981",
+      icon: "Footprints",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+      archived_at: null,
+      start_date: "2026-01-01",
+      sort_order: 1,
+      entries: [],
+    },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mutateAsync.mockResolvedValue({});
+    vi.mocked(useHabitMutationsModule.useApplyRestSeason).mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    } as unknown as ReturnType<
+      typeof useHabitMutationsModule.useApplyRestSeason
+    >);
+  });
+
+  it("calculates default 7-day range (today -> today + 6 days)", () => {
+    render(
+      <RestSeasonDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        habits={mockHabits}
+      />,
+    );
+
+    expect(screen.getByText("7 days")).toBeInTheDocument();
+    expect(
+      screen.getByText("REST SEASON · ANTI-GUILT PAUSE"),
+    ).toBeInTheDocument();
+  });
+
+  it("toggles preset chips and updates custom note", () => {
+    render(
+      <RestSeasonDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        habits={mockHabits}
+      />,
+    );
+
+    const travelPreset = screen.getByRole("button", { name: "Travel" });
+    expect(travelPreset).toBeInTheDocument();
+    fireEvent.click(travelPreset);
+
+    // Clicking it again untoggles it
+    fireEvent.click(travelPreset);
+  });
+
+  it("toggles between All habits and Selected habits cleanly", () => {
+    render(
+      <RestSeasonDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        habits={mockHabits}
+      />,
+    );
+
+    const allBtn = screen.getByRole("button", { name: /all habits \(2\)/i });
+    const selectedBtn = screen.getByRole("button", {
+      name: /selected habits/i,
+    });
+
+    expect(allBtn).toBeInTheDocument();
+    expect(selectedBtn).toBeInTheDocument();
+
+    // Toggle to selected habits
+    fireEvent.click(selectedBtn);
+    expect(
+      screen.getByRole("button", { name: "Meditation" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Running" })).toBeInTheDocument();
+
+    // Select only Meditation
+    fireEvent.click(screen.getByRole("button", { name: "Meditation" }));
+
+    // Apply button is active with 1 habit selected
+    const applyBtn = screen.getByRole("button", { name: /apply rest/i });
+    expect(applyBtn).not.toBeDisabled();
+  });
+
+  it("calls useApplyRestSeason with mode: 'apply' and closes dialog on success", async () => {
+    render(
+      <RestSeasonDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        habits={mockHabits}
+      />,
+    );
+
+    const travelPreset = screen.getByRole("button", { name: "Travel" });
+    fireEvent.click(travelPreset);
+
+    const applyBtn = screen.getByRole("button", { name: /apply rest/i });
+    fireEvent.click(applyBtn);
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          habitIds: ["h1", "h2"],
+          reason: "Travel",
+          mode: "apply",
+        }),
+      );
+    });
+
+    expect(notify.success).toHaveBeenCalledWith(
+      expect.stringContaining("Rest season applied"),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("calls useApplyRestSeason with mode: 'clear' when Clear range is clicked", async () => {
+    render(
+      <RestSeasonDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        habits={mockHabits}
+      />,
+    );
+
+    const clearBtn = screen.getByRole("button", { name: /clear range/i });
+    fireEvent.click(clearBtn);
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          habitIds: ["h1", "h2"],
+          mode: "clear",
+        }),
+      );
+    });
+
+    expect(notify.success).toHaveBeenCalledWith(
+      expect.stringContaining("Rest entries cleared"),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});

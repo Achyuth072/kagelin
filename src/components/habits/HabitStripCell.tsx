@@ -109,8 +109,8 @@ export function HabitStripCell({
           : missed
             ? "bg-destructive-surface border border-destructive-surface-border text-destructive-surface-foreground"
             : skipped
-              ? "border-border bg-secondary/40 text-muted-foreground group-hover:bg-secondary"
-              : "border-border bg-secondary/40 text-muted-foreground group-hover:bg-secondary group-hover:border-foreground/30",
+              ? "border border-border bg-secondary text-muted-foreground group-hover:bg-accent"
+              : "border border-border bg-background text-muted-foreground hover:border-border-strong group-hover:border-border-strong",
         isToday && "ring-2 ring-offset-2 ring-offset-background",
       )}
       style={{

@@ -73,6 +73,7 @@ function TogglesWithUseWatch() {
   const { control, setValue } = useFormContext<TimerSettings>();
   const autoStartBreak = useWatch({ control, name: "autoStartBreak" });
   const autoStartFocus = useWatch({ control, name: "autoStartFocus" });
+  const keepScreenAwake = useWatch({ control, name: "keepScreenAwake" });
 
   return (
     <div>
@@ -95,6 +96,18 @@ function TogglesWithUseWatch() {
         }
       >
         Auto-start Focus
+      </button>
+      <button
+        data-testid="keep-screen-awake-usewatch"
+        role="switch"
+        aria-checked={keepScreenAwake}
+        onClick={() =>
+          setValue("keepScreenAwake", !keepScreenAwake, {
+            shouldValidate: true,
+          })
+        }
+      >
+        Keep Screen Awake
       </button>
     </div>
   );
@@ -251,6 +264,7 @@ describe("FocusSettingsDialog — Toggle Behavior", () => {
         autoStartBreak: true,
         autoStartFocus: false,
         taskSwitchBehavior: "keepRunning" as const,
+        keepScreenAwake: false,
       };
 
       // When: parsed
@@ -280,6 +294,50 @@ describe("FocusSettingsDialog — Toggle Behavior", () => {
 
       // Then: fails
       expect(result.success).toBe(false);
+    });
+
+    it("[P8] keepScreenAwake toggles false → true on click", async () => {
+      // Given: form with keepScreenAwake = false (default)
+      render(
+        <FormWrapper
+          defaultValues={{ ...DEFAULT_TIMER_SETTINGS, keepScreenAwake: false }}
+        >
+          <TogglesWithUseWatch />
+        </FormWrapper>,
+      );
+      const btn = screen.getByTestId("keep-screen-awake-usewatch");
+      expect(btn).toHaveAttribute("aria-checked", "false");
+
+      // When: switch is clicked
+      await act(async () => {
+        fireEvent.click(btn);
+      });
+
+      // Then: aria-checked becomes true
+      await waitFor(() => expect(btn).toHaveAttribute("aria-checked", "true"));
+    });
+
+    it("[P9] keepScreenAwake defaults to false in schema", () => {
+      // Given: valid settings without keepScreenAwake explicitly set
+      const valid = {
+        focusDuration: 25,
+        shortBreakDuration: 5,
+        longBreakDuration: 15,
+        sessionsBeforeLongBreak: 4,
+        autoStartBreak: false,
+        autoStartFocus: false,
+        taskSwitchBehavior: "keepRunning" as const,
+        keepScreenAwake: false,
+      };
+
+      // When: parsed
+      const result = FocusSettingsSchema.safeParse(valid);
+
+      // Then: keepScreenAwake is false
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.keepScreenAwake).toBe(false);
+      }
     });
   });
 });

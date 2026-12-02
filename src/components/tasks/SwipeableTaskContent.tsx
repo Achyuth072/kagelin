@@ -21,7 +21,7 @@ interface SwipeableTaskContentProps {
   onSwipeStart?: () => void;
   onSwipeEnd?: () => void;
   className?: string;
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent) => void;
   suspended?: boolean;
   isCompleted?: boolean;
   triggerHaptic?: (signature?: "tick" | "toggle" | "thud" | "success") => void;

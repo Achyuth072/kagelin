@@ -54,15 +54,21 @@ export function SettingsContextRail({
     showNotification,
   } = usePushNotifications();
 
-  // Account rail state
+  const [mounted, setMounted] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const displayPushSupported = mounted && pushSupported;
+  const displayPushPermission = mounted ? pushPermission : "default";
   const [guestCounts, setGuestCounts] = useState({
     habits: 0,
     tasks: 0,
     focusLogs: 0,
   });
 
-  // Load guest counts when on account tab
   useEffect(() => {
     if (activeTab !== "account" || !isGuestMode) return;
     try {
@@ -80,7 +86,6 @@ export function SettingsContextRail({
     return null;
   }
 
-  // Functional One-Click Backup Export
   const handleDownloadBackup = async () => {
     trigger("thud");
     setIsExporting(true);
@@ -126,7 +131,6 @@ export function SettingsContextRail({
     </Button>
   );
 
-  // Functional Test Desktop Notification
   const handleTestNotification = async () => {
     trigger("toggle");
     if (!pushSupported) {
@@ -170,9 +174,6 @@ export function SettingsContextRail({
       className="hidden xl:flex flex-col gap-5 w-80 2xl:w-88 shrink-0 sticky top-6 self-start max-h-[calc(100dvh-5rem)] overflow-y-auto scrollbar-hide animate-in fade-in-50 duration-150"
       aria-label="Settings overview and tools"
     >
-      {/* ─────────────────────────────────────────────────────────────
-          PREFERENCES TAB RAIL: SIGNALS & SHORTCUTS
-      ───────────────────────────────────────────────────────────── */}
       {activeTab === "preferences" && (
         <div className="flex flex-col gap-4">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -184,7 +185,6 @@ export function SettingsContextRail({
             <span>Signals & Shortcuts</span>
           </h2>
 
-          {/* Desktop Push Notification Controller */}
           <section
             className="p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-3"
             aria-label="Desktop notifications"
@@ -205,38 +205,38 @@ export function SettingsContextRail({
               <span
                 className={cn(
                   "font-mono capitalize font-medium flex items-center gap-1.5",
-                  pushPermission === "granted" &&
+                  displayPushPermission === "granted" &&
                     "text-emerald-700 dark:text-emerald-400",
-                  pushPermission === "denied" && "text-destructive",
-                  pushPermission !== "granted" &&
-                    pushPermission !== "denied" &&
+                  displayPushPermission === "denied" && "text-destructive",
+                  displayPushPermission !== "granted" &&
+                    displayPushPermission !== "denied" &&
                     "text-muted-foreground",
                 )}
               >
                 <span
                   className={cn(
                     "h-2 w-2 rounded-full",
-                    pushPermission === "granted" &&
+                    displayPushPermission === "granted" &&
                       "bg-emerald-600 dark:bg-emerald-500",
-                    pushPermission === "denied" && "bg-destructive",
-                    pushPermission !== "granted" &&
-                      pushPermission !== "denied" &&
+                    displayPushPermission === "denied" && "bg-destructive",
+                    displayPushPermission !== "granted" &&
+                      displayPushPermission !== "denied" &&
                       "bg-muted-foreground",
                   )}
                   aria-hidden="true"
                 />
-                {!pushSupported ? "Unsupported" : pushPermission}
+                {!displayPushSupported ? "Unsupported" : displayPushPermission}
               </span>
             </div>
 
-            {pushSupported && (
+            {displayPushSupported && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleTestNotification}
                 className="w-full h-8 text-xs font-medium border-border/80 hover:bg-secondary/40 transition-seijaku-fast focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {pushPermission === "granted"
+                {displayPushPermission === "granted"
                   ? "Send Desktop Test Alert"
                   : "Enable & Test Alert"}
               </Button>
@@ -248,7 +248,6 @@ export function SettingsContextRail({
             </p>
           </section>
 
-          {/* Productivity Targets Snapshot */}
           <section
             className="p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-2.5"
             aria-label="Productivity targets snapshot"
@@ -312,7 +311,6 @@ export function SettingsContextRail({
             </dl>
           </section>
 
-          {/* Workspace Shortcuts Reference */}
           <section
             className="p-3.5 rounded-xl border border-border/80 bg-card space-y-2.5"
             aria-label="Keyboard shortcuts"
@@ -367,9 +365,6 @@ export function SettingsContextRail({
         </div>
       )}
 
-      {/* ─────────────────────────────────────────────────────────────
-          ACCOUNT TAB RAIL: DATA HEALTH & PORTABILITY
-      ───────────────────────────────────────────────────────────── */}
       {activeTab === "account" && (
         <div className="flex flex-col gap-4">
           <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -381,10 +376,8 @@ export function SettingsContextRail({
             <span>Account & Data Health</span>
           </h2>
 
-          {/* GUEST MODE SPECIFIC */}
           {isGuestMode ? (
             <>
-              {/* Local Storage Engine & Quick Export */}
               <section
                 className="p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-3"
                 aria-label="Local session storage"
@@ -427,7 +420,6 @@ export function SettingsContextRail({
                   </div>
                 </dl>
 
-                {/* Direct One-Click Backup Download */}
                 {renderExportButton("Export Snapshot (.zip)")}
 
                 {onOpenSection && (
@@ -449,7 +441,6 @@ export function SettingsContextRail({
                 </p>
               </section>
 
-              {/* Data Safety Card */}
               <section
                 className="p-3.5 rounded-xl border border-border/80 bg-card space-y-2"
                 aria-label="Local data persistence"
@@ -470,9 +461,7 @@ export function SettingsContextRail({
               </section>
             </>
           ) : (
-            /* REGISTERED USER SPECIFIC */
             <>
-              {/* Authenticated Cloud Vault */}
               <section
                 className="p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-3"
                 aria-label="Cloud account status"
@@ -513,7 +502,6 @@ export function SettingsContextRail({
                   </div>
                 </dl>
 
-                {/* Direct Archive Export */}
                 {renderExportButton("Export Account Archive (.zip)")}
 
                 <p className="type-micro text-muted-foreground leading-relaxed pt-1 border-t border-border/40">
@@ -522,7 +510,6 @@ export function SettingsContextRail({
                 </p>
               </section>
 
-              {/* Zero-Knowledge Encryption Card */}
               <section
                 className="p-3.5 rounded-xl border border-border/80 bg-card space-y-2"
                 aria-label="Encryption status"

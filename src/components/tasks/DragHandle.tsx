@@ -32,6 +32,8 @@ export const DragHandle = React.forwardRef<HTMLDivElement, DragHandleProps>(
     return (
       <div
         ref={ref}
+        data-testid="task-drag-handle"
+        aria-label="Drag to reorder"
         {...dragListeners}
         {...dragAttributes}
         onPointerDown={(e) => {
@@ -46,11 +48,13 @@ export const DragHandle = React.forwardRef<HTMLDivElement, DragHandleProps>(
           onPointerUp?.();
         }}
         className={cn(
-          "relative cursor-grab active:cursor-grabbing text-muted-foreground/50 hover:text-foreground transition-opacity",
+          "relative cursor-grab active:cursor-grabbing hover:text-foreground transition-opacity",
           // Increase touch target on mobile using an invisible pseudo-element
           !isDesktop &&
             "after:absolute after:-inset-3 after:content-[''] after:z-10",
-          isDesktop ? "opacity-0 group-hover:opacity-100" : "shrink-0",
+          isDesktop
+            ? "text-muted-foreground/50 opacity-0 group-hover:opacity-100"
+            : "text-muted-foreground/70 shrink-0",
           className,
         )}
         style={isDesktop ? undefined : { touchAction: "none" }}

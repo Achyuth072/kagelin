@@ -25,6 +25,11 @@ interface TimerStore {
   stop: () => void;
   cancel: () => void;
   setActiveTaskId: (taskId: string | null) => void;
+  prepareSession: (
+    mode: TimerMode,
+    durationSeconds: number,
+    taskId?: string | null,
+  ) => void;
   skip: () => void;
   tick: () => void;
   updateSettings: (newSettings: Partial<TimerSettings>) => void;
@@ -96,6 +101,18 @@ export const useTimerStore = create<TimerStore>()(
             // session must not inflate back toward the full duration.
             endsAt: serverNow() + s.state.remainingSeconds * 1000,
             sourceDeviceId: getDeviceId(),
+          },
+        }));
+      },
+
+      prepareSession: (mode, durationSeconds, taskId) => {
+        set((s) => ({
+          state: {
+            ...s.state,
+            mode,
+            remainingSeconds: durationSeconds,
+            sessionDurationSeconds: durationSeconds,
+            ...(taskId !== undefined ? { activeTaskId: taskId } : {}),
           },
         }));
       },

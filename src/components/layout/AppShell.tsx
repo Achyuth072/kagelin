@@ -16,7 +16,11 @@ import {
 import { useBackAnchor } from "@/lib/hooks/useBackAnchor";
 import { AUTH_STANDALONE_ROUTES, isAdminRoute } from "@/lib/auth/auth-routes";
 import { PiPProvider } from "@/components/providers/PiPProvider";
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import {
+  SidebarProvider,
+  SidebarInset,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { AppSidebar as SidebarComponent } from "@/components/layout/AppSidebar";
 import { MobileNav as MobileNavComponent } from "@/components/layout/MobileNav";
 import { Header as HeaderComponent } from "@/components/layout/Header";
@@ -47,7 +51,6 @@ import {
 } from "@/lib/changelog-cache";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useWeeklyBackup } from "@/lib/hooks/useWeeklyBackup";
-import { GlobalFabs } from "@/components/layout/GlobalFabs";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { Toaster } from "@/components/ui/toaster";
 import { useIsBoardViewOnTasks } from "@/lib/hooks/useIsBoardViewOnTasks";
@@ -196,7 +199,7 @@ function ChangelogPopupWatcher() {
   );
 }
 
-function GlobalOverlays({
+const GlobalOverlays = React.memo(function GlobalOverlays({
   commandOpen,
   onCommandOpenChange,
   isFocus,
@@ -261,7 +264,7 @@ function GlobalOverlays({
       {!isFocus && <TelemetryConsentPrompt />}
     </>
   );
-}
+});
 
 function ChangelogManualTrigger() {
   const [forceVersion, setForceVersion] = useState<string | null>(() => {
@@ -278,6 +281,38 @@ function ChangelogManualTrigger() {
         if (!val) setForceVersion(null);
       }}
     />
+  );
+}
+
+function QuietChromeSync() {
+  const { open, setOpen } = useSidebar();
+  const quietChrome = useUiStore((s) => s.quietChrome);
+  const setQuietChrome = useUiStore((s) => s.setQuietChrome);
+  const prevOpenRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (quietChrome) {
+      if (prevOpenRef.current === null) {
+        prevOpenRef.current = open;
+      }
+      setOpen(false);
+    } else if (prevOpenRef.current !== null) {
+      setOpen(prevOpenRef.current);
+      prevOpenRef.current = null;
+    }
+  }, [quietChrome, open, setOpen]);
+
+  if (!quietChrome) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => setQuietChrome(false)}
+      className="hidden md:inline-flex fixed bottom-4 right-4 z-[var(--z-status)] items-center gap-1.5 h-7 px-2.5 rounded-lg bg-card border border-border text-[11px] font-mono text-muted-foreground hover:text-foreground hover:bg-accent"
+      aria-label="Exit Quiet Chrome"
+    >
+      Quiet · [
+    </button>
   );
 }
 
@@ -368,6 +403,7 @@ function AppShellContent({ children }: AppShellProps) {
         <MigrationStuckBanner onExport={() => void exportSnapshot()} />
       )}
       <SidebarProvider defaultOpen={true}>
+        <QuietChromeSync />
         <GlobalHotkeys
           setCommandOpen={setCommandOpen}
           setHelpOpen={setShortcutsHelpOpen}
@@ -420,8 +456,6 @@ function AppShellContent({ children }: AppShellProps) {
         </SidebarInset>
 
         {!hideMobileNav && <MobileNav />}
-
-        <GlobalFabs />
 
         <GlobalOverlays
           commandOpen={commandOpen}

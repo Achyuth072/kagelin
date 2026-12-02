@@ -1,10 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import packageJson from "../../../package.json";
 const { version } = packageJson;
 import type { Project } from "@/lib/types/task";
@@ -43,7 +43,12 @@ import {
   Sparkles,
   Search,
   Keyboard,
+  ShieldCheck,
+  HardDrive,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
+import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
 import { formatModChord } from "@/lib/utils/platform";
 import { KeyHint } from "@/components/ui/key-hint";
 import { useCompletedTasks } from "@/components/CompletedTasksProvider";
@@ -139,13 +144,23 @@ function NavKey({ keys, always }: { keys: string; always?: boolean }) {
   );
 }
 
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+const getOnlineSnapshot = () => navigator.onLine;
+const getOnlineServerSnapshot = () => true;
+
 interface AppSidebarProps {
   onOpenSearch: () => void;
 }
 
 export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { isMobile, setOpenMobile } = useSidebar();
   const { openSheet } = useCompletedTasks();
@@ -170,15 +185,39 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
     useState<Project | null>(null);
   const setArchivedProjectsOpen = useUiStore((s) => s.setArchivedProjectsOpen);
 
-  const currentProjectId = searchParams.get("project");
+  const { isGuestMode } = useAuth();
+  const { status: encryptionStatus } = useEncryptionGate();
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const isOnline = useSyncExternalStore(
+    subscribeOnline,
+    getOnlineSnapshot,
+    getOnlineServerSnapshot,
+  );
 
-  // Prefetch all routes on mount for instant navigation
-  useEffect(() => {
-    const allRoutes = [...mainNavItems, ...secondaryNavItems].map(
-      (item) => item.path,
-    );
-    allRoutes.forEach((path) => router.prefetch(path));
-  }, [router]);
+  const ownershipMeta = !isOnline
+    ? {
+        icon: HardDrive,
+        iconClass: "text-muted-foreground",
+        label: "Offline",
+        status: "Local",
+      }
+    : isGuestMode || encryptionStatus === "not-applicable"
+      ? {
+          icon: HardDrive,
+          iconClass: "text-muted-foreground",
+          label: "Local data",
+          status: "On device",
+        }
+      : {
+          icon: ShieldCheck,
+          iconClass: "text-muted-foreground",
+          label: "Encrypted",
+          status: "Cloud-persisted",
+        };
+
+  const OwnershipIcon = ownershipMeta.icon;
+
+  const currentProjectId = searchParams.get("project");
 
   const handleMobileRouteIntent = () => {
     trigger("toggle");
@@ -242,7 +281,9 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                     .filter((item) => {
                       if (isMobile) {
                         return (
-                          item.label !== "Stats" && item.label !== "Calendar"
+                          item.label !== "Habits" &&
+                          item.label !== "Stats" &&
+                          item.label !== "Calendar"
                         );
                       }
                       return true;
@@ -263,6 +304,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                           >
                             <Link
                               aria-keyshortcuts={item.shortcut}
+                              prefetch={true}
                               href={
                                 item.label === "All Tasks"
                                   ? "/?project=all"
@@ -404,7 +446,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                           </SidebarMenuButton>
 
                           {/* Project Actions */}
-                          {/* Project Actions */}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <SidebarMenuAction
@@ -490,107 +531,51 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
             </div>
           </SidebarGroup>
 
-          {!isMobile && (
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {secondaryNavItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = pathname === item.path;
-                    return (
-                      <SidebarMenuItem key={item.label}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isActive}
-                          tooltip={`${item.label} · ${item.shortcut}`}
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {secondaryNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.path;
+                  return (
+                    <SidebarMenuItem key={item.label}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        tooltip={`${item.label} · ${item.shortcut}`}
+                      >
+                        <Link
+                          aria-keyshortcuts={item.shortcut}
+                          prefetch={true}
+                          href={item.path}
+                          onClick={() => {
+                            handleMobileRouteIntent();
+                          }}
                         >
-                          <Link
-                            aria-keyshortcuts={item.shortcut}
-                            href={item.path}
-                            onClick={() => {
-                              trigger("toggle");
-                            }}
-                          >
-                            <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                              <Icon
-                                className={cn(
-                                  "h-4 w-4",
-                                  isActive && "text-brand-text",
-                                )}
-                                strokeWidth={2.25}
-                              />
-                            </div>
-                            <span className="flex flex-1 items-center">
-                              {item.label}
-                              <NavKey keys={item.shortcut} />
-                            </span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
+                          <div className="flex items-center justify-center w-5 h-5 shrink-0">
+                            <Icon
+                              className={cn(
+                                "h-4 w-4",
+                                isActive && "text-brand-text",
+                              )}
+                              strokeWidth={2.25}
+                            />
+                          </div>
+                          <span className="flex flex-1 items-center">
+                            {item.label}
+                            {!isMobile && <NavKey keys={item.shortcut} />}
+                          </span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-border overflow-hidden md:p-2 p-0">
-          {isMobile && (
-            <SidebarMenu className="p-2 pb-2">
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === "/focus"}
-                  tooltip="Focus"
-                >
-                  <Link
-                    href="/focus"
-                    onClick={() => {
-                      handleMobileRouteIntent();
-                    }}
-                  >
-                    <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                      <Timer
-                        className={cn(
-                          "h-4 w-4",
-                          pathname === "/focus" && "text-brand-text",
-                        )}
-                        strokeWidth={2.25}
-                      />
-                    </div>
-                    <span>Focus</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === "/settings"}
-                  tooltip="Settings"
-                >
-                  <Link
-                    href="/settings"
-                    onClick={() => {
-                      handleMobileRouteIntent();
-                    }}
-                  >
-                    <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                      <Settings
-                        className={cn(
-                          "h-4 w-4",
-                          pathname === "/settings" && "text-brand-text",
-                        )}
-                        strokeWidth={2.25}
-                      />
-                    </div>
-                    <span>Settings</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          )}
-
+        <SidebarFooter className="border-t border-border overflow-hidden p-2">
           {!isMobile && (
             <SidebarMenu>
               <SidebarMenuItem>
@@ -634,10 +619,33 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
             </SidebarMenu>
           )}
 
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => {
+                  trigger("toggle");
+                  if (isMobile) setOpenMobile(false);
+                  setInspectorOpen(true);
+                }}
+                tooltip={`${ownershipMeta.label} · ${ownershipMeta.status}`}
+                aria-label={`Data & Ownership: ${ownershipMeta.label}`}
+                className="text-foreground/70"
+              >
+                <div className="flex items-center justify-center w-5 h-5 shrink-0">
+                  <OwnershipIcon
+                    className={cn("h-4 w-4", ownershipMeta.iconClass)}
+                    strokeWidth={2.25}
+                  />
+                </div>
+                <span className="truncate">{ownershipMeta.label}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+
           <div
             className={cn(
               "relative flex flex-col justify-center",
-              isMobile ? "px-4 py-4 pt-2" : "h-[48px] px-4 py-3",
+              isMobile ? "px-2 py-1.5" : "h-9 px-2",
             )}
           >
             {!isMobile && (
@@ -648,43 +656,18 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
 
             <div
               className={cn(
-                "w-full transition-opacity duration-200 ease-seijaku",
+                "w-full transition-opacity duration-200 ease-seijaku flex items-center gap-1.5",
                 !isMobile &&
-                  "group-data-[state=collapsed]:opacity-0 group-data-[state=collapsed]:pointer-events-none flex flex-col gap-1.5",
+                  "group-data-[state=collapsed]:opacity-0 group-data-[state=collapsed]:pointer-events-none",
               )}
             >
-              {isMobile ? (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 w-full">
-                    <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest leading-none">
-                      Build
-                    </span>
-                    {version.includes("preview") && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-widest border border-brand/20 leading-none">
-                        Preview
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[13px] font-medium text-muted-foreground tracking-tight leading-none">
-                    v{version}
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2 w-full">
-                    <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest leading-none">
-                      Build
-                    </span>
-                    {version.includes("preview") && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-widest border border-brand/20 leading-none">
-                        Preview
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[13px] font-medium text-muted-foreground tracking-tight leading-none">
-                    v{version}
-                  </span>
-                </>
+              <span className="text-[11px] font-medium text-muted-foreground tracking-tight whitespace-nowrap leading-none">
+                v{version}
+              </span>
+              {version.includes("preview") && (
+                <span className="shrink-0 px-1.5 py-0.5 rounded-[3px] bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-[0.08em] border border-brand/20 leading-none">
+                  Preview
+                </span>
               )}
             </div>
           </div>
@@ -745,6 +728,12 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
+
+      <OwnershipInspectorDialog
+        open={inspectorOpen}
+        onOpenChange={setInspectorOpen}
+        encryptionStatus={encryptionStatus}
+      />
     </>
   );
 }

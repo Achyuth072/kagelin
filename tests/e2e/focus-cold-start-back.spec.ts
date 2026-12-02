@@ -87,7 +87,7 @@ test("focus page opened cold falls back on real browser back navigation once the
 test("signing in from a cold-opened login page leaves back navigation working", async ({
   page,
 }) => {
-  await page.goto("http://localhost:3000/focus", {
+  await page.goto("http://localhost:3000/login", {
     waitUntil: "domcontentloaded",
   });
   await page.waitForURL(/\/login/, { timeout: 15000 });

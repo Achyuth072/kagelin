@@ -19,6 +19,7 @@ const mockSettings = {
   autoStartBreak: false,
   autoStartFocus: false,
   taskSwitchBehavior: "keepRunning",
+  keepScreenAwake: false,
 };
 vi.mock("@/components/TimerProvider", () => ({
   useTimer: () => ({
@@ -118,6 +119,7 @@ describe("FocusSettingsDialog", () => {
       autoStartBreak: false,
       autoStartFocus: false,
       taskSwitchBehavior: "keepRunning",
+      keepScreenAwake: false,
     });
   });
 

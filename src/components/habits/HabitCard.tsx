@@ -13,7 +13,7 @@ import { useHorizontalScroll } from "@/lib/hooks/useHorizontalScroll";
 import { getCurrentStreak } from "@/lib/utils/habit-streak";
 import { getContrastingColor } from "@/lib/utils/color";
 import { dayValue } from "@/lib/utils/habit-score";
-import { ENTRY_VALUE_SKIPPED } from "@/lib/types/habit";
+import { ENTRY_VALUE_REST, ENTRY_VALUE_SKIPPED } from "@/lib/types/habit";
 import { entryStateName } from "@/lib/utils/habit-entry-cycle";
 import { useEntryAnnouncement } from "@/lib/hooks/useEntryAnnouncement";
 import {
@@ -37,7 +37,7 @@ interface HabitCardProps {
   onViewInsights?: () => void;
 }
 
-export function HabitCard({
+export const HabitCard = React.memo(function HabitCard({
   habit,
   icon: Icon,
   onToggle,
@@ -90,6 +90,7 @@ export function HabitCard({
   const isCompletedToday =
     todayStored !== null && dayValue(todayStored, habit) >= 1;
   const isSkippedToday = todayStored === ENTRY_VALUE_SKIPPED;
+  const isRestToday = todayStored === ENTRY_VALUE_REST;
   const todayStateText = entryStateName(todayStored, habit);
   const todayLabel = `Today, ${format(now, "EEEE MMM d")}, ${todayStateText}${isMeasurable ? " — log amount" : ""}`;
   const { liveRegion, onActivate } = useEntryAnnouncement(
@@ -129,11 +130,13 @@ export function HabitCard({
       className={`relative h-9 w-9 rounded-lg flex items-center justify-center transition-seijaku-fast shrink-0 before:absolute before:-inset-1 before:content-[''] ${
         isCompletedToday
           ? "bg-primary text-primary-foreground"
-          : "bg-secondary border border-border hover:bg-secondary/80 text-muted-foreground hover:text-foreground"
+          : isRestToday
+            ? "bg-secondary border border-dashed border-border-strong text-muted-foreground hover:bg-secondary/80"
+            : "bg-secondary border border-border hover:bg-secondary/80 text-muted-foreground hover:text-foreground"
       }`}
       style={isCompletedToday ? { backgroundColor: habit.color } : undefined}
       aria-label={todayLabel}
-      title={todayStateText}
+      title={isRestToday ? "Resting" : todayStateText}
     >
       {isCompletedToday ? (
         <Check
@@ -141,7 +144,7 @@ export function HabitCard({
           strokeWidth={2.25}
           style={{ color: getContrastingColor(habit.color) }}
         />
-      ) : isSkippedToday ? (
+      ) : isRestToday || isSkippedToday ? (
         <Pause className="w-4 h-4" strokeWidth={2.25} />
       ) : (
         <Plus className="w-5 h-5" strokeWidth={2.25} />
@@ -152,7 +155,7 @@ export function HabitCard({
   return (
     <Card
       onClick={onEdit}
-      className="bg-card border border-border dark:border-border/40 p-4 sm:p-5 rounded-xl overflow-hidden shadow-none transition-seijaku-fast hover:border-border/60 hover:shadow-sm cursor-pointer active:scale-[0.995] min-w-0"
+      className="bg-card border border-border p-4 sm:p-5 rounded-xl overflow-hidden shadow-none transition-seijaku-fast hover:border-border-strong hover:shadow-sm cursor-pointer active:scale-[0.995] min-w-0"
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">
@@ -280,4 +283,4 @@ export function HabitCard({
       </div>
     </Card>
   );
-}
+});

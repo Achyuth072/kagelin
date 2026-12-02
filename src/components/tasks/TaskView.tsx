@@ -171,10 +171,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   return (
     <div
       className={cn(
-        "flex flex-col w-full max-w-full overflow-hidden",
-        layout === "panel"
-          ? "bg-card text-card-foreground"
-          : "bg-background text-foreground",
+        "flex flex-col w-full max-w-full overflow-hidden bg-card text-card-foreground",
         mode === "create"
           ? "h-auto"
           : cn("transition-all", layout === "sheet" ? "h-auto" : "h-full"),
@@ -447,12 +444,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
       </div>
 
       {/* Anchored Footer — Project Selector on Left, Action CTAs on Right */}
-      <div
-        className={cn(
-          "shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] w-full max-w-full",
-          layout === "panel" ? "bg-card" : "bg-background",
-        )}
-      >
+      <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background w-full max-w-full">
         {/* Project Selector anchored in footer */}
         <Select
           value={selectedProjectId || "inbox"}

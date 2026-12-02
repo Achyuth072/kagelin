@@ -97,9 +97,7 @@ describe("offline layout wiring", () => {
 
   it("derives every bottom-anchored offset from --mobile-nav-height", () => {
     const consumers = [
-      "src/components/tasks/AddTaskFab.tsx",
-      "src/components/habits/AddHabitFab.tsx",
-      "src/components/calendar/AddEventFab.tsx",
+      "src/components/tasks/BatchTriageBar.tsx",
       "src/components/ui/toaster.tsx",
       "src/components/telemetry/TelemetryConsentPrompt.tsx",
     ];

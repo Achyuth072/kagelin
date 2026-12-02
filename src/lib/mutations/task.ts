@@ -448,6 +448,44 @@ export const taskMutations = {
     if (error) throw new Error(error.message);
   },
 
+  batchUpdate: async ({
+    ids,
+    updates,
+  }: {
+    ids: string[];
+    updates: Partial<
+      Pick<
+        Task,
+        "do_date" | "due_date" | "is_completed" | "project_id" | "priority"
+      >
+    >;
+  }): Promise<void> => {
+    if (ids.length === 0) return;
+
+    const isGuest =
+      typeof window !== "undefined" &&
+      localStorage.getItem("kanso_guest_mode") === "true";
+
+    const payload: Partial<Task> = { ...updates };
+    if (updates.is_completed !== undefined) {
+      payload.completed_at = updates.is_completed
+        ? new Date().toISOString()
+        : null;
+    }
+
+    if (isGuest) {
+      mockStore.updateTasks(ids, payload);
+      return;
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("tasks")
+      .update(payload)
+      .in("id", ids);
+    if (error) throw new Error(error.message);
+  },
+
   // Insert parent first for foreign key constraints.
   // Cascade deleted all subtasks; restore readable siblings even if some cannot be read.
   restore: async (task: Task, subtasks: Task[] = []): Promise<number> => {

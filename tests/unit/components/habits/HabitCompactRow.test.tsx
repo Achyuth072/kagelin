@@ -1,7 +1,11 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { HabitCompactRow } from "@/components/habits/HabitCompactRow";
-import { ENTRY_VALUE_SKIPPED, type HabitWithEntries } from "@/lib/types/habit";
+import {
+  ENTRY_VALUE_REST,
+  ENTRY_VALUE_SKIPPED,
+  type HabitWithEntries,
+} from "@/lib/types/habit";
 import * as useHabitMutationsModule from "@/lib/hooks/useHabitMutations";
 import * as useCoarsePointerModule from "@/lib/hooks/useCoarsePointer";
 
@@ -63,6 +67,11 @@ describe("HabitCompactRow rolling-7 strip", () => {
     expect(screen.getByText(/streak/)).toBeInTheDocument();
   });
 
+  it("omits the streak badge when streak is 0", () => {
+    render(<HabitCompactRow habit={{ ...mockHabit, entries: [] }} />);
+    expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
+  });
+
   it("renders a fixed 7-cell strip (one column per day, no scroll)", () => {
     const { container } = render(<HabitCompactRow habit={mockHabit} />);
     const strip = container.querySelector(".grid-cols-7");
@@ -78,11 +87,11 @@ describe("HabitCompactRow rolling-7 strip", () => {
     expect(container.querySelectorAll(".bg-transparent")).toHaveLength(5);
   });
 
-  it("rings the rightmost (today) cell", () => {
+  it("marks the rightmost (today) cell with data-today", () => {
     const { container } = render(<HabitCompactRow habit={mockHabit} />);
     const buttons = container.querySelectorAll("button");
     const todayButton = buttons[buttons.length - 1];
-    expect(todayButton.querySelector(".ring-2")).toBeTruthy();
+    expect(todayButton).toHaveAttribute("data-today", "true");
   });
 
   it("treats a null start_date as no before-start cutoff", () => {
@@ -154,5 +163,39 @@ describe("HabitCompactRow rolling-7 strip", () => {
     const activeButtons = container.querySelectorAll("button");
     expect(activeButtons.length).toBeGreaterThan(0);
     expect(activeButtons[0]).toHaveClass("before:-inset-1.5");
+  });
+
+  it("renders an ENTRY_VALUE_REST cell with ', rest' aria-label, dashed styling, and cycles to done on click", () => {
+    const habitWithRest: HabitWithEntries = {
+      ...mockHabit,
+      entries: [
+        {
+          id: "e-rest",
+          habit_id: mockHabit.id,
+          date: yesterdayStr,
+          value: ENTRY_VALUE_REST,
+          notes: "Travel",
+          created_at: new Date().toISOString(),
+        },
+      ],
+    };
+
+    render(<HabitCompactRow habit={habitWithRest} />);
+    const restButton = screen.getByRole("button", { name: /, rest$/ });
+    expect(restButton).toBeInTheDocument();
+    expect(restButton).toHaveAttribute("title", "Rest · Travel");
+
+    // Check dashed styling inside button content
+    const cellContent = restButton.firstElementChild;
+    expect(cellContent).toHaveClass("border-dashed");
+    expect(cellContent).toHaveClass("bg-secondary");
+
+    // Clicking cycles to ENTRY_VALUE_DONE
+    fireEvent.click(restButton);
+    expect(mutate).toHaveBeenCalledWith({
+      habitId: mockHabit.id,
+      date: yesterdayStr,
+      value: 1,
+    });
   });
 });

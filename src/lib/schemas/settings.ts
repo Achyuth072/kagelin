@@ -20,4 +20,5 @@ export const FocusSettingsSchema = z.object({
   autoStartBreak: z.boolean(),
   autoStartFocus: z.boolean(),
   taskSwitchBehavior: z.enum(["keepRunning", "pauseOnSwitch", "resetOnSwitch"]),
+  keepScreenAwake: z.boolean(),
 });

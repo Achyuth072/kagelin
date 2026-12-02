@@ -687,3 +687,140 @@ export function useDuplicateTask() {
     },
   });
 }
+
+export type BatchUpdateTasksInput = {
+  ids: string[];
+  updates: Partial<
+    Pick<
+      Task,
+      "do_date" | "due_date" | "is_completed" | "project_id" | "priority"
+    >
+  >;
+};
+
+export function useBatchUpdateTasks() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["batchUpdateTasks"],
+    scope: { id: "tasks" },
+    mutationFn: taskMutations.batchUpdate,
+    onMutate: async ({ ids, updates }: BatchUpdateTasksInput) => {
+      const snapshot = await prepareTasksSnapshot(queryClient);
+      const idSet = new Set(ids);
+      const patch = {
+        ...updates,
+        ...(updates.is_completed !== undefined
+          ? {
+              completed_at: updates.is_completed
+                ? new Date().toISOString()
+                : null,
+            }
+          : {}),
+      };
+
+      snapshot.tasks.forEach(([key]) => {
+        queryClient.setQueryData<Task[]>(key, (old) =>
+          old?.map((task) => {
+            if (idSet.has(task.id)) return applyReadableUpdate(task, patch);
+            if (task.subtasks?.some((st) => idSet.has(st.id))) {
+              return {
+                ...task,
+                subtasks: task.subtasks.map((st) =>
+                  idSet.has(st.id)
+                    ? {
+                        ...st,
+                        ...(patch.is_completed !== undefined
+                          ? { is_completed: patch.is_completed }
+                          : {}),
+                      }
+                    : st,
+                ),
+              };
+            }
+            return task;
+          }),
+        );
+      });
+
+      snapshot.subtasks.forEach(([key]) => {
+        queryClient.setQueryData<Task[]>(key, (old) =>
+          old?.map((task) =>
+            idSet.has(task.id) ? applyReadableUpdate(task, patch) : task,
+          ),
+        );
+      });
+
+      snapshot.singleTasks.forEach(([key]) => {
+        queryClient.setQueryData<Task | null>(key, (old) =>
+          old && idSet.has(old.id) ? applyReadableUpdate(old, patch) : old,
+        );
+      });
+
+      return { snapshot };
+    },
+    onError: (err, _vars, context) => {
+      rollbackTasksSnapshot(queryClient, context?.snapshot, err);
+    },
+    onSettled: () => {
+      invalidateTaskCaches(queryClient);
+    },
+  });
+}
+
+export function useBatchDeleteTasks() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["batchDeleteTasks"],
+    scope: { id: "tasks" },
+    mutationFn: (ids: string[]) => taskMutations.deleteMany(ids),
+    onMutate: async (ids: string[]) => {
+      const snapshot = await prepareTasksSnapshot(queryClient);
+      const idSet = new Set(ids);
+
+      snapshot.tasks.forEach(([key]) => {
+        queryClient.setQueryData<Task[]>(key, (old) =>
+          old
+            ?.filter((task) => !idSet.has(task.id))
+            .map((task) =>
+              task.subtasks?.some((st) => idSet.has(st.id))
+                ? {
+                    ...task,
+                    subtasks: task.subtasks.filter((st) => !idSet.has(st.id)),
+                  }
+                : task,
+            ),
+        );
+      });
+
+      snapshot.subtasks.forEach(([key]) => {
+        queryClient.setQueryData<Task[]>(key, (old) =>
+          old?.filter((task) => !idSet.has(task.id)),
+        );
+      });
+
+      snapshot.singleTasks.forEach(([key]) => {
+        queryClient.setQueryData<Task | null>(key, (old) =>
+          old && idSet.has(old.id) ? null : old,
+        );
+      });
+
+      for (const id of ids) {
+        for (const [queryKey] of queryClient.getQueriesData<Task[]>({
+          queryKey: ["subtasks", id],
+        })) {
+          queryClient.setQueryData<Task[]>(queryKey, []);
+        }
+      }
+
+      return { snapshot };
+    },
+    onError: (err, _vars, context) => {
+      rollbackTasksSnapshot(queryClient, context?.snapshot, err);
+    },
+    onSettled: () => {
+      invalidateTaskCaches(queryClient);
+    },
+  });
+}

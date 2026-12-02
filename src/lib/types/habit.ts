@@ -51,6 +51,7 @@ export const MAX_FREQUENCY_DAYS = 365;
 export const ENTRY_VALUE_DONE = 1;
 export const ENTRY_VALUE_NOT_DONE = 0;
 export const ENTRY_VALUE_SKIPPED = -2;
+export const ENTRY_VALUE_REST = -3;
 
 // Bitmask of reminder weekdays, bit 0 = Sunday; all seven set = every day.
 export const REMINDER_EVERY_DAY = 127;

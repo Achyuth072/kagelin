@@ -9,6 +9,7 @@ import {
   type Habit,
   type HabitEntry,
   ENTRY_VALUE_SKIPPED,
+  ENTRY_VALUE_REST,
 } from "@/lib/types/habit";
 import { interpolateDoneDays } from "@/lib/utils/habit-intervals";
 import { dayValue } from "@/lib/utils/habit-score";
@@ -153,9 +154,12 @@ function buildDoneSet(
     );
   }
 
-  // Skipped entries bridge streaks without counting as completions (ADR 0004).
+  // Skipped and rest entries bridge streaks without counting as completions (ADR 0004).
   for (const e of entries) {
-    if (e.value === ENTRY_VALUE_SKIPPED && e.date <= todayKey) {
+    if (
+      (e.value === ENTRY_VALUE_SKIPPED || e.value === ENTRY_VALUE_REST) &&
+      e.date <= todayKey
+    ) {
       done.add(e.date);
     }
   }

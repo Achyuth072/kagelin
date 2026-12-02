@@ -66,10 +66,18 @@ interface UiState {
   habitViewMode: "grid" | "compact";
   setHabitViewMode: (mode: "grid" | "compact") => void;
 
+  showDailyBrief: boolean;
+  setShowDailyBrief: (show: boolean) => void;
+
   statsPeriod: StatsPeriod;
   setStatsPeriod: (period: StatsPeriod) => void;
   timeFormat: "12h" | "24h" | "system";
   setTimeFormat: (format: "12h" | "24h" | "system") => void;
+  density: "comfortable" | "compact";
+  setDensity: (density: "comfortable" | "compact") => void;
+  quietChrome: boolean;
+  setQuietChrome: (enabled: boolean) => void;
+  toggleQuietChrome: () => void;
   hapticsEnabled: boolean;
   setHapticsEnabled: (enabled: boolean) => void;
   notificationsEnabled: boolean;
@@ -112,6 +120,9 @@ interface UiState {
 
   isArchivedProjectsOpen: boolean;
   setArchivedProjectsOpen: (open: boolean) => void;
+
+  dayCutOpen: boolean;
+  setDayCutOpen: (open: boolean) => void;
 
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
@@ -171,11 +182,20 @@ export const useUiStore = create<UiState>()(
       habitViewMode: "grid",
       setHabitViewMode: (mode) => set({ habitViewMode: mode }),
 
+      showDailyBrief: true,
+      setShowDailyBrief: (show) => set({ showDailyBrief: show }),
+
       statsPeriod: "30d",
       setStatsPeriod: (period) => set({ statsPeriod: period }),
 
       timeFormat: "system",
       setTimeFormat: (format) => set({ timeFormat: format }),
+      density: "comfortable",
+      setDensity: (density) => set({ density }),
+      quietChrome: false,
+      setQuietChrome: (enabled) => set({ quietChrome: enabled }),
+      toggleQuietChrome: () =>
+        set((state) => ({ quietChrome: !state.quietChrome })),
       hapticsEnabled: true,
       setHapticsEnabled: (enabled) => set({ hapticsEnabled: enabled }),
       notificationsEnabled: false,
@@ -267,6 +287,9 @@ export const useUiStore = create<UiState>()(
 
       isArchivedProjectsOpen: false,
       setArchivedProjectsOpen: (open) => set({ isArchivedProjectsOpen: open }),
+
+      dayCutOpen: false,
+      setDayCutOpen: (open) => set({ dayCutOpen: open }),
 
       selectedTaskId: null,
       setSelectedTaskId: (id) => set({ selectedTaskId: id }),
@@ -376,12 +399,17 @@ export const useUiStore = create<UiState>()(
           setShortcutsHelpOpen: _setShortcutsHelpOpen,
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           setArchivedProjectsOpen: _setArchivedProjectsOpen,
+          dayCutOpen: _dayCutOpen,
+          setDayCutOpen: _setDayCutOpen,
           isChangelogOpen: _isChangelogOpen,
           setChangelogOpen: _setChangelogOpen,
           shortcutMouseCounts: _shortcutMouseCounts,
           activeDialogCount: _activeDialogCount,
           openDialogIds: _openDialogIds,
           registerOpenDialog: _registerOpenDialog,
+          quietChrome: _quietChrome,
+          setQuietChrome: _setQuietChrome,
+          toggleQuietChrome: _toggleQuietChrome,
           ...rest
         } = state as typeof state & { _openDialogIds?: unknown };
         delete (rest as Record<string, unknown>)._openDialogIds;
@@ -404,10 +432,12 @@ export const useUiStore = create<UiState>()(
         const {
           isShortcutsHelpOpen: _isShortcutsHelpOpen,
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
+          dayCutOpen: _dayCutOpen,
           isChangelogOpen: _isChangelogOpen,
+          quietChrome: _quietChrome,
           ...rest
         } = (persisted ?? {}) as Partial<UiState>;
-        return { ...current, ...rest };
+        return { ...current, ...rest, quietChrome: false };
       },
     },
   ),

@@ -95,10 +95,8 @@ export function ProjectView({
   return (
     <div
       className={cn(
-        "flex flex-col flex-1 overflow-hidden w-full max-w-full",
-        layout === "panel"
-          ? "h-full bg-card text-card-foreground"
-          : "bg-background text-foreground",
+        "flex flex-col flex-1 overflow-hidden w-full max-w-full bg-card text-card-foreground",
+        layout === "panel" && "h-full",
       )}
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {

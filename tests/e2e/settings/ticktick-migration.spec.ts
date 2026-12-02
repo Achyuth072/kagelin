@@ -18,8 +18,16 @@ async function openAppMigrationDialog(page: Page) {
     await dismiss.first().click();
   }
 
+  const backupSection = page.getByRole("button", {
+    name: /backup & data portability/i,
+  });
+  await expect(backupSection).toBeVisible({ timeout: 10_000 });
+  if ((await backupSection.getAttribute("aria-expanded")) === "false") {
+    await backupSection.click();
+  }
+
   const migrationButton = page.getByRole("button", {
-    name: /third-party app migration/i,
+    name: /^third-party app migration/i,
   });
   await expect(migrationButton).toBeVisible({ timeout: 10_000 });
   await migrationButton.click();
@@ -60,7 +68,9 @@ test.describe("TickTick Migration E2E (Guest Mode)", () => {
     await expect(page.getByText("Total tasks found")).toBeVisible();
     await expect(page.getByText("Top-level tasks")).toBeVisible();
     await expect(page.getByText("Steps")).toBeVisible();
-    await expect(page.getByText("Completed tasks")).toBeVisible();
+    await expect(
+      page.getByText("Completed tasks", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("Detected projects")).toBeVisible();
 
     const includeCompletedToggle = page.getByLabel(/include completed tasks/i);
