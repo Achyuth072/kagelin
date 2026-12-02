@@ -1,5 +1,36 @@
 [
   {
+    "version": "1.55.0",
+    "date": "2026-12-02",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Habit rest seasons that pause habits without breaking streaks",
+        "Daily brief strip with a quick inline add-task button",
+        "Day cut dialog to roll unfinished tasks into tomorrow",
+        "Batch triage bar and long-press multi-select on mobile",
+        "Verb-first quick capture and task actions in command menu",
+        "Calm closure prompt, all-clear state, and Today export",
+        "Density modes and a quiet chrome spotlight",
+        "Ownership inspector showing storage and encryption status",
+        "Keep screen awake during focus sessions (opt-in)",
+        "Shortcuts documentation"
+      ],
+      "Improved": [
+        "Faster switching between routes and views",
+        "Compact habits view redesigned as an Ink & Matte ledger",
+        "Add action docked in mobile nav, replacing floating buttons",
+        "Recessed dialog and drawer footers, opaque matte surfaces",
+        "Better reading widths on ultrawide screens"
+      ],
+      "Fixed": [
+        "Notes row now aligns with the steps icon column",
+        "Focus and Settings stay in the sidebar on all screen sizes",
+        "Tighter mobile layouts for headers and footers"
+      ]
+    }
+  },
+  {
     "version": "1.55.0-preview.4",
     "date": "2026-12-01",
     "channel": "preview",
@@ -867,28 +898,6 @@
     "sections": {
       "Fixed": [
         "Show encryption upgrade progress as a themed toast"
-      ]
-    }
-  },
-  {
-    "version": "1.47.0",
-    "date": "2026-10-09",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Replace your content key from Settings if you think it leaked",
-        "Content that can't be decrypted shows as \"Can't be read\" instead of breaking the whole list"
-      ],
-      "Improved": [
-        "Encrypted text copied into another item can no longer be read there",
-        "A device still on an old key locks itself and asks for your new passphrase",
-        "An outdated app shows one Reload prompt instead of repeated errors"
-      ],
-      "Fixed": [
-        "Changes discarded by a locked device no longer come back after unlock",
-        "Reminders, undo, habit check-ins and backup restores keep working around unreadable content",
-        "Calendar sync no longer pushes an event it can't read",
-        "The daily briefing's next-up item always matches the right task"
       ]
     }
   }
