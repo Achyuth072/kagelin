@@ -42,6 +42,10 @@ vi.mock("@/lib/hooks/useTasks", () => ({
   }),
 }));
 
+vi.mock("@/lib/hooks/useTaskMutations", () => ({
+  useUpdateTask: () => ({ mutate: vi.fn() }),
+}));
+
 vi.mock("@/lib/calendar/store", () => ({
   useCalendarStore: () => ({
     currentDate: new Date("2026-12-03T12:00:00Z"),

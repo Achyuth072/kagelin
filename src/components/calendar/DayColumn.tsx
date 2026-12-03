@@ -1,6 +1,7 @@
 "use client";
 
 import { format, isSameDay } from "date-fns";
+import { useDroppable } from "@dnd-kit/core";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { cn } from "@/lib/utils";
 import {
@@ -33,6 +34,11 @@ export function DayColumn({
 }: DayColumnProps) {
   const { formatTime } = useTimeFormat();
   const isToday = isSameDay(column.date, new Date());
+  const droppableId = `day-column:${format(column.date, "yyyy-MM-dd")}`;
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: droppableId,
+    data: { type: "day-column", date: column.date },
+  });
 
   return (
     <div
@@ -71,13 +77,22 @@ export function DayColumn({
         </button>
       </div>
 
-      {hours.map((hour) => (
-        <div
-          key={hour}
-          className="border-t border-border"
-          style={{ height: `${HOUR_HEIGHT}px` }}
-        />
-      ))}
+      <div
+        ref={setDropRef}
+        data-testid="day-column-dropzone"
+        className={cn(
+          "relative transition-colors",
+          isOver && "bg-brand/[0.06] ring-1 ring-inset ring-brand/30",
+        )}
+      >
+        {hours.map((hour) => (
+          <div
+            key={hour}
+            className="border-t border-border"
+            style={{ height: `${HOUR_HEIGHT}px` }}
+          />
+        ))}
+      </div>
 
       {isToday && <CurrentTimeIndicator />}
 

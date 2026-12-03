@@ -9,6 +9,16 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { startOfWeek } from "date-fns";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useUiStore } from "@/lib/store/uiStore";
 import { CalendarToolbar } from "@/components/calendar/CalendarToolbar";
@@ -42,7 +52,14 @@ import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
+import type { Task } from "@/lib/types/task";
 import { useTask } from "@/lib/hooks/useTasks";
+import { useUpdateTask } from "@/lib/hooks/useTaskMutations";
+import { HOUR_HEIGHT } from "@/lib/calendar/grid-constants";
+import {
+  computeSnappedDropDate,
+  scheduleTaskTimeblock,
+} from "@/lib/calendar/timeblock-dnd";
 import TaskSheet from "@/components/tasks/TaskSheet";
 import {
   CalendarInspectorPanel,
@@ -85,8 +102,55 @@ export default function CalendarPage() {
   const showTaskRail = !isMobile && (view === "day" || view === "week");
   const isTaskRailOpen = showTaskRail && calendarTaskRailOpen;
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
+  const [activeDraggedTask, setActiveDraggedTask] = useState<Task | null>(null);
   const selectedTaskId = selection?.kind === "task" ? selection.taskId : null;
   const { data: fullTask } = useTask(selectedTaskId);
+  const updateTaskMutation = useUpdateTask();
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+  );
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const data = event.active.data.current;
+    if (data?.type === "rail-task" && data.task) {
+      setActiveDraggedTask(data.task as Task);
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveDraggedTask(null);
+    const activeData = event.active.data.current;
+    const overData = event.over?.data.current;
+    if (
+      activeData?.type !== "rail-task" ||
+      !activeData.task ||
+      overData?.type !== "day-column" ||
+      !(overData.date instanceof Date) ||
+      !event.over
+    ) {
+      return;
+    }
+
+    const activeTop =
+      event.active.rect.current.translated?.top ??
+      event.active.rect.current.initial?.top;
+    const offsetY =
+      activeTop !== undefined ? activeTop - event.over.rect.top : 0;
+    const snappedDate = computeSnappedDropDate(
+      overData.date,
+      offsetY,
+      HOUR_HEIGHT,
+    );
+
+    scheduleTaskTimeblock({
+      task: activeData.task as Task,
+      snappedDate,
+      updateTask: updateTaskMutation.mutate,
+      notifyFn: notify,
+    });
+  };
   useCalendarEvents();
   // Wires sync triggers: mount (throttled), refocus, debounced post-edit push.
   useCalendarSync();
@@ -296,46 +360,65 @@ export default function CalendarPage() {
           openCreateEvent();
         }}
       />
-      <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        {showTaskRail && (
-          <div
-            className={cn(
-              "h-full overflow-hidden shrink-0 transition-[width,opacity] duration-200 motion-reduce:transition-none",
-              isTaskRailOpen
-                ? "w-[260px] opacity-100 pointer-events-auto"
-                : "w-0 opacity-0 pointer-events-none",
-            )}
-            style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
-          >
-            <CalendarTaskRail
-              selectedTaskId={selectedTaskId}
-              onSelectTask={(taskId) => setSelection({ kind: "task", taskId })}
-              onClose={() => setCalendarTaskRailOpen(false)}
-            />
-          </div>
-        )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={pointerWithin}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setActiveDraggedTask(null)}
+      >
+        <div className="flex-1 min-h-0 flex relative overflow-hidden">
+          {showTaskRail && (
+            <div
+              className={cn(
+                "h-full overflow-hidden shrink-0 transition-[width,opacity] duration-200 motion-reduce:transition-none",
+                isTaskRailOpen
+                  ? "w-[260px] opacity-100 pointer-events-auto"
+                  : "w-0 opacity-0 pointer-events-none",
+              )}
+              style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+            >
+              <CalendarTaskRail
+                selectedTaskId={selectedTaskId}
+                onSelectTask={(taskId) =>
+                  setSelection({ kind: "task", taskId })
+                }
+                onClose={() => setCalendarTaskRailOpen(false)}
+              />
+            </div>
+          )}
 
-        <div className="flex-1 min-w-0 h-full relative">{renderView()}</div>
+          <div className="flex-1 min-w-0 h-full relative">{renderView()}</div>
 
-        {isDockedWide && (
-          <div
-            data-testid="docked-calendar-inspector"
-            data-calendar-inspector="true"
-            className={cn(
-              "h-full overflow-hidden shrink-0 transition-[width,opacity,padding] duration-200 motion-reduce:transition-none",
-              isInspectorOpen
-                ? "w-[40%] opacity-100 pt-2 pr-4 pb-4 pl-2 pointer-events-auto"
-                : "w-0 opacity-0 p-0 pointer-events-none",
-            )}
-            style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
-          >
-            <CalendarInspectorPanel
-              item={activeInspectorItem}
-              onClose={handleCloseInspector}
-            />
-          </div>
-        )}
-      </div>
+          {isDockedWide && (
+            <div
+              data-testid="docked-calendar-inspector"
+              data-calendar-inspector="true"
+              className={cn(
+                "h-full overflow-hidden shrink-0 transition-[width,opacity,padding] duration-200 motion-reduce:transition-none",
+                isInspectorOpen
+                  ? "w-[40%] opacity-100 pt-2 pr-4 pb-4 pl-2 pointer-events-auto"
+                  : "w-0 opacity-0 p-0 pointer-events-none",
+              )}
+              style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+            >
+              <CalendarInspectorPanel
+                item={activeInspectorItem}
+                onClose={handleCloseInspector}
+              />
+            </div>
+          )}
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {activeDraggedTask ? (
+            <div className="w-[220px] rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-medium text-foreground shadow-sm pointer-events-none">
+              <span className="line-clamp-2 leading-snug">
+                {activeDraggedTask.content || "Untitled task"}
+              </span>
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
 
       <TaskSheet
         open={!isDockedWide && !!selectedTaskId && !!fullTask}

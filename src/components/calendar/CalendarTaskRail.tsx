@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useDraggable } from "@dnd-kit/core";
 import { CalendarDays, Inbox, PanelLeftClose } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTasks } from "@/lib/hooks/useTasks";
@@ -23,6 +24,47 @@ interface RailSectionProps {
   selectedTaskId?: string | null;
   onSelectTask?: (taskId: string) => void;
   testId: string;
+}
+
+function DraggableRailTask({
+  task,
+  isSelected,
+  onSelectTask,
+}: {
+  task: Task;
+  isSelected: boolean;
+  onSelectTask?: (taskId: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `rail-task:${task.id}`,
+    data: { type: "rail-task", task },
+  });
+
+  return (
+    <li>
+      <button
+        ref={setNodeRef}
+        type="button"
+        data-testid={`calendar-task-rail-item-${task.id}`}
+        data-task-id={task.id}
+        onClick={() => onSelectTask?.(task.id)}
+        {...listeners}
+        {...attributes}
+        className={cn(
+          "w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-seijaku-fast cursor-grab active:cursor-grabbing touch-none",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isDragging && "opacity-40",
+          isSelected
+            ? "bg-accent border-border text-foreground font-medium"
+            : "bg-card/60 border-border/60 text-foreground/90 hover:bg-accent/70 hover:border-border",
+        )}
+      >
+        <span className="line-clamp-2 leading-snug">
+          {task.content || "Untitled task"}
+        </span>
+      </button>
+    </li>
+  );
 }
 
 function RailSection({
@@ -52,30 +94,14 @@ function RailSection({
         </p>
       ) : (
         <ul className="space-y-1">
-          {tasks.map((task) => {
-            const isSelected = selectedTaskId === task.id;
-            return (
-              <li key={task.id}>
-                <button
-                  type="button"
-                  data-testid={`calendar-task-rail-item-${task.id}`}
-                  data-task-id={task.id}
-                  onClick={() => onSelectTask?.(task.id)}
-                  className={cn(
-                    "w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-seijaku-fast",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isSelected
-                      ? "bg-accent border-border text-foreground font-medium"
-                      : "bg-card/60 border-border/60 text-foreground/90 hover:bg-accent/70 hover:border-border",
-                  )}
-                >
-                  <span className="line-clamp-2 leading-snug">
-                    {task.content || "Untitled task"}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {tasks.map((task) => (
+            <DraggableRailTask
+              key={task.id}
+              task={task}
+              isSelected={selectedTaskId === task.id}
+              onSelectTask={onSelectTask}
+            />
+          ))}
         </ul>
       )}
     </section>
