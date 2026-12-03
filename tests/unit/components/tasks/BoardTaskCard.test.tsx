@@ -52,8 +52,13 @@ describe("BoardTaskCard", () => {
     // Project chip
     expect(screen.getByText("Work")).toBeInTheDocument();
 
-    // Checkbox toggle
+    // Checkbox toggle & WCAG 1.4.11 contrast border
     const checkbox = screen.getByRole("checkbox");
+    const visualBox = checkbox.querySelector("span");
+    expect(visualBox?.className).toContain("border-muted-foreground");
+    expect(visualBox?.className).toContain("border-[1.5px]");
+    expect(visualBox?.className).toContain("w-4");
+    expect(visualBox?.className).toContain("h-4");
     fireEvent.click(checkbox);
     expect(handleComplete).toHaveBeenCalled();
   });
@@ -178,7 +183,7 @@ describe("BoardTaskCard", () => {
     expect(handleFocus).toHaveBeenCalled();
   });
 
-  it("renders 14x14 squircle checkbox with custom checkmark when completed", () => {
+  it("renders 16x16 squircle checkbox with brand fill and custom checkmark when completed", () => {
     const completedTask: Task = {
       ...baseTask,
       is_completed: true,
@@ -195,7 +200,14 @@ describe("BoardTaskCard", () => {
     const checkbox = screen.getByRole("checkbox");
     expect(checkbox).toHaveAttribute("aria-checked", "true");
     const squircle = checkbox.querySelector("span");
-    expect(squircle).toHaveClass("w-3.5", "h-3.5", "rounded-[3.5px]");
+    expect(squircle).toHaveClass(
+      "w-4",
+      "h-4",
+      "rounded-[4px]",
+      "bg-brand",
+      "border-brand",
+      "text-brand-foreground",
+    );
   });
 
   it("renders crisp matte indicator with data-vim-focused and aria-current when isKeyboardSelected is true", () => {

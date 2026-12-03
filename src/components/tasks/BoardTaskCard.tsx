@@ -43,7 +43,7 @@ export function BoardTaskCard({
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       className={cn(
-        "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl overflow-hidden transition-[color,background-color,border-color,transform] duration-150",
+        "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl transition-[color,background-color,border-color,transform] duration-150",
         isKeyboardSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
           : "hover:border-border",
@@ -66,18 +66,18 @@ export function BoardTaskCard({
                 handleComplete(!task.is_completed);
               }}
               aria-label={`Toggle complete ${task.content ?? ""}`}
-              className="h-11 w-11 -m-3.5 flex items-center justify-center transition-colors rounded-full hover:bg-secondary/40"
+              className="group/check h-11 w-11 -m-3.5 flex items-center justify-center rounded-full focus-visible:outline-none"
             >
               <span
                 className={cn(
-                  "w-3.5 h-3.5 rounded-[3.5px] border transition-colors duration-150 flex items-center justify-center",
+                  "w-4 h-4 rounded-[4px] border-[1.5px] transition-colors duration-150 flex items-center justify-center group-focus-visible/check:ring-2 group-focus-visible/check:ring-brand-text group-focus-visible/check:ring-offset-1 group-focus-visible/check:ring-offset-card",
                   task.is_completed
-                    ? "bg-foreground border-foreground text-background"
-                    : "border-border/80 group-hover/card:border-brand bg-card",
+                    ? "bg-brand border-brand text-brand-foreground"
+                    : "border-muted-foreground bg-card",
                 )}
               >
                 {task.is_completed && (
-                  <Check className="h-2.5 w-2.5" strokeWidth={2.25} />
+                  <Check className="h-3 w-3" strokeWidth={2.25} />
                 )}
               </span>
             </button>
