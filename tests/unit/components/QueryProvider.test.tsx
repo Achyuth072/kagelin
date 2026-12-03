@@ -1,8 +1,23 @@
-import { render, waitFor } from "@testing-library/react";
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  onlineManager,
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { dehydrate } from "@tanstack/query-core";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import QueryProvider from "@/components/QueryProvider";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import QueryProvider, {
+  setMutationNetworkMode,
+} from "@/components/QueryProvider";
 import { createClient } from "@/lib/supabase/client";
 
 vi.mock("@/lib/supabase/client", () => ({
@@ -54,6 +69,11 @@ describe("QueryProvider", () => {
   beforeEach(() => {
     idbStore.clear();
     localStorage.clear();
+    onlineManager.setOnline(true);
+  });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
   });
 
   it("purges the persisted query cache on reload when no valid session and no guest flag are found", async () => {
@@ -91,5 +111,194 @@ describe("QueryProvider", () => {
       expect(createClient).toHaveBeenCalled();
     });
     expect(idbStore.has("REACT_QUERY_OFFLINE_CACHE")).toBe(true);
+  });
+
+  it("executes Guest mutations immediately when offline with zero paused mutations", async () => {
+    localStorage.setItem("kanso_guest_mode", "true");
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase(null) as unknown as ReturnType<typeof createClient>,
+    );
+    onlineManager.setOnline(false);
+
+    const mutationFn = vi.fn().mockResolvedValue("saved-locally");
+    const clientRef: { current?: QueryClient } = {};
+
+    function GuestMutator({
+      onClient,
+    }: {
+      onClient: (c: QueryClient) => void;
+    }) {
+      const client = useQueryClient();
+      useEffect(() => {
+        onClient(client);
+      }, [client, onClient]);
+      const { mutate } = useMutation({
+        mutationKey: ["guestTest"],
+        mutationFn,
+      });
+      return (
+        <button type="button" onClick={() => mutate()}>
+          Mutate
+        </button>
+      );
+    }
+
+    render(
+      <QueryProvider>
+        <GuestMutator
+          onClient={(c) => {
+            clientRef.current = c;
+          }}
+        />
+      </QueryProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Mutate" }));
+
+    await waitFor(() => {
+      expect(mutationFn).toHaveBeenCalledTimes(1);
+    });
+
+    const pendingMutations = clientRef.current
+      ?.getMutationCache()
+      .findAll({ status: "pending" });
+    expect(pendingMutations).toHaveLength(0);
+  });
+
+  it("pauses Registered mutations in the MutationCache when offline", async () => {
+    localStorage.removeItem("kanso_guest_mode");
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase({ user: { id: "user-1" } }) as unknown as ReturnType<
+        typeof createClient
+      >,
+    );
+    onlineManager.setOnline(false);
+
+    const mutationFn = vi.fn().mockResolvedValue("saved-remotely");
+    const clientRef: { current?: QueryClient } = {};
+
+    function RegisteredMutator({
+      onClient,
+    }: {
+      onClient: (c: QueryClient) => void;
+    }) {
+      const client = useQueryClient();
+      useEffect(() => {
+        onClient(client);
+      }, [client, onClient]);
+      const { mutate } = useMutation({
+        mutationKey: ["registeredTest"],
+        mutationFn,
+      });
+      return (
+        <button type="button" onClick={() => mutate()}>
+          Mutate
+        </button>
+      );
+    }
+
+    render(
+      <QueryProvider>
+        <RegisteredMutator
+          onClient={(c) => {
+            clientRef.current = c;
+          }}
+        />
+      </QueryProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Mutate" }));
+
+    await waitFor(() => {
+      const pending = clientRef.current
+        ?.getMutationCache()
+        .findAll({ status: "pending" });
+      expect(pending).toHaveLength(1);
+      expect(pending?.[0]?.state.isPaused).toBe(true);
+    });
+
+    expect(mutationFn).not.toHaveBeenCalled();
+  });
+
+  it("updates mutation networkMode immediately when switching between Guest and Registered", async () => {
+    localStorage.removeItem("kanso_guest_mode");
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase({ user: { id: "user-1" } }) as unknown as ReturnType<
+        typeof createClient
+      >,
+    );
+    onlineManager.setOnline(false);
+
+    const mutationFn = vi.fn().mockResolvedValue("ok");
+    const clientRef: { current?: QueryClient } = {};
+
+    function DynamicMutator({
+      onClient,
+    }: {
+      onClient: (c: QueryClient) => void;
+    }) {
+      const client = useQueryClient();
+      useEffect(() => {
+        onClient(client);
+      }, [client, onClient]);
+      const { mutate } = useMutation({
+        mutationKey: ["switchTest"],
+        mutationFn,
+      });
+      return (
+        <button type="button" onClick={() => mutate()}>
+          Mutate
+        </button>
+      );
+    }
+
+    const handleClient = (c: QueryClient) => {
+      clientRef.current = c;
+    };
+
+    const { rerender } = render(
+      <QueryProvider>
+        <DynamicMutator onClient={handleClient} />
+      </QueryProvider>,
+    );
+
+    await waitFor(() => {
+      expect(clientRef.current).toBeDefined();
+    });
+
+    // Switch to Guest mode without reloading: offline mutation should now run immediately
+    act(() => {
+      setMutationNetworkMode(clientRef.current!, true);
+    });
+    rerender(
+      <QueryProvider>
+        <DynamicMutator onClient={handleClient} />
+      </QueryProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mutate" }));
+
+    await waitFor(() => {
+      expect(mutationFn).toHaveBeenCalledTimes(1);
+    });
+
+    // Switch back to Registered mode: next offline mutation should pause
+    act(() => {
+      setMutationNetworkMode(clientRef.current!, false);
+    });
+    rerender(
+      <QueryProvider>
+        <DynamicMutator onClient={handleClient} />
+      </QueryProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mutate" }));
+
+    await waitFor(() => {
+      const pending = clientRef.current
+        ?.getMutationCache()
+        .findAll({ status: "pending" });
+      expect(pending).toHaveLength(1);
+      expect(pending?.[0]?.state.isPaused).toBe(true);
+    });
+    expect(mutationFn).toHaveBeenCalledTimes(1);
   });
 });

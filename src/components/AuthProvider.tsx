@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { setMutationNetworkMode } from "@/components/QueryProvider";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
@@ -114,6 +115,10 @@ export function AuthProvider({
   const supabase = createClient();
   const queryClient = useQueryClient();
   const lastRealUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setMutationNetworkMode(queryClient, isGuestMode);
+  }, [queryClient, isGuestMode]);
 
   useEffect(() => {
     // Purge cached content on passive session termination so subsequent logins cannot inherit keys.
