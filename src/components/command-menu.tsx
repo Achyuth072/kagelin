@@ -78,8 +78,10 @@ import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { parseTaskInput, formatTaskNlpChip } from "@/lib/utils/nlp-task";
+import { parseChecklistPaste } from "@/lib/utils/checklist-paste";
 import {
   useCreateTask,
+  useCreateTasks,
   useToggleTask,
   useUpdateTask,
   useDeleteTask,
@@ -100,6 +102,18 @@ interface CommandSearchResultsProps {
 }
 
 const MAX_SEARCH_RESULTS_PER_GROUP = 8;
+const MAX_BULK_PREVIEW_ITEMS = 5;
+
+interface StagedBulkTask {
+  raw: string;
+  content: string;
+  parsed: ReturnType<typeof parseTaskInput>;
+}
+
+interface StagedBulkPaste {
+  items: StagedBulkTask[];
+  truncated: boolean;
+}
 
 // Rendered on open so data hooks fetch on demand rather than on page load.
 function CommandSearchResults({
@@ -276,8 +290,11 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const [actionTargetTask, setActionTargetTask] = React.useState<Task | null>(
     null,
   );
+  const [stagedBulkPaste, setStagedBulkPaste] =
+    React.useState<StagedBulkPaste | null>(null);
 
   const createTask = useCreateTask();
+  const createTasks = useCreateTasks();
   const toggleTask = useToggleTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -286,6 +303,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   React.useEffect(() => {
     if (!open) {
       setActionTargetTask(null);
+      setStagedBulkPaste(null);
       setSearch("");
       setSelectedValue("");
     }
@@ -308,6 +326,62 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     trimmedSearch.length > 0 &&
     !lowerSearch.startsWith("h:") &&
     !lowerSearch.startsWith("e:");
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    if (stagedBulkPaste && !value.trimStart().startsWith(">")) {
+      setStagedBulkPaste(null);
+    }
+  };
+
+  const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    if (!isQuickCapture) return;
+    const text = e.clipboardData.getData("text/plain");
+    const parsed = parseChecklistPaste(text);
+    if (parsed.items.length < 2) return;
+
+    e.preventDefault();
+    const now = new Date();
+    const items: StagedBulkTask[] = parsed.items.map((raw) => {
+      const nlp = parseTaskInput(raw, now);
+      return {
+        raw,
+        content: nlp ? nlp.cleanedTitle : raw,
+        parsed: nlp,
+      };
+    });
+    setStagedBulkPaste({
+      items,
+      truncated: parsed.truncated,
+    });
+  };
+
+  const handleCreateBulkTasks = (keepOpen: boolean) => {
+    if (!stagedBulkPaste || stagedBulkPaste.items.length === 0) return;
+    const payloads = stagedBulkPaste.items.map((item) => {
+      const datePayload = item.parsed
+        ? { [item.parsed.field]: item.parsed.date.toISOString() }
+        : {};
+      return {
+        content: item.content,
+        ...datePayload,
+      };
+    });
+    createTasks.mutate(payloads);
+    const count = payloads.length;
+    notify.success(
+      stagedBulkPaste.truncated
+        ? `Created first ${count} tasks (limit reached)`
+        : `Created ${count} tasks`,
+    );
+    setStagedBulkPaste(null);
+    if (keepOpen) {
+      setSearch("> ");
+    } else {
+      setSearch("");
+      onOpenChange(false);
+    }
+  };
 
   const handleCreateQuickTask = (inputText: string, keepOpen: boolean) => {
     const cleanRaw = inputText.trim();
@@ -359,6 +433,20 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       }
     }
 
+    if (stagedBulkPaste) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setStagedBulkPaste(null);
+        return;
+      }
+      if (isQuickCapture && e.key === "Enter") {
+        e.preventDefault();
+        handleCreateBulkTasks(e.metaKey || e.ctrlKey);
+        return;
+      }
+    }
+
     if (isQuickCapture && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
       handleCreateQuickTask(rawQuickCapture, true);
@@ -386,6 +474,11 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         open={open}
         onOpenChange={onOpenChange}
         onEscapeKeyDown={(e) => {
+          if (stagedBulkPaste) {
+            e.preventDefault();
+            setStagedBulkPaste(null);
+            return;
+          }
           if (actionTargetTask) {
             e.preventDefault();
             setActionTargetTask(null);
@@ -427,7 +520,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   : "Type a command or search, > to add task, or t:, h:, e:..."
             }
             value={search}
-            onValueChange={setSearch}
+            onValueChange={handleSearchChange}
+            onPaste={handleInputPaste}
           />
           <CommandList className="pb-2">
             <CommandEmpty>
@@ -520,30 +614,80 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               <>
                 {isQuickCapture && (
                   <CommandGroup heading="Quick Capture">
-                    <CommandItem
-                      forceMount
-                      value="quick-capture-create"
-                      onSelect={() =>
-                        handleCreateQuickTask(rawQuickCapture, false)
-                      }
-                    >
-                      <PlusIcon strokeWidth={2.25} />
-                      <span className="font-medium">Create task:</span>
-                      <span className="truncate">
-                        {parsedQuickCapture
-                          ? parsedQuickCapture.cleanedTitle
-                          : rawQuickCapture.trim() || "Type a task title…"}
-                      </span>
-                      {parsedQuickCapture?.date && (
-                        <span className="ml-auto font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5">
-                          {formatTaskNlpChip(
-                            parsedQuickCapture.field,
-                            parsedQuickCapture.date,
-                            parsedQuickCapture.hasTime,
+                    {stagedBulkPaste ? (
+                      <>
+                        <CommandItem
+                          forceMount
+                          value="quick-capture-bulk-create"
+                          onSelect={() => handleCreateBulkTasks(false)}
+                        >
+                          <PlusIcon strokeWidth={2.25} />
+                          <span className="font-medium">
+                            Create {stagedBulkPaste.items.length} tasks
+                          </span>
+                          {stagedBulkPaste.truncated && (
+                            <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                              first 50
+                            </span>
                           )}
+                        </CommandItem>
+                        <div className="px-2 pb-1.5 pt-1 space-y-1">
+                          {stagedBulkPaste.items
+                            .slice(0, MAX_BULK_PREVIEW_ITEMS)
+                            .map((item, idx) => (
+                              <div
+                                key={`${idx}-${item.raw}`}
+                                className="flex items-center justify-between gap-2 rounded px-2 py-0.5 text-xs text-muted-foreground"
+                              >
+                                <span className="truncate">{item.content}</span>
+                                {item.parsed?.date && (
+                                  <span className="shrink-0 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground">
+                                    {formatTaskNlpChip(
+                                      item.parsed.field,
+                                      item.parsed.date,
+                                      item.parsed.hasTime,
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          {stagedBulkPaste.items.length >
+                            MAX_BULK_PREVIEW_ITEMS && (
+                            <div className="px-2 text-[11px] font-mono text-muted-foreground">
+                              +
+                              {stagedBulkPaste.items.length -
+                                MAX_BULK_PREVIEW_ITEMS}{" "}
+                              more
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <CommandItem
+                        forceMount
+                        value="quick-capture-create"
+                        onSelect={() =>
+                          handleCreateQuickTask(rawQuickCapture, false)
+                        }
+                      >
+                        <PlusIcon strokeWidth={2.25} />
+                        <span className="font-medium">Create task:</span>
+                        <span className="truncate">
+                          {parsedQuickCapture
+                            ? parsedQuickCapture.cleanedTitle
+                            : rawQuickCapture.trim() || "Type a task title…"}
                         </span>
-                      )}
-                    </CommandItem>
+                        {parsedQuickCapture?.date && (
+                          <span className="ml-auto font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5">
+                            {formatTaskNlpChip(
+                              parsedQuickCapture.field,
+                              parsedQuickCapture.date,
+                              parsedQuickCapture.hasTime,
+                            )}
+                          </span>
+                        )}
+                      </CommandItem>
+                    )}
                   </CommandGroup>
                 )}
 
@@ -898,7 +1042,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               {actionTargetTask
                 ? "↑↓ Select · ↵ Run action · Esc Back"
                 : isQuickCapture
-                  ? "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
+                  ? stagedBulkPaste
+                    ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
+                    : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
                   : selectedValue.startsWith("task-")
                     ? "↑↓ Navigate · ↵ Open · Tab Actions · > Quick add"
                     : "↑↓ Navigate · ↵ Open · > Quick add"}
