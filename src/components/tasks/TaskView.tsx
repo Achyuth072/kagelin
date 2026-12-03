@@ -388,7 +388,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
       >
         {/* Row 1: Steps Checklist */}
         <div className="flex items-start gap-3 px-2 py-2 rounded-md hover:bg-accent transition-colors">
-          <IconCell className="text-muted-foreground">
+          <IconCell className="h-9 items-center pt-0 text-muted-foreground">
             <ListTodo className="h-4 w-4" strokeWidth={2.25} />
           </IconCell>
           <div className="flex-1 text-xs space-y-2">

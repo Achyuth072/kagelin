@@ -139,6 +139,7 @@ const DISMISS_IGNORE_SELECTOR = [
   "[role='gridcell']",
   ".group\\/card",
   ".group\\/item",
+  "a[href]",
 ].join(", ");
 
 function InspectorCardShell({

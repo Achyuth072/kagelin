@@ -831,7 +831,7 @@ export function EventView({
                         "disabled:opacity-50 disabled:cursor-not-allowed",
                       )}
                     >
-                      <IconCell>
+                      <IconCell className="items-center pt-0">
                         <MapPin
                           className="h-4 w-4 text-muted-foreground"
                           strokeWidth={2.25}
@@ -952,7 +952,7 @@ export function EventView({
                 !isRecurring && "hover:bg-muted/40",
               )}
             >
-              <IconCell className="pt-[5px]">
+              <IconCell>
                 <AlignLeft
                   className="h-4 w-4 text-muted-foreground"
                   strokeWidth={2.25}

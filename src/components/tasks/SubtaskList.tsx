@@ -135,7 +135,7 @@ function SubtaskItemContent({
         disabled={isDraftMode}
         aria-label={`Mark "${content ?? UNREADABLE_LABEL}" complete`}
         className={cn(
-          "relative mt-0.5 h-3.5 w-3.5 !rounded-[3.5px] border",
+          "relative h-3.5 w-3.5 !rounded-[3.5px] border shrink-0",
           touchTargetClasses.default,
           priorityCheckboxClasses[4],
         )}
@@ -154,7 +154,7 @@ function SubtaskItemContent({
           onBlur={() => onSaveEdit(id)}
           onKeyDown={(e) => onEditKeyDown(e, id, index)}
           aria-label="Edit step"
-          className="flex-1 h-7 py-0 px-0 text-[14px] bg-transparent border-none shadow-none focus-visible:ring-0"
+          className="flex-1 h-7 py-0 px-0 text-[13px] bg-transparent border-none shadow-none focus-visible:ring-0"
         />
       ) : (
         <div
@@ -168,7 +168,7 @@ function SubtaskItemContent({
             }
           }}
           className={cn(
-            "flex-1 text-[14px] leading-snug transition-colors duration-150 break-words cursor-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm",
+            "flex-1 text-[13px] leading-snug transition-colors duration-150 break-words cursor-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm",
             isCompleted &&
               "text-muted-foreground/60 line-through decoration-muted-foreground/20",
           )}
@@ -214,7 +214,7 @@ function SortableSubtaskItem(props: SubtaskRowProps) {
       ref={setNodeRef}
       style={dndStyle}
       className={cn(
-        "group relative flex min-h-11 items-center gap-2.5 py-1.5 px-3 hover:bg-secondary/10 rounded-lg transition-colors",
+        "group relative flex min-h-9 items-center gap-2.5 py-1 px-2 hover:bg-secondary/10 rounded-md transition-colors",
         isDragging ? "z-20 opacity-30" : "z-10 opacity-100",
         isDragging && "will-change-transform",
         dropLineClasses(dropLine),
@@ -234,7 +234,7 @@ function SortableSubtaskItem(props: SubtaskRowProps) {
 
 function StaticSubtaskItem(props: SubtaskRowProps) {
   return (
-    <div className="group flex min-h-11 items-center gap-3 py-1.5 px-3 hover:bg-secondary/10 rounded-lg transition-colors">
+    <div className="group flex min-h-9 items-center gap-2.5 py-1 px-2 hover:bg-secondary/10 rounded-md transition-colors">
       <SubtaskItemContent {...props} />
     </div>
   );
@@ -644,10 +644,7 @@ export default function SubtaskList({
 
   return (
     <div
-      className={cn(
-        "w-full",
-        isChecklistMode ? "space-y-0.5 py-0.5" : "space-y-1 py-1",
-      )}
+      className="w-full space-y-0.5 py-0.5"
       data-testid={isChecklistMode ? "subtask-checklist" : undefined}
     >
       {allowReorder && !isChecklistMode ? (
@@ -707,7 +704,7 @@ export default function SubtaskList({
       )}
 
       {!isChecklistMode && (
-        <div className="flex items-center gap-3 px-3 pt-1 group">
+        <div className="flex items-center gap-2.5 px-2 pt-1 group">
           <button
             type="button"
             aria-label="Add step"
@@ -727,7 +724,7 @@ export default function SubtaskList({
             onKeyDown={handleNewStepKeyDown}
             placeholder="Add a step..."
             aria-label="Add a step"
-            className="flex-1 h-8 text-[14px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
+            className="flex-1 h-8 text-[13px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
           />
         </div>
       )}
