@@ -47,6 +47,10 @@ export default function QueryProvider({
       mutationFn: taskMutations.create,
       scope: { id: "tasks" },
     });
+    client.setMutationDefaults(["createTasks"], {
+      mutationFn: taskMutations.createMany,
+      scope: { id: "tasks" },
+    });
     client.setMutationDefaults(["toggleTask"], {
       mutationFn: taskMutations.toggle,
       scope: { id: "tasks" },

@@ -142,16 +142,16 @@ function applyOptimisticTaskInsert(
       );
     });
 
-    snapshot.subtasks.forEach(([key, data]) => {
+    snapshot.subtasks.forEach(([key]) => {
       if (key[1] === task.parent_id) {
-        queryClient.setQueryData<Task[]>(key, [...(data ?? []), task]);
+        queryClient.setQueryData<Task[]>(key, (old) => [...(old ?? []), task]);
       }
     });
   } else {
-    snapshot.tasks.forEach(([key, data]) => {
+    snapshot.tasks.forEach(([key]) => {
       const params = key[1] as TaskSliceParams | undefined;
       if (taskMatchesSlice(task, params)) {
-        queryClient.setQueryData<Task[]>(key, [task, ...(data ?? [])]);
+        queryClient.setQueryData<Task[]>(key, (old) => [task, ...(old ?? [])]);
       }
     });
   }
@@ -262,6 +262,86 @@ export function useCreateTask() {
           queryKey: ["subtasks", variables.parent_id],
         });
       }
+    },
+  });
+}
+
+export function useCreateTasks() {
+  const queryClient = useQueryClient();
+  const { isGuestMode } = useAuth();
+
+  return useMutation({
+    mutationKey: ["createTasks"],
+    scope: { id: "tasks" },
+    mutationFn: taskMutations.createMany,
+    onMutate: async (newTasks) => {
+      const snapshot = await prepareTasksSnapshot(queryClient);
+      const now = new Date().toISOString();
+      const clientIds: string[] = [];
+
+      newTasks.forEach((newTask, index) => {
+        const taskWithId = newTask as CreateTaskInput & { _clientId?: string };
+        const clientId = taskWithId._clientId || crypto.randomUUID();
+        taskWithId._clientId = clientId;
+        clientIds.push(clientId);
+
+        const optimisticTask: Task = {
+          id: clientId,
+          user_id: isGuestMode ? "guest" : "",
+          project_id: newTask.project_id || null,
+          parent_id: newTask.parent_id || null,
+          content: newTask.content,
+          description: newTask.description || null,
+          priority: newTask.priority || 4,
+          due_date: newTask.due_date || null,
+          do_date: newTask.do_date || null,
+          is_evening: newTask.is_evening || false,
+          is_completed: false,
+          completed_at: null,
+          day_order: newTask.day_order ?? index,
+          recurrence: null,
+          recurring_series_id: null,
+          reminder_days: newTask.reminder_days ?? 127,
+          google_event_id: null,
+          google_etag: null,
+          created_at: now,
+          updated_at: now,
+          subtasks: [],
+        };
+
+        applyOptimisticTaskInsert(queryClient, snapshot, optimisticTask);
+      });
+
+      return { snapshot, clientIds };
+    },
+    onSuccess: (createdTasks, _variables, context) => {
+      markFirstAction();
+      trackTelemetry("task_action", { action: "created" });
+
+      context?.clientIds.forEach((clientId, index) => {
+        reconcileTempTaskId(
+          queryClient,
+          context.snapshot,
+          clientId,
+          createdTasks[index],
+        );
+      });
+    },
+    onError: (err, _newTasks, context) => {
+      rollbackTasksSnapshot(queryClient, context?.snapshot, err);
+    },
+    onSettled: (_data, _error, variables) => {
+      invalidateTaskCaches(queryClient);
+      const parentIds = new Set(
+        variables
+          .map((v) => v.parent_id)
+          .filter((id): id is string => Boolean(id)),
+      );
+      parentIds.forEach((parentId) => {
+        queryClient.invalidateQueries({
+          queryKey: ["subtasks", parentId],
+        });
+      });
     },
   });
 }

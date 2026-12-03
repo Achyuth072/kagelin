@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useCreateTask: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useCreateTasks: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useUpdateTask: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDeleteTask: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useToggleTask: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),

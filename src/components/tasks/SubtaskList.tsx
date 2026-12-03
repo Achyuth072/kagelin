@@ -30,6 +30,7 @@ import { Trash2, Plus } from "lucide-react";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
 import {
   useCreateTask,
+  useCreateTasks,
   useToggleTask,
   useDeleteTask,
   useUpdateTask,
@@ -45,6 +46,10 @@ import { computeReorderPairs } from "@/lib/utils/task-dnd";
 import { useUiStore } from "@/lib/store/uiStore";
 import type { Task } from "@/lib/types/task";
 import { notify } from "@/lib/notify";
+import {
+  parseChecklistPaste,
+  formatChecklistPasteToast,
+} from "@/lib/utils/checklist-paste";
 import {
   ReadableText,
   UNREADABLE_LABEL,
@@ -320,6 +325,7 @@ export default function SubtaskList({
 
   const { data: subtasks } = useSubtasks(taskId || null);
   const createMutation = useCreateTask();
+  const createManyMutation = useCreateTasks();
   const toggleMutation = useToggleTask();
   const updateMutation = useUpdateTask();
   const deleteMutation = useDeleteTask();
@@ -543,6 +549,33 @@ export default function SubtaskList({
     newStepInputRef.current?.focus();
   };
 
+  const handleNewStepPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData?.getData("text");
+    if (!text || !/[\r\n]/.test(text)) return;
+
+    const parsed = parseChecklistPaste(text);
+    if (parsed.items.length < 2) return;
+
+    e.preventDefault();
+    setNewSubtaskContent("");
+
+    if (isDraftMode) {
+      onDraftSubtasksChange?.([...draftSubtasks, ...parsed.items]);
+    } else {
+      createManyMutation.mutate(
+        parsed.items.map((content) => ({
+          content,
+          project_id: projectId || undefined,
+          parent_id: taskId,
+          priority: 4,
+        })),
+      );
+    }
+
+    notify(formatChecklistPasteToast(parsed.items.length, parsed.truncated));
+    newStepInputRef.current?.focus();
+  };
+
   const handleNewStepKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       if (e.metaKey || e.ctrlKey) {
@@ -722,6 +755,7 @@ export default function SubtaskList({
             value={newSubtaskContent}
             onChange={(e) => setNewSubtaskContent(e.target.value)}
             onKeyDown={handleNewStepKeyDown}
+            onPaste={handleNewStepPaste}
             placeholder="Add a step..."
             aria-label="Add a step"
             className="flex-1 h-8 text-[13px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"

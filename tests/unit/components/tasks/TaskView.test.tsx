@@ -6,6 +6,27 @@ import type { Task } from "@/lib/types/task";
 import type { TaskEditorState, TaskFormValues } from "@/lib/types/task-view";
 import type { UseFormReturn } from "react-hook-form";
 
+const { mockCreateTasksMutate, mockNotify } = vi.hoisted(() => ({
+  mockCreateTasksMutate: vi.fn(),
+  mockNotify: vi.fn(),
+}));
+
+vi.mock("@/lib/notify", () => ({
+  notify: Object.assign((...args: unknown[]) => mockNotify(...args), {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    loading: vi.fn(),
+    dismiss: vi.fn(),
+    promise: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/hooks/useTaskMutations", () => ({
+  useCreateTasks: () => ({ mutate: mockCreateTasksMutate }),
+}));
+
 vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: vi.fn() }),
 }));
@@ -549,5 +570,132 @@ describe("TaskView - normalized form patterns & surface parity", () => {
   it("displays desktop-only hint Shift+↵ add another in creation mode", () => {
     renderTaskView({ mode: "create" });
     expect(screen.getByText(/Shift\+↵ add another/i)).toBeInTheDocument();
+  });
+
+  it("splits pasted checklist into title + draft steps when title is empty in create mode", () => {
+    mockNotify.mockClear();
+    const setContent = vi.fn();
+    const setDraftSubtasks = vi.fn();
+    const setShowSubtasks = vi.fn();
+
+    renderTaskView({
+      mode: "create",
+      content: "",
+      setContent,
+      draftSubtasks: [],
+      setDraftSubtasks,
+      setShowSubtasks,
+    });
+
+    const input = screen.getByLabelText("Task content");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "- Plan trip\n- [ ] Book flights\n- [x] Pack bags",
+      },
+    });
+
+    expect(setContent).toHaveBeenCalledWith("Plan trip");
+    expect(setDraftSubtasks).toHaveBeenCalledWith([
+      "Book flights",
+      "Pack bags",
+    ]);
+    expect(setShowSubtasks).toHaveBeenCalledWith(true);
+    expect(mockNotify).toHaveBeenCalledWith("Added 2 steps");
+  });
+
+  it("appends all pasted checklist lines as draft steps when title is already filled in create mode", () => {
+    mockNotify.mockClear();
+    const setContent = vi.fn();
+    const setDraftSubtasks = vi.fn();
+    const setShowSubtasks = vi.fn();
+
+    renderTaskView({
+      mode: "create",
+      content: "Existing title",
+      setContent,
+      draftSubtasks: ["Existing step"],
+      setDraftSubtasks,
+      setShowSubtasks,
+    });
+
+    const input = screen.getByLabelText("Task content");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "1. First new step\n2. Second new step",
+      },
+    });
+
+    expect(setContent).not.toHaveBeenCalled();
+    expect(setDraftSubtasks).toHaveBeenCalledWith([
+      "Existing step",
+      "First new step",
+      "Second new step",
+    ]);
+    expect(setShowSubtasks).toHaveBeenCalledWith(true);
+    expect(mockNotify).toHaveBeenCalledWith("Added 2 steps");
+  });
+
+  it("persists pasted checklist steps via useCreateTasks in edit mode when title is non-empty", () => {
+    mockNotify.mockClear();
+    mockCreateTasksMutate.mockClear();
+    const setShowSubtasks = vi.fn();
+
+    renderTaskView({
+      mode: "edit",
+      task: baseTask,
+      content: "Test Task",
+      selectedProjectId: "project-1",
+      setShowSubtasks,
+    });
+
+    const input = screen.getByLabelText("Task content");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "- Step A\n- Step B",
+      },
+    });
+
+    expect(mockCreateTasksMutate).toHaveBeenCalledWith([
+      {
+        content: "Step A",
+        project_id: "project-1",
+        parent_id: "task-1",
+        priority: 4,
+      },
+      {
+        content: "Step B",
+        project_id: "project-1",
+        parent_id: "task-1",
+        priority: 4,
+      },
+    ]);
+    expect(setShowSubtasks).toHaveBeenCalledWith(true);
+    expect(mockNotify).toHaveBeenCalledWith("Added 2 steps");
+  });
+
+  it("collapses plain wrapped multi-line prose without list markers into spaces", () => {
+    mockNotify.mockClear();
+    const setContent = vi.fn();
+    const setDraftSubtasks = vi.fn();
+
+    renderTaskView({
+      mode: "create",
+      content: "",
+      setContent,
+      setDraftSubtasks,
+    });
+
+    const input = screen.getByLabelText("Task content");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "Wrapped prose line one\nline two without markers",
+      },
+    });
+
+    expect(setContent).toHaveBeenCalledWith(
+      "Wrapped prose line one line two without markers",
+    );
+    expect(setDraftSubtasks).not.toHaveBeenCalled();
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 });

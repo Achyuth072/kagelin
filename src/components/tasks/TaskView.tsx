@@ -5,6 +5,13 @@ import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
+import { useCreateTasks } from "@/lib/hooks/useTaskMutations";
+import { notify } from "@/lib/notify";
+import {
+  CHECKLIST_PASTE_MAX_ITEMS,
+  formatChecklistPasteToast,
+  parseChecklistPaste,
+} from "@/lib/utils/checklist-paste";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import {
   Select,
@@ -93,6 +100,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
 
   const { trigger } = useHaptic();
   const startFocus = useStartTaskFocus();
+  const createManyTasks = useCreateTasks();
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
@@ -129,16 +137,51 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
 
   const handleTitlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData?.getData("text");
-    if (text && /[\r\n]/.test(text)) {
-      e.preventDefault();
-      const sanitized = text.replace(/[\r\n]+/g, " ");
-      const input = e.currentTarget;
-      const start = input.selectionStart ?? 0;
-      const end = input.selectionEnd ?? 0;
-      const nextValue =
-        input.value.slice(0, start) + sanitized + input.value.slice(end);
-      setContent(nextValue);
+    if (!text || !/[\r\n]/.test(text)) return;
+
+    e.preventDefault();
+
+    const isTitleEmpty = !content.trim();
+    const parsed = parseChecklistPaste(
+      text,
+      isTitleEmpty ? CHECKLIST_PASTE_MAX_ITEMS + 1 : CHECKLIST_PASTE_MAX_ITEMS,
+    );
+
+    if (parsed.items.length >= 2 && parsed.hasListMarkers) {
+      const stepsToAdd = isTitleEmpty ? parsed.items.slice(1) : parsed.items;
+      if (isTitleEmpty) {
+        setContent(parsed.items[0]);
+      }
+
+      if (mode === "create") {
+        setDraftSubtasks([...draftSubtasks, ...stepsToAdd]);
+      } else if (initialTask) {
+        const projectId =
+          selectedProjectId === "inbox"
+            ? undefined
+            : selectedProjectId || undefined;
+        createManyTasks.mutate(
+          stepsToAdd.map((stepContent) => ({
+            content: stepContent,
+            project_id: projectId,
+            parent_id: initialTask.id,
+            priority: 4,
+          })),
+        );
+      }
+
+      setShowSubtasks(true);
+      notify(formatChecklistPasteToast(stepsToAdd.length, parsed.truncated));
+      return;
     }
+
+    const sanitized = text.replace(/[\r\n]+/g, " ");
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+    const nextValue =
+      input.value.slice(0, start) + sanitized + input.value.slice(end);
+    setContent(nextValue);
   };
 
   const { data: editSubtasks = [] } = useSubtasks(
