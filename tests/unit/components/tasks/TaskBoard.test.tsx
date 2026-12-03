@@ -316,9 +316,8 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().boardInspectMode).toBe("split");
-      // In split mode, the scrollContainer shrinks to w-[60%]
       const scrollContainer = screen.getByRole("grid");
-      expect(scrollContainer).toHaveClass("w-[60%]");
+      expect(scrollContainer).toHaveClass("flex-1");
       expect(screen.getByTestId("docked-task-inspector")).toBeInTheDocument();
       expect(
         screen.queryByTestId("board-overlay-drawer"),

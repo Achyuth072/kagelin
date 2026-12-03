@@ -169,16 +169,16 @@ export function SwipeableTaskContent({
   const leftActionMeta =
     swipeLeftAction === "defer_evening"
       ? {
-          bgClass: "bg-secondary",
-          fgClass: "text-secondary-foreground",
+          bgClass: "bg-[#7B5C9C]",
+          fgClass: "text-white",
           icon: <Moon className="h-5 w-5" strokeWidth={2.25} />,
           description:
             "Swipe right to complete, swipe left to defer to evening",
         }
       : swipeLeftAction === "defer_tomorrow"
         ? {
-            bgClass: "bg-secondary",
-            fgClass: "text-secondary-foreground",
+            bgClass: "bg-[#B8934A]",
+            fgClass: "text-[#1A1A1A]",
             icon: <Sun className="h-5 w-5" strokeWidth={2.25} />,
             description:
               "Swipe right to complete, swipe left to defer to tomorrow",
@@ -243,7 +243,7 @@ export function SwipeableTaskContent({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         className={cn(
-          "relative z-10 bg-background touch-pan-y select-none",
+          "relative z-10 bg-card touch-pan-y select-none",
           className,
         )}
         onClick={onClick}

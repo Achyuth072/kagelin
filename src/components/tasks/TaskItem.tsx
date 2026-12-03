@@ -167,8 +167,8 @@ function TaskItemBase({
         task.is_completed && "task-ink-completed-card",
       )}
     >
-      {/* Accent stripe for list view: extends along full height including expanded subtasks */}
-      {project && viewMode !== "board" && (
+      {/* Accent stripe for expanded list items so it extends along subtasks without duplicating on swipe */}
+      {project && viewMode !== "board" && isExpanded && (
         <div
           className="absolute left-0 top-0 bottom-0 w-1 sm:w-1.5 pointer-events-none z-10"
           style={{ backgroundColor: project.color }}

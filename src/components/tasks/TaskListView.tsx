@@ -109,7 +109,7 @@ function TaskListViewBase({
   triggerHaptic,
   setActiveTaskId,
   onAddTask,
-  isInspectorOpen = false,
+  isInspectorOpen: _isInspectorOpen = false,
 }: TaskListViewProps) {
   const { completed } = processedTasks;
   const groups = groupTasks;
@@ -173,10 +173,7 @@ function TaskListViewBase({
 
   return (
     <div
-      className={cn(
-        "px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation",
-        !isInspectorOpen && "max-w-4xl",
-      )}
+      className="px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation max-w-4xl"
       data-testid="task-list-container"
       data-spotlight={
         quietChrome && Boolean(keyboardSelectedId) ? "active" : undefined

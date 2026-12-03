@@ -195,7 +195,7 @@ describe("DynamicDualSheet in TaskList", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("DDS-02: Expands side inspector (w-[40%], duration-200, pt-2) and shrinks list to w-[60%] on desktop selection", async () => {
+  it("DDS-02: Expands side inspector (w-[380px], duration-150, pt-2) while keeping list flex-1 on desktop selection", async () => {
     renderTaskList();
 
     await waitFor(() => {
@@ -206,17 +206,17 @@ describe("DynamicDualSheet in TaskList", () => {
 
     await waitFor(() => {
       const inspector = screen.getByTestId("docked-task-inspector");
-      expect(inspector).toHaveClass("w-[40%]");
+      expect(inspector).toHaveClass("w-[380px]");
       expect(inspector).toHaveClass("opacity-100");
     });
 
     const inspector = screen.getByTestId("docked-task-inspector");
     expect(inspector).toHaveClass("pt-2");
-    expect(inspector).toHaveClass("duration-200");
+    expect(inspector).toHaveClass("duration-150");
     expect(inspector).toHaveClass("pointer-events-auto");
 
     const scrollContainer = screen.getByRole("grid");
-    expect(scrollContainer).toHaveClass("w-[60%]");
+    expect(scrollContainer).toHaveClass("flex-1");
   });
 
   it("DDS-03: Returns to 100% width when detail panel close button is clicked", async () => {
@@ -306,7 +306,7 @@ describe("DynamicDualSheet in TaskList", () => {
     fireEvent.click(screen.getAllByText("Alpha task")[0]);
     await waitFor(() => {
       const inspector = screen.getByTestId("docked-task-inspector");
-      expect(inspector).toHaveClass("w-[40%]");
+      expect(inspector).toHaveClass("w-[380px]");
     });
 
     // Click outside on body/canvas
@@ -336,7 +336,7 @@ describe("DynamicDualSheet in TaskList", () => {
       fireEvent.pointerDown(inspector, { button: 0 });
     });
 
-    expect(inspector).toHaveClass("w-[40%]");
+    expect(inspector).toHaveClass("w-[380px]");
   });
 
   it("DDS-08: Pointerdown inside inspector does not dismiss it even when document.body pointer-events are disabled", async () => {
@@ -355,7 +355,7 @@ describe("DynamicDualSheet in TaskList", () => {
       act(() => {
         fireEvent.pointerDown(inspector, { button: 0 });
       });
-      expect(inspector).toHaveClass("w-[40%]");
+      expect(inspector).toHaveClass("w-[380px]");
       expect(inspector).toHaveClass("pointer-events-auto");
     } finally {
       document.body.style.pointerEvents = "";
@@ -419,7 +419,7 @@ describe("TaskList deep-link hydration (?task=)", () => {
 
     await waitFor(() => {
       const inspector = screen.getByTestId("docked-task-inspector");
-      expect(inspector).toHaveClass("w-[40%]");
+      expect(inspector).toHaveClass("w-[380px]");
       expect(inspector).toHaveClass("opacity-100");
     });
 

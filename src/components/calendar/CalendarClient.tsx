@@ -40,6 +40,7 @@ import {
   CalendarInspectorPanel,
   type CalendarInspectorItem,
 } from "@/components/calendar/CalendarInspectorPanel";
+import { isScrollbarClick } from "@/lib/utils/dom";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 
@@ -88,19 +89,6 @@ export interface TimeblockDragPreview {
   topPx: number;
   timeLabel: string;
   taskTitle: string;
-}
-
-function isScrollbarClick(e: PointerEvent, target: HTMLElement): boolean {
-  const rect = target.getBoundingClientRect();
-  const hasVerticalScrollbar = target.scrollHeight > target.clientHeight;
-  const hasHorizontalScrollbar = target.scrollWidth > target.clientWidth;
-  if (hasVerticalScrollbar && e.clientX >= rect.left + target.clientWidth) {
-    return true;
-  }
-  if (hasHorizontalScrollbar && e.clientY >= rect.top + target.clientHeight) {
-    return true;
-  }
-  return false;
 }
 
 export function CalendarClient() {

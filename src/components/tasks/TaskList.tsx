@@ -28,6 +28,7 @@ import TaskSheet from "./TaskSheet";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
+import { isScrollbarClick } from "@/lib/utils/dom";
 import type { Task, Project } from "@/lib/types/task";
 import type { SortOption, GroupOption } from "@/lib/types/sorting";
 import type { TaskGroup } from "@/lib/hooks/useTaskViewData";
@@ -982,6 +983,9 @@ function TaskListBase({
       const target = e.target as HTMLElement | null;
       if (!target || !target.isConnected) return;
 
+      // Retain inspection when interacting with a vertical or horizontal scrollbar
+      if (isScrollbarClick(e, target)) return;
+
       // Retain inspection for interactions inside inspector, portalled overlays, tabs, or task cards
       if (target.closest(DISMISS_IGNORE_SELECTOR)) return;
 
@@ -1114,21 +1118,8 @@ function TaskListBase({
             aria-activedescendant={
               keyboardSelectedId ? taskDomId(keyboardSelectedId) : undefined
             }
-            className={cn(
-              "h-full overflow-y-auto scrollbar-hide relative overscroll-contain focus-visible:outline-none motion-reduce:transition-none",
-              isDockedSplit
-                ? cn(
-                    "transition-[width] duration-200",
-                    selectedTask ? "w-[60%] shrink-0" : "w-full flex-1",
-                  )
-                : "flex-1 w-full",
-            )}
-            style={{
-              contain: "strict",
-              ...(isDockedSplit
-                ? { transitionTimingFunction: "var(--ease-seijaku)" }
-                : {}),
-            }}
+            className="flex-1 min-w-0 w-full h-full overflow-y-auto scrollbar-hide relative overscroll-contain focus-visible:outline-none"
+            style={{ contain: "strict" }}
           >
             {viewMode === "board" ? (
               <TaskBoard
@@ -1175,12 +1166,12 @@ function TaskListBase({
               data-testid="docked-task-inspector"
               data-task-inspector="true"
               className={cn(
-                "h-full overflow-hidden shrink-0 transition-[width,opacity,padding] duration-200 motion-reduce:transition-none",
+                "h-full overflow-hidden shrink-0 z-10 transition-[width,opacity,transform] duration-150 motion-reduce:transition-none",
                 selectedTask
-                  ? "w-[40%] opacity-100 pt-2 pr-4 md:pr-6 pb-8 pl-0 pointer-events-auto"
-                  : "w-0 opacity-0 p-0 pointer-events-none",
+                  ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
+                  : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
               )}
-              style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+              style={{ transitionTimingFunction: "var(--ease-fast)" }}
               onKeyDownCapture={handleInspectorKeyDownCapture}
             >
               <InspectorCardShell

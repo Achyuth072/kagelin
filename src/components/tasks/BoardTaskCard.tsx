@@ -41,7 +41,7 @@ export function BoardTaskCard({
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       className={cn(
-        "relative bg-background border border-border/80 cursor-pointer group/card rounded-xl overflow-hidden transition-[color,background-color,border-color,transform] duration-150",
+        "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl overflow-hidden transition-[color,background-color,border-color,transform] duration-150",
         isKeyboardSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
           : "hover:border-border",
@@ -124,7 +124,7 @@ export function BoardTaskCard({
                     e.stopPropagation();
                     onDeleteRequest(e);
                   }}
-                  className="h-9 w-9 md:h-7 md:w-7 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-secondary/50 transition-colors"
+                  className="hidden md:inline-flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-secondary/50 transition-colors"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
                 </button>
