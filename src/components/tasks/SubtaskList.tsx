@@ -70,6 +70,7 @@ interface SubtaskListProps {
   onPendingContentChange?: (content: string) => void;
   onCollapse?: () => void;
   allowReorder?: boolean;
+  mode?: "full" | "checklist";
 }
 
 interface SubtaskRowProps {
@@ -180,7 +181,7 @@ function SubtaskItemContent({
         size="icon"
         aria-label="Delete step"
         className={cn(
-          "relative h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-destructive md:text-muted-foreground md:hover:text-destructive hover:bg-destructive-surface-hover rounded-lg",
+          "relative h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover rounded-lg",
           !isDesktop && touchTargetClasses.delete,
         )}
         onClick={() => {
@@ -239,6 +240,51 @@ function StaticSubtaskItem(props: SubtaskRowProps) {
   );
 }
 
+function ChecklistSubtaskItem({
+  id,
+  content,
+  isCompleted,
+  isDraftMode,
+  onToggle,
+}: Pick<
+  SubtaskRowProps,
+  "id" | "content" | "isCompleted" | "isDraftMode" | "onToggle"
+>) {
+  return (
+    <div
+      className="flex min-h-9 items-center gap-2.5 py-1 px-2 hover:bg-secondary/10 rounded-md transition-colors cursor-pointer"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isDraftMode) {
+          onToggle(id, !isCompleted);
+        }
+      }}
+    >
+      <Checkbox
+        checked={isCompleted}
+        onCheckedChange={(checked) => onToggle(id, checked as boolean)}
+        onClick={(e) => e.stopPropagation()}
+        disabled={isDraftMode}
+        aria-label={`Mark "${content ?? UNREADABLE_LABEL}" complete`}
+        className={cn(
+          "relative h-3.5 w-3.5 !rounded-[3.5px] border shrink-0",
+          touchTargetClasses.default,
+          priorityCheckboxClasses[4],
+        )}
+      />
+      <span
+        className={cn(
+          "flex-1 text-[13px] leading-snug transition-colors duration-150 break-words",
+          isCompleted &&
+            "text-muted-foreground/60 line-through decoration-muted-foreground/20",
+        )}
+      >
+        <ReadableText text={content} />
+      </span>
+    </div>
+  );
+}
+
 export default function SubtaskList({
   taskId,
   projectId,
@@ -248,6 +294,7 @@ export default function SubtaskList({
   onPendingContentChange: setControlledPendingContent,
   onCollapse,
   allowReorder = false,
+  mode = "full",
 }: SubtaskListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
   const { trigger: triggerHaptic } = useHaptic();
@@ -549,11 +596,26 @@ export default function SubtaskList({
     }
   };
 
+  const isChecklistMode = mode === "checklist";
+
   const rows = displayItems.map((item, index) => {
     const id = getItemId(item, index);
     const content = typeof item === "string" ? item : item.content;
     const isCompleted = typeof item === "string" ? false : item.is_completed;
     const isEditing = editingId === id;
+
+    if (isChecklistMode) {
+      return (
+        <ChecklistSubtaskItem
+          key={id}
+          id={id}
+          content={content}
+          isCompleted={isCompleted}
+          isDraftMode={isDraftMode}
+          onToggle={handleToggleSubtask}
+        />
+      );
+    }
 
     const rowProps: SubtaskRowProps = {
       id,
@@ -581,8 +643,14 @@ export default function SubtaskList({
   });
 
   return (
-    <div className="space-y-1 py-1 w-full">
-      {allowReorder ? (
+    <div
+      className={cn(
+        "w-full",
+        isChecklistMode ? "space-y-0.5 py-0.5" : "space-y-1 py-1",
+      )}
+      data-testid={isChecklistMode ? "subtask-checklist" : undefined}
+    >
+      {allowReorder && !isChecklistMode ? (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -638,29 +706,31 @@ export default function SubtaskList({
         rows
       )}
 
-      <div className="flex items-center gap-3 px-3 pt-1 group">
-        <button
-          type="button"
-          aria-label="Add step"
-          disabled={!newSubtaskContent.trim()}
-          className={cn(
-            "relative flex items-center justify-center w-3.5 h-3.5 shrink-0 text-muted-foreground group-focus-within:text-brand hover:text-brand disabled:hover:text-muted-foreground transition-colors",
-            !isDesktop && touchTargetClasses.default,
-          )}
-          onClick={() => handleAddSubtask()}
-        >
-          <Plus className="h-3 w-3" strokeWidth={2.25} />
-        </button>
-        <Input
-          ref={newStepInputRef}
-          value={newSubtaskContent}
-          onChange={(e) => setNewSubtaskContent(e.target.value)}
-          onKeyDown={handleNewStepKeyDown}
-          placeholder="Add a step..."
-          aria-label="Add a step"
-          className="flex-1 h-8 text-[14px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
-        />
-      </div>
+      {!isChecklistMode && (
+        <div className="flex items-center gap-3 px-3 pt-1 group">
+          <button
+            type="button"
+            aria-label="Add step"
+            disabled={!newSubtaskContent.trim()}
+            className={cn(
+              "relative flex items-center justify-center w-3.5 h-3.5 shrink-0 text-muted-foreground group-focus-within:text-brand hover:text-brand disabled:hover:text-muted-foreground transition-colors",
+              !isDesktop && touchTargetClasses.default,
+            )}
+            onClick={() => handleAddSubtask()}
+          >
+            <Plus className="h-3 w-3" strokeWidth={2.25} />
+          </button>
+          <Input
+            ref={newStepInputRef}
+            value={newSubtaskContent}
+            onChange={(e) => setNewSubtaskContent(e.target.value)}
+            onKeyDown={handleNewStepKeyDown}
+            placeholder="Add a step..."
+            aria-label="Add a step"
+            className="flex-1 h-8 text-[14px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
+          />
+        </div>
+      )}
     </div>
   );
 }

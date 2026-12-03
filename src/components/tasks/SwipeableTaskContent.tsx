@@ -7,7 +7,7 @@ import {
   useTransform,
 } from "motion/react";
 import * as m from "motion/react-m";
-import { Trash2, Check, Sun, Moon } from "lucide-react";
+import { Trash2, Check, Sun, Moon, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/hooks/usePrefersReducedMotion";
 import type { MobileSwipeLeftAction } from "@/lib/store/uiStore";
@@ -167,28 +167,35 @@ export function SwipeableTaskContent({
   }
 
   const leftActionMeta =
-    swipeLeftAction === "defer_evening"
+    swipeLeftAction === "focus"
       ? {
-          bgClass: "bg-[#7B5C9C]",
-          fgClass: "text-white",
-          icon: <Moon className="h-5 w-5" strokeWidth={2.25} />,
-          description:
-            "Swipe right to complete, swipe left to defer to evening",
+          bgClass: "bg-brand",
+          fgClass: "text-brand-foreground",
+          icon: <Play className="h-5 w-5 fill-current" strokeWidth={2.25} />,
+          description: "Swipe right to complete, swipe left to start focus",
         }
-      : swipeLeftAction === "defer_tomorrow"
+      : swipeLeftAction === "defer_evening"
         ? {
-            bgClass: "bg-[#B8934A]",
-            fgClass: "text-[#1A1A1A]",
-            icon: <Sun className="h-5 w-5" strokeWidth={2.25} />,
+            bgClass: "bg-[#7B5C9C]",
+            fgClass: "text-white",
+            icon: <Moon className="h-5 w-5" strokeWidth={2.25} />,
             description:
-              "Swipe right to complete, swipe left to defer to tomorrow",
+              "Swipe right to complete, swipe left to defer to evening",
           }
-        : {
-            bgClass: "bg-destructive",
-            fgClass: "text-destructive-foreground",
-            icon: <Trash2 className="h-5 w-5" strokeWidth={2.25} />,
-            description: "Swipe right to complete, swipe left to delete",
-          };
+        : swipeLeftAction === "defer_tomorrow"
+          ? {
+              bgClass: "bg-[#B8934A]",
+              fgClass: "text-[#1A1A1A]",
+              icon: <Sun className="h-5 w-5" strokeWidth={2.25} />,
+              description:
+                "Swipe right to complete, swipe left to defer to tomorrow",
+            }
+          : {
+              bgClass: "bg-destructive",
+              fgClass: "text-destructive-foreground",
+              icon: <Trash2 className="h-5 w-5" strokeWidth={2.25} />,
+              description: "Swipe right to complete, swipe left to delete",
+            };
 
   return (
     <div

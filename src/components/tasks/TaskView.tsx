@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useTimerStore } from "@/lib/store/timerStore";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
@@ -18,6 +20,7 @@ import {
   ChevronDown,
   Inbox,
   ListTodo,
+  Play,
   Save,
   Send,
   SlidersHorizontal,
@@ -90,6 +93,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   } = useTaskEditorContext();
 
   const { trigger } = useHaptic();
+  const router = useRouter();
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
@@ -497,6 +501,24 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
             <span className="type-micro font-mono text-muted-foreground hidden sm:inline">
               Shift+↵ add another
             </span>
+          )}
+          {mode === "edit" && initialTask && !initialTask.is_completed && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              onClick={() => {
+                trigger("thud");
+                useTimerStore.getState().setActiveTaskId(initialTask.id);
+                useTimerStore.getState().requestFocusStart();
+                router.push("/focus");
+              }}
+              aria-label="Start focus timer"
+              title="Focus (f)"
+              className="h-9 w-9 p-0 border border-border/80 text-muted-foreground hover:text-brand"
+            >
+              <Play className="h-4 w-4 fill-current" strokeWidth={2.25} />
+            </Button>
           )}
           {mode === "edit" && (
             <Button

@@ -167,13 +167,6 @@ function TaskItemBase({
         task.is_completed && "task-ink-completed-card",
       )}
     >
-      {/* Accent stripe for expanded list items so it extends along subtasks without duplicating on swipe */}
-      {project && viewMode !== "board" && isExpanded && (
-        <div
-          className="absolute left-0 top-0 bottom-0 w-1 sm:w-1.5 pointer-events-none z-10"
-          style={{ backgroundColor: project.color }}
-        />
-      )}
       {viewMode === "board" ? (
         <BoardTaskCard
           task={task}
@@ -232,6 +225,13 @@ function TaskItemBase({
           onHintShown={onHintShown}
           swipeLeftAction={mobileSwipeLeftAction}
           onSwipeLeft={() => {
+            if (mobileSwipeLeftAction === "focus") {
+              triggerHaptic?.("thud");
+              setActiveTaskId?.(task.id);
+              useTimerStore.getState().requestFocusStart();
+              router.push("/focus");
+              return;
+            }
             if (mobileSwipeLeftAction === "delete") {
               triggerHaptic?.("thud");
               setPendingDelete(true);
@@ -322,7 +322,11 @@ function TaskItemBase({
           >
             <div className="py-1">
               {hasRenderedSubtasks && (
-                <SubtaskList taskId={task.id} projectId={task.project_id} />
+                <SubtaskList
+                  taskId={task.id}
+                  projectId={task.project_id}
+                  mode="checklist"
+                />
               )}
             </div>
           </div>

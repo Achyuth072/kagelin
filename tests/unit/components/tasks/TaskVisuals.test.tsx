@@ -62,7 +62,7 @@ describe("BoardTaskCard Visuals", () => {
     expect(metadataRow?.className).not.toContain("group-hover/card:opacity-0");
   });
 
-  it("should display project accent bar when project is provided", () => {
+  it("should display inline project color dot without a left accent bar when project is provided", () => {
     const { container } = render(
       <BoardTaskCard
         task={mockTask}
@@ -72,11 +72,13 @@ describe("BoardTaskCard Visuals", () => {
       />,
     );
 
-    // Find the accent bar div by its style
-    const accentBar = container.querySelector(
-      'div[style*="background-color: rgb(255, 0, 0)"]',
+    const projectSwatch = container.querySelector(
+      'span[style*="background-color: rgb(255, 0, 0)"]',
     );
-    expect(accentBar).toBeTruthy();
-    expect(accentBar?.className).toContain("absolute left-0");
+    expect(projectSwatch).toBeTruthy();
+    expect(projectSwatch?.className).toContain("rounded-[2px]");
+    expect(
+      container.querySelector('div[style*="background-color: rgb(255, 0, 0)"]'),
+    ).toBeNull();
   });
 });

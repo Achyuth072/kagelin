@@ -294,7 +294,7 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
     document.body.removeChild(portalledDialog);
   });
 
-  it("TB-05: Inspect mode toggle allows switching between overlay drawer and push split", async () => {
+  it("TB-05: Board view uses overlay drawer only with no split-mode toggle", async () => {
     renderTaskBoard();
 
     await waitFor(() => {
@@ -306,41 +306,15 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       expect(screen.getByTestId("board-overlay-drawer")).toBeInTheDocument();
     });
 
-    // Find the toggle button in the inspector header
-    const toggleBtn = screen.getByTestId("board-inspect-mode-toggle");
-    expect(toggleBtn).toBeInTheDocument();
-    expect(toggleBtn).toHaveAttribute("aria-label", "Switch to split view");
-
-    // Click toggle to switch to push-split
-    fireEvent.click(toggleBtn);
-
-    await waitFor(() => {
-      expect(useUiStore.getState().boardInspectMode).toBe("split");
-      const scrollContainer = screen.getByRole("grid");
-      expect(scrollContainer).toHaveClass("flex-1");
-      expect(screen.getByTestId("docked-task-inspector")).toBeInTheDocument();
-      expect(
-        screen.queryByTestId("board-overlay-drawer"),
-      ).not.toBeInTheDocument();
-    });
-
-    // Toggle back to overlay drawer
-    const toggleBtn2 = screen.getByTestId("board-inspect-mode-toggle");
-    expect(toggleBtn2).toHaveAttribute(
-      "aria-label",
-      "Switch to overlay drawer",
-    );
-    fireEvent.click(toggleBtn2);
-
-    await waitFor(() => {
-      expect(useUiStore.getState().boardInspectMode).toBe("overlay");
-      const scrollContainer = screen.getByRole("grid");
-      expect(scrollContainer).toHaveClass("w-full");
-      expect(screen.getByTestId("board-overlay-drawer")).toBeInTheDocument();
-    });
+    expect(
+      screen.queryByTestId("board-inspect-mode-toggle"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("docked-task-inspector"),
+    ).not.toBeInTheDocument();
   });
 
-  it("TB-05c: Inspect mode toggle and task selection cannot trigger split view while a dialog is active", async () => {
+  it("TB-05c: Task selection cannot switch inspector task while a dialog is active", async () => {
     renderTaskBoard();
 
     await waitFor(() => {
@@ -355,9 +329,6 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       expect(screen.getByTestId("board-overlay-drawer")).toBeInTheDocument();
     });
 
-    const toggleBtn = screen.getByTestId("board-inspect-mode-toggle");
-    expect(toggleBtn).toBeInTheDocument();
-
     // Render an open DeleteConfirmationDialog
     const { unmount: unmountDialog } = render(
       <DeleteConfirmationDialog
@@ -367,34 +338,13 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       />,
     );
 
-    // Attempting to click inspect mode toggle while dialog is active should be disabled and no-op
-    expect(toggleBtn).toBeDisabled();
-    fireEvent.click(toggleBtn);
-
-    // Board inspect mode should remain "overlay", NOT "split"
-    expect(useUiStore.getState().boardInspectMode).toBe("overlay");
-    expect(screen.getByTestId("board-overlay-drawer")).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("docked-task-inspector"),
-    ).not.toBeInTheDocument();
-
-    // Now test task selection while dialog is open when boardInspectMode is "split"
-    act(() => {
-      useUiStore.setState({ boardInspectMode: "split" });
-    });
-
     // Attempting to click another task while dialog is active should not switch task
     act(() => {
       fireEvent.click(screen.getAllByText("Task Beta")[0]);
     });
-    // The active task in inspector should still be task-1, not task-2
     expect(screen.getByDisplayValue("Task Alpha")).toBeInTheDocument();
 
-    // Close the dialog
     unmountDialog();
-
-    const activeToggleBtn = screen.getByTestId("board-inspect-mode-toggle");
-    expect(activeToggleBtn).not.toBeDisabled();
   });
 
   it("TB-06: Switching between List and Board view preserves task selection without unmounting", async () => {
@@ -537,75 +487,6 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       // drawerLeft = 1280 - 440 = 840; overlap = 1000 - 840 + 24 = 184
       expect(scrollBySpy).toHaveBeenCalledWith({
         left: 184,
-        behavior: "smooth",
-      });
-    });
-  });
-
-  it("TB-09: In Board view under Split view mode, inspecting an overflowing column auto-scrolls to keep it in view", async () => {
-    useUiStore.setState({
-      viewMode: "board",
-      boardInspectMode: "split",
-      selectedTaskId: null,
-    });
-
-    storeState.tasks = [
-      makeTask("task-1", "Inbox Task", 1),
-      {
-        ...makeTask("task-2", "Today Task", 2),
-        due_date: "2026-05-06T12:00:00.000Z",
-      },
-    ];
-    queryClient.setQueryData(
-      ["tasks", { projectId: undefined, filter: undefined }],
-      storeState.tasks,
-    );
-
-    renderTaskBoard();
-
-    await waitFor(() => {
-      expect(screen.getByText("Today Task")).toBeInTheDocument();
-    });
-
-    const boardContainer = screen.getByTestId("task-board-container");
-    const scrollBySpy = vi.fn();
-    boardContainer.scrollBy = scrollBySpy;
-
-    // Simulate 60% container ending at right: 768
-    vi.spyOn(boardContainer, "getBoundingClientRect").mockReturnValue({
-      right: 768,
-      left: 0,
-      top: 0,
-      bottom: 800,
-      width: 768,
-      height: 800,
-      x: 0,
-      y: 0,
-      toJSON: () => {},
-    });
-
-    const todayCard = screen.getByText("Today Task");
-    const todayColumn = todayCard.closest("section");
-    if (todayColumn) {
-      vi.spyOn(todayColumn, "getBoundingClientRect").mockReturnValue({
-        right: 900,
-        left: 580,
-        top: 0,
-        bottom: 800,
-        width: 320,
-        height: 800,
-        x: 580,
-        y: 0,
-        toJSON: () => {},
-      });
-    }
-
-    fireEvent.click(todayCard);
-
-    await waitFor(() => {
-      // In split view: overlap = 900 - 768 + 24 = 156
-      expect(scrollBySpy).toHaveBeenCalledWith({
-        left: 156,
         behavior: "smooth",
       });
     });

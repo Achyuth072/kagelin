@@ -119,8 +119,30 @@ describe("SubtaskList - mobile delete affordance", () => {
     expect(deleteButton).toHaveClass("md:group-hover:opacity-100");
     expect(deleteButton.className).not.toMatch(/(?<!md:)group-hover:opacity/);
 
-    expect(deleteButton).toHaveClass("text-destructive");
-    expect(deleteButton).toHaveClass("md:text-muted-foreground");
+    expect(deleteButton).toHaveClass("text-muted-foreground");
+    expect(deleteButton).toHaveClass("hover:text-destructive");
+    expect(deleteButton).not.toHaveClass("text-destructive");
+  });
+
+  it("in checklist mode renders only checkboxes and step text without add-step or delete controls", () => {
+    render(
+      <SubtaskList
+        projectId={null}
+        draftSubtasks={["Review notes", "Send follow-up"]}
+        onDraftSubtasksChange={vi.fn()}
+        mode="checklist"
+      />,
+    );
+
+    expect(screen.getByTestId("subtask-checklist")).toBeInTheDocument();
+    expect(screen.getByText("Review notes")).toBeInTheDocument();
+    expect(screen.getByText("Send follow-up")).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Add a step..."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete step" }),
+    ).not.toBeInTheDocument();
   });
 });
 

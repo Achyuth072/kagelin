@@ -48,14 +48,7 @@ export function BoardTaskCard({
       )}
       onClick={onClick}
     >
-      {project && (
-        <div
-          className="absolute left-0 top-0 bottom-0 w-1"
-          style={{ backgroundColor: project.color }}
-        />
-      )}
-
-      <div className="flex flex-col gap-2 w-full text-left p-3 pl-4">
+      <div className="flex flex-col gap-2 w-full text-left p-3">
         <div className="flex items-start gap-2">
           <div
             className="-m-3.5 p-3.5 flex items-center justify-center shrink-0"
@@ -133,17 +126,21 @@ export function BoardTaskCard({
           )}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap ml-6">
-          <DoDateChip doDate={task.do_date} isCompleted={task.is_completed} />
+        <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap">
+          <DoDateChip
+            doDate={task.do_date}
+            isCompleted={task.is_completed}
+            variant="inline"
+          />
 
-          {/* Due Date Chip */}
+          {/* Due Date */}
           {task.due_date && (
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md border",
+                "inline-flex items-center gap-1 text-[11px] font-medium",
                 !task.is_completed && isOverdue(task.due_date)
-                  ? "bg-secondary/70 border-border/80 text-foreground font-semibold"
-                  : "bg-secondary/35 border-border/40 text-muted-foreground",
+                  ? "px-1.5 py-0.5 rounded bg-destructive-surface border border-destructive-surface-border text-destructive-surface-foreground font-semibold"
+                  : "text-muted-foreground",
               )}
             >
               <Calendar className="h-3 w-3" strokeWidth={2.25} />
@@ -151,28 +148,36 @@ export function BoardTaskCard({
             </span>
           )}
 
-          {/* Priority Chip */}
+          {/* Priority */}
           {task.priority < 4 && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-secondary/35 border border-border/40 text-foreground">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-foreground/80">
               <PriorityGlyph level={task.priority} />
               <span>P{task.priority}</span>
             </span>
           )}
 
-          {/* Project Chip */}
+          {/* Project Indicator */}
           {project && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-secondary/35 border border-border/40 text-muted-foreground">
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border text-foreground/85 min-w-0"
+              style={{
+                backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
+                borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
+              }}
+            >
               <span
-                className="w-2 h-2 rounded-full flex-shrink-0"
+                className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
                 style={{ backgroundColor: project.color }}
               />
-              <span>{project.name || "Inbox"}</span>
+              <span className="truncate max-w-[120px]">
+                {project.name || "Inbox"}
+              </span>
             </span>
           )}
 
-          {/* Evening Chip */}
+          {/* Evening */}
           {task.is_evening && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-secondary/35 border border-border/40 text-foreground/80">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
               <Moon className="h-3 w-3 fill-current" strokeWidth={2.25} />
               <span>Evening</span>
             </span>

@@ -74,7 +74,7 @@ describe("BoardTaskCard", () => {
 
     const plannedChip = screen.getByText("Planned Today").parentElement;
     expect(plannedChip).toBeInTheDocument();
-    expect(plannedChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(plannedChip).toHaveClass("text-foreground", "font-semibold");
   });
 
   it("renders overdue due_date chip with high-contrast emphasis", () => {
@@ -92,7 +92,12 @@ describe("BoardTaskCard", () => {
     );
 
     const dueChip = screen.getByText("Jan 1").parentElement;
-    expect(dueChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(dueChip).toHaveClass(
+      "bg-destructive-surface",
+      "border-destructive-surface-border",
+      "text-destructive-surface-foreground",
+      "font-semibold",
+    );
   });
 
   it("renders expired do_date with operational replanning styling and prompt without overdue breach badge", () => {
@@ -142,7 +147,12 @@ describe("BoardTaskCard", () => {
 
     const dueChip = screen.getByText("Jan 15").parentElement;
     expect(dueChip).toBeInTheDocument();
-    expect(dueChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(dueChip).toHaveClass(
+      "bg-destructive-surface",
+      "border-destructive-surface-border",
+      "text-destructive-surface-foreground",
+      "font-semibold",
+    );
     expect(dueChip).not.toHaveClass("border-dashed");
   });
 

@@ -822,13 +822,14 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   </div>
                 </div>
                 <div
-                  className="grid grid-cols-3 gap-2 pt-0.5"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5"
                   role="radiogroup"
                   aria-label="Mobile Left-Swipe Action"
                 >
                   {(
                     [
                       { value: "delete", label: "Delete" },
+                      { value: "focus", label: "Focus" },
                       { value: "defer_tomorrow", label: "Tomorrow" },
                       {
                         value: "defer_evening",

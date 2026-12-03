@@ -195,6 +195,7 @@ export function TaskBoard({
           triggerHaptic={triggerHaptic}
           onAddTask={onAddTask}
           isDndDisabled={isDndDisabled}
+          isFluidTwoCol={boardColumns.length <= 2}
           keyboardSelectedId={
             group.tasks.some((t) => t.id === keyboardSelectedId)
               ? keyboardSelectedId
@@ -215,6 +216,7 @@ const KanbanColumn = memo(function KanbanColumn({
   triggerHaptic,
   keyboardSelectedId,
   isDndDisabled = false,
+  isFluidTwoCol = false,
   onAddTask,
 }: {
   group: TaskGroup;
@@ -225,6 +227,7 @@ const KanbanColumn = memo(function KanbanColumn({
   triggerHaptic: (signature?: "tick" | "toggle" | "thud" | "success") => void;
   keyboardSelectedId?: string | null;
   isDndDisabled?: boolean;
+  isFluidTwoCol?: boolean;
   onAddTask?: () => void;
 }) {
   const { setNodeRef } = useDroppable({ id: group.title });
@@ -234,7 +237,12 @@ const KanbanColumn = memo(function KanbanColumn({
   return (
     <section
       ref={setNodeRef}
-      className="w-[85vw] md:w-[320px] shrink-0 snap-center bg-sidebar border border-border rounded-xl flex flex-col p-0.5 max-h-[calc(100dvh-200px)] md:max-h-full"
+      className={cn(
+        "w-[85vw] shrink-0 snap-center bg-sidebar border border-border rounded-xl flex flex-col p-0.5 max-h-[calc(100dvh-200px)] md:max-h-full",
+        isFluidTwoCol
+          ? "md:w-auto md:flex-1 md:min-w-[320px] md:max-w-[460px]"
+          : "md:w-[320px]",
+      )}
     >
       <div className="px-3 py-2.5 flex items-baseline gap-2">
         <h3 className="type-h3 tracking-tight text-foreground/70">

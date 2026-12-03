@@ -20,7 +20,7 @@ export type ShortcutTipAction =
 export type BoardInspectMode = "overlay" | "split";
 
 export type MobileSwipeLeftAction =
-  "delete" | "defer_tomorrow" | "defer_evening";
+  "delete" | "defer_tomorrow" | "defer_evening" | "focus";
 
 export type StepId = "task" | "habit" | "focus" | "import";
 

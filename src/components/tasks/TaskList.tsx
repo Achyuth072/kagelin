@@ -26,6 +26,7 @@ import { useTasks } from "@/lib/hooks/useTasks";
 import { useProjects } from "@/lib/hooks/useProjects";
 import TaskSheet from "./TaskSheet";
 import { TaskDetailPanel } from "./TaskDetailPanel";
+import { TasksDayContextRail } from "./TasksDayContextRail";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { isScrollbarClick } from "@/lib/utils/dom";
@@ -240,17 +241,11 @@ function TaskListBase({
     (state) => state.setCustomSortEnteredViaDrag,
   );
   const viewMode = useUiStore((state) => state.viewMode);
-  const boardInspectMode = useUiStore((state) => state.boardInspectMode);
+  const quietChrome = useUiStore((state) => state.quietChrome);
   const isDockedWide = useMediaQuery("(min-width: 1280px)");
   const isDesktopInspector = isDockedWide && !onTaskSelect;
-  const isBoardOverlay =
-    isDesktopInspector &&
-    viewMode === "board" &&
-    boardInspectMode === "overlay";
-  const isDockedSplit =
-    isDesktopInspector &&
-    (viewMode === "list" ||
-      (viewMode === "board" && boardInspectMode === "split"));
+  const isBoardOverlay = isDesktopInspector && viewMode === "board";
+  const isDockedSplit = isDesktopInspector && viewMode === "list";
   const isDesktop = useUiStore((state) => state.isDesktop);
   const selectedTaskId = useUiStore((state) => state.selectedTaskId);
   const setSelectedTaskId = useUiStore((state) => state.setSelectedTaskId);
@@ -1161,7 +1156,45 @@ function TaskListBase({
             )}
           </div>
 
-          {isDockedSplit && (
+          {isDockedSplit && !quietChrome && (
+            <div className="relative h-full w-[380px] 2xl:w-[440px] shrink-0 overflow-hidden">
+              <div
+                aria-hidden={Boolean(selectedTask)}
+                className={cn(
+                  "absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none",
+                  selectedTask
+                    ? "opacity-0 pointer-events-none"
+                    : "opacity-100 pointer-events-auto",
+                )}
+                style={{ transitionTimingFunction: "var(--ease-fast)" }}
+              >
+                <TasksDayContextRail
+                  tasks={tasks}
+                  completedCount={processedTasks.completed.length}
+                />
+              </div>
+
+              <div
+                data-testid="docked-task-inspector"
+                data-task-inspector="true"
+                className={cn(
+                  "absolute inset-0 h-full overflow-hidden z-10 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
+                  selectedTask
+                    ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
+                    : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
+                )}
+                style={{ transitionTimingFunction: "var(--ease-fast)" }}
+                onKeyDownCapture={handleInspectorKeyDownCapture}
+              >
+                <InspectorCardShell
+                  task={activeInspectorTask}
+                  onClose={handleCloseDetail}
+                />
+              </div>
+            </div>
+          )}
+
+          {isDockedSplit && quietChrome && (
             <div
               data-testid="docked-task-inspector"
               data-task-inspector="true"
@@ -1179,6 +1212,13 @@ function TaskListBase({
                 onClose={handleCloseDetail}
               />
             </div>
+          )}
+
+          {isBoardOverlay && !quietChrome && groupBy === "none" && (
+            <TasksDayContextRail
+              tasks={tasks}
+              completedCount={processedTasks.completed.length}
+            />
           )}
 
           {isBoardOverlay && (

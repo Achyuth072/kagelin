@@ -210,7 +210,9 @@ describe("Mobile Scrolling Padding", () => {
 
     const listContainer = screen.getByTestId("task-list-container");
     expect(listContainer).not.toBeNull();
-    expect(listContainer?.className).toContain("pb-12");
-    expect(listContainer?.className).toContain("md:pb-8");
+    expect(listContainer?.className).toContain("pb-16");
+    expect(listContainer?.className).toContain(
+      "md:pb-[calc(2.5rem+var(--offline-pill-offset,0px))]",
+    );
   });
 });

@@ -38,7 +38,8 @@ export const TaskGhost = React.memo(
       task.do_date ||
       task.priority < 4 ||
       task.subtasks?.length ||
-      task.is_evening,
+      task.is_evening ||
+      project,
     );
 
     if (viewMode === "board") {
@@ -46,18 +47,10 @@ export const TaskGhost = React.memo(
         <div
           className={cn(
             "touch-none opacity-98 transition-all duration-200",
-            "bg-background border border-primary/20 shadow-sm rounded-xl relative overflow-hidden cursor-grabbing w-full",
+            "bg-card border border-primary/20 shadow-sm rounded-xl relative overflow-hidden cursor-grabbing w-full",
           )}
         >
-          {/* Shodo Accent Stripe */}
-          {project && (
-            <div
-              className="absolute left-0 top-0 bottom-0 w-1"
-              style={{ backgroundColor: project.color }}
-            />
-          )}
-
-          <div className="flex flex-col gap-2 w-full text-left p-3 pl-4">
+          <div className="flex flex-col gap-2 w-full text-left p-3">
             {/* Header Row */}
             <div className="flex items-start gap-2">
               <div className="pt-0.5">
@@ -136,6 +129,21 @@ export const TaskGhost = React.memo(
                     {task.priority}
                   </span>
                 )}
+                {project && (
+                  <span
+                    className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border text-foreground/85"
+                    style={{
+                      backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
+                      borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
+                    }}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
+                      style={{ backgroundColor: project.color }}
+                    />
+                    <span>{project.name || "Inbox"}</span>
+                  </span>
+                )}
                 {task.is_evening && (
                   <span className="flex items-center gap-1 text-[11px] font-medium text-foreground/80 uppercase tracking-wider">
                     <Moon className="h-3 w-3 fill-current" strokeWidth={2.25} />
@@ -160,14 +168,6 @@ export const TaskGhost = React.memo(
           "bg-card border border-border-strong shadow-sm rounded-xl relative overflow-hidden px-4 py-3",
         )}
       >
-        {/* Shodo Accent Stripe */}
-        {project && (
-          <div
-            className="absolute left-0 top-0 bottom-0 w-1 md:w-1.5"
-            style={{ backgroundColor: project.color }}
-          />
-        )}
-
         {isDesktop && (
           <DragHandle
             variant="desktop"
@@ -252,6 +252,21 @@ export const TaskGhost = React.memo(
                 >
                   <Flag className="h-3 w-3" strokeWidth={2.25} />P
                   {task.priority}
+                </span>
+              )}
+              {project && (
+                <span
+                  className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border text-foreground/85 whitespace-nowrap"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
+                    borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
+                  }}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
+                    style={{ backgroundColor: project.color }}
+                  />
+                  <span>{project.name || "Inbox"}</span>
                 </span>
               )}
               {task.is_evening && (

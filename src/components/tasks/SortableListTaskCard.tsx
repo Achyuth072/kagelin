@@ -45,8 +45,8 @@ const TaskItemContent = memo(
     shouldShowHint,
     onHintShown,
   }: SortableListTaskCardProps & {
-    attributes: import("@dnd-kit/core").DraggableAttributes;
-    listeners: import("@dnd-kit/core").DraggableSyntheticListeners | undefined;
+    attributes?: import("@dnd-kit/core").DraggableAttributes;
+    listeners?: import("@dnd-kit/core").DraggableSyntheticListeners;
     isDragging: boolean;
     setActivatorNodeRef: (element: HTMLElement | null) => void;
   }) => {
@@ -84,6 +84,7 @@ const TaskItemContent = memo(
       prev.viewMode === next.viewMode &&
       prev.isDragging === next.isDragging &&
       prev.isDndActive === next.isDndActive &&
+      prev.isDndDisabled === next.isDndDisabled &&
       prev.project?.color === next.project?.color &&
       prev.isDesktop === next.isDesktop &&
       prev.shouldShowHint === next.shouldShowHint &&
@@ -142,11 +143,12 @@ export default function SortableListTaskCard({
         isKeyboardSelected={isKeyboardSelected}
         isMultiSelected={isMultiSelected}
         viewMode={viewMode}
-        attributes={attributes}
-        listeners={listeners}
+        attributes={isDndDisabled ? undefined : attributes}
+        listeners={isDndDisabled ? undefined : listeners}
         isDragging={isDragging}
         setActivatorNodeRef={setActivatorNodeRef}
         isDndActive={isDndActive}
+        isDndDisabled={isDndDisabled}
         project={project}
         isDesktop={isDesktop}
         triggerHaptic={triggerHaptic}
