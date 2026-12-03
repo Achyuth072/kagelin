@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.56.0-preview.1",
+    "date": "2026-12-03",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add calendar drag-to-timeblock from task rail with 15-min snapping and undo",
+        "Add collapsible calendar task rail and do_date 30m timeblock display",
+        "Add xl+ dual-sheet inspector for calendar events and tasks",
+        "Add customizable mobile left-swipe action",
+        "Add signup confirmation resend with cooldown and put GitHub OAuth first"
+      ],
+      "Fixed": [
+        "Polish calendar dual-sheet inspector, drag preview, and 4-day task rail",
+        "Address calendar timeblock review findings and thin calendar route"
+      ]
+    }
+  },
+  {
     "version": "1.56.0-preview.0",
     "date": "2026-12-02",
     "channel": "preview",
@@ -886,23 +904,6 @@
       ],
       "Fixed": [
         "Keep dialogs closed after reload and skip the backup reminder on a first visit"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.0",
-    "date": "2026-10-09",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Give empty pages a purpose line, one action and its key",
-        "Show search and shortcut keys in the desktop sidebar"
-      ],
-      "Fixed": [
-        "Open the shortcuts list with ? and label it ? in the dialog and command menu",
-        "Drop clipped nav spacers that left hidden scroll overflow on fixed-height mobile pages",
-        "Size mobile calendar, habits and home to the real header, banner and nav heights",
-        "Save, edit and delete calendar events in guest mode"
       ]
     }
   }
