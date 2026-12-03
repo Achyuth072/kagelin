@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { format } from "date-fns";
 import { useSwipe } from "@/lib/hooks/useSwipe";
 import { useWindowGeometry } from "@/lib/hooks/useWindowGeometry";
 import { useCalendarStore } from "@/lib/calendar/store";
@@ -10,11 +11,13 @@ import { scrollTopForNow } from "@/lib/calendar/grid-constants";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { TimeGutter } from "./TimeGutter";
 import { DayColumn } from "./DayColumn";
+import type { TimeblockDragPreview } from "./CalendarClient";
 
 interface TimeGridProps {
   startDate: Date;
   daysToShow: number | "auto";
   events: CalendarEvent[];
+  dragPreview?: TimeblockDragPreview | null;
   onDateNumberClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
   className?: string;
@@ -25,6 +28,7 @@ export function TimeGrid({
   startDate,
   daysToShow,
   events,
+  dragPreview,
   onDateNumberClick,
   onEventClick,
   className,
@@ -78,15 +82,23 @@ export function TimeGrid({
           className="flex-1 grid divide-x divide-border/40 h-fit"
           style={{ gridTemplateColumns }}
         >
-          {columns.map((column) => (
-            <DayColumn
-              key={column.date.toString()}
-              column={column}
-              className="min-w-0 md:min-w-[120px]"
-              onDateNumberClick={onDateNumberClick}
-              onEventClick={onEventClick}
-            />
-          ))}
+          {columns.map((column) => {
+            const columnDateKey = format(column.date, "yyyy-MM-dd");
+            const columnDragPreview =
+              dragPreview && dragPreview.dateKey === columnDateKey
+                ? dragPreview
+                : null;
+            return (
+              <DayColumn
+                key={column.date.toString()}
+                column={column}
+                dragPreview={columnDragPreview}
+                className="min-w-0"
+                onDateNumberClick={onDateNumberClick}
+                onEventClick={onEventClick}
+              />
+            );
+          })}
         </div>
       </div>
     </div>

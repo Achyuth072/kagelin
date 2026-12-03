@@ -19,6 +19,11 @@ import { getCalendarEventChipStyle } from "./calendar-event-chip";
 
 interface DayColumnProps {
   column: DayColumnData;
+  dragPreview?: {
+    topPx: number;
+    timeLabel: string;
+    taskTitle: string;
+  } | null;
   className?: string;
   style?: React.CSSProperties;
   onDateNumberClick?: (date: Date) => void;
@@ -27,6 +32,7 @@ interface DayColumnProps {
 
 export function DayColumn({
   column,
+  dragPreview,
   className,
   style,
   onDateNumberClick,
@@ -92,6 +98,21 @@ export function DayColumn({
             style={{ height: `${HOUR_HEIGHT}px` }}
           />
         ))}
+        {dragPreview && (
+          <div
+            data-testid="day-column-drag-preview"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-1 z-30 rounded-sm border border-dashed border-brand bg-brand/10 px-1.5 py-0.5 text-[10px] font-medium text-brand-text overflow-hidden"
+            style={{
+              top: `${dragPreview.topPx}px`,
+              height: `${HOUR_HEIGHT / 2}px`,
+            }}
+          >
+            <div className="truncate leading-tight">
+              {dragPreview.timeLabel} · {dragPreview.taskTitle}
+            </div>
+          </div>
+        )}
       </div>
 
       {isToday && <CurrentTimeIndicator />}

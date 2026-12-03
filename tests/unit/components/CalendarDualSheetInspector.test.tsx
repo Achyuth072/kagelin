@@ -211,7 +211,7 @@ describe("Calendar Dual-Sheet Inspector", () => {
     fireEvent.click(screen.getByTestId("calendar-item-evt-1"));
 
     expect(mockOpenCreateEvent).not.toHaveBeenCalled();
-    expect(inspector.className).toContain("w-[40%]");
+    expect(inspector.className).toContain("w-[380px]");
     const eventView = screen.getByTestId("mock-event-view");
     expect(eventView.getAttribute("data-layout")).toBe("panel");
     expect(eventView.getAttribute("data-event-id")).toBe("evt-1");
@@ -240,7 +240,7 @@ describe("Calendar Dual-Sheet Inspector", () => {
     const taskPanel = screen.getByTestId("mock-task-detail-panel");
     expect(taskPanel.getAttribute("data-task-id")).toBe("task-1");
     expect(screen.getByTestId("docked-calendar-inspector").className).toContain(
-      "w-[40%]",
+      "w-[380px]",
     );
   });
 
@@ -250,13 +250,13 @@ describe("Calendar Dual-Sheet Inspector", () => {
 
     // Dismiss via header close button
     fireEvent.click(screen.getByTestId("calendar-item-evt-1"));
-    expect(inspector.className).toContain("w-[40%]");
+    expect(inspector.className).toContain("w-[380px]");
     fireEvent.click(screen.getByLabelText("Close event details"));
     expect(inspector.className).toContain("w-0");
 
     // Dismiss via Escape
     fireEvent.click(screen.getByTestId("calendar-item-evt-1"));
-    expect(inspector.className).toContain("w-[40%]");
+    expect(inspector.className).toContain("w-[380px]");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(inspector.className).toContain("w-0");
 
@@ -265,7 +265,7 @@ describe("Calendar Dual-Sheet Inspector", () => {
     fireEvent.pointerDown(screen.getByTestId("calendar-item-evt-readonly"), {
       button: 0,
     });
-    expect(inspector.className).toContain("w-[40%]");
+    expect(inspector.className).toContain("w-[380px]");
 
     // Pointerdown outside (e.g. toolbar) dismisses
     fireEvent.pointerDown(screen.getByTestId("calendar-toolbar"), {

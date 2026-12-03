@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, startTransition } from "react";
 import dynamic from "next/dynamic";
-import { startOfWeek } from "date-fns";
+import { format, startOfWeek } from "date-fns";
 import {
   DndContext,
   DragOverlay,
@@ -11,6 +11,7 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { useCalendarStore } from "@/lib/calendar/store";
@@ -82,6 +83,26 @@ const CALENDAR_DISMISS_IGNORE_SELECTOR = [
 type InspectorSelection =
   { kind: "event"; event: CalendarEventUI } | { kind: "task"; taskId: string };
 
+export interface TimeblockDragPreview {
+  dateKey: string;
+  topPx: number;
+  timeLabel: string;
+  taskTitle: string;
+}
+
+function isScrollbarClick(e: PointerEvent, target: HTMLElement): boolean {
+  const rect = target.getBoundingClientRect();
+  const hasVerticalScrollbar = target.scrollHeight > target.clientHeight;
+  const hasHorizontalScrollbar = target.scrollWidth > target.clientWidth;
+  if (hasVerticalScrollbar && e.clientX >= rect.left + target.clientWidth) {
+    return true;
+  }
+  if (hasHorizontalScrollbar && e.clientY >= rect.top + target.clientHeight) {
+    return true;
+  }
+  return false;
+}
+
 export function CalendarClient() {
   const { currentDate, view, events, setView, setDate, openCreateEvent } =
     useCalendarStore();
@@ -95,10 +116,14 @@ export function CalendarClient() {
   const setCalendarTaskRailOpen = useUiStore(
     (state) => state.setCalendarTaskRailOpen,
   );
-  const showTaskRail = isDockedWide && (view === "day" || view === "week");
+  const showTaskRail =
+    isDockedWide && (view === "day" || view === "week" || view === "4day");
   const isTaskRailOpen = showTaskRail && calendarTaskRailOpen;
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
   const [activeDraggedTask, setActiveDraggedTask] = useState<Task | null>(null);
+  const [dragPreview, setDragPreview] = useState<TimeblockDragPreview | null>(
+    null,
+  );
   const selectedTaskId = selection?.kind === "task" ? selection.taskId : null;
   const { data: fullTask } = useTask(selectedTaskId);
   const updateTaskMutation = useUpdateTask();
@@ -115,8 +140,46 @@ export function CalendarClient() {
     }
   };
 
+  const handleDragMove = (event: DragMoveEvent) => {
+    const activeData = event.active.data.current;
+    const overData = event.over?.data.current;
+    if (
+      activeData?.type !== "rail-task" ||
+      !activeData.task ||
+      overData?.type !== "day-column" ||
+      !(overData.date instanceof Date) ||
+      !event.over
+    ) {
+      setDragPreview(null);
+      return;
+    }
+
+    const activeTop =
+      event.active.rect.current.translated?.top ??
+      event.active.rect.current.initial?.top;
+    const offsetY =
+      activeTop !== undefined ? activeTop - event.over.rect.top : 0;
+    const snappedDate = computeSnappedDropDate(
+      overData.date,
+      offsetY,
+      HOUR_HEIGHT,
+    );
+    const snappedMinutes =
+      snappedDate.getHours() * 60 + snappedDate.getMinutes();
+    const topPx = (snappedMinutes / 60) * HOUR_HEIGHT;
+    const task = activeData.task as Task;
+
+    setDragPreview({
+      dateKey: format(overData.date, "yyyy-MM-dd"),
+      topPx,
+      timeLabel: formatTime(snappedDate),
+      taskTitle: task.content?.trim() || "Untitled task",
+    });
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDraggedTask(null);
+    setDragPreview(null);
     const activeData = event.active.data.current;
     const overData = event.over?.data.current;
     if (
@@ -166,7 +229,7 @@ export function CalendarClient() {
           ? { kind: "task", task: fullTask }
           : null;
 
-  const isInspectorOpen = Boolean(currentInspectorItem);
+  const isInspectorOpen = Boolean(isDockedWide && selection);
   const [preservedItem, setPreservedItem] =
     useState<CalendarInspectorItem | null>(null);
 
@@ -205,6 +268,7 @@ export function CalendarClient() {
       if (e.button !== 0 || isAnyModalOpen) return;
       const target = e.target as HTMLElement | null;
       if (!target || !target.isConnected) return;
+      if (isScrollbarClick(e, target)) return;
       if (target.closest(CALENDAR_DISMISS_IGNORE_SELECTOR)) return;
       setSelection(null);
     };
@@ -282,6 +346,7 @@ export function CalendarClient() {
             startDate={currentDate}
             daysToShow={1}
             events={events}
+            dragPreview={dragPreview}
             onDateNumberClick={handleDateNumberClick}
             onEventClick={handleEventClick}
           />
@@ -293,6 +358,7 @@ export function CalendarClient() {
             startDate={currentDate}
             daysToShow="auto"
             events={events}
+            dragPreview={dragPreview}
             onDateNumberClick={handleDateNumberClick}
             onEventClick={handleEventClick}
           />
@@ -304,6 +370,7 @@ export function CalendarClient() {
             startDate={currentDate}
             daysToShow={4}
             events={events}
+            dragPreview={dragPreview}
             onDateNumberClick={handleDateNumberClick}
             onEventClick={handleEventClick}
           />
@@ -321,6 +388,7 @@ export function CalendarClient() {
             startDate={startOfWeek(currentDate)}
             daysToShow={7}
             events={events}
+            dragPreview={dragPreview}
             onDateNumberClick={handleDateNumberClick}
             onEventClick={handleEventClick}
           />
@@ -362,19 +430,23 @@ export function CalendarClient() {
         sensors={sensors}
         collisionDetection={pointerWithin}
         onDragStart={handleDragStart}
+        onDragMove={handleDragMove}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveDraggedTask(null)}
+        onDragCancel={() => {
+          setActiveDraggedTask(null);
+          setDragPreview(null);
+        }}
       >
         <div className="flex-1 min-h-0 flex relative overflow-hidden">
           {showTaskRail && (
             <div
               className={cn(
-                "h-full overflow-hidden shrink-0 transition-[width,opacity] duration-200 motion-reduce:transition-none",
+                "h-full overflow-hidden shrink-0 transition-[width,opacity] duration-150 motion-reduce:transition-none",
                 isTaskRailOpen
                   ? "w-[260px] opacity-100 pointer-events-auto"
                   : "w-0 opacity-0 pointer-events-none",
               )}
-              style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+              style={{ transitionTimingFunction: "var(--ease-fast)" }}
             >
               <CalendarTaskRail
                 selectedTaskId={selectedTaskId}
@@ -386,19 +458,21 @@ export function CalendarClient() {
             </div>
           )}
 
-          <div className="flex-1 min-w-0 h-full relative">{renderView()}</div>
+          <div className="flex-1 min-w-0 h-full relative overflow-hidden">
+            {renderView()}
+          </div>
 
           {isDockedWide && (
             <div
               data-testid="docked-calendar-inspector"
               data-calendar-inspector="true"
               className={cn(
-                "h-full overflow-hidden shrink-0 transition-[width,opacity,padding] duration-200 motion-reduce:transition-none",
+                "h-full overflow-hidden shrink-0 z-10 transition-[width,opacity,transform] duration-150 motion-reduce:transition-none",
                 isInspectorOpen
-                  ? "w-[40%] opacity-100 pt-2 pr-4 pb-4 pl-2 pointer-events-auto"
-                  : "w-0 opacity-0 p-0 pointer-events-none",
+                  ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 py-3 pr-3 pl-2 pointer-events-auto"
+                  : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
               )}
-              style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+              style={{ transitionTimingFunction: "var(--ease-fast)" }}
             >
               <CalendarInspectorPanel
                 item={activeInspectorItem}

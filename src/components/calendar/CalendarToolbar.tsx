@@ -50,7 +50,8 @@ export function CalendarToolbar({
   const toggleCalendarTaskRail = useUiStore(
     (state) => state.toggleCalendarTaskRail,
   );
-  const showTaskRailToggle = view === "day" || view === "week";
+  const showTaskRailToggle =
+    view === "day" || view === "week" || view === "4day";
   const { trigger } = useHaptic();
   const { recordMouseAction } = useShortcutTips();
   const queryClient = useQueryClient();
@@ -149,7 +150,7 @@ export function CalendarToolbar({
           {showTaskRailToggle && (
             <Button
               variant="ghost"
-              size="icon"
+              size="default"
               aria-label="Toggle task rail"
               aria-pressed={calendarTaskRailOpen}
               data-testid="calendar-task-rail-toggle"
@@ -161,13 +162,14 @@ export function CalendarToolbar({
                 toggleCalendarTaskRail();
               }}
               className={cn(
-                "hidden xl:inline-flex h-9 w-9 border border-border shadow-none transition-seijaku-fast rounded-lg",
+                "hidden xl:inline-flex h-9 px-3 lg:px-3 gap-1.5 border border-border shadow-none transition-seijaku-fast rounded-lg text-[13px] font-medium",
                 calendarTaskRailOpen
                   ? "bg-accent text-foreground"
-                  : "bg-secondary hover:bg-accent text-muted-foreground hover:text-foreground",
+                  : "bg-secondary hover:bg-accent",
               )}
             >
-              <PanelLeft className="h-4 w-4" strokeWidth={2.25} />
+              <PanelLeft className="h-4 w-4 shrink-0" strokeWidth={2.25} />
+              <span>Tasks</span>
             </Button>
           )}
           <Button
