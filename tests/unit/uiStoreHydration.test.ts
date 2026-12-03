@@ -46,6 +46,7 @@ describe("uiStore Hydration", () => {
     expect(state.density).toBe("comfortable");
     expect(state.quietChrome).toBe(false);
     expect(state.mobileSwipeLeftAction).toBe("delete");
+    expect(state.calendarTaskRailOpen).toBe(false);
   });
 
   it("should rehydrate values from localStorage and set _hasHydrated to true", async () => {
@@ -126,5 +127,17 @@ describe("uiStore Hydration", () => {
       1,
     );
     expect(rehydrated.mobileSwipeLeftAction).toBe("defer_tomorrow");
+  });
+
+  it("persists and rehydrates calendarTaskRailOpen", async () => {
+    useUiStore.getState().setCalendarTaskRailOpen(true);
+    const raw = localStorage.getItem("kanso-ui-state");
+    if (raw) {
+      const parsed = JSON.parse(raw) as { state: Record<string, unknown> };
+      expect(parsed.state.calendarTaskRailOpen).toBe(true);
+    }
+
+    const rehydrated = await rehydrateFrom({ calendarTaskRailOpen: true }, 1);
+    expect(rehydrated.calendarTaskRailOpen).toBe(true);
   });
 });

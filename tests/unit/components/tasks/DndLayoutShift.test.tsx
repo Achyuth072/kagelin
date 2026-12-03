@@ -267,6 +267,9 @@ describe("TaskList DnD layout shift protection", () => {
         setDayCutOpen: vi.fn(),
         mobileSwipeLeftAction: "delete",
         setMobileSwipeLeftAction: vi.fn(),
+        calendarTaskRailOpen: false,
+        setCalendarTaskRailOpen: vi.fn(),
+        toggleCalendarTaskRail: vi.fn(),
       }),
     );
   });

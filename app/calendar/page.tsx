@@ -10,7 +10,9 @@ import {
 import dynamic from "next/dynamic";
 import { startOfWeek } from "date-fns";
 import { useCalendarStore } from "@/lib/calendar/store";
+import { useUiStore } from "@/lib/store/uiStore";
 import { CalendarToolbar } from "@/components/calendar/CalendarToolbar";
+import { CalendarTaskRail } from "@/components/calendar/CalendarTaskRail";
 import { CalendarReconnectBanner } from "@/components/calendar/CalendarReconnectBanner";
 import { MonthView } from "@/components/calendar/MonthView";
 import { useCalendarEvents } from "@/lib/hooks/useCalendarEvents";
@@ -52,6 +54,7 @@ import { notify } from "@/lib/notify";
 const CALENDAR_DISMISS_IGNORE_SELECTOR = [
   '[data-testid="docked-calendar-inspector"]',
   '[data-calendar-inspector="true"]',
+  '[data-calendar-task-rail="true"]',
   '[data-calendar-item="true"]',
   '[role="dialog"]',
   '[role="alertdialog"]',
@@ -73,6 +76,14 @@ export default function CalendarPage() {
   const isMobile = useIsMobile();
   const isDockedWide = useMediaQuery("(min-width: 1280px)");
   const isAnyModalOpen = useIsAnyModalOpen();
+  const calendarTaskRailOpen = useUiStore(
+    (state) => state.calendarTaskRailOpen,
+  );
+  const setCalendarTaskRailOpen = useUiStore(
+    (state) => state.setCalendarTaskRailOpen,
+  );
+  const showTaskRail = !isMobile && (view === "day" || view === "week");
+  const isTaskRailOpen = showTaskRail && calendarTaskRailOpen;
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
   const selectedTaskId = selection?.kind === "task" ? selection.taskId : null;
   const { data: fullTask } = useTask(selectedTaskId);
@@ -286,24 +297,25 @@ export default function CalendarPage() {
         }}
       />
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        <div
-          className={cn(
-            "min-w-0 h-full relative",
-            isDockedWide
-              ? cn(
-                  "transition-[width] duration-200 motion-reduce:transition-none",
-                  isInspectorOpen ? "w-[60%] shrink-0" : "w-full flex-1",
-                )
-              : "flex-1 w-full",
-          )}
-          style={
-            isDockedWide
-              ? { transitionTimingFunction: "var(--ease-seijaku)" }
-              : undefined
-          }
-        >
-          {renderView()}
-        </div>
+        {showTaskRail && (
+          <div
+            className={cn(
+              "h-full overflow-hidden shrink-0 transition-[width,opacity] duration-200 motion-reduce:transition-none",
+              isTaskRailOpen
+                ? "w-[260px] opacity-100 pointer-events-auto"
+                : "w-0 opacity-0 pointer-events-none",
+            )}
+            style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+          >
+            <CalendarTaskRail
+              selectedTaskId={selectedTaskId}
+              onSelectTask={(taskId) => setSelection({ kind: "task", taskId })}
+              onClose={() => setCalendarTaskRailOpen(false)}
+            />
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0 h-full relative">{renderView()}</div>
 
         {isDockedWide && (
           <div

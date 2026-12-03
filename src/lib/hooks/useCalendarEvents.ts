@@ -9,6 +9,42 @@ import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 
+const TASK_TIMEBLOCK_DURATION_MS = 30 * 60 * 1000;
+
+export interface CalendarTaskRow {
+  id: string;
+  content: string | null;
+  do_date: string | null;
+  due_date: string | null;
+  project_id: string | null;
+  projects: { color: string } | { color: string }[] | null;
+}
+
+export function mapCalendarTaskToEvent(
+  task: CalendarTaskRow,
+): CalendarEventUI | null {
+  const effectiveDate = task.do_date || task.due_date;
+  if (!effectiveDate) return null;
+
+  const startDate = new Date(effectiveDate);
+  if (Number.isNaN(startDate.getTime())) return null;
+
+  const endDate = new Date(startDate.getTime() + TASK_TIMEBLOCK_DURATION_MS);
+  const projectColor = Array.isArray(task.projects)
+    ? task.projects[0]?.color
+    : task.projects?.color;
+
+  return {
+    id: task.id,
+    title: task.content ?? "",
+    start: startDate,
+    end: endDate,
+    allDay: false,
+    color: projectColor || "hsl(var(--primary))",
+    category: "task",
+  };
+}
+
 export function useCalendarEvents() {
   const setEvents = useCalendarStore((state) => state.setEvents);
   const { isGuestMode } = useAuth();
@@ -18,18 +54,19 @@ export function useCalendarEvents() {
 
   const { data: tasks, isLoading: tasksLoading } = useQuery({
     queryKey: ["calendar-tasks", isGuestMode],
-    queryFn: async () => {
+    queryFn: async (): Promise<CalendarTaskRow[]> => {
       if (isGuestMode) {
         const allTasks = mockStore.getTasks();
         const allProjects = mockStore.getProjects();
         const projectMap = new Map(allProjects.map((p) => [p.id, p]));
 
         return allTasks
-          .filter((t) => t.due_date)
+          .filter((t) => t.do_date || t.due_date)
           .map((t) => ({
             id: t.id,
             content: t.content,
-            due_date: t.due_date!,
+            do_date: t.do_date ?? null,
+            due_date: t.due_date ?? null,
             project_id: t.project_id,
             projects: t.project_id
               ? {
@@ -42,19 +79,14 @@ export function useCalendarEvents() {
       }
 
       const supabase = createClient();
-      return fetchAllRows<{
-        id: string;
-        content: string;
-        due_date: string;
-        project_id: string | null;
-        projects: { color: string } | { color: string }[] | null;
-      }>((from, to) =>
+      return fetchAllRows<CalendarTaskRow>((from, to) =>
         supabase
           .from("tasks")
           .select(
             `
           id,
           content,
+          do_date,
           due_date,
           project_id,
           projects (
@@ -62,8 +94,9 @@ export function useCalendarEvents() {
           )
         `,
           )
-          .not("due_date", "is", null)
-          .order("due_date", { ascending: true })
+          .or("do_date.not.is.null,due_date.not.is.null")
+          .order("do_date", { ascending: true, nullsFirst: false })
+          .order("due_date", { ascending: true, nullsFirst: false })
           .order("id", { ascending: true })
           .range(from, to),
       );
@@ -75,23 +108,9 @@ export function useCalendarEvents() {
       toCalendarEventUI,
     );
 
-    const taskEvents: CalendarEventUI[] = (tasks ?? []).map((task) => {
-      const startDate = new Date(task.due_date);
-      const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
-      const projectColor = Array.isArray(task.projects)
-        ? task.projects[0]?.color
-        : task.projects?.color;
-
-      return {
-        id: task.id,
-        title: task.content,
-        start: startDate,
-        end: endDate,
-        allDay: false,
-        color: projectColor || "hsl(var(--primary))",
-        category: "task",
-      };
-    });
+    const taskEvents: CalendarEventUI[] = (tasks ?? [])
+      .map(mapCalendarTaskToEvent)
+      .filter((event): event is CalendarEventUI => event !== null);
 
     return [...dedicated, ...taskEvents];
   }, [dedicatedEvents, tasks]);

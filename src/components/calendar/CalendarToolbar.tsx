@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar as CalendarIcon,
+  PanelLeft,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCalendarStore } from "@/lib/calendar/store";
+import { useUiStore } from "@/lib/store/uiStore";
 import type { CalendarView } from "@/lib/calendar/types";
 import { cn } from "@/lib/utils";
 import { useHaptic } from "@/lib/hooks/useHaptic";
@@ -42,6 +44,13 @@ export function CalendarToolbar({
 }: CalendarToolbarProps) {
   const { currentDate, view, setView, goToToday, next, prev } =
     useCalendarStore();
+  const calendarTaskRailOpen = useUiStore(
+    (state) => state.calendarTaskRailOpen,
+  );
+  const toggleCalendarTaskRail = useUiStore(
+    (state) => state.toggleCalendarTaskRail,
+  );
+  const showTaskRailToggle = view === "day" || view === "week";
   const { trigger } = useHaptic();
   const { recordMouseAction } = useShortcutTips();
   const queryClient = useQueryClient();
@@ -137,6 +146,30 @@ export function CalendarToolbar({
       >
         {/* Desktop Navigation */}
         <div className="hidden md:flex items-center gap-2">
+          {showTaskRailToggle && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Toggle task rail"
+              aria-pressed={calendarTaskRailOpen}
+              data-testid="calendar-task-rail-toggle"
+              title={
+                calendarTaskRailOpen ? "Collapse task rail" : "Open task rail"
+              }
+              onClick={() => {
+                trigger("toggle");
+                toggleCalendarTaskRail();
+              }}
+              className={cn(
+                "h-9 w-9 border border-border shadow-none transition-seijaku-fast rounded-lg",
+                calendarTaskRailOpen
+                  ? "bg-accent text-foreground"
+                  : "bg-secondary hover:bg-accent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <PanelLeft className="h-4 w-4" strokeWidth={2.25} />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="default"

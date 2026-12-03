@@ -80,6 +80,9 @@ interface UiState {
   setDensity: (density: "comfortable" | "compact") => void;
   mobileSwipeLeftAction: MobileSwipeLeftAction;
   setMobileSwipeLeftAction: (action: MobileSwipeLeftAction) => void;
+  calendarTaskRailOpen: boolean;
+  setCalendarTaskRailOpen: (open: boolean) => void;
+  toggleCalendarTaskRail: () => void;
   quietChrome: boolean;
   setQuietChrome: (enabled: boolean) => void;
   toggleQuietChrome: () => void;
@@ -200,6 +203,10 @@ export const useUiStore = create<UiState>()(
       mobileSwipeLeftAction: "delete",
       setMobileSwipeLeftAction: (action) =>
         set({ mobileSwipeLeftAction: action }),
+      calendarTaskRailOpen: false,
+      setCalendarTaskRailOpen: (open) => set({ calendarTaskRailOpen: open }),
+      toggleCalendarTaskRail: () =>
+        set((state) => ({ calendarTaskRailOpen: !state.calendarTaskRailOpen })),
       quietChrome: false,
       setQuietChrome: (enabled) => set({ quietChrome: enabled }),
       toggleQuietChrome: () =>

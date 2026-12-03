@@ -343,6 +343,9 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         setDayCutOpen: vi.fn(),
         mobileSwipeLeftAction: "delete",
         setMobileSwipeLeftAction: vi.fn(),
+        calendarTaskRailOpen: false,
+        setCalendarTaskRailOpen: vi.fn(),
+        toggleCalendarTaskRail: vi.fn(),
       }),
     );
   });
