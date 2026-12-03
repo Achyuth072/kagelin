@@ -494,16 +494,23 @@ function TaskListBase({
   const navOriginId =
     keyboardSelectedId ?? (isDesktopInspector ? selectedTask?.id : null);
 
+  const moveKeyboardSelection = (task: Task) => {
+    setKeyboardSelectedId(task.id);
+    if (isDesktopInspector && selectedTask && selectedTask.id !== task.id) {
+      setSelectedTask(task);
+    }
+  };
+
   const handleListNav = (direction: 1 | -1) => {
     if (navigableTasks.length === 0) return;
     const currentIndex = navigableTasks.findIndex((t) => t.id === navOriginId);
     if (currentIndex === -1) {
-      setKeyboardSelectedId(navigableTasks[0].id);
+      moveKeyboardSelection(navigableTasks[0]);
       return;
     }
     const nextIndex = currentIndex + direction;
     if (nextIndex >= 0 && nextIndex < navigableTasks.length) {
-      setKeyboardSelectedId(navigableTasks[nextIndex].id);
+      moveKeyboardSelection(navigableTasks[nextIndex]);
     }
   };
 
@@ -531,7 +538,7 @@ function TaskListBase({
     if (currentColIndex === -1 || currentRowIndex === -1) {
       const firstNonEmptyCol = boardColumns.find((c) => c.tasks.length > 0);
       if (firstNonEmptyCol && firstNonEmptyCol.tasks.length > 0) {
-        setKeyboardSelectedId(firstNonEmptyCol.tasks[0].id);
+        moveKeyboardSelection(firstNonEmptyCol.tasks[0]);
       }
       return;
     }
@@ -540,7 +547,7 @@ function TaskListBase({
       const col = boardColumns[currentColIndex];
       const nextRow = currentRowIndex + dirY;
       if (nextRow >= 0 && nextRow < col.tasks.length) {
-        setKeyboardSelectedId(col.tasks[nextRow].id);
+        moveKeyboardSelection(col.tasks[nextRow]);
       }
     } else if (dirX !== 0) {
       let targetColIndex = currentColIndex + dirX;
@@ -561,7 +568,7 @@ function TaskListBase({
           currentRowIndex,
           targetCol.tasks.length - 1,
         );
-        setKeyboardSelectedId(targetCol.tasks[targetRowIndex].id);
+        moveKeyboardSelection(targetCol.tasks[targetRowIndex]);
       }
     }
   };
@@ -619,13 +626,13 @@ function TaskListBase({
 
   const handleNavTop = () => {
     const task = getExtremeTask("first");
-    if (task) setKeyboardSelectedId(task.id);
+    if (task) moveKeyboardSelection(task);
   };
 
   const handleNavBottom = () => {
     clearPendingDoublePress();
     const task = getExtremeTask("last");
-    if (task) setKeyboardSelectedId(task.id);
+    if (task) moveKeyboardSelection(task);
   };
 
   const hasSelection = !!keyboardSelectedId;

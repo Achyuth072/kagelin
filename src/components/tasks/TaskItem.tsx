@@ -46,6 +46,8 @@ interface TaskItemProps {
   onHintShown?: () => void;
 }
 
+const COMPLETE_SETTLE_MS = 220;
+
 function TaskItemBase({
   task,
   onSelect,
@@ -74,6 +76,9 @@ function TaskItemBase({
   const [hasRenderedSubtasks, setHasRenderedSubtasks] = useState(false);
   const [isHandleActive, setIsHandleActive] = useState(false);
   const [shouldAnimate, setShouldAnimate] = useState(false);
+  const [isSettlingComplete, setIsSettlingComplete] = useState(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (isExpanded) {
@@ -111,15 +116,48 @@ function TaskItemBase({
     startFocusForTask();
   };
 
+  const toggleMutationRef = useRef(toggleMutation);
+  const taskIdRef = useRef(task.id);
+
+  useEffect(() => {
+    toggleMutationRef.current = toggleMutation;
+    taskIdRef.current = task.id;
+  }, [toggleMutation, task.id]);
+
+  useEffect(() => {
+    return () => {
+      if (animateTimerRef.current) {
+        clearTimeout(animateTimerRef.current);
+        animateTimerRef.current = null;
+      }
+      if (settleTimerRef.current) {
+        clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+        toggleMutationRef.current.mutate({
+          id: taskIdRef.current,
+          is_completed: true,
+        });
+      }
+    };
+  }, []);
+
   const handleComplete = (
     checked: boolean,
     options?: { showToast?: boolean },
   ) => {
     triggerHaptic?.(checked ? "success" : "toggle");
-    setIsChecking(true);
     if (checked) {
+      if (settleTimerRef.current) return;
+      setIsChecking(true);
       setShouldAnimate(true);
-      setTimeout(() => setShouldAnimate(false), 1000);
+      setIsSettlingComplete(true);
+      if (animateTimerRef.current) {
+        clearTimeout(animateTimerRef.current);
+      }
+      animateTimerRef.current = setTimeout(() => {
+        animateTimerRef.current = null;
+        setShouldAnimate(false);
+      }, 1000);
       if (options?.showToast) {
         notify("Task completed", {
           action: {
@@ -130,11 +168,35 @@ function TaskItemBase({
           },
         });
       }
-    } else {
-      setShouldAnimate(false);
+      // Hold a brief 220ms ink-check settle before moving the task out of the active list.
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        toggleMutation.mutate(
+          { id: task.id, is_completed: true },
+          {
+            onSettled: () => {
+              setIsChecking(false);
+              setIsSettlingComplete(false);
+            },
+          },
+        );
+      }, COMPLETE_SETTLE_MS);
+      return;
     }
+
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+      setIsSettlingComplete(false);
+      setShouldAnimate(false);
+      setIsChecking(false);
+      return;
+    }
+
+    setIsChecking(true);
+    setShouldAnimate(false);
     toggleMutation.mutate(
-      { id: task.id, is_completed: checked },
+      { id: task.id, is_completed: false },
       {
         onSettled: () => setIsChecking(false),
       },
@@ -159,6 +221,11 @@ function TaskItemBase({
     setIsExpanded(!isExpanded);
   };
 
+  const displayTask =
+    isSettlingComplete && !task.is_completed
+      ? { ...task, is_completed: true }
+      : task;
+
   const contentClassName = "relative flex group items-center cursor-pointer";
 
   return (
@@ -168,12 +235,12 @@ function TaskItemBase({
         "group/item relative",
         viewMode !== "board" && isExpanded && "pb-4 border-b border-border/40",
         isDragging && "will-change-transform",
-        task.is_completed && "task-ink-completed-card",
+        displayTask.is_completed && "task-ink-completed-card",
       )}
     >
       {viewMode === "board" ? (
         <BoardTaskCard
-          task={task}
+          task={displayTask}
           project={project}
           handleComplete={handleComplete}
           handlePlayFocus={handlePlayFocus}
@@ -195,7 +262,7 @@ function TaskItemBase({
           onClick={(e) => onSelect?.(task, e)}
         >
           <ListTaskCard
-            task={task}
+            task={displayTask}
             isDesktop={isDesktop}
             isExpanded={isExpanded}
             toggleExpand={toggleExpand}
@@ -279,7 +346,7 @@ function TaskItemBase({
           suspended={isDndActive}
         >
           <ListTaskCard
-            task={task}
+            task={displayTask}
             isDesktop={isDesktop}
             isExpanded={isExpanded}
             toggleExpand={toggleExpand}

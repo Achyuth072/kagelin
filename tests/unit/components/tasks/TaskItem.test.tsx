@@ -1,5 +1,5 @@
 import { render, act } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { TaskItem } from "@/components/tasks/TaskItem";
 import type { Task } from "@/lib/types/task";
 import React from "react";
@@ -70,8 +70,13 @@ describe("TaskItem - mobile swipe to complete", () => {
   };
 
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.clearAllMocks();
     capturedSwipeRight = undefined;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("marks task as completed on swipe right and provides an Undo toast", () => {
@@ -80,6 +85,7 @@ describe("TaskItem - mobile swipe to complete", () => {
     expect(capturedSwipeRight).toBeDefined();
     act(() => {
       capturedSwipeRight!();
+      vi.advanceTimersByTime(220);
     });
 
     expect(mockToggleMutate).toHaveBeenCalledWith(

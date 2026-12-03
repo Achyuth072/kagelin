@@ -71,10 +71,7 @@ export function Toaster() {
             "font-semibold text-[13px] sm:text-sm tracking-tight leading-tight",
           description:
             "text-[12px] sm:text-sm text-muted-foreground leading-normal",
-          error: cn(
-            "[&_[data-icon]]:text-destructive",
-            "select-text cursor-auto",
-          ),
+          error: "[&_[data-icon]]:text-destructive",
           actionButton: cn(
             NOTIFICATION_LINK_BUTTON_CLASS,
             "text-brand ml-auto sm:ml-0",

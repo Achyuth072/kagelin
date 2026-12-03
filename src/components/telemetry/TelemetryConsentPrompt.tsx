@@ -61,6 +61,7 @@ export function TelemetryConsentPrompt() {
             ref={bannerRef}
             className={cn(
               "w-full max-w-md md:max-w-xl p-2.5 sm:p-3 rounded-lg",
+              "select-none cursor-default",
               "bg-card text-foreground border border-border/80 shadow-sm",
               "pointer-events-auto flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4",
               "transition-colors duration-200",
