@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback, startTransition } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  startTransition,
+} from "react";
 import dynamic from "next/dynamic";
 import { startOfWeek } from "date-fns";
 import { useCalendarStore } from "@/lib/calendar/store";
@@ -31,20 +37,112 @@ const ScheduleView = dynamic(
 );
 import { useCalendarSync } from "@/lib/hooks/useCalendarSync";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
 import { useTask } from "@/lib/hooks/useTasks";
 import TaskSheet from "@/components/tasks/TaskSheet";
+import {
+  CalendarInspectorPanel,
+  type CalendarInspectorItem,
+} from "@/components/calendar/CalendarInspectorPanel";
+import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
+
+const CALENDAR_DISMISS_IGNORE_SELECTOR = [
+  '[data-testid="docked-calendar-inspector"]',
+  '[data-calendar-inspector="true"]',
+  '[data-calendar-item="true"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="tooltip"]',
+  "[data-radix-portal]",
+  "[data-radix-popper-content-wrapper]",
+  ".toaster",
+  "[data-sonner-toaster]",
+].join(", ");
+
+type InspectorSelection =
+  { kind: "event"; event: CalendarEventUI } | { kind: "task"; taskId: string };
 
 export default function CalendarPage() {
   const { currentDate, view, events, setView, setDate, openCreateEvent } =
     useCalendarStore();
   const isMobile = useIsMobile();
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const isDockedWide = useMediaQuery("(min-width: 1280px)");
+  const isAnyModalOpen = useIsAnyModalOpen();
+  const [selection, setSelection] = useState<InspectorSelection | null>(null);
+  const selectedTaskId = selection?.kind === "task" ? selection.taskId : null;
   const { data: fullTask } = useTask(selectedTaskId);
   useCalendarEvents();
   // Wires sync triggers: mount (throttled), refocus, debounced post-edit push.
   useCalendarSync();
+
+  const resolvedEvent =
+    selection?.kind === "event"
+      ? (events.find((e) => e.id === selection.event.id) ?? selection.event)
+      : null;
+
+  const currentInspectorItem = useMemo<CalendarInspectorItem | null>(() => {
+    if (!isDockedWide || !selection) return null;
+    if (selection.kind === "event" && resolvedEvent) {
+      return { kind: "event", event: resolvedEvent };
+    }
+    if (selection.kind === "task" && fullTask) {
+      return { kind: "task", task: fullTask };
+    }
+    return null;
+  }, [isDockedWide, selection, resolvedEvent, fullTask]);
+
+  const isInspectorOpen = Boolean(currentInspectorItem);
+  const [preservedItem, setPreservedItem] =
+    useState<CalendarInspectorItem | null>(null);
+
+  useEffect(() => {
+    if (currentInspectorItem) {
+      setPreservedItem(currentInspectorItem);
+    }
+  }, [currentInspectorItem]);
+
+  const activeInspectorItem = currentInspectorItem ?? preservedItem;
+
+  const handleCloseInspector = useCallback(() => {
+    setSelection(null);
+  }, []);
+
+  useEffect(() => {
+    if (!isDockedWide || !isInspectorOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || isAnyModalOpen) return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]',
+        )
+      ) {
+        return;
+      }
+      e.preventDefault();
+      handleCloseInspector();
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 || isAnyModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (!target || !target.isConnected) return;
+      if (target.closest(CALENDAR_DISMISS_IGNORE_SELECTOR)) return;
+      handleCloseInspector();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isDockedWide, isInspectorOpen, isAnyModalOpen, handleCloseInspector]);
 
   // Success path (?connected=) is owned by ConnectCalendarDialog; only
   // failures surface here.
@@ -85,12 +183,14 @@ export default function CalendarPage() {
   const handleEventClick = useCallback(
     (event: CalendarEventUI) => {
       if (event.category === "task") {
-        setSelectedTaskId(event.id);
+        setSelection({ kind: "task", taskId: event.id });
+      } else if (isDockedWide) {
+        setSelection({ kind: "event", event });
       } else {
         openCreateEvent(undefined, event);
       }
     },
-    [openCreateEvent],
+    [isDockedWide, openCreateEvent],
   );
 
   const renderView = () => {
@@ -185,11 +285,49 @@ export default function CalendarPage() {
           openCreateEvent();
         }}
       />
-      <div className="flex-1 min-h-0 relative">{renderView()}</div>
+      <div className="flex-1 min-h-0 flex relative overflow-hidden">
+        <div
+          className={cn(
+            "min-w-0 h-full relative",
+            isDockedWide
+              ? cn(
+                  "transition-[width] duration-200 motion-reduce:transition-none",
+                  isInspectorOpen ? "w-[60%] shrink-0" : "w-full flex-1",
+                )
+              : "flex-1 w-full",
+          )}
+          style={
+            isDockedWide
+              ? { transitionTimingFunction: "var(--ease-seijaku)" }
+              : undefined
+          }
+        >
+          {renderView()}
+        </div>
+
+        {isDockedWide && (
+          <div
+            data-testid="docked-calendar-inspector"
+            data-calendar-inspector="true"
+            className={cn(
+              "h-full overflow-hidden shrink-0 transition-[width,opacity,padding] duration-200 motion-reduce:transition-none",
+              isInspectorOpen
+                ? "w-[40%] opacity-100 pt-2 pr-4 pb-4 pl-2 pointer-events-auto"
+                : "w-0 opacity-0 p-0 pointer-events-none",
+            )}
+            style={{ transitionTimingFunction: "var(--ease-seijaku)" }}
+          >
+            <CalendarInspectorPanel
+              item={activeInspectorItem}
+              onClose={handleCloseInspector}
+            />
+          </div>
+        )}
+      </div>
 
       <TaskSheet
-        open={!!selectedTaskId && !!fullTask}
-        onClose={() => setSelectedTaskId(null)}
+        open={!isDockedWide && !!selectedTaskId && !!fullTask}
+        onClose={() => setSelection(null)}
         initialTask={fullTask || null}
       />
     </div>

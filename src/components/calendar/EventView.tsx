@@ -453,7 +453,7 @@ export function EventView({
                 value={field.value ?? ""}
                 id="event-title"
                 placeholder="Add title"
-                autoFocus={isFinePointer && !isRecurring}
+                autoFocus={layout === "sheet" && isFinePointer && !isRecurring}
                 disabled={isRecurring}
                 className={cn(
                   "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",

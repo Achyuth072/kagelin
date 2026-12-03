@@ -65,6 +65,7 @@ export const EventOverflowPopover = memo(
                 return (
                   <div
                     key={event.id}
+                    data-calendar-item="true"
                     role="button"
                     tabIndex={0}
                     aria-label={`${timeText}: ${titleText}`}
