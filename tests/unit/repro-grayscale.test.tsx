@@ -3,10 +3,10 @@ import { TaskItem } from "@/components/tasks/TaskItem";
 import { describe, it, expect, vi } from "vitest";
 import type { Task } from "@/lib/types/task";
 
-// Mock hooks
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useDeleteTask: () => ({ mutate: vi.fn() }),
   useToggleTask: () => ({ mutate: vi.fn() }),
+  useUpdateTask: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock("@/components/AuthProvider", () => ({

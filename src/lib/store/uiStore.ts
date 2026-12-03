@@ -19,6 +19,9 @@ export type ShortcutTipAction =
 
 export type BoardInspectMode = "overlay" | "split";
 
+export type MobileSwipeLeftAction =
+  "delete" | "defer_tomorrow" | "defer_evening";
+
 export type StepId = "task" | "habit" | "focus" | "import";
 
 export interface StartHereState {
@@ -75,6 +78,8 @@ interface UiState {
   setTimeFormat: (format: "12h" | "24h" | "system") => void;
   density: "comfortable" | "compact";
   setDensity: (density: "comfortable" | "compact") => void;
+  mobileSwipeLeftAction: MobileSwipeLeftAction;
+  setMobileSwipeLeftAction: (action: MobileSwipeLeftAction) => void;
   quietChrome: boolean;
   setQuietChrome: (enabled: boolean) => void;
   toggleQuietChrome: () => void;
@@ -192,6 +197,9 @@ export const useUiStore = create<UiState>()(
       setTimeFormat: (format) => set({ timeFormat: format }),
       density: "comfortable",
       setDensity: (density) => set({ density }),
+      mobileSwipeLeftAction: "delete",
+      setMobileSwipeLeftAction: (action) =>
+        set({ mobileSwipeLeftAction: action }),
       quietChrome: false,
       setQuietChrome: (enabled) => set({ quietChrome: enabled }),
       toggleQuietChrome: () =>

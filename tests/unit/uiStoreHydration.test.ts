@@ -45,6 +45,7 @@ describe("uiStore Hydration", () => {
     expect(state.showDailyBrief).toBe(true);
     expect(state.density).toBe("comfortable");
     expect(state.quietChrome).toBe(false);
+    expect(state.mobileSwipeLeftAction).toBe("delete");
   });
 
   it("should rehydrate values from localStorage and set _hasHydrated to true", async () => {
@@ -110,5 +111,20 @@ describe("uiStore Hydration", () => {
     const state = await rehydrateFrom({ viewMode: "board" }, 0);
 
     expect(state.viewMode).toBe("board");
+  });
+
+  it("persists and rehydrates mobileSwipeLeftAction", async () => {
+    useUiStore.getState().setMobileSwipeLeftAction("defer_evening");
+    const raw = localStorage.getItem("kanso-ui-state");
+    if (raw) {
+      const parsed = JSON.parse(raw) as { state: Record<string, unknown> };
+      expect(parsed.state.mobileSwipeLeftAction).toBe("defer_evening");
+    }
+
+    const rehydrated = await rehydrateFrom(
+      { mobileSwipeLeftAction: "defer_tomorrow" },
+      1,
+    );
+    expect(rehydrated.mobileSwipeLeftAction).toBe("defer_tomorrow");
   });
 });

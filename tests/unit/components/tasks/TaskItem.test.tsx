@@ -12,6 +12,7 @@ const { mockToggleMutate, mockNotify } = vi.hoisted(() => ({
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useDeleteTask: () => ({ mutate: vi.fn() }),
   useToggleTask: () => ({ mutate: mockToggleMutate }),
+  useUpdateTask: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock("@/lib/notify", () => ({
@@ -99,7 +100,6 @@ describe("TaskItem - mobile swipe to complete", () => {
       }),
     );
 
-    // Call undo action
     const undoAction = mockNotify.mock.calls[0][1].action.onClick;
     mockToggleMutate.mockClear();
     act(() => {

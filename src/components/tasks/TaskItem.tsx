@@ -2,8 +2,14 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
-import { useDeleteTask, useToggleTask } from "@/lib/hooks/useTaskMutations";
+import {
+  useDeleteTask,
+  useToggleTask,
+  useUpdateTask,
+} from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
+import { useUiStore } from "@/lib/store/uiStore";
+import { buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
 import {
   DraggableAttributes,
   DraggableSyntheticListeners,
@@ -76,6 +82,11 @@ function TaskItemBase({
 
   const deleteMutation = useDeleteTask();
   const toggleMutation = useToggleTask();
+  const updateMutation = useUpdateTask();
+  const mobileSwipeLeftAction = useUiStore(
+    (state) => state.mobileSwipeLeftAction,
+  );
+  const timeFormat = useUiStore((state) => state.timeFormat);
   const router = useRouter();
 
   useEffect(() => {
@@ -218,10 +229,39 @@ function TaskItemBase({
           triggerHaptic={triggerHaptic}
           shouldShowHint={shouldShowHint}
           onHintShown={onHintShown}
+          swipeLeftAction={mobileSwipeLeftAction}
           onSwipeLeft={() => {
-            triggerHaptic?.("thud");
-            setPendingDelete(true);
-            setShowDeleteDialog(true);
+            if (mobileSwipeLeftAction === "delete") {
+              triggerHaptic?.("thud");
+              setPendingDelete(true);
+              setShowDeleteDialog(true);
+              return;
+            }
+            triggerHaptic?.("toggle");
+            const prevDoDate = task.do_date;
+            const prevIsEvening = task.is_evening;
+            const patch = buildSwipeDeferUpdate(
+              mobileSwipeLeftAction,
+              task.do_date,
+            );
+            updateMutation.mutate({ id: task.id, ...patch });
+            const eveningTimeLabel = timeFormat === "24h" ? "18:00" : "6:00 PM";
+            const message =
+              mobileSwipeLeftAction === "defer_evening"
+                ? `Deferred to Evening (${eveningTimeLabel})`
+                : "Deferred to Tomorrow";
+            notify(message, {
+              action: {
+                label: "Undo",
+                onClick: () => {
+                  updateMutation.mutate({
+                    id: task.id,
+                    do_date: prevDoDate,
+                    is_evening: prevIsEvening,
+                  });
+                },
+              },
+            });
           }}
           onSwipeRight={() => {
             handleComplete(true, { showToast: true });

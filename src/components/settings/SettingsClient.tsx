@@ -38,7 +38,11 @@ import { notify } from "@/lib/notify";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
-import { useUiStore, type GoalsState } from "@/lib/store/uiStore";
+import {
+  useUiStore,
+  type GoalsState,
+  type MobileSwipeLeftAction,
+} from "@/lib/store/uiStore";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
@@ -345,6 +349,12 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const setTimeFormat = useUiStore((state) => state.setTimeFormat);
   const density = useUiStore((state) => state.density);
   const setDensity = useUiStore((state) => state.setDensity);
+  const mobileSwipeLeftAction = useUiStore(
+    (state) => state.mobileSwipeLeftAction,
+  );
+  const setMobileSwipeLeftAction = useUiStore(
+    (state) => state.setMobileSwipeLeftAction,
+  );
   const showDailyBrief = useUiStore((state) => state.showDailyBrief);
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const goals = useUiStore((state) => state.goals);
@@ -787,6 +797,67 @@ export function SettingsClient({ version }: SettingsClientProps) {
                         )}
                       >
                         {opt === "comfortable" ? "Comfortable" : "Compact"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border/60 bg-background">
+                <div className="flex items-center gap-3">
+                  <ArrowLeft
+                    className="h-4 w-4 text-muted-foreground"
+                    strokeWidth={2.25}
+                  />
+                  <div>
+                    <p className="text-sm font-medium">
+                      Mobile Left-Swipe Action
+                    </p>
+                    <p className="type-micro text-muted-foreground">
+                      Choose what swiping left on a task does on mobile
+                      (right-swipe always completes)
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="grid grid-cols-3 gap-2 pt-0.5"
+                  role="radiogroup"
+                  aria-label="Mobile Left-Swipe Action"
+                >
+                  {(
+                    [
+                      { value: "delete", label: "Delete" },
+                      { value: "defer_tomorrow", label: "Tomorrow" },
+                      {
+                        value: "defer_evening",
+                        label:
+                          timeFormat === "24h"
+                            ? "Evening (18:00)"
+                            : "Evening (6:00 PM)",
+                      },
+                    ] as { value: MobileSwipeLeftAction; label: string }[]
+                  ).map((opt) => {
+                    const isActive = mobileSwipeLeftAction === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        id={`swipe-left-option-${opt.value}`}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => {
+                          trigger("toggle");
+                          setMobileSwipeLeftAction(opt.value);
+                        }}
+                        className={cn(
+                          "py-1.5 px-2 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isActive
+                            ? "bg-brand text-brand-foreground border-brand"
+                            : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
+                        )}
+                      >
+                        {opt.label}
                       </button>
                     );
                   })}
