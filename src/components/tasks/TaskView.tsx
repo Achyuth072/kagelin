@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useHaptic } from "@/lib/hooks/useHaptic";
-import { useTimerStore } from "@/lib/store/timerStore";
+import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
@@ -93,7 +92,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   } = useTaskEditorContext();
 
   const { trigger } = useHaptic();
-  const router = useRouter();
+  const startFocus = useStartTaskFocus();
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
@@ -507,12 +506,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               type="button"
               variant="secondary"
               size="icon"
-              onClick={() => {
-                trigger("thud");
-                useTimerStore.getState().setActiveTaskId(initialTask.id);
-                useTimerStore.getState().requestFocusStart();
-                router.push("/focus");
-              }}
+              onClick={() => startFocus(initialTask.id)}
               aria-label="Start focus timer"
               title="Focus (f)"
               className="h-9 w-9 p-0 border border-border/80 text-muted-foreground hover:text-brand"

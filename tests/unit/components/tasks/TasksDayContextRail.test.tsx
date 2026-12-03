@@ -20,9 +20,9 @@ vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
   useDedicatedCalendarEventsQuery: () => ({ data: mockEvents }),
 }));
 
-let mockFocusSessions = 0;
+let mockFocusSeconds = 0;
 vi.mock("@/lib/hooks/useTodayFocusSessions", () => ({
-  useTodayFocusSessions: () => ({ data: mockFocusSessions }),
+  useTodayFocusTotalSeconds: () => ({ data: mockFocusSeconds }),
 }));
 
 vi.mock("@/lib/hooks/useTimeFormat", () => ({
@@ -61,13 +61,15 @@ describe("TasksDayContextRail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockEvents.length = 0;
-    mockFocusSessions = 0;
+    mockFocusSeconds = 0;
   });
 
-  it("displays overdue, today, and completed counts with overdue destructive emphasis", () => {
+  it("displays overdue (do_date || due_date), today, and completed counts with warning emphasis", () => {
     const todayStr = format(new Date(), "yyyy-MM-dd");
     const tasks: Task[] = [
       makeTask({ id: "1", due_date: "2020-01-10" }),
+      makeTask({ id: "1b", do_date: "2020-01-10" }),
+      makeTask({ id: "1c", due_date: "2020-01-10", do_date: "2099-01-10" }),
       makeTask({ id: "2", do_date: todayStr }),
       makeTask({ id: "3", due_date: todayStr }),
       makeTask({ id: "4", is_completed: true, due_date: "2020-01-10" }),
@@ -76,8 +78,8 @@ describe("TasksDayContextRail", () => {
     render(<TasksDayContextRail tasks={tasks} completedCount={3} />);
 
     const overdue = screen.getByTestId("context-rail-overdue-count");
-    expect(overdue).toHaveTextContent("1");
-    expect(overdue).toHaveClass("text-destructive");
+    expect(overdue).toHaveTextContent("2");
+    expect(overdue).toHaveClass("text-warning-surface-foreground");
 
     expect(screen.getByTestId("context-rail-today-count")).toHaveTextContent(
       "2",
@@ -125,8 +127,8 @@ describe("TasksDayContextRail", () => {
     expect(screen.getByText("Architecture Sync")).toBeInTheDocument();
   });
 
-  it("displays today's focus session count and launches focus on click", () => {
-    mockFocusSessions = 2;
+  it("displays today's focus time total and launches focus on click", () => {
+    mockFocusSeconds = 4500; // 1h 15m
     const requestFocusStartSpy = vi.spyOn(
       useTimerStore.getState(),
       "requestFocusStart",
@@ -135,7 +137,7 @@ describe("TasksDayContextRail", () => {
     render(<TasksDayContextRail tasks={[]} completedCount={0} />);
 
     expect(screen.getByTestId("context-rail-focus-sessions")).toHaveTextContent(
-      "2 sessions today",
+      "1h 15m today",
     );
 
     fireEvent.click(

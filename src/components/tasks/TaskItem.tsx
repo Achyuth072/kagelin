@@ -99,12 +99,16 @@ function TaskItemBase({
     }
   }, [isKeyboardSelected]);
 
-  const handlePlayFocus = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const startFocusForTask = () => {
     triggerHaptic?.("thud");
     setActiveTaskId?.(task.id);
     useTimerStore.getState().requestFocusStart();
     router.push("/focus");
+  };
+
+  const handlePlayFocus = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    startFocusForTask();
   };
 
   const handleComplete = (
@@ -226,10 +230,7 @@ function TaskItemBase({
           swipeLeftAction={mobileSwipeLeftAction}
           onSwipeLeft={() => {
             if (mobileSwipeLeftAction === "focus") {
-              triggerHaptic?.("thud");
-              setActiveTaskId?.(task.id);
-              useTimerStore.getState().requestFocusStart();
-              router.push("/focus");
+              startFocusForTask();
               return;
             }
             if (mobileSwipeLeftAction === "delete") {

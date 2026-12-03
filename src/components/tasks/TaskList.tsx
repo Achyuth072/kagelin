@@ -1152,7 +1152,6 @@ function TaskListBase({
                 triggerHaptic={triggerHaptic}
                 setActiveTaskId={setActiveTaskId}
                 onAddTask={() => openAddTask()}
-                isInspectorOpen={isDockedSplit && Boolean(selectedTask)}
               />
             )}
           </div>

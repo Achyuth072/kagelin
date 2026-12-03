@@ -93,9 +93,7 @@ describe("BoardTaskCard", () => {
 
     const dueChip = screen.getByText("Jan 1").parentElement;
     expect(dueChip).toHaveClass(
-      "bg-destructive-surface",
-      "border-destructive-surface-border",
-      "text-destructive-surface-foreground",
+      "text-warning-surface-foreground",
       "font-semibold",
     );
   });
@@ -148,9 +146,7 @@ describe("BoardTaskCard", () => {
     const dueChip = screen.getByText("Jan 15").parentElement;
     expect(dueChip).toBeInTheDocument();
     expect(dueChip).toHaveClass(
-      "bg-destructive-surface",
-      "border-destructive-surface-border",
-      "text-destructive-surface-foreground",
+      "text-warning-surface-foreground",
       "font-semibold",
     );
     expect(dueChip).not.toHaveClass("border-dashed");

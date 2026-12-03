@@ -3,11 +3,13 @@
 import { useUiStore } from "@/lib/store/uiStore";
 
 import React, { useEffect, useRef } from "react";
-import { Check, ChevronDown, Calendar, Moon, Play, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Moon, Play, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
-import { formatDueDate, isOverdue, taskDomId } from "./task-utils";
+import { taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
+import { DueDateChip } from "./shared/DueDateChip";
+import { ProjectChip } from "./shared/ProjectChip";
 import {
   DraggableAttributes,
   DraggableSyntheticListeners,
@@ -244,19 +246,11 @@ export function ListTaskCard({
             variant="inline"
           />
 
-          {task.due_date && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 text-[11px] font-medium transition-colors",
-                !task.is_completed && isOverdue(task.due_date)
-                  ? "text-destructive-surface-foreground font-semibold"
-                  : "text-muted-foreground",
-              )}
-            >
-              <Calendar className="h-3 w-3" strokeWidth={2.25} />
-              <span>Due {formatDueDate(task.due_date)}</span>
-            </span>
-          )}
+          <DueDateChip
+            dueDate={task.due_date}
+            isCompleted={task.is_completed}
+            prefix="Due"
+          />
 
           {task.priority < 4 && (
             <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-foreground/80">
@@ -265,21 +259,7 @@ export function ListTaskCard({
             </span>
           )}
 
-          {project && (
-            <span
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border text-foreground/85"
-              style={{
-                backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
-                borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
-              }}
-            >
-              <span
-                className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
-                style={{ backgroundColor: project.color }}
-              />
-              <span>{project.name || "Inbox"}</span>
-            </span>
-          )}
+          <ProjectChip project={project} maxWidthClassName="max-w-none" />
 
           {task.is_evening && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">

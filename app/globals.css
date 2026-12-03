@@ -7,11 +7,11 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
 
   --font-sans:
     var(--font-inter), ui-sans-serif, -apple-system, BlinkMacSystemFont,
@@ -42,6 +42,17 @@
   --color-destructive-surface-border: hsl(var(--destructive-surface-border));
   --color-destructive-surface-foreground: hsl(
     var(--destructive-surface-foreground)
+  );
+  --color-warning-surface: hsl(var(--warning-surface));
+  --color-warning-surface-border: hsl(var(--warning-surface-border));
+  --color-warning-surface-foreground: hsl(var(--warning-surface-foreground));
+  --color-swipe-defer-evening: hsl(var(--swipe-defer-evening));
+  --color-swipe-defer-evening-foreground: hsl(
+    var(--swipe-defer-evening-foreground)
+  );
+  --color-swipe-defer-tomorrow: hsl(var(--swipe-defer-tomorrow));
+  --color-swipe-defer-tomorrow-foreground: hsl(
+    var(--swipe-defer-tomorrow-foreground)
   );
   --color-border: hsl(var(--border));
   --color-border-strong: hsl(var(--border-strong));
@@ -145,6 +156,14 @@
   --destructive-surface-border: 12 30% 78%;
   /* --destructive only reaches 3.2:1 on this wash in dark mode. */
   --destructive-surface-foreground: 12 45% 38%;
+  /* Warm amber warning surface for overdue indicators (DESIGN.md Entity Palette Amber). */
+  --warning-surface: 40 50% 94%;
+  --warning-surface-border: 40 35% 76%;
+  --warning-surface-foreground: 36 55% 32%;
+  --swipe-defer-evening: 269 26% 49%;
+  --swipe-defer-evening-foreground: 0 0% 100%;
+  --swipe-defer-tomorrow: 40 44% 51%;
+  --swipe-defer-tomorrow-foreground: 0 0% 10%;
   --border: 45 7% 83%;
   --border-strong: 45 6% 74%;
   --input: 0 0% 55%;
@@ -183,6 +202,13 @@
   --destructive-surface-hover: 12 25% 25%;
   --destructive-surface-border: 12 25% 34%;
   --destructive-surface-foreground: 12 45% 65%;
+  --warning-surface: 38 28% 18%;
+  --warning-surface-border: 38 28% 30%;
+  --warning-surface-foreground: 40 52% 66%;
+  --swipe-defer-evening: 269 26% 49%;
+  --swipe-defer-evening-foreground: 0 0% 100%;
+  --swipe-defer-tomorrow: 40 44% 51%;
+  --swipe-defer-tomorrow-foreground: 0 0% 10%;
   --border: 0 0% 19%;
   --border-strong: 0 0% 27%;
   --input: 0 0% 42%;

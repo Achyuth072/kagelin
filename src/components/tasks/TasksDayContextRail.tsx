@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { format, isSameDay, parseISO, startOfDay } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Calendar, Clock, Play, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
-import { isOverdue } from "./task-utils";
+import {
+  deriveDayContextSummary,
+  formatFocusMinutes,
+} from "@/lib/utils/dayContext";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
-import { useTodayFocusSessions } from "@/lib/hooks/useTodayFocusSessions";
+import { useTodayFocusTotalSeconds } from "@/lib/hooks/useTodayFocusSessions";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
-import { useTimerStore } from "@/lib/store/timerStore";
-import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { ReadableText } from "@/components/encryption/ReadableText";
 
 interface TasksDayContextRailProps {
@@ -20,55 +21,21 @@ interface TasksDayContextRailProps {
   completedCount: number;
 }
 
-function isTaskPlannedOrDueToday(task: Task, todayStr: string): boolean {
-  const dueDay = task.due_date ? task.due_date.slice(0, 10) : null;
-  const doDay = task.do_date ? task.do_date.slice(0, 10) : null;
-  return dueDay === todayStr || doDay === todayStr;
-}
-
 export function TasksDayContextRail({
   tasks,
   completedCount,
 }: TasksDayContextRailProps) {
-  const router = useRouter();
-  const { trigger } = useHaptic();
+  const startFocus = useStartTaskFocus();
   const currentTime = useCurrentTime(60_000);
   const { formatTime } = useTimeFormat();
   const { data: events = [] } = useDedicatedCalendarEventsQuery(true);
-  const { data: todayFocusSessions = 0 } = useTodayFocusSessions();
+  const { data: todayFocusSeconds = 0 } = useTodayFocusTotalSeconds();
 
-  const todayStr = format(currentTime, "yyyy-MM-dd");
-  const todayStart = startOfDay(currentTime);
-
-  const activeTasks = tasks.filter((t) => !t.is_completed);
-  const overdueCount = activeTasks.filter(
-    (t) => t.due_date && isOverdue(t.due_date),
-  ).length;
-  const todayCount = activeTasks.filter((t) =>
-    isTaskPlannedOrDueToday(t, todayStr),
-  ).length;
-
-  const todayEvents = events
-    .filter((event) => {
-      if (event.is_archived) return false;
-      const start = parseISO(event.start_time);
-      if (Number.isNaN(start.getTime())) return false;
-      return isSameDay(start, todayStart);
-    })
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
-
-  const upcomingTodayEvents = todayEvents
-    .filter((event) => {
-      if (event.all_day) return true;
-      const end = parseISO(event.end_time);
-      return Number.isNaN(end.getTime()) || end >= currentTime;
-    })
-    .slice(0, 3);
+  const { overdueCount, todayCount, upcomingTodayEvents } =
+    deriveDayContextSummary(tasks, events, currentTime);
 
   const handleStartFocus = () => {
-    trigger("thud");
-    useTimerStore.getState().requestFocusStart();
-    router.push("/focus");
+    startFocus();
   };
 
   return (
@@ -97,7 +64,9 @@ export function TasksDayContextRail({
               data-testid="context-rail-overdue-count"
               className={cn(
                 "text-base font-mono font-semibold tabular-nums",
-                overdueCount > 0 ? "text-destructive" : "text-muted-foreground",
+                overdueCount > 0
+                  ? "text-warning-surface-foreground"
+                  : "text-muted-foreground",
               )}
             >
               {overdueCount}
@@ -169,7 +138,10 @@ export function TasksDayContextRail({
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: event.color || "#4B6CB7" }}
+                      style={{
+                        backgroundColor:
+                          event.color || "hsl(var(--muted-foreground))",
+                      }}
                       aria-hidden="true"
                     />
                     <span className="truncate text-foreground font-medium">
@@ -204,8 +176,7 @@ export function TasksDayContextRail({
             data-testid="context-rail-focus-sessions"
             className="type-micro font-mono tabular-nums text-muted-foreground"
           >
-            {todayFocusSessions}{" "}
-            {todayFocusSessions === 1 ? "session" : "sessions"} today
+            {formatFocusMinutes(todayFocusSeconds)} today
           </span>
         </div>
 

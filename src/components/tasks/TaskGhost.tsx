@@ -13,6 +13,7 @@ import { DragHandle } from "./DragHandle";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar, CalendarClock, Flag, Moon } from "lucide-react";
 import { StepProgressBadge } from "./StepProgressBadge";
+import { ProjectChip } from "./shared/ProjectChip";
 import { ReadableText } from "@/components/encryption/ReadableText";
 
 interface TaskGhostProps {
@@ -129,21 +130,7 @@ export const TaskGhost = React.memo(
                     {task.priority}
                   </span>
                 )}
-                {project && (
-                  <span
-                    className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border text-foreground/85"
-                    style={{
-                      backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
-                      borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
-                    }}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
-                      style={{ backgroundColor: project.color }}
-                    />
-                    <span>{project.name || "Inbox"}</span>
-                  </span>
-                )}
+                <ProjectChip project={project} maxWidthClassName="max-w-none" />
                 {task.is_evening && (
                   <span className="flex items-center gap-1 text-[11px] font-medium text-foreground/80 uppercase tracking-wider">
                     <Moon className="h-3 w-3 fill-current" strokeWidth={2.25} />
@@ -254,21 +241,11 @@ export const TaskGhost = React.memo(
                   {task.priority}
                 </span>
               )}
-              {project && (
-                <span
-                  className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border text-foreground/85 whitespace-nowrap"
-                  style={{
-                    backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
-                    borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
-                  }}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
-                    style={{ backgroundColor: project.color }}
-                  />
-                  <span>{project.name || "Inbox"}</span>
-                </span>
-              )}
+              <ProjectChip
+                project={project}
+                maxWidthClassName="max-w-none"
+                className="whitespace-nowrap"
+              />
               {task.is_evening && (
                 <span className="type-ui flex items-center gap-1.5 text-[11px] font-medium text-foreground/80 uppercase tracking-wider whitespace-nowrap">
                   <Moon className="h-3 w-3 fill-current" strokeWidth={2.25} />

@@ -117,7 +117,7 @@ describe("ListTaskCard", () => {
     const overdueChip = screen.getByText("Due Jan 15").parentElement;
     expect(overdueChip).toBeInTheDocument();
     expect(overdueChip).toHaveClass(
-      "text-destructive-surface-foreground",
+      "text-warning-surface-foreground",
       "font-semibold",
     );
     expect(overdueChip).not.toHaveClass("border-dashed");
@@ -155,7 +155,7 @@ describe("ListTaskCard", () => {
     const overdueChip = screen.getByText("Due Jan 15").parentElement;
     expect(overdueChip).toBeInTheDocument();
     expect(overdueChip).toHaveClass(
-      "text-destructive-surface-foreground",
+      "text-warning-surface-foreground",
       "font-semibold",
     );
     expect(overdueChip).not.toHaveClass("border-dashed");

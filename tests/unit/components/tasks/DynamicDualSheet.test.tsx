@@ -156,7 +156,6 @@ describe("DynamicDualSheet in TaskList", () => {
       viewMode: "list",
       sortBy: "date",
       groupBy: "none",
-      boardInspectMode: "overlay",
     });
     storeState.tasks = [
       makeTask("task-1", "Alpha task", 1),
@@ -374,7 +373,6 @@ describe("TaskList deep-link hydration (?task=)", () => {
       viewMode: "list",
       sortBy: "date",
       groupBy: "none",
-      boardInspectMode: "overlay",
     });
     storeState.tasks = [
       makeTask("task-1", "Alpha task", 1),

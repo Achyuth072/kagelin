@@ -157,7 +157,6 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       viewMode: "board",
       sortBy: "date",
       groupBy: "none",
-      boardInspectMode: "overlay",
       selectedTaskId: null,
     });
     storeState.tasks = [

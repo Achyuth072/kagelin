@@ -11,6 +11,7 @@ import { Trash2, Check, Sun, Moon, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/hooks/usePrefersReducedMotion";
 import type { MobileSwipeLeftAction } from "@/lib/store/uiStore";
+import { SWIPE_LEFT_ACTION_CONFIG } from "@/lib/utils/swipeActions";
 
 interface SwipeableTaskContentProps {
   children: React.ReactNode;
@@ -166,42 +167,25 @@ export function SwipeableTaskContent({
     );
   }
 
-  const leftActionMeta =
-    swipeLeftAction === "focus"
-      ? {
-          bgClass: "bg-brand",
-          fgClass: "text-brand-foreground",
-          icon: <Play className="h-5 w-5 fill-current" strokeWidth={2.25} />,
-          description: "Swipe right to complete, swipe left to start focus",
-        }
-      : swipeLeftAction === "defer_evening"
-        ? {
-            bgClass: "bg-[#7B5C9C]",
-            fgClass: "text-white",
-            icon: <Moon className="h-5 w-5" strokeWidth={2.25} />,
-            description:
-              "Swipe right to complete, swipe left to defer to evening",
-          }
-        : swipeLeftAction === "defer_tomorrow"
-          ? {
-              bgClass: "bg-[#B8934A]",
-              fgClass: "text-[#1A1A1A]",
-              icon: <Sun className="h-5 w-5" strokeWidth={2.25} />,
-              description:
-                "Swipe right to complete, swipe left to defer to tomorrow",
-            }
-          : {
-              bgClass: "bg-destructive",
-              fgClass: "text-destructive-foreground",
-              icon: <Trash2 className="h-5 w-5" strokeWidth={2.25} />,
-              description: "Swipe right to complete, swipe left to delete",
-            };
+  const leftActionConfig = SWIPE_LEFT_ACTION_CONFIG[swipeLeftAction];
+  const leftActionIcon =
+    leftActionConfig.icon === "play" ? (
+      <Play className="h-5 w-5 fill-current" strokeWidth={2.25} />
+    ) : leftActionConfig.icon === "moon" ? (
+      <Moon className="h-5 w-5" strokeWidth={2.25} />
+    ) : leftActionConfig.icon === "sun" ? (
+      <Sun className="h-5 w-5" strokeWidth={2.25} />
+    ) : (
+      <Trash2 className="h-5 w-5" strokeWidth={2.25} />
+    );
 
   return (
     <div
       className="relative overflow-hidden"
       aria-description={
-        !isDesktop && !isCompleted ? leftActionMeta.description : undefined
+        !isDesktop && !isCompleted
+          ? leftActionConfig.ariaDescription
+          : undefined
       }
       data-swipe-left-action={swipeLeftAction}
     >
@@ -220,15 +204,15 @@ export function SwipeableTaskContent({
       <m.div
         className={cn(
           "absolute inset-0 flex items-center justify-end pr-4",
-          leftActionMeta.bgClass,
+          leftActionConfig.bgClass,
         )}
         style={{ opacity: deleteBgOpacity }}
       >
         <m.div
           style={{ opacity: rightIconOpacity, scale: rightIconScale }}
-          className={cn("pointer-events-none", leftActionMeta.fgClass)}
+          className={cn("pointer-events-none", leftActionConfig.fgClass)}
         >
-          {leftActionMeta.icon}
+          {leftActionIcon}
         </m.div>
       </m.div>
 
