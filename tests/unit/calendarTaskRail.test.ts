@@ -38,9 +38,10 @@ describe("hasTimedDoDate", () => {
     expect(hasTimedDoDate("2026-12-03T00:00:00Z")).toBe(false);
   });
 
-  it("returns true for non-midnight ISO timestamps", () => {
+  it("returns true for timed ISO timestamps including local midnight", () => {
     expect(hasTimedDoDate("2026-12-03T14:30:00.000Z")).toBe(true);
     expect(hasTimedDoDate("2026-12-03T09:00:00")).toBe(true);
+    expect(hasTimedDoDate("2026-12-03T00:00:00")).toBe(true);
   });
 });
 
@@ -67,11 +68,19 @@ describe("partitionTaskRailTasks", () => {
         id: "future-do",
         do_date: "2026-12-05",
       }),
+      makeTask({
+        id: "future-due-no-do",
+        due_date: new Date(2026, 11, 8, 17, 0, 0).toISOString(),
+      }),
     ];
 
     const result = partitionTaskRailTasks(tasks, now);
 
-    expect(result.unscheduled.map((t) => t.id)).toEqual(["unscheduled-1"]);
+    expect(result.unscheduled.map((t) => t.id)).toEqual([
+      "unscheduled-1",
+      "future-do",
+      "future-due-no-do",
+    ]);
     expect(result.today.map((t) => t.id)).toEqual([
       "today-do-date-only",
       "today-do-midnight-utc",

@@ -57,6 +57,7 @@ export interface ScheduleTaskTimeblockParams {
   snappedDate: Date;
   updateTask: TimeblockUpdateTaskFn;
   notifyFn: TimeblockNotifyFn;
+  formatTime?: (date: Date) => string;
 }
 
 /**
@@ -68,6 +69,7 @@ export function scheduleTaskTimeblock({
   snappedDate,
   updateTask,
   notifyFn,
+  formatTime = (date) => format(date, "h:mm a"),
 }: ScheduleTaskTimeblockParams): void {
   const previousDoDate = task.do_date ?? null;
   const label = task.content?.trim() || "Untitled task";
@@ -77,7 +79,7 @@ export function scheduleTaskTimeblock({
     do_date: snappedDate.toISOString(),
   });
 
-  notifyFn(`Scheduled "${label}" for ${format(snappedDate, "h:mm a")}`, {
+  notifyFn(`Scheduled "${label}" for ${formatTime(snappedDate)}`, {
     action: {
       label: "Undo",
       onClick: () => {

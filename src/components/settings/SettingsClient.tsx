@@ -2,6 +2,7 @@
 
 import { useRef, useState, useId } from "react";
 import { useTheme } from "next-themes";
+import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useAuth } from "@/components/AuthProvider";
 import { useActiveBanner } from "@/components/bannerSlot";
 import { Button } from "@/components/ui/button";
@@ -346,6 +347,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const hapticsEnabled = useUiStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useUiStore((state) => state.setHapticsEnabled);
   const timeFormat = useUiStore((state) => state.timeFormat);
+  const { formatTime } = useTimeFormat();
   const setTimeFormat = useUiStore((state) => state.setTimeFormat);
   const density = useUiStore((state) => state.density);
   const setDensity = useUiStore((state) => state.setDensity);
@@ -830,10 +832,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                       { value: "defer_tomorrow", label: "Tomorrow" },
                       {
                         value: "defer_evening",
-                        label:
-                          timeFormat === "24h"
-                            ? "Evening (18:00)"
-                            : "Evening (6:00 PM)",
+                        label: `Evening (${formatTime(new Date(2024, 0, 1, 18, 0))})`,
                       },
                     ] as { value: MobileSwipeLeftAction; label: string }[]
                   ).map((opt) => {

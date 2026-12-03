@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { CalendarDays, Inbox, PanelLeftClose } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -119,10 +118,7 @@ export function CalendarTaskRail({
     showCompleted: false,
   });
 
-  const { today, unscheduled } = useMemo(
-    () => partitionTaskRailTasks(tasks),
-    [tasks],
-  );
+  const { today, unscheduled } = partitionTaskRailTasks(tasks);
 
   return (
     <aside

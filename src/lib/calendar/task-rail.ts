@@ -16,13 +16,7 @@ export function hasTimedDoDate(doDate: string | null | undefined): boolean {
   }
 
   const parsed = parseISO(trimmed);
-  if (Number.isNaN(parsed.getTime())) return false;
-
-  return (
-    parsed.getHours() !== 0 ||
-    parsed.getMinutes() !== 0 ||
-    parsed.getSeconds() !== 0
-  );
+  return !Number.isNaN(parsed.getTime());
 }
 
 function isOnOrBeforeToday(
@@ -56,13 +50,13 @@ export function partitionTaskRailTasks(
     if (task.is_completed || task.parent_id) continue;
     if (hasTimedDoDate(task.do_date)) continue;
 
-    if (!task.do_date && !task.due_date) {
-      unscheduled.push(task);
-    } else if (
+    if (
       isOnOrBeforeToday(task.do_date, todayEnd) ||
       isOnOrBeforeToday(task.due_date, todayEnd)
     ) {
       today.push(task);
+    } else {
+      unscheduled.push(task);
     }
   }
 

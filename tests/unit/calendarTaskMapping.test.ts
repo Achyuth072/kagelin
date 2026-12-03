@@ -70,4 +70,23 @@ describe("mapCalendarTaskToEvent", () => {
 
     expect(event).toBeNull();
   });
+
+  it("maps a date-only do_date to a local all-day event without UTC shift", () => {
+    const event = mapCalendarTaskToEvent({
+      id: "task-5",
+      content: "Date-only task",
+      do_date: "2026-05-01",
+      due_date: null,
+      project_id: null,
+      projects: null,
+    });
+
+    expect(event).not.toBeNull();
+    expect(event?.allDay).toBe(true);
+    expect(event?.start.getFullYear()).toBe(2026);
+    expect(event?.start.getMonth()).toBe(4);
+    expect(event?.start.getDate()).toBe(1);
+    expect(event?.start.getHours()).toBe(0);
+    expect(event?.end.getTime()).toBe(event?.start.getTime());
+  });
 });

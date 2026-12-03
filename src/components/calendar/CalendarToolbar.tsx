@@ -161,7 +161,7 @@ export function CalendarToolbar({
                 toggleCalendarTaskRail();
               }}
               className={cn(
-                "h-9 w-9 border border-border shadow-none transition-seijaku-fast rounded-lg",
+                "hidden xl:inline-flex h-9 w-9 border border-border shadow-none transition-seijaku-fast rounded-lg",
                 calendarTaskRailOpen
                   ? "bg-accent text-foreground"
                   : "bg-secondary hover:bg-accent text-muted-foreground hover:text-foreground",

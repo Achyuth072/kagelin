@@ -9,6 +9,7 @@ import {
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useUiStore } from "@/lib/store/uiStore";
+import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
 import {
   DraggableAttributes,
@@ -86,7 +87,7 @@ function TaskItemBase({
   const mobileSwipeLeftAction = useUiStore(
     (state) => state.mobileSwipeLeftAction,
   );
-  const timeFormat = useUiStore((state) => state.timeFormat);
+  const { formatTime } = useTimeFormat();
   const router = useRouter();
 
   useEffect(() => {
@@ -245,7 +246,7 @@ function TaskItemBase({
               task.do_date,
             );
             updateMutation.mutate({ id: task.id, ...patch });
-            const eveningTimeLabel = timeFormat === "24h" ? "18:00" : "6:00 PM";
+            const eveningTimeLabel = formatTime(new Date(2024, 0, 1, 18, 0));
             const message =
               mobileSwipeLeftAction === "defer_evening"
                 ? `Deferred to Evening (${eveningTimeLabel})`

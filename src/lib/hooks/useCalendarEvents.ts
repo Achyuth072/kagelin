@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { parseISO } from "date-fns";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/paginate";
 import { useCalendarStore } from "@/lib/calendar/store";
@@ -10,6 +11,7 @@ import { mockStore } from "@/lib/mock/mock-store";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 
 const TASK_TIMEBLOCK_DURATION_MS = 30 * 60 * 1000;
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface CalendarTaskRow {
   id: string;
@@ -26,10 +28,14 @@ export function mapCalendarTaskToEvent(
   const effectiveDate = task.do_date || task.due_date;
   if (!effectiveDate) return null;
 
-  const startDate = new Date(effectiveDate);
+  const trimmed = effectiveDate.trim();
+  const isDateOnly = DATE_ONLY_PATTERN.test(trimmed);
+  const startDate = isDateOnly ? parseISO(trimmed) : new Date(trimmed);
   if (Number.isNaN(startDate.getTime())) return null;
 
-  const endDate = new Date(startDate.getTime() + TASK_TIMEBLOCK_DURATION_MS);
+  const endDate = isDateOnly
+    ? new Date(startDate.getTime())
+    : new Date(startDate.getTime() + TASK_TIMEBLOCK_DURATION_MS);
   const projectColor = Array.isArray(task.projects)
     ? task.projects[0]?.color
     : task.projects?.color;
@@ -39,7 +45,7 @@ export function mapCalendarTaskToEvent(
     title: task.content ?? "",
     start: startDate,
     end: endDate,
-    allDay: false,
+    allDay: isDateOnly,
     color: projectColor || "hsl(var(--primary))",
     category: "task",
   };
