@@ -61,4 +61,40 @@ describe("isScrollbarClick", () => {
     const event = { clientX: 100, clientY: 100 } as PointerEvent;
     expect(isScrollbarClick(event, target)).toBe(false);
   });
+
+  it("returns true when clicking an overlay horizontal scrollbar (0px gutter)", () => {
+    const target = makeTarget({ clientWidth: 200, scrollWidth: 600 });
+    target.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 200,
+        width: 200,
+        height: 200,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const event = { clientX: 100, clientY: 192 } as PointerEvent;
+    expect(isScrollbarClick(event, target)).toBe(true);
+  });
+
+  it("returns true when clicking an overlay vertical scrollbar (0px gutter)", () => {
+    const target = makeTarget({ clientHeight: 200, scrollHeight: 500 });
+    target.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 200,
+        width: 200,
+        height: 200,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const event = { clientX: 192, clientY: 100 } as PointerEvent;
+    expect(isScrollbarClick(event, target)).toBe(true);
+  });
 });
