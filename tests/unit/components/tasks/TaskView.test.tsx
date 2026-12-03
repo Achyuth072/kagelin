@@ -699,3 +699,239 @@ describe("TaskView - normalized form patterns & surface parity", () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 });
+
+describe("TaskView - mobile thumb-zone temporal preset chips", () => {
+  it("renders Today, Evening, and Tomorrow chips on mobile sheet in both create and edit modes", () => {
+    const { unmount } = renderTaskView(
+      { mode: "create", isMobile: true },
+      "sheet",
+    );
+    const createGroup = screen.getByTestId("mobile-temporal-presets");
+    expect(createGroup).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Today" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Evening" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Tomorrow" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderTaskView({ mode: "edit", task: baseTask, isMobile: true }, "sheet");
+    expect(screen.getByTestId("mobile-temporal-presets")).toBeInTheDocument();
+  });
+
+  it("does not render mobile preset chips on desktop (> 640px) or in panel layout", () => {
+    const { unmount } = renderTaskView(
+      { mode: "create", isMobile: false },
+      "sheet",
+    );
+    expect(
+      screen.queryByTestId("mobile-temporal-presets"),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    renderTaskView({ mode: "edit", task: baseTask, isMobile: true }, "panel");
+    expect(
+      screen.queryByTestId("mobile-temporal-presets"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("pins the preset chip row directly above the footer and outside the scrollable body", () => {
+    renderTaskView({ mode: "create", isMobile: true }, "sheet");
+
+    const body = screen.getByTestId("task-sheet-body");
+    const presets = screen.getByTestId("mobile-temporal-presets");
+    const footer = screen.getByTestId("task-sheet-footer");
+
+    expect(body).toHaveClass("overflow-y-auto");
+    expect(body.contains(presets)).toBe(false);
+    expect(presets).toHaveClass("shrink-0");
+    expect(presets.nextElementSibling).toBe(footer);
+    expect(footer).toHaveClass("shrink-0");
+    expect(footer.className).toContain("env(safe-area-inset-bottom)");
+  });
+
+  it("tapping Today sets do_date to today (date-only) and is_evening false without altering due_date", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 3, 10, 30, 0, 0));
+      const setDoDate = vi.fn();
+      const setDueDate = vi.fn();
+      const setIsEvening = vi.fn();
+      const existingDueDate = new Date(2026, 11, 10, 12, 0, 0, 0);
+
+      renderTaskView(
+        {
+          mode: "create",
+          isMobile: true,
+          dueDate: existingDueDate,
+          setDoDate,
+          setDueDate,
+          setIsEvening,
+        },
+        "sheet",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Today" }));
+
+      expect(setDueDate).not.toHaveBeenCalled();
+      expect(setIsEvening).toHaveBeenCalledWith(false);
+      expect(setDoDate).toHaveBeenCalledTimes(1);
+      const passedDate = setDoDate.mock.calls[0][0] as Date;
+      expect(passedDate.getFullYear()).toBe(2026);
+      expect(passedDate.getMonth()).toBe(11);
+      expect(passedDate.getDate()).toBe(3);
+      expect(passedDate.getHours()).toBe(0);
+      expect(passedDate.getMinutes()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tapping Evening sets do_date to today 18:00 local before 18:00 and rolls to tomorrow 18:00 at/after 18:00", () => {
+    vi.useFakeTimers();
+    try {
+      // Before 18:00 -> today at 18:00
+      vi.setSystemTime(new Date(2026, 11, 3, 14, 0, 0, 0));
+      const setDoDateBefore = vi.fn();
+      const setDueDateBefore = vi.fn();
+      const setIsEveningBefore = vi.fn();
+
+      const { unmount } = renderTaskView(
+        {
+          mode: "create",
+          isMobile: true,
+          setDoDate: setDoDateBefore,
+          setDueDate: setDueDateBefore,
+          setIsEvening: setIsEveningBefore,
+        },
+        "sheet",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Evening" }));
+      expect(setDueDateBefore).not.toHaveBeenCalled();
+      expect(setIsEveningBefore).toHaveBeenCalledWith(true);
+      const beforeDate = setDoDateBefore.mock.calls[0][0] as Date;
+      expect(beforeDate.getDate()).toBe(3);
+      expect(beforeDate.getHours()).toBe(18);
+      expect(beforeDate.getMinutes()).toBe(0);
+      unmount();
+
+      // At/after 18:00 -> rolls to tomorrow at 18:00
+      vi.setSystemTime(new Date(2026, 11, 3, 18, 0, 0, 0));
+      const setDoDateAfter = vi.fn();
+      const setIsEveningAfter = vi.fn();
+
+      renderTaskView(
+        {
+          mode: "edit",
+          task: baseTask,
+          isMobile: true,
+          setDoDate: setDoDateAfter,
+          setIsEvening: setIsEveningAfter,
+        },
+        "sheet",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Evening" }));
+      expect(setIsEveningAfter).toHaveBeenCalledWith(true);
+      const afterDate = setDoDateAfter.mock.calls[0][0] as Date;
+      expect(afterDate.getDate()).toBe(4);
+      expect(afterDate.getHours()).toBe(18);
+      expect(afterDate.getMinutes()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tapping Tomorrow sets tomorrow date-only when unscheduled, or preserves existing time on do_date", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 3, 10, 0, 0, 0));
+
+      // No existing do_date -> tomorrow date-only
+      const setDoDatePlain = vi.fn();
+      const setDueDatePlain = vi.fn();
+      const setIsEveningPlain = vi.fn();
+      const { unmount } = renderTaskView(
+        {
+          mode: "create",
+          isMobile: true,
+          doDate: undefined,
+          setDoDate: setDoDatePlain,
+          setDueDate: setDueDatePlain,
+          setIsEvening: setIsEveningPlain,
+        },
+        "sheet",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }));
+      expect(setDueDatePlain).not.toHaveBeenCalled();
+      expect(setIsEveningPlain).toHaveBeenCalledWith(false);
+      const plainDate = setDoDatePlain.mock.calls[0][0] as Date;
+      expect(plainDate.getDate()).toBe(4);
+      expect(plainDate.getHours()).toBe(0);
+      expect(plainDate.getMinutes()).toBe(0);
+      unmount();
+
+      // Existing do_date with time (09:45) -> preserves 09:45 on tomorrow
+      const setDoDateTimed = vi.fn();
+      const setIsEveningTimed = vi.fn();
+      renderTaskView(
+        {
+          mode: "edit",
+          task: baseTask,
+          isMobile: true,
+          doDate: new Date(2026, 11, 3, 9, 45, 0, 0),
+          setDoDate: setDoDateTimed,
+          setIsEvening: setIsEveningTimed,
+        },
+        "sheet",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }));
+      expect(setIsEveningTimed).toHaveBeenCalledWith(false);
+      const timedDate = setDoDateTimed.mock.calls[0][0] as Date;
+      expect(timedDate.getDate()).toBe(4);
+      expect(timedDate.getHours()).toBe(9);
+      expect(timedDate.getMinutes()).toBe(45);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reflects active state via aria-pressed and clears do_date and is_evening when re-tapped", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 3, 10, 0, 0, 0));
+      const setDoDate = vi.fn();
+      const setIsEvening = vi.fn();
+
+      renderTaskView(
+        {
+          mode: "edit",
+          task: baseTask,
+          isMobile: true,
+          doDate: new Date(2026, 11, 3, 18, 0, 0, 0),
+          isEvening: true,
+          setDoDate,
+          setIsEvening,
+        },
+        "sheet",
+      );
+
+      const todayBtn = screen.getByRole("button", { name: "Today" });
+      const eveningBtn = screen.getByRole("button", { name: "Evening" });
+      const tomorrowBtn = screen.getByRole("button", { name: "Tomorrow" });
+
+      expect(todayBtn).toHaveAttribute("aria-pressed", "false");
+      expect(eveningBtn).toHaveAttribute("aria-pressed", "true");
+      expect(tomorrowBtn).toHaveAttribute("aria-pressed", "false");
+
+      fireEvent.click(eveningBtn);
+      expect(setDoDate).toHaveBeenCalledWith(undefined);
+      expect(setIsEvening).toHaveBeenCalledWith(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

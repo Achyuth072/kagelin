@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { addDays, isSameDay, parseISO } from "date-fns";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { buildDayCutUpdate, buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
@@ -30,6 +32,9 @@ import {
   Save,
   Send,
   SlidersHorizontal,
+  Sun,
+  Sunrise,
+  Sunset,
   Trash2,
   X,
 } from "lucide-react";
@@ -65,6 +70,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     setDueDate,
     doDate,
     setDoDate,
+    isEvening,
     setIsEvening,
     priority,
     setPriority,
@@ -214,13 +220,72 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           })()
         : "TASK-102";
 
+  type TemporalPreset = "today" | "evening" | "tomorrow";
+  const showMobileTemporalPresets = layout === "sheet" && isMobile;
+
+  const now = new Date();
+  const tomorrow = addDays(now, 1);
+  const activeTemporalPreset: TemporalPreset | null = !doDate
+    ? null
+    : isEvening
+      ? isSameDay(doDate, now) || isSameDay(doDate, tomorrow)
+        ? "evening"
+        : null
+      : isSameDay(doDate, now)
+        ? "today"
+        : isSameDay(doDate, tomorrow)
+          ? "tomorrow"
+          : null;
+
+  const handleTemporalPreset = (preset: TemporalPreset) => {
+    trigger("tick");
+    if (activeTemporalPreset === preset) {
+      setDoDate(undefined);
+      setIsEvening(false);
+      return;
+    }
+
+    const currentNow = new Date();
+    if (preset === "today") {
+      const { do_date } = buildDayCutUpdate("today", currentNow);
+      setDoDate(do_date ? parseISO(do_date) : undefined);
+      setIsEvening(false);
+      return;
+    }
+
+    if (preset === "evening") {
+      const { do_date, is_evening } = buildSwipeDeferUpdate(
+        "defer_evening",
+        null,
+        currentNow,
+      );
+      setDoDate(parseISO(do_date));
+      setIsEvening(is_evening);
+      return;
+    }
+
+    const hasExplicitTime = Boolean(
+      doDate &&
+      (doDate.getHours() !== 0 ||
+        doDate.getMinutes() !== 0 ||
+        doDate.getSeconds() !== 0 ||
+        doDate.getMilliseconds() !== 0),
+    );
+    const { do_date, is_evening } = buildSwipeDeferUpdate(
+      "defer_tomorrow",
+      hasExplicitTime && doDate ? doDate.toISOString() : null,
+      currentNow,
+    );
+    setDoDate(parseISO(do_date));
+    setIsEvening(is_evening);
+  };
+
   return (
     <div
       className={cn(
         "flex flex-col w-full max-w-full overflow-hidden bg-card text-card-foreground",
-        mode === "create"
-          ? "h-auto"
-          : cn("transition-all", layout === "sheet" ? "h-auto" : "h-full"),
+        layout === "sheet" ? "flex-1 min-h-0" : "h-full",
+        mode === "edit" && "transition-all",
       )}
     >
       {/* Title Input — unboxed native input, border-b (FORM_PATTERNS.md lines 35-39) */}
@@ -423,10 +488,8 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
 
       {/* Main Body: Steps Checklist & Notes */}
       <div
-        className={cn(
-          "flex-1 min-h-0 w-full px-4 py-2 space-y-1",
-          mode === "edit" && "overflow-y-auto",
-        )}
+        data-testid="task-sheet-body"
+        className="flex-1 min-h-0 w-full px-4 py-2 space-y-1 overflow-y-auto scrollbar-thin"
       >
         {/* Row 1: Steps Checklist */}
         <div className="flex items-start gap-3 px-2 py-2 rounded-md hover:bg-accent transition-colors">
@@ -489,8 +552,48 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         />
       </div>
 
+      {/* Mobile Thumb-Zone Temporal Preset Chips (pinned above footer) */}
+      {showMobileTemporalPresets && (
+        <div
+          data-testid="mobile-temporal-presets"
+          role="group"
+          aria-label="Quick schedule Do Date"
+          className="shrink-0 flex items-center gap-2 px-4 py-2 border-t border-border/80 bg-background w-full max-w-full"
+        >
+          {(
+            [
+              { id: "today", label: "Today", Icon: Sun },
+              { id: "evening", label: "Evening", Icon: Sunset },
+              { id: "tomorrow", label: "Tomorrow", Icon: Sunrise },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const isActive = activeTemporalPreset === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => handleTemporalPreset(id)}
+                className={cn(
+                  "flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer",
+                  isActive
+                    ? "bg-accent border-border-strong text-brand-text font-semibold"
+                    : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Anchored Footer — Project Selector on Left, Action CTAs on Right */}
-      <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background w-full max-w-full">
+      <div
+        data-testid="task-sheet-footer"
+        className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background w-full max-w-full"
+      >
         {/* Project Selector anchored in footer */}
         <Select
           value={selectedProjectId || "inbox"}
