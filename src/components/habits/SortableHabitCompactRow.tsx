@@ -62,7 +62,8 @@ const HabitRowContent = memo(
     prev.onViewInsights === next.onViewInsights &&
     prev.isDesktop === next.isDesktop &&
     prev.dayCount === next.dayCount &&
-    prev.isSelected === next.isSelected,
+    prev.isSelected === next.isSelected &&
+    prev.attributes["aria-disabled"] === next.attributes["aria-disabled"],
 );
 
 HabitRowContent.displayName = "HabitRowContent";
