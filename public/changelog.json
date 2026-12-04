@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.56.0-preview.4",
+    "date": "2026-12-04",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Improve mobile compact row ergonomics and unify insights sheet tap",
+        "Add mobile summary strip, pending filter, and sticky timeline header",
+        "Add dual-sheet habit inspector with URL reflection and docs",
+        "Add docked habits context rail and >=1280px compact split slot",
+        "Adaptive 7d/14d/21d rolling horizon in compact habits ledger",
+        "Align task checkbox and habit controls with DESIGN.md ink weight and touch targets",
+        "Typography sweep, task temporal dimming, and warm paper contrast pass"
+      ],
+      "Improved": [
+        "Address habits compact layout review findings"
+      ],
+      "Fixed": [
+        "Address mobile compact habits review findings"
+      ]
+    }
+  },
+  {
     "version": "1.56.0-preview.3",
     "date": "2026-12-04",
     "channel": "preview",
@@ -891,22 +913,6 @@
         "Task creation view no longer triggers eager validation before typing",
         "Mobile calendar, habits, and home screens correctly size to header, banner, and navigation heights without overflow",
         "Dialogs stay closed across reloads, and first visits skip the guest backup reminder"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.3",
-    "date": "2026-10-13",
-    "channel": "preview",
-    "sections": {
-      "Improved": [
-        "Address review findings in ui store, memoization, hotkeys and navigation"
-      ],
-      "Fixed": [
-        "Prevent eager validation on task creation view open",
-        "Avoid evaluating onboarding card eligibility during demo mode",
-        "Remove redundant mouse action recordings from caller views",
-        "Centralize shortcut tip recording in action providers and fix clipping"
       ]
     }
   }
