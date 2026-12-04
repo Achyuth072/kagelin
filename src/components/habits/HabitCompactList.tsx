@@ -37,7 +37,7 @@ import {
 } from "@/lib/utils/habit-rolling";
 import { dayValue } from "@/lib/utils/habit-score";
 import { cn } from "@/lib/utils";
-import { HabitCompactRow } from "./HabitCompactRow";
+import { HabitCompactRow, HORIZON_STRIP_CLASSES } from "./HabitCompactRow";
 import { SortableHabitCompactRow } from "./SortableHabitCompactRow";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 
@@ -54,12 +54,6 @@ interface HabitCompactListProps {
   onViewInsights?: (habit: HabitWithEntries) => void;
   selectedHabitId?: string | null;
 }
-
-const HORIZON_HEADER_CLASSES: Record<RollingHorizon, string> = {
-  7: "grid-cols-7 w-[236px]",
-  14: "grid-cols-[repeat(14,minmax(0,1fr))] w-[470px]",
-  21: "grid-cols-[repeat(21,minmax(0,1fr))] w-[708px]",
-};
 
 function horizonForWidth(width: number): RollingHorizon {
   if (width >= 1160) return 21;
@@ -242,7 +236,7 @@ export function HabitCompactList({
     >
       <div
         ref={containerRef}
-        className="w-full max-w-6xl flex flex-col rounded-xl border border-border bg-card overflow-hidden"
+        className="w-full max-w-7xl flex flex-col rounded-xl border border-border bg-card overflow-hidden"
       >
         {/* Synchronized Timeline Header */}
         <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border select-none">
@@ -260,7 +254,7 @@ export function HabitCompactList({
               data-testid="desktop-timeline-header"
               className={cn(
                 "grid gap-1.5 text-center",
-                HORIZON_HEADER_CLASSES[dayCount],
+                HORIZON_STRIP_CLASSES[dayCount].header,
               )}
             >
               <CompactHeaderDayCells days={headerDays} />

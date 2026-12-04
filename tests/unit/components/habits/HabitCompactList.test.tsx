@@ -146,6 +146,28 @@ describe("HabitCompactList", () => {
     expect(screen.getByText("Morning Meditation")).toBeInTheDocument();
   });
 
+  it("keeps cell clicks independent of row selection", () => {
+    const toggleMutate = vi.fn();
+    vi.mocked(useHabitMutationsModule.useMarkHabitComplete).mockReturnValue({
+      mutate: toggleMutate,
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<
+      typeof useHabitMutationsModule.useMarkHabitComplete
+    >);
+
+    render(<HabitCompactList habits={mockHabits} onEditHabit={onEditHabit} />);
+
+    const cellButtons = screen.getAllByRole("button", {
+      name: /not done|done/i,
+    });
+    expect(cellButtons.length).toBeGreaterThan(0);
+    fireEvent.click(cellButtons[0]);
+
+    expect(toggleMutate).toHaveBeenCalledTimes(1);
+    expect(onEditHabit).not.toHaveBeenCalled();
+  });
+
   describe("adaptive rolling horizon", () => {
     let resizeCallback: ResizeObserverCallback | null = null;
     const originalResizeObserver = globalThis.ResizeObserver;

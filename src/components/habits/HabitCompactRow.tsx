@@ -51,16 +51,25 @@ import { HabitQuantityPopover } from "./HabitQuantityPopover";
 import { getContrastingColor } from "@/lib/utils/color";
 import { cn } from "@/lib/utils";
 
-const HORIZON_ROW_WIDTH_CLASSES: Record<RollingHorizon, string> = {
-  7: "sm:w-[236px]",
-  14: "sm:w-[470px]",
-  21: "sm:w-[708px]",
-};
-
-const HORIZON_ROW_GRID_CLASSES: Record<RollingHorizon, string> = {
-  7: "grid-cols-7",
-  14: "grid-cols-[repeat(14,minmax(0,1fr))]",
-  21: "grid-cols-[repeat(21,minmax(0,1fr))]",
+export const HORIZON_STRIP_CLASSES: Record<
+  RollingHorizon,
+  { header: string; rowWidth: string; rowGrid: string }
+> = {
+  7: {
+    header: "grid-cols-7 w-[236px]",
+    rowWidth: "sm:w-[236px]",
+    rowGrid: "grid-cols-7",
+  },
+  14: {
+    header: "grid-cols-[repeat(14,minmax(0,1fr))] w-[470px]",
+    rowWidth: "sm:w-[470px]",
+    rowGrid: "grid-cols-[repeat(14,minmax(0,1fr))]",
+  },
+  21: {
+    header: "grid-cols-[repeat(21,minmax(0,1fr))] w-[708px]",
+    rowWidth: "sm:w-[708px]",
+    rowGrid: "grid-cols-[repeat(21,minmax(0,1fr))]",
+  },
 };
 
 interface HabitCompactRowProps {
@@ -210,14 +219,14 @@ export function HabitCompactRow({
       <div
         className={cn(
           "order-4 w-full sm:order-3 shrink-0",
-          HORIZON_ROW_WIDTH_CLASSES[dayCount],
+          HORIZON_STRIP_CLASSES[dayCount].rowWidth,
         )}
       >
         <div
           data-testid="compact-row-matrix"
           className={cn(
             "grid gap-1.5 w-full",
-            HORIZON_ROW_GRID_CLASSES[dayCount],
+            HORIZON_STRIP_CLASSES[dayCount].rowGrid,
           )}
         >
           {days.map((day) => (

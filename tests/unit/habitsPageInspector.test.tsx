@@ -1,8 +1,16 @@
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  cleanup,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { format } from "date-fns";
 import HabitsPage from "../../app/habits/page";
 import type { HabitWithEntries } from "@/lib/hooks/useHabits";
+import { ENTRY_VALUE_REST } from "@/lib/types/habit";
 import { useUiStore } from "@/lib/store/uiStore";
 
 let mockHabits: HabitWithEntries[] = [];
@@ -12,6 +20,7 @@ let searchParamsString = "";
 const openAddHabitMock = vi.fn();
 const openEditHabitMock = vi.fn();
 const openHabitInsightsMock = vi.fn();
+const updateHabitMutateMock = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(searchParamsString),
@@ -33,8 +42,9 @@ vi.mock("@/lib/hooks/useHabits", () => ({
 }));
 
 vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useCreateHabit: () => ({ mutate: vi.fn(), isPending: false }),
   useReorderHabits: () => ({ mutate: vi.fn() }),
-  useUpdateHabit: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateHabit: () => ({ mutate: updateHabitMutateMock, isPending: false }),
   useArchiveHabit: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteHabit: () => ({ mutate: vi.fn(), isPending: false }),
   useToggleHabitEntry: () => ({ mutate: vi.fn() }),
@@ -282,5 +292,101 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /New Habit/i }));
     expect(openAddHabitMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders idle HabitsContextRail with summary, pending list, rest season, streaks, /stats link, and omits row BarChart2 button in docked mode", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const doneHabit = makeHabit("habit-done", "Morning Run");
+    doneHabit.entries = [
+      {
+        id: "e-done",
+        habit_id: "habit-done",
+        date: todayStr,
+        value: 1,
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+    ];
+    const restingHabit = makeHabit("habit-rest", "Evening Stretch");
+    restingHabit.entries = [
+      {
+        id: "e-rest",
+        habit_id: "habit-rest",
+        date: todayStr,
+        value: ENTRY_VALUE_REST,
+        notes: "Travel week",
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+    ];
+    const pendingHabit = makeHabit("habit-pending", "Read");
+    mockHabits = [doneHabit, restingHabit, pendingHabit];
+
+    renderHabitsPage();
+
+    const railSlot = screen.getByTestId("habits-context-rail-slot");
+    expect(railSlot).toBeInTheDocument();
+    expect(railSlot).toHaveTextContent("Pending");
+    expect(railSlot).toHaveTextContent("Done");
+    expect(railSlot).toHaveTextContent("Avg Score");
+    expect(screen.getByTestId("habits-rail-rest-season")).toHaveTextContent(
+      "Rest season · Travel week",
+    );
+    expect(railSlot).toHaveTextContent("Active Streaks");
+    expect(screen.getByRole("link", { name: /Stats/i })).toHaveAttribute(
+      "href",
+      "/stats",
+    );
+    // Trailing BarChart2 button is suppressed in docked split mode
+    expect(
+      screen.queryByRole("button", { name: /View insights/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens docked inspector from a Pending Habit in the rail and saves edits in the Edit tab", async () => {
+    renderHabitsPage();
+
+    const railSlot = screen.getByTestId("habits-context-rail-slot");
+    const pendingButton = within(railSlot).getByRole("button", {
+      name: "Morning Run",
+    });
+    fireEvent.click(pendingButton);
+
+    expect(screen.getByTestId("habit-insights-panel")).toHaveTextContent(
+      "Insights: Morning Run",
+    );
+
+    const editTab = screen.getByRole("tab", { name: "Edit" });
+    fireEvent.mouseDown(editTab, { button: 0 });
+    fireEvent.click(editTab);
+
+    const titleInput = await screen.findByLabelText("Habit name");
+    fireEvent.change(titleInput, { target: { value: "Evening Run" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+
+    await vi.waitFor(() => {
+      expect(updateHabitMutateMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "habit-1",
+          name: "Evening Run",
+        }),
+      );
+    });
+  });
+
+  it("unmounts the docked right slot when switching to Grid view", () => {
+    renderHabitsPage();
+
+    expect(screen.getByTestId("habits-compact-split")).toBeInTheDocument();
+    expect(screen.getByTestId("habits-context-rail-slot")).toBeInTheDocument();
+
+    const gridTab = screen.getByRole("tab", { name: "Grid" });
+    fireEvent.mouseDown(gridTab, { button: 0 });
+    fireEvent.click(gridTab);
+
+    expect(
+      screen.queryByTestId("habits-compact-split"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("habits-context-rail-slot"),
+    ).not.toBeInTheDocument();
   });
 });
