@@ -1,11 +1,23 @@
 "use client";
 
-import { Suspense, useState, useTransition } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { HabitCard } from "@/components/habits/HabitCard";
 import { HabitCompactList } from "@/components/habits/HabitCompactList";
 import { HabitsContextRail } from "@/components/habits/HabitsContextRail";
+import { HabitDetailPanel } from "@/components/habits/HabitDetailPanel";
 import { useHabits, type HabitWithEntries } from "@/lib/hooks/useHabits";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
+import { HABIT_URL_PARAM } from "@/lib/habit-links";
+import { cn } from "@/lib/utils";
+import type { Habit } from "@/lib/types/habit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertCircle, Plus, Layers } from "lucide-react";
 import { format } from "date-fns";
@@ -27,12 +39,118 @@ export default function HabitsPage() {
   const setHabitViewMode = useUiStore((s) => s.setHabitViewMode);
   const quietChrome = useUiStore((s) => s.quietChrome);
   const isDockedWide = useMediaQuery("(min-width: 1280px)");
+  const isAnyModalOpen = useIsAnyModalOpen();
   const [, startTransition] = useTransition();
   const [restSeasonOpen, setRestSeasonOpen] = useState(false);
+  const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
+  const hasSyncedSelectionRef = useRef(false);
+
+  const hasHabits = !!habits && habits.length > 0;
+  const isDockedCompactSplit =
+    hasHabits && habitViewMode === "compact" && isDockedWide;
+
+  const selectedHabit =
+    isDockedCompactSplit && selectedHabitId
+      ? (habits.find((h) => h.id === selectedHabitId) ?? null)
+      : null;
+
+  const [preservedHabit, setPreservedHabit] = useState<HabitWithEntries | null>(
+    selectedHabit,
+  );
+  if (selectedHabit && selectedHabit !== preservedHabit) {
+    setPreservedHabit(selectedHabit);
+  }
+  const activeInspectorHabit = selectedHabit ?? preservedHabit;
+
+  const handleCloseInspector = useCallback(() => {
+    setSelectedHabitId(null);
+  }, []);
+
+  const handleOpenDockedHabit = useCallback((habit: Habit) => {
+    setSelectedHabitId(habit.id);
+  }, []);
+
+  // Reflect docked selection in ?habit=<id> via replaceState without pushing history.
+  useEffect(() => {
+    if (!isDockedCompactSplit || typeof window === "undefined") return;
+
+    const url = new URL(window.location.href);
+    const currentParam = url.searchParams.get(HABIT_URL_PARAM);
+
+    if (selectedHabit) {
+      hasSyncedSelectionRef.current = true;
+      if (currentParam === selectedHabit.id) return;
+      url.searchParams.set(HABIT_URL_PARAM, selectedHabit.id);
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    } else if (hasSyncedSelectionRef.current) {
+      hasSyncedSelectionRef.current = false;
+      if (!currentParam) return;
+      url.searchParams.delete(HABIT_URL_PARAM);
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+  }, [isDockedCompactSplit, selectedHabit]);
+
+  // Escape dismisses the docked inspector when no modal is open.
+  useEffect(() => {
+    if (!isDockedCompactSplit || !selectedHabit || isAnyModalOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handleCloseInspector();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isDockedCompactSplit,
+    selectedHabit,
+    isAnyModalOpen,
+    handleCloseInspector,
+  ]);
+
+  // Primary click on empty canvas dismisses the docked inspector.
+  useEffect(() => {
+    if (!isDockedCompactSplit || !selectedHabit || isAnyModalOpen) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (!target || !target.isConnected) return;
+      if (
+        target.closest(
+          '[data-habit-inspector="true"], [data-habit-row="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper], [data-base-ui-portal]',
+        )
+      ) {
+        return;
+      }
+      handleCloseInspector();
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [
+    isDockedCompactSplit,
+    selectedHabit,
+    isAnyModalOpen,
+    handleCloseInspector,
+  ]);
 
   const handleViewModeChange = (mode: "grid" | "compact") => {
     startTransition(() => {
       setHabitViewMode(mode);
+      if (mode !== "compact") {
+        setSelectedHabitId(null);
+      }
     });
   };
 
@@ -43,11 +161,19 @@ export default function HabitsPage() {
 
   const handleEditHabit = (habit: HabitWithEntries) => {
     trigger("toggle");
+    if (isDockedCompactSplit) {
+      setSelectedHabitId(habit.id);
+      return;
+    }
     openEditHabit(habit);
   };
 
   const handleViewInsights = (habit: HabitWithEntries) => {
     trigger("toggle");
+    if (isDockedCompactSplit) {
+      setSelectedHabitId(habit.id);
+      return;
+    }
     openHabitInsights(habit);
   };
 
@@ -94,14 +220,15 @@ export default function HabitsPage() {
   }
 
   const today = new Date();
-  const hasHabits = !!habits && habits.length > 0;
-  const isDockedCompactSplit =
-    hasHabits && habitViewMode === "compact" && isDockedWide;
 
   return (
     <div className="flex flex-col h-[var(--mobile-page-height)] md:h-dvh overflow-hidden">
       <Suspense fallback={null}>
-        <HabitDeepLink habits={habits ?? []} />
+        <HabitDeepLink
+          habits={habits ?? []}
+          onOpenHabit={isDockedCompactSplit ? handleOpenDockedHabit : undefined}
+          preserveUrl={isDockedCompactSplit}
+        />
       </Suspense>
       <div className="px-4 md:px-6 pt-4 pb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
         <div>
@@ -143,19 +270,69 @@ export default function HabitsPage() {
                 habits={habits}
                 onEditHabit={handleEditHabit}
                 onViewInsights={handleViewInsights}
+                selectedHabitId={selectedHabit?.id ?? null}
               />
             </div>
           </div>
 
-          {!quietChrome && (
+          {!quietChrome ? (
             <div
               data-testid="habits-context-rail-slot"
               className="relative h-full w-[380px] 2xl:w-[440px] shrink-0 overflow-hidden"
             >
-              <HabitsContextRail
-                habits={habits}
-                onSelectHabit={handleViewInsights}
-              />
+              <div
+                aria-hidden={Boolean(selectedHabit)}
+                className={cn(
+                  "absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none",
+                  selectedHabit
+                    ? "opacity-0 pointer-events-none"
+                    : "opacity-100 pointer-events-auto",
+                )}
+                style={{ transitionTimingFunction: "var(--ease-fast)" }}
+              >
+                <HabitsContextRail
+                  habits={habits}
+                  onSelectHabit={handleViewInsights}
+                />
+              </div>
+
+              <div
+                data-testid="docked-habit-inspector"
+                data-habit-inspector="true"
+                className={cn(
+                  "absolute inset-0 h-full overflow-hidden z-10 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
+                  selectedHabit
+                    ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
+                    : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
+                )}
+                style={{ transitionTimingFunction: "var(--ease-fast)" }}
+              >
+                <div className="h-full w-full rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm">
+                  <HabitDetailPanel
+                    habit={selectedHabit ? activeInspectorHabit : null}
+                    onClose={handleCloseInspector}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              data-testid="docked-habit-inspector"
+              data-habit-inspector="true"
+              className={cn(
+                "h-full overflow-hidden shrink-0 z-10 transition-[width,opacity,transform] duration-150 motion-reduce:transition-none",
+                selectedHabit
+                  ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
+                  : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
+              )}
+              style={{ transitionTimingFunction: "var(--ease-fast)" }}
+            >
+              <div className="h-full w-full rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm">
+                <HabitDetailPanel
+                  habit={selectedHabit ? activeInspectorHabit : null}
+                  onClose={handleCloseInspector}
+                />
+              </div>
             </div>
           )}
         </div>

@@ -70,6 +70,7 @@ interface HabitCompactRowProps {
   onViewInsights?: () => void;
   isDesktop?: boolean;
   dayCount?: RollingHorizon;
+  isSelected?: boolean;
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   dragActivatorRef?: (element: HTMLElement | null) => void;
@@ -89,6 +90,7 @@ export function HabitCompactRow({
   onViewInsights,
   isDesktop,
   dayCount = 7,
+  isSelected = false,
   dragListeners,
   dragAttributes,
   dragActivatorRef,
@@ -116,6 +118,8 @@ export function HabitCompactRow({
     <div
       role="button"
       tabIndex={0}
+      data-habit-row="true"
+      data-selected={isSelected ? "true" : undefined}
       aria-label={onEdit ? `Edit habit ${habit.name}` : undefined}
       onClick={onEdit}
       onKeyDown={(e) => {
@@ -128,10 +132,11 @@ export function HabitCompactRow({
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}
       className={cn(
-        "group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
+        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
         density === "compact"
           ? "py-2 sm:py-1.5 sm:min-h-[42px]"
           : "py-3 sm:py-2.5 sm:min-h-[52px]",
+        isSelected && "ring-1 ring-inset ring-brand-text bg-accent z-10",
       )}
     >
       {/* Left: Desktop Drag Handle + Icon + Stacked Name & Cadence */}

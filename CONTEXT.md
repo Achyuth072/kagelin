@@ -556,11 +556,15 @@ being invented under a conflicting name.
 ### Dual-Sheet Inspector
 
 The dynamic, docked side pane on desktop (`≥1280px`) used for viewing and editing
-task details alongside the execution list, and for viewing and editing existing
-calendar events or timeblocked tasks on `/calendar`. Unlike a permanent split view,
-the dual-sheet inspector opens conditionally only when an item is selected,
-collapsing to restore full screen width when closed. In Board view, it renders
-as an unblurred overlay drawer to preserve horizontal column real estate.
+task details alongside the execution list, viewing and editing existing calendar
+events or timeblocked tasks on `/calendar`, and inspecting or editing Habits
+alongside the Compact ledger on `/habits` (opening on **Insights** by default
+with an **Edit | Insights** header toggle). Unlike a permanent split view, the
+dual-sheet inspector opens conditionally only when an item is selected —
+swapping in-place with the Context Rail when chrome is visible, or sliding in on
+demand in `quietChrome` mode and collapsing to restore full screen width when
+closed. In Board view, it renders as an unblurred overlay drawer to preserve
+horizontal column real estate.
 _Avoid_: split pane, side panel, detail sidebar (implying permanent mounting).
 
 ### Task Sheet

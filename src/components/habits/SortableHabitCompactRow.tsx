@@ -19,6 +19,7 @@ interface SortableHabitCompactRowProps {
   onViewInsights?: () => void;
   isDesktop?: boolean;
   dayCount?: RollingHorizon;
+  isSelected?: boolean;
   isDndDisabled?: boolean;
 }
 
@@ -31,6 +32,7 @@ const HabitRowContent = memo(
     onViewInsights,
     isDesktop,
     dayCount,
+    isSelected,
     attributes,
     listeners,
     setActivatorNodeRef,
@@ -47,6 +49,7 @@ const HabitRowContent = memo(
         onViewInsights={onViewInsights}
         isDesktop={isDesktop}
         dayCount={dayCount}
+        isSelected={isSelected}
         dragListeners={listeners}
         dragAttributes={attributes}
         dragActivatorRef={setActivatorNodeRef}
@@ -58,7 +61,8 @@ const HabitRowContent = memo(
     prev.icon === next.icon &&
     prev.onViewInsights === next.onViewInsights &&
     prev.isDesktop === next.isDesktop &&
-    prev.dayCount === next.dayCount,
+    prev.dayCount === next.dayCount &&
+    prev.isSelected === next.isSelected,
 );
 
 HabitRowContent.displayName = "HabitRowContent";
@@ -70,6 +74,7 @@ export function SortableHabitCompactRow({
   onViewInsights,
   isDesktop,
   dayCount,
+  isSelected = false,
   isDndDisabled = false,
 }: SortableHabitCompactRowProps) {
   const {
@@ -103,6 +108,7 @@ export function SortableHabitCompactRow({
         onViewInsights={onViewInsights}
         isDesktop={isDesktop}
         dayCount={dayCount}
+        isSelected={isSelected}
         attributes={attributes}
         listeners={listeners}
         setActivatorNodeRef={setActivatorNodeRef}

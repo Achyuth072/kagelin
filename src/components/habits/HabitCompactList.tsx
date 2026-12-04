@@ -52,6 +52,7 @@ interface HabitCompactListProps {
   habits: HabitWithEntries[];
   onEditHabit: (habit: HabitWithEntries) => void;
   onViewInsights?: (habit: HabitWithEntries) => void;
+  selectedHabitId?: string | null;
 }
 
 const HORIZON_HEADER_CLASSES: Record<RollingHorizon, string> = {
@@ -106,6 +107,7 @@ export function HabitCompactList({
   habits,
   onEditHabit,
   onViewInsights,
+  selectedHabitId = null,
 }: HabitCompactListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
   const { trigger: triggerHaptic } = useHaptic();
@@ -291,6 +293,7 @@ export function HabitCompactList({
                 }
                 isDesktop={isDesktop}
                 dayCount={dayCount}
+                isSelected={selectedHabitId === habit.id}
                 isDndDisabled={isModalOpen}
               />
             ))}

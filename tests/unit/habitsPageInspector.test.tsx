@@ -1,154 +1,286 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { format } from "date-fns";
-import {
-  ENTRY_VALUE_DONE,
-  ENTRY_VALUE_REST,
-  type HabitWithEntries,
-} from "@/lib/types/habit";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import HabitsPage from "../../app/habits/page";
+import type { HabitWithEntries } from "@/lib/hooks/useHabits";
 import { useUiStore } from "@/lib/store/uiStore";
-import { entry, makeHabit } from "./support/habitFixtures";
 
-const mockUseMediaQuery = vi.fn<(query: string) => boolean>();
-const mockUseHabits = vi.fn();
+let mockHabits: HabitWithEntries[] = [];
+let isDockedWideMock = true;
+let searchParamsString = "";
+
+const openAddHabitMock = vi.fn();
+const openEditHabitMock = vi.fn();
+const openHabitInsightsMock = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(searchParamsString),
+}));
 
 vi.mock("@/lib/hooks/useMediaQuery", () => ({
-  useMediaQuery: (query: string) => mockUseMediaQuery(query),
+  useMediaQuery: (query: string) => {
+    if (query === "(min-width: 1280px)") return isDockedWideMock;
+    return true;
+  },
 }));
 
 vi.mock("@/lib/hooks/useHabits", () => ({
-  useHabits: () => mockUseHabits(),
+  useHabits: () => ({
+    data: mockHabits,
+    isLoading: false,
+    error: null,
+  }),
 }));
 
-vi.mock("@/components/habits/HabitActionsProvider", () => ({
-  useHabitActions: () => ({
-    openAddHabit: vi.fn(),
-    openEditHabit: vi.fn(),
-    openHabitInsights: vi.fn(),
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useReorderHabits: () => ({ mutate: vi.fn() }),
+  useUpdateHabit: () => ({ mutate: vi.fn(), isPending: false }),
+  useArchiveHabit: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteHabit: () => ({ mutate: vi.fn(), isPending: false }),
+  useToggleHabitEntry: () => ({ mutate: vi.fn() }),
+  useLogHabitValue: () => ({ mutate: vi.fn() }),
+  useClearHabitEntry: () => ({ mutate: vi.fn() }),
+}));
+
+vi.mock("@/lib/hooks/useHabitCellActions", () => ({
+  useHabitCellActions: () => ({
+    onToggle: vi.fn(),
+    onLogValue: vi.fn(),
+    onClearValue: vi.fn(),
   }),
+}));
+
+vi.mock("@/lib/hooks/useIsAnyModalOpen", () => ({
+  useIsAnyModalOpen: () => false,
 }));
 
 vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: vi.fn() }),
 }));
 
-vi.mock("@/components/habits/HabitCompactList", () => ({
-  HabitCompactList: ({ habits }: { habits: HabitWithEntries[] }) => (
-    <div data-testid="mock-habit-compact-list">
-      {habits.map((h) => (
-        <div key={h.id}>{h.name}</div>
-      ))}
-    </div>
-  ),
+vi.mock("@/components/habits/HabitActionsProvider", () => ({
+  useHabitActions: () => ({
+    openAddHabit: openAddHabitMock,
+    openEditHabit: openEditHabitMock,
+    openHabitInsights: openHabitInsightsMock,
+  }),
 }));
 
-vi.mock("@/components/habits/HabitCard", () => ({
-  HabitCard: ({ habit }: { habit: HabitWithEntries }) => (
-    <div data-testid="mock-habit-card">{habit.name}</div>
+vi.mock("@/components/habits/HabitInsightsPanel", () => ({
+  HabitInsightsPanel: ({ habit }: { habit: { id: string; name: string } }) => (
+    <div data-testid="habit-insights-panel">Insights: {habit.name}</div>
   ),
-}));
-
-vi.mock("@/components/habits/HabitDeepLink", () => ({
-  HabitDeepLink: () => null,
 }));
 
 vi.mock("@/components/habits/RestSeasonDialog", () => ({
   RestSeasonDialog: () => null,
 }));
 
-vi.mock("@/components/habits/HabitsPageHeader", () => ({
-  HabitsPageHeader: () => <div data-testid="mock-habits-header" />,
-}));
-
-import HabitsPage from "../../app/habits/page";
-
-function makeSampleHabits(): HabitWithEntries[] {
-  const todayKey = format(new Date(), "yyyy-MM-dd");
-  return [
-    {
-      ...makeHabit({ id: "h1", name: "Read", sort_order: 0 }),
-      entries: [],
-    },
-    {
-      ...makeHabit({ id: "h2", name: "Run", sort_order: 1 }),
-      entries: [entry(todayKey, ENTRY_VALUE_DONE)],
-    },
-    {
-      ...makeHabit({ id: "h3", name: "Stretch", sort_order: 2 }),
-      entries: [{ ...entry(todayKey, ENTRY_VALUE_REST), notes: "Recovery" }],
-    },
-  ];
+function makeHabit(id: string, name: string): HabitWithEntries {
+  return {
+    id,
+    user_id: "user-1",
+    name,
+    description: "",
+    color: "#4B6CB7",
+    icon: "Flame",
+    start_date: "2026-01-01",
+    habit_type: "boolean",
+    frequency_count: 1,
+    frequency_period: "day",
+    frequency_days: null,
+    target_type: "at_least",
+    target_value: null,
+    unit: null,
+    question: null,
+    reminder_time: null,
+    reminder_days: 127,
+    archived_at: null,
+    sort_order: 0,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    entries: [],
+  };
 }
 
-describe("HabitsPage docked context rail", () => {
+function renderHabitsPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <HabitsPage />
+    </QueryClientProvider>,
+  );
+}
+
+describe("HabitsPage Dual-Sheet Habit Inspector", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    isDockedWideMock = true;
+    searchParamsString = "";
+    mockHabits = [
+      makeHabit("habit-1", "Morning Run"),
+      makeHabit("habit-2", "Read"),
+    ];
     useUiStore.setState({
       habitViewMode: "compact",
       quietChrome: false,
+      isDesktop: true,
     });
-    mockUseMediaQuery.mockReturnValue(true);
-    mockUseHabits.mockReturnValue({
-      data: makeSampleHabits(),
-      isLoading: false,
-      error: null,
-    });
+    window.history.replaceState({}, "", "/habits");
   });
 
-  it("mounts HabitsContextRail in Compact view at >=1280px when quietChrome is off", () => {
-    render(<HabitsPage />);
+  afterEach(() => {
+    cleanup();
+  });
 
-    expect(screen.getByTestId("habits-compact-split")).toBeInTheDocument();
-    expect(screen.getByTestId("habits-context-rail")).toBeInTheDocument();
-    expect(screen.getByTestId("habits-rail-pending-count")).toHaveTextContent(
-      "1",
+  it("opens docked inspector on Insights by default, toggles to Edit (panel), highlights row, and reflects ?habit=<id>", async () => {
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+    const pushSpy = vi.spyOn(window.history, "pushState");
+
+    renderHabitsPage();
+
+    const row = screen.getByRole("button", { name: "Edit habit Morning Run" });
+    fireEvent.click(row);
+
+    expect(screen.getByTestId("habit-insights-panel")).toHaveTextContent(
+      "Insights: Morning Run",
     );
-    expect(screen.getByTestId("habits-rail-done-count")).toHaveTextContent("1");
-    expect(screen.getByTestId("habits-rail-rest-season")).toHaveTextContent(
-      "Rest season · Recovery",
+    expect(row.className).toContain("ring-1");
+    expect(row.className).toContain("ring-inset");
+    expect(row.className).toContain("ring-brand-text");
+    expect(row.className).toContain("bg-accent");
+    expect(row.className).toContain("z-10");
+    expect(window.location.search).toBe("?habit=habit-1");
+    expect(replaceSpy).toHaveBeenCalled();
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(openEditHabitMock).not.toHaveBeenCalled();
+
+    // Switch to Edit tab -> HabitView layout="panel" without autoFocus
+    const editTab = screen.getByRole("tab", { name: "Edit" });
+    fireEvent.mouseDown(editTab, { button: 0 });
+    fireEvent.click(editTab);
+    const titleInput = await screen.findByLabelText("Habit name");
+    expect(titleInput).toHaveValue("Morning Run");
+    expect(document.activeElement).not.toBe(titleInput);
+    expect(titleInput.closest("[data-layout='panel']")).toBeInTheDocument();
+  });
+
+  it("dismisses docked inspector on Escape and strips ?habit param", () => {
+    renderHabitsPage();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit habit Morning Run" }),
     );
-    expect(screen.getByRole("link", { name: /Stats/i })).toHaveAttribute(
-      "href",
-      "/stats",
-    );
+    expect(screen.getByTestId("habit-insights-panel")).toBeInTheDocument();
+    expect(window.location.search).toBe("?habit=habit-1");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
     expect(
-      screen.getByText(/Select a habit to inspect, or press/i),
-    ).toBeInTheDocument();
+      screen.queryByTestId("habit-insights-panel"),
+    ).not.toBeInTheDocument();
+    expect(window.location.search).toBe("");
   });
 
-  it("hides HabitsContextRail when quietChrome is enabled", () => {
+  it("dismisses docked inspector on empty canvas pointerdown", () => {
+    renderHabitsPage();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit habit Morning Run" }),
+    );
+    expect(screen.getByTestId("habit-insights-panel")).toBeInTheDocument();
+
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "Habits" }), {
+      button: 0,
+    });
+
+    expect(
+      screen.queryByTestId("habit-insights-panel"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("dismisses docked inspector when inspected habit disappears (archived/deleted)", () => {
+    const { rerender } = renderHabitsPage();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit habit Morning Run" }),
+    );
+    expect(screen.getByTestId("habit-insights-panel")).toBeInTheDocument();
+
+    mockHabits = [makeHabit("habit-2", "Read")];
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <HabitsPage />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.queryByTestId("habit-insights-panel"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("slides in docked inspector on demand in quietChrome mode", () => {
     useUiStore.setState({ quietChrome: true });
+    renderHabitsPage();
 
-    render(<HabitsPage />);
-
-    expect(screen.getByTestId("habits-compact-split")).toBeInTheDocument();
-    expect(screen.queryByTestId("habits-context-rail")).not.toBeInTheDocument();
     expect(
       screen.queryByTestId("habits-context-rail-slot"),
     ).not.toBeInTheDocument();
+    const inspectorSlot = screen.getByTestId("docked-habit-inspector");
+    expect(inspectorSlot.className).toContain("w-0");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit habit Morning Run" }),
+    );
+    expect(inspectorSlot.className).toContain("w-[380px]");
+    expect(screen.getByTestId("habit-insights-panel")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Close habit details"));
+    expect(inspectorSlot.className).toContain("w-0");
   });
 
-  it("does not mount HabitsContextRail or split slot in Grid view", () => {
+  it("opens docked inspector for incoming /habits?habit=<id> deep link in >=1280px Compact view", () => {
+    searchParamsString = "habit=habit-2";
+    window.history.replaceState({}, "", "/habits?habit=habit-2");
+
+    renderHabitsPage();
+
+    expect(screen.getByTestId("habit-insights-panel")).toHaveTextContent(
+      "Insights: Read",
+    );
+    expect(openHabitInsightsMock).not.toHaveBeenCalled();
+  });
+
+  it("uses HabitSheet for deep links in Grid view and <1280px", () => {
+    searchParamsString = "habit=habit-1";
     useUiStore.setState({ habitViewMode: "grid" });
 
-    render(<HabitsPage />);
+    renderHabitsPage();
 
+    expect(openHabitInsightsMock).toHaveBeenCalledWith(mockHabits[0]);
     expect(
-      screen.queryByTestId("habits-compact-split"),
+      screen.queryByTestId("habit-insights-panel"),
     ).not.toBeInTheDocument();
-    expect(screen.queryByTestId("habits-context-rail")).not.toBeInTheDocument();
-    expect(screen.getAllByTestId("mock-habit-card")).toHaveLength(3);
+
+    cleanup();
+    vi.clearAllMocks();
+    useUiStore.setState({ habitViewMode: "compact" });
+    isDockedWideMock = false;
+
+    renderHabitsPage();
+
+    expect(openHabitInsightsMock).toHaveBeenCalledWith(mockHabits[0]);
   });
 
-  it("does not mount HabitsContextRail or split slot below 1280px", () => {
-    mockUseMediaQuery.mockReturnValue(false);
+  it("keeps + New Habit opening HabitSheet in >=1280px Compact view", () => {
+    renderHabitsPage();
 
-    render(<HabitsPage />);
-
-    expect(
-      screen.queryByTestId("habits-compact-split"),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId("habits-context-rail")).not.toBeInTheDocument();
-    expect(screen.getByTestId("mock-habit-compact-list")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /New Habit/i }));
+    expect(openAddHabitMock).toHaveBeenCalledTimes(1);
   });
 });
