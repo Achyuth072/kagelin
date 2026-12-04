@@ -21,7 +21,11 @@ import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
 import { useCoarsePointer } from "@/lib/hooks/useCoarsePointer";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { getCurrentStreak } from "@/lib/utils/habit-streak";
-import { getRolling7Days, type RollingDay } from "@/lib/utils/habit-rolling";
+import {
+  getRollingDays,
+  type RollingDay,
+  type RollingHorizon,
+} from "@/lib/utils/habit-rolling";
 import {
   getFrequencyProgress,
   frequencyProgressLabel,
@@ -47,12 +51,25 @@ import { HabitQuantityPopover } from "./HabitQuantityPopover";
 import { getContrastingColor } from "@/lib/utils/color";
 import { cn } from "@/lib/utils";
 
+const HORIZON_ROW_WIDTH_CLASSES: Record<RollingHorizon, string> = {
+  7: "sm:w-[236px]",
+  14: "sm:w-[470px]",
+  21: "sm:w-[708px]",
+};
+
+const HORIZON_ROW_GRID_CLASSES: Record<RollingHorizon, string> = {
+  7: "grid-cols-7",
+  14: "grid-cols-[repeat(14,minmax(0,1fr))]",
+  21: "grid-cols-[repeat(21,minmax(0,1fr))]",
+};
+
 interface HabitCompactRowProps {
   habit: HabitWithEntries;
   icon?: LucideIcon;
   onEdit?: () => void;
   onViewInsights?: () => void;
   isDesktop?: boolean;
+  dayCount?: RollingHorizon;
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   dragActivatorRef?: (element: HTMLElement | null) => void;
@@ -71,6 +88,7 @@ export function HabitCompactRow({
   onEdit,
   onViewInsights,
   isDesktop,
+  dayCount = 7,
   dragListeners,
   dragAttributes,
   dragActivatorRef,
@@ -81,7 +99,7 @@ export function HabitCompactRow({
 
   const today = new Date();
   const streak = getCurrentStreak(habit, habit.entries, today);
-  const days = getRolling7Days(habit.entries, today, habit.start_date);
+  const days = getRollingDays(habit.entries, today, habit.start_date, dayCount);
 
   const showLastDoneNext = isOnceEveryDDays(habit);
   const showFrequencyRing = showsFrequencyRing(habit);
@@ -183,9 +201,20 @@ export function HabitCompactRow({
         </div>
       )}
 
-      {/* 7-Day Squircle Matrix (full width on mobile, 236px on sm+) */}
-      <div className="order-4 w-full sm:order-3 sm:w-[236px] shrink-0">
-        <div className="grid grid-cols-7 gap-1.5 w-full">
+      {/* Rolling Squircle Matrix (full width on mobile, 236/470/708px on sm+) */}
+      <div
+        className={cn(
+          "order-4 w-full sm:order-3 shrink-0",
+          HORIZON_ROW_WIDTH_CLASSES[dayCount],
+        )}
+      >
+        <div
+          data-testid="compact-row-matrix"
+          className={cn(
+            "grid gap-1.5 w-full",
+            HORIZON_ROW_GRID_CLASSES[dayCount],
+          )}
+        >
           {days.map((day) => (
             <CompactMatrixCell
               key={day.date}

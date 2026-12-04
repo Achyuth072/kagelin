@@ -53,13 +53,26 @@ function describeDays(
   });
 }
 
+export type RollingHorizon = 7 | 14 | 21;
+
+export function getRollingDays(
+  entries: HabitEntry[],
+  today: Date,
+  startDate: string | null,
+  count: number,
+): RollingDay[] {
+  const dates = Array.from({ length: count }, (_, i) =>
+    subDays(today, count - 1 - i),
+  );
+  return describeDays(dates, entries, today, startDate);
+}
+
 export function getRolling7Days(
   entries: HabitEntry[],
   today: Date,
   startDate: string | null,
 ): RollingDay[] {
-  const dates = Array.from({ length: 7 }, (_, i) => subDays(today, 6 - i));
-  return describeDays(dates, entries, today, startDate);
+  return getRollingDays(entries, today, startDate, 7);
 }
 
 export function getMonthDays(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { format, parseISO } from "date-fns";
 import {
@@ -30,7 +30,11 @@ import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { computeReorderPairs } from "@/lib/utils/habit-dnd";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
-import { getRolling7Days } from "@/lib/utils/habit-rolling";
+import {
+  getRollingDays,
+  type RollingDay,
+  type RollingHorizon,
+} from "@/lib/utils/habit-rolling";
 import { dayValue } from "@/lib/utils/habit-score";
 import { cn } from "@/lib/utils";
 import { HabitCompactRow } from "./HabitCompactRow";
@@ -50,18 +54,26 @@ interface HabitCompactListProps {
   onViewInsights?: (habit: HabitWithEntries) => void;
 }
 
+const HORIZON_HEADER_CLASSES: Record<RollingHorizon, string> = {
+  7: "grid-cols-7 w-[236px]",
+  14: "grid-cols-[repeat(14,minmax(0,1fr))] w-[470px]",
+  21: "grid-cols-[repeat(21,minmax(0,1fr))] w-[708px]",
+};
+
+function horizonForWidth(width: number): RollingHorizon {
+  if (width >= 1160) return 21;
+  if (width >= 820) return 14;
+  return 7;
+}
+
 /**
  * Timeline Matrix compact view (Ink & Matte ledger):
- * - Folio-continuous container with synchronized 7-day timeline header on both desktop and mobile.
- * - Desktop: 28px × 28px squircle cells (w-[236px]) with 6px (gap-1.5) tactile gaps.
+ * - Folio-continuous container with synchronized adaptive timeline header (7d / 14d / 21d) on desktop.
+ * - Desktop: 28px × 28px squircle cells (w-[236px] / w-[470px] / w-[708px]) with 6px (gap-1.5) tactile gaps.
  * - Mobile: Full-width synchronized 7-day column strip with 32px tap tiles.
  * - Drag-to-reorder via dnd-kit hybrid (desktop left-edge handle, mobile long-press).
  */
-function CompactHeaderDayCells({
-  days,
-}: {
-  days: ReturnType<typeof getRolling7Days>;
-}) {
+function CompactHeaderDayCells({ days }: { days: RollingDay[] }) {
   return (
     <>
       {days.map((d) => {
@@ -107,12 +119,38 @@ export function HabitCompactList({
   // displayHabits falls through to the source `habits`, so no effect sync.
   const [localHabits, setLocalHabits] = useState<HabitWithEntries[]>(habits);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [measuredHorizon, setMeasuredHorizon] = useState<RollingHorizon>(7);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const initialWidth = el.getBoundingClientRect().width;
+    if (initialWidth > 0) {
+      setMeasuredHorizon(horizonForWidth(initialWidth));
+    }
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (typeof width === "number" && width > 0) {
+        setMeasuredHorizon(horizonForWidth(width));
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const dayCount: RollingHorizon = isDesktop ? measuredHorizon : 7;
+
   const displayHabits = activeId || lockLocal ? localHabits : habits;
   const habitIds = displayHabits.map((h) => h.id);
 
   const now = new Date();
   const todayStr = format(now, "yyyy-MM-dd");
-  const headerDays = getRolling7Days([], now, null);
+  const headerDays = getRollingDays([], now, null, dayCount);
+  const mobileHeaderDays = dayCount === 7 ? headerDays : headerDays.slice(-7);
 
   const completedTodayCount = habits.filter((h) => {
     const entry = h.entries.find((e) => e.date === todayStr);
@@ -200,7 +238,10 @@ export function HabitCompactList({
       // idle, which is pure overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
     >
-      <div className="w-full max-w-5xl flex flex-col rounded-xl border border-border bg-card overflow-hidden">
+      <div
+        ref={containerRef}
+        className="w-full max-w-6xl flex flex-col rounded-xl border border-border bg-card overflow-hidden"
+      >
         {/* Synchronized Timeline Header */}
         <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border select-none">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -213,7 +254,13 @@ export function HabitCompactList({
           </div>
 
           <div className="hidden sm:flex items-center gap-x-3 shrink-0">
-            <div className="grid grid-cols-7 gap-1.5 w-[236px] text-center">
+            <div
+              data-testid="desktop-timeline-header"
+              className={cn(
+                "grid gap-1.5 text-center",
+                HORIZON_HEADER_CLASSES[dayCount],
+              )}
+            >
               <CompactHeaderDayCells days={headerDays} />
             </div>
             {/* Spacer matching row's onViewInsights button (w-7) for column alignment */}
@@ -225,7 +272,7 @@ export function HabitCompactList({
           data-testid="mobile-timeline-header"
           className="sm:hidden grid grid-cols-7 gap-1.5 px-4 py-1.5 border-b border-border bg-secondary text-center select-none"
         >
-          <CompactHeaderDayCells days={headerDays} />
+          <CompactHeaderDayCells days={mobileHeaderDays} />
         </div>
 
         <SortableContext
@@ -243,6 +290,7 @@ export function HabitCompactList({
                   onViewInsights ? () => onViewInsights(habit) : undefined
                 }
                 isDesktop={isDesktop}
+                dayCount={dayCount}
                 isDndDisabled={isModalOpen}
               />
             ))}
@@ -266,6 +314,7 @@ export function HabitCompactList({
                   habit={activeHabit}
                   icon={getHabitIcon(activeHabit.icon)}
                   isDesktop={isDesktop}
+                  dayCount={dayCount}
                 />
               </div>
             )}

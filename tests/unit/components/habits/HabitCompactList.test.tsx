@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { format } from "date-fns";
 import { HabitCompactList } from "@/components/habits/HabitCompactList";
 import type { HabitWithEntries } from "@/lib/types/habit";
@@ -144,5 +144,119 @@ describe("HabitCompactList", () => {
       screen.queryByRole("button", { name: /view insights/i }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("Morning Meditation")).toBeInTheDocument();
+  });
+
+  describe("adaptive rolling horizon", () => {
+    let resizeCallback: ResizeObserverCallback | null = null;
+    const originalResizeObserver = globalThis.ResizeObserver;
+
+    beforeEach(() => {
+      resizeCallback = null;
+      class MockResizeObserver implements ResizeObserver {
+        constructor(cb: ResizeObserverCallback) {
+          resizeCallback = cb;
+        }
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      }
+      globalThis.ResizeObserver = MockResizeObserver;
+    });
+
+    afterEach(() => {
+      globalThis.ResizeObserver = originalResizeObserver;
+    });
+
+    const triggerWidth = (width: number) => {
+      act(() => {
+        resizeCallback?.(
+          [
+            {
+              contentRect: { width } as DOMRectReadOnly,
+            } as ResizeObserverEntry,
+          ],
+          {} as ResizeObserver,
+        );
+      });
+    };
+
+    it("switches synchronized header and row columns across 7d (<820px), 14d (820-1159px), and 21d (>=1160px) on desktop", () => {
+      const habitsWithHistory = mockHabits.map((h) => ({
+        ...h,
+        start_date: null,
+      }));
+      const { container } = render(
+        <HabitCompactList
+          habits={habitsWithHistory}
+          onEditHabit={onEditHabit}
+        />,
+      );
+
+      const desktopHeader = screen.getByTestId("desktop-timeline-header");
+      expect(desktopHeader.children).toHaveLength(7);
+      expect(desktopHeader).toHaveClass("w-[236px]");
+
+      // 820px -> 14 days
+      triggerWidth(820);
+      expect(desktopHeader.children).toHaveLength(14);
+      expect(desktopHeader).toHaveClass("w-[470px]");
+      const rowGrids14 = container.querySelectorAll(
+        '[data-testid="compact-row-matrix"]',
+      );
+      expect(rowGrids14).toHaveLength(2);
+      rowGrids14.forEach((grid) => {
+        expect(grid.children).toHaveLength(14);
+      });
+
+      // 1160px -> 21 days
+      triggerWidth(1160);
+      expect(desktopHeader.children).toHaveLength(21);
+      expect(desktopHeader).toHaveClass("w-[708px]");
+      const rowGrids21 = container.querySelectorAll(
+        '[data-testid="compact-row-matrix"]',
+      );
+      rowGrids21.forEach((grid) => {
+        expect(grid.children).toHaveLength(21);
+      });
+
+      // Mobile header stays at 7 days regardless of desktop horizon
+      expect(
+        screen.getByTestId("mobile-timeline-header").children,
+      ).toHaveLength(7);
+
+      // Back down below 820px -> 7 days
+      triggerWidth(760);
+      expect(desktopHeader.children).toHaveLength(7);
+      expect(desktopHeader).toHaveClass("w-[236px]");
+    });
+
+    it("keeps 7 days when not on desktop even if container width is wide", () => {
+      vi.mocked(useUiStoreModule.useUiStore).mockImplementation((selector) =>
+        selector({ isDesktop: false } as unknown as Parameters<
+          typeof selector
+        >[0]),
+      );
+      const habitsWithHistory = mockHabits.map((h) => ({
+        ...h,
+        start_date: null,
+      }));
+      const { container } = render(
+        <HabitCompactList
+          habits={habitsWithHistory}
+          onEditHabit={onEditHabit}
+        />,
+      );
+
+      triggerWidth(1200);
+      expect(
+        screen.getByTestId("desktop-timeline-header").children,
+      ).toHaveLength(7);
+      const rowGrids = container.querySelectorAll(
+        '[data-testid="compact-row-matrix"]',
+      );
+      rowGrids.forEach((grid) => {
+        expect(grid.children).toHaveLength(7);
+      });
+    });
   });
 });

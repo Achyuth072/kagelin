@@ -7,6 +7,7 @@ import type {
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
 import type { HabitWithEntries } from "@/lib/hooks/useHabits";
+import type { RollingHorizon } from "@/lib/utils/habit-rolling";
 import { cn } from "@/lib/utils";
 import { useSortableRow, dropLineClasses } from "@/lib/hooks/useSortableRow";
 import { HabitCompactRow } from "./HabitCompactRow";
@@ -17,6 +18,7 @@ interface SortableHabitCompactRowProps {
   onEdit?: () => void;
   onViewInsights?: () => void;
   isDesktop?: boolean;
+  dayCount?: RollingHorizon;
   isDndDisabled?: boolean;
 }
 
@@ -28,6 +30,7 @@ const HabitRowContent = memo(
     onEdit,
     onViewInsights,
     isDesktop,
+    dayCount,
     attributes,
     listeners,
     setActivatorNodeRef,
@@ -43,6 +46,7 @@ const HabitRowContent = memo(
         onEdit={onEdit}
         onViewInsights={onViewInsights}
         isDesktop={isDesktop}
+        dayCount={dayCount}
         dragListeners={listeners}
         dragAttributes={attributes}
         dragActivatorRef={setActivatorNodeRef}
@@ -53,7 +57,8 @@ const HabitRowContent = memo(
     prev.habit === next.habit &&
     prev.icon === next.icon &&
     prev.onViewInsights === next.onViewInsights &&
-    prev.isDesktop === next.isDesktop,
+    prev.isDesktop === next.isDesktop &&
+    prev.dayCount === next.dayCount,
 );
 
 HabitRowContent.displayName = "HabitRowContent";
@@ -64,6 +69,7 @@ export function SortableHabitCompactRow({
   onEdit,
   onViewInsights,
   isDesktop,
+  dayCount,
   isDndDisabled = false,
 }: SortableHabitCompactRowProps) {
   const {
@@ -96,6 +102,7 @@ export function SortableHabitCompactRow({
         onEdit={onEdit}
         onViewInsights={onViewInsights}
         isDesktop={isDesktop}
+        dayCount={dayCount}
         attributes={attributes}
         listeners={listeners}
         setActivatorNodeRef={setActivatorNodeRef}
