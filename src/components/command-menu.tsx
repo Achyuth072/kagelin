@@ -1005,7 +1005,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                       }
                     >
                       {copied ? (
-                        <Check className="text-green-500" strokeWidth={2.25} />
+                        <Check
+                          className="text-emerald-700 dark:text-emerald-400"
+                          strokeWidth={2.25}
+                        />
                       ) : (
                         <Copy strokeWidth={2.25} />
                       )}

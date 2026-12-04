@@ -154,10 +154,10 @@ export function FocusTrendChart({
                 data-testid="scrub-readout"
                 className="text-sm font-medium text-foreground mt-1 tabular-nums animate-in fade-in duration-150"
               >
-                <span className="text-muted-foreground mr-1.5">
+                <span className="font-mono text-muted-foreground mr-1.5">
                   {activePoint.tooltipLabel}:
                 </span>
-                <span className="text-brand font-semibold">
+                <span className="font-mono text-brand-text font-semibold">
                   <AnimatedNumber
                     value={activePoint.hours}
                     suffix="h"
@@ -166,10 +166,12 @@ export function FocusTrendChart({
                 </span>
                 <span className="text-muted-foreground mx-1.5">•</span>
                 <span>
-                  <AnimatedNumber
-                    value={activePoint.tasksCompleted}
-                    duration={160}
-                  />{" "}
+                  <span className="font-mono">
+                    <AnimatedNumber
+                      value={activePoint.tasksCompleted}
+                      duration={160}
+                    />
+                  </span>{" "}
                   {activePoint.tasksCompleted === 1 ? "task" : "tasks"}
                 </span>
               </p>
@@ -186,7 +188,7 @@ export function FocusTrendChart({
                 Focus hours
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-muted-foreground/60" />
+                <span className="w-2 h-2 rounded-full bg-muted-foreground" />
                 Tasks completed
               </span>
             </div>

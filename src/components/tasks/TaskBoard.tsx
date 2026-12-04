@@ -276,7 +276,7 @@ const KanbanColumn = memo(function KanbanColumn({
           })}
           {group.tasks.length === 0 && (
             <div className="h-24 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border/40 rounded-xl">
-              <span className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-widest">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                 Ma (Void)
               </span>
               {onAddTask && (

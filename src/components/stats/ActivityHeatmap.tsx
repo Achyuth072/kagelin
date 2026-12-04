@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useLayoutEffect, useCallback } from "react";
+import {
+  cloneElement,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+  useCallback,
+} from "react";
 import { ActivityCalendar, type Activity } from "react-activity-calendar";
 import { useTheme } from "next-themes";
 import { Card } from "@/components/ui/card";
@@ -156,7 +162,8 @@ export function ActivityHeatmap({ className }: ActivityHeatmapProps) {
               Activity Heatmap
             </h3>
             <p className="text-sm text-muted-foreground mt-1">
-              {activeDays} active days in the past year
+              <span className="font-mono tabular-nums">{activeDays}</span>{" "}
+              active days in the past year
             </p>
           </div>
         </div>
@@ -182,12 +189,22 @@ export function ActivityHeatmap({ className }: ActivityHeatmapProps) {
                   labels={CALENDAR_LABELS}
                   renderBlock={(block, activity) => {
                     const tooltip = renderTooltip(activity);
+                    const styledBlock =
+                      activity.level === 0
+                        ? cloneElement(block, {
+                            style: {
+                              ...block.props.style,
+                              stroke: "hsl(var(--border) / 0.7)",
+                              strokeWidth: 1,
+                            },
+                          })
+                        : block;
                     return (
                       <Tooltip key={activity.date}>
-                        <TooltipTrigger asChild>{block}</TooltipTrigger>
+                        <TooltipTrigger asChild>{styledBlock}</TooltipTrigger>
                         <TooltipContent
                           side="top"
-                          className="bg-popover text-popover-foreground border border-border-strong shadow-sm text-[12px] font-medium tabular-nums px-2.5 py-1"
+                          className="bg-popover text-popover-foreground border border-border-strong shadow-sm text-[12px] font-mono font-medium tabular-nums px-2.5 py-1"
                         >
                           {tooltip}
                         </TooltipContent>

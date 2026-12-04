@@ -7,7 +7,7 @@ import { ChevronDown, Moon, Play, Trash2 } from "lucide-react";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
-import { taskDomId } from "./task-utils";
+import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
 import { ProjectChip } from "./shared/ProjectChip";
@@ -121,6 +121,13 @@ export function ListTaskCard({
     }
   };
 
+  const temporalProminence = getTaskTemporalProminence(task);
+  const isDeferredInk =
+    !task.is_completed &&
+    temporalProminence === "deferred" &&
+    !isKeyboardSelected &&
+    !isMultiSelected;
+
   return (
     <div
       id={taskDomId(task.id)}
@@ -128,6 +135,7 @@ export function ListTaskCard({
       aria-selected={isMultiSelected || isKeyboardSelected}
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
+      data-temporal-prominence={temporalProminence}
       aria-description={
         !isDesktop && !task.is_completed
           ? "Long-press to multi-select, swipe right to complete, swipe left to delete"
@@ -187,7 +195,9 @@ export function ListTaskCard({
               <span
                 className={cn(
                   task.is_completed &&
-                    "task-ink-completed-text line-through text-muted-foreground/60",
+                    "task-ink-completed-text line-through text-muted-foreground",
+                  isDeferredInk &&
+                    "text-foreground/75 group-hover:text-foreground group-focus-within:text-foreground transition-colors",
                 )}
                 data-animate={shouldAnimate}
               >
@@ -205,7 +215,7 @@ export function ListTaskCard({
               title="Focus (f)"
               aria-label="Start focus timer"
               onClick={handlePlayFocus}
-              className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand hover:bg-secondary/50 transition-colors"
+              className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand-text hover:bg-secondary/50 transition-colors"
             >
               <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2.25} />
             </button>
@@ -235,7 +245,14 @@ export function ListTaskCard({
           />
 
           {task.priority < 4 && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-foreground/80">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-[11px] font-mono font-medium transition-colors",
+                isDeferredInk
+                  ? "text-muted-foreground group-hover:text-foreground/80 group-focus-within:text-foreground/80"
+                  : "text-foreground/80",
+              )}
+            >
               <PriorityGlyph level={task.priority} />
               <span>P{task.priority}</span>
             </span>

@@ -7,7 +7,7 @@ import { StepProgressBadge } from "./StepProgressBadge";
 import { PriorityGlyph } from "./PriorityGlyph";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
-import { taskDomId } from "./task-utils";
+import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
 import { ProjectChip } from "./shared/ProjectChip";
@@ -36,6 +36,12 @@ export function BoardTaskCard({
   shouldAnimate,
   isKeyboardSelected,
 }: BoardTaskCardProps) {
+  const temporalProminence = getTaskTemporalProminence(task);
+  const isDeferredInk =
+    !task.is_completed &&
+    temporalProminence === "deferred" &&
+    !isKeyboardSelected;
+
   return (
     <div
       id={taskDomId(task.id)}
@@ -43,6 +49,7 @@ export function BoardTaskCard({
       aria-selected={isKeyboardSelected}
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
+      data-temporal-prominence={temporalProminence}
       className={cn(
         "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl transition-[color,background-color,border-color,transform] duration-150",
         isKeyboardSelected
@@ -67,7 +74,11 @@ export function BoardTaskCard({
 
           <p className="text-sm font-medium leading-tight flex-1 min-w-0">
             <span
-              className={cn(task.is_completed && "task-ink-completed-text")}
+              className={cn(
+                task.is_completed && "task-ink-completed-text",
+                isDeferredInk &&
+                  "text-foreground/75 group-hover/card:text-foreground group-focus-within/card:text-foreground transition-colors",
+              )}
               data-animate={shouldAnimate ? "true" : "false"}
             >
               <ReadableText text={task.content} />
@@ -88,7 +99,7 @@ export function BoardTaskCard({
                   e.stopPropagation();
                   handlePlayFocus(e);
                 }}
-                className="h-9 w-9 md:h-7 md:w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand hover:bg-secondary/50 transition-colors"
+                className="h-9 w-9 md:h-7 md:w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand-text hover:bg-secondary/50 transition-colors"
               >
                 <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2.25} />
               </button>
@@ -125,7 +136,14 @@ export function BoardTaskCard({
 
           {/* Priority */}
           {task.priority < 4 && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-foreground/80">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-[11px] font-mono font-medium transition-colors",
+                isDeferredInk
+                  ? "text-muted-foreground group-hover/card:text-foreground/80 group-focus-within/card:text-foreground/80"
+                  : "text-foreground/80",
+              )}
+            >
               <PriorityGlyph level={task.priority} />
               <span>P{task.priority}</span>
             </span>

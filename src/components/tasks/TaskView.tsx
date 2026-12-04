@@ -292,7 +292,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
       <div className="px-4 pt-4 pb-2 shrink-0">
         <span
           data-testid="task-header-badge"
-          className="text-[10px] sm:text-xs font-mono uppercase text-brand tracking-wider font-semibold block mb-0.5"
+          className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold block mb-0.5"
         >
           {taskIdBadge}
         </span>

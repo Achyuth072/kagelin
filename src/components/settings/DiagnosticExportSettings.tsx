@@ -268,7 +268,12 @@ export function DiagnosticExportSettings() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground font-medium truncate">
+                <span
+                  className={cn(
+                    "text-xs text-muted-foreground font-medium truncate",
+                    capturedAt && "font-mono tabular-nums",
+                  )}
+                >
                   {capturedAt
                     ? `Captured ${formatCapturedAt(capturedAt, now)}`
                     : "Report Preview"}

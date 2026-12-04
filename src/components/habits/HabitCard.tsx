@@ -174,7 +174,7 @@ export const HabitCard = React.memo(function HabitCard({
                 </span>
               </h3>
               {(habit.description || isUnreadable(habit, "description")) && (
-                <p className="text-[13px] text-foreground/60 mt-1 truncate leading-relaxed font-medium">
+                <p className="text-[13px] text-muted-foreground mt-1 truncate leading-relaxed font-medium">
                   <ReadableText text={habit.description} />
                 </p>
               )}
@@ -217,7 +217,7 @@ export const HabitCard = React.memo(function HabitCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[13px] font-medium tabular-nums text-foreground/55">
+          <div className="flex items-center gap-2 text-[13px] font-medium tabular-nums text-muted-foreground">
             {lastDoneNext ? (
               <>
                 <span className="font-medium text-foreground/70">

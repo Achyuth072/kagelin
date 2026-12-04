@@ -20,7 +20,12 @@ const TOTAL_SECONDS = 1500;
 // ===== Module mocks =====
 
 vi.mock("@/lib/store/uiStore", () => ({
-  useUiStore: (selector: (state: any) => any) => {
+  useUiStore: (
+    selector: (state: {
+      isSynced: boolean;
+      setIsSynced: typeof mockSetIsSynced;
+    }) => unknown,
+  ) => {
     const state = {
       isSynced: mockIsSynced,
       setIsSynced: mockSetIsSynced,
@@ -30,7 +35,20 @@ vi.mock("@/lib/store/uiStore", () => ({
 }));
 
 vi.mock("@/lib/store/timerStore", () => ({
-  useTimerStore: (selector: (state: any) => any) => {
+  useTimerStore: (
+    selector: (state: {
+      state: {
+        isRunning: boolean;
+        remainingSeconds: number;
+        mode: string;
+      };
+      settings: {
+        focusDuration: number;
+        shortBreakDuration: number;
+        longBreakDuration: number;
+      };
+    }) => unknown,
+  ) => {
     const state = {
       state: {
         isRunning: mockIsRunning,
@@ -55,7 +73,9 @@ vi.mock("@/components/AuthProvider", () => ({
 }));
 
 vi.mock("lucide-react", () => ({
-  Link2: (props: any) => <svg data-testid="link2-icon" {...props} />,
+  Link2: (props: React.SVGProps<SVGSVGElement>) => (
+    <svg data-testid="link2-icon" {...props} />
+  ),
 }));
 
 describe("FocusSyncIndicator", () => {
@@ -67,9 +87,9 @@ describe("FocusSyncIndicator", () => {
     mockRemainingSeconds = 1200;
   });
 
-  // --- Test 4: Link2 with text-brand/opacity-70 when synced and active ---
+  // --- Test 4: Link2 with text-brand-text when synced and active ---
 
-  it("should render Link2 icon with text-brand/opacity-70 when synced and timer is active", () => {
+  it("should render Link2 icon with text-brand-text when synced and timer is active", () => {
     mockIsSynced = true;
     mockIsRunning = true;
 
@@ -77,8 +97,8 @@ describe("FocusSyncIndicator", () => {
 
     const icon = screen.getByTestId("link2-icon");
     expect(icon).toBeInTheDocument();
-    expect(icon.getAttribute("class")).toContain("text-brand");
-    expect(icon.getAttribute("class")).toContain("opacity-70");
+    expect(icon.getAttribute("class")).toContain("text-brand-text");
+    expect(icon.getAttribute("class")).not.toContain("opacity-70");
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveAttribute(
       "aria-label",
@@ -86,9 +106,9 @@ describe("FocusSyncIndicator", () => {
     );
   });
 
-  // --- Test 5: muted/opacity-30 when not synced ---
+  // --- Test 5: muted when not synced ---
 
-  it("should render icon with text-muted-foreground/opacity-30 when not synced", () => {
+  it("should render icon with text-muted-foreground when not synced", () => {
     mockIsSynced = false;
     mockIsRunning = true;
 
@@ -97,7 +117,7 @@ describe("FocusSyncIndicator", () => {
     const icon = screen.getByTestId("link2-icon");
     expect(icon).toBeInTheDocument();
     expect(icon.getAttribute("class")).toContain("text-muted-foreground");
-    expect(icon.getAttribute("class")).toContain("opacity-30");
+    expect(icon.getAttribute("class")).not.toContain("opacity-30");
     expect(screen.getByRole("status")).toHaveAttribute(
       "aria-label",
       "Offline — session not syncing",

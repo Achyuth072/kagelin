@@ -295,9 +295,7 @@ export function FocusTaskPicker() {
               {resolvedActiveTask.content}
             </span>
           ) : (
-            <span className="text-[13px] text-muted-foreground/60">
-              Add task
-            </span>
+            <span className="text-[13px] text-muted-foreground">Add task</span>
           )}
         </m.button>
       </div>

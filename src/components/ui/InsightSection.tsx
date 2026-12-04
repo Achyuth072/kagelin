@@ -22,7 +22,7 @@ export function InsightSection({
               {title}
             </p>
             {description && (
-              <p className="text-[11px] text-muted-foreground/70 mt-0.5 normal-case font-normal leading-normal">
+              <p className="text-[11px] text-muted-foreground mt-0.5 normal-case font-normal leading-normal">
                 {description}
               </p>
             )}

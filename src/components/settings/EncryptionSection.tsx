@@ -64,7 +64,7 @@ function AutoLockCard() {
           <TimerOff className="h-4 w-4 text-brand" strokeWidth={2.25} />
           Auto-Lock
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+        <CardDescription className="text-xs text-muted-foreground lowercase">
           Lock after inactivity. Reminders still fire while Locked, but lose
           their detail — only that something is due, not what.
         </CardDescription>
@@ -124,7 +124,7 @@ function LockNowCard() {
           <Lock className="h-4 w-4 text-brand" strokeWidth={2.25} />
           Lock Now
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+        <CardDescription className="text-xs text-muted-foreground lowercase">
           Discards your key and decrypted data from this device without signing
           out. Unlocking again only asks for your passphrase.
         </CardDescription>
@@ -203,7 +203,7 @@ function ChangePassphraseCard({
           <ShieldCheck className="h-4 w-4 text-brand" strokeWidth={2.25} />
           Change Passphrase
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+        <CardDescription className="text-xs text-muted-foreground lowercase">
           Rewraps your content key. Your content itself is never re-read or
           re-uploaded.
         </CardDescription>
@@ -213,7 +213,7 @@ function ChangePassphraseCard({
           <AuthPasswordField
             id="encryption-current-passphrase"
             label="Current Passphrase"
-            labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+            labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground"
             value={currentPassphrase}
             onChange={setCurrentPassphrase}
             disabled={submitting}
@@ -224,7 +224,7 @@ function ChangePassphraseCard({
             idPrefix="encryption-new-passphrase"
             passphraseLabel="New Passphrase"
             confirmLabel="Confirm New Passphrase"
-            labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+            labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground"
             passphrase={newPassphrase}
             onPassphraseChange={setNewPassphrase}
             confirmPassphrase={confirmPassphrase}
@@ -306,7 +306,7 @@ function RecoveryCodeCard({ userId }: { userId: string }) {
           <RefreshCw className="h-4 w-4 text-brand" strokeWidth={2.25} />
           Recovery Code
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+        <CardDescription className="text-xs text-muted-foreground lowercase">
           Generating a new code immediately invalidates your old one.
         </CardDescription>
       </CardHeader>
@@ -374,7 +374,7 @@ function RotateKeyCard({ onRotate }: { onRotate: () => void }) {
           <KeyRound className="h-4 w-4 text-brand" strokeWidth={2.25} />
           Rotate Content Key
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+        <CardDescription className="text-xs text-muted-foreground lowercase">
           For when you think your key leaked. Replaces the key, re-encrypts your
           content and signs out your other devices.
         </CardDescription>

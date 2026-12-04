@@ -204,7 +204,7 @@ export function SettingsContextRail({
               <span className="text-muted-foreground">Permission</span>
               <span
                 className={cn(
-                  "font-mono capitalize font-medium flex items-center gap-1.5",
+                  "capitalize font-medium flex items-center gap-1.5",
                   displayPushPermission === "granted" &&
                     "text-emerald-700 dark:text-emerald-400",
                   displayPushPermission === "denied" && "text-destructive",
@@ -257,7 +257,7 @@ export function SettingsContextRail({
                 <h3 className="type-ui font-medium text-foreground">
                   Target Rings
                 </h3>
-                <span className="type-micro font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
+                <span className="type-micro font-mono tabular-nums px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
                   {activeGoalsCount}/4
                 </span>
               </div>
@@ -268,7 +268,7 @@ export function SettingsContextRail({
                     trigger("toggle");
                     onOpenSection("goals");
                   }}
-                  className="type-micro text-brand hover:underline font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded"
+                  className="type-micro text-brand-text hover:underline font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded"
                 >
                   Edit Targets
                 </button>
@@ -278,7 +278,12 @@ export function SettingsContextRail({
             <dl className="p-2.5 rounded-lg bg-secondary/30 border border-border/50 divide-y divide-border/30 text-xs">
               <div className="flex items-center justify-between py-1.5 first:pt-0">
                 <dt className="text-muted-foreground">Daily Focus</dt>
-                <dd className="font-mono font-medium text-foreground">
+                <dd
+                  className={cn(
+                    "font-medium text-foreground",
+                    goals?.dailyFocusHours != null && "font-mono tabular-nums",
+                  )}
+                >
                   {goals?.dailyFocusHours != null
                     ? `${goals.dailyFocusHours} hrs`
                     : "Off"}
@@ -286,7 +291,12 @@ export function SettingsContextRail({
               </div>
               <div className="flex items-center justify-between py-1.5">
                 <dt className="text-muted-foreground">Weekly Focus</dt>
-                <dd className="font-mono font-medium text-foreground">
+                <dd
+                  className={cn(
+                    "font-medium text-foreground",
+                    goals?.weeklyFocusHours != null && "font-mono tabular-nums",
+                  )}
+                >
                   {goals?.weeklyFocusHours != null
                     ? `${goals.weeklyFocusHours} hrs`
                     : "Off"}
@@ -294,7 +304,13 @@ export function SettingsContextRail({
               </div>
               <div className="flex items-center justify-between py-1.5">
                 <dt className="text-muted-foreground">Daily Tasks</dt>
-                <dd className="font-mono font-medium text-foreground">
+                <dd
+                  className={cn(
+                    "font-medium text-foreground",
+                    goals?.dailyTasksCompleted != null &&
+                      "font-mono tabular-nums",
+                  )}
+                >
                   {goals?.dailyTasksCompleted != null
                     ? `${goals.dailyTasksCompleted} tasks`
                     : "Off"}
@@ -302,7 +318,13 @@ export function SettingsContextRail({
               </div>
               <div className="flex items-center justify-between py-1.5 last:pb-0">
                 <dt className="text-muted-foreground">Weekly Tasks</dt>
-                <dd className="font-mono font-medium text-foreground">
+                <dd
+                  className={cn(
+                    "font-medium text-foreground",
+                    goals?.weeklyTasksCompleted != null &&
+                      "font-mono tabular-nums",
+                  )}
+                >
                   {goals?.weeklyTasksCompleted != null
                     ? `${goals.weeklyTasksCompleted} tasks`
                     : "Off"}
@@ -396,25 +418,25 @@ export function SettingsContextRail({
                 <dl className="p-2.5 rounded-lg bg-secondary/40 border border-border/50 divide-y divide-border/30 text-xs">
                   <div className="flex items-center justify-between py-1.5 first:pt-0">
                     <dt className="text-muted-foreground">Active Habits</dt>
-                    <dd className="font-mono font-medium text-foreground">
+                    <dd className="font-mono tabular-nums font-medium text-foreground">
                       {guestCounts.habits}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-1.5">
                     <dt className="text-muted-foreground">Pending Tasks</dt>
-                    <dd className="font-mono font-medium text-foreground">
+                    <dd className="font-mono tabular-nums font-medium text-foreground">
                       {guestCounts.tasks}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-1.5">
                     <dt className="text-muted-foreground">Focus Logs</dt>
-                    <dd className="font-mono font-medium text-foreground">
+                    <dd className="font-mono tabular-nums font-medium text-foreground">
                       {guestCounts.focusLogs}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-1.5 last:pb-0">
                     <dt className="text-muted-foreground">Storage Engine</dt>
-                    <dd className="font-mono text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    <dd className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       IndexedDB (Local)
                     </dd>
                   </div>
@@ -429,7 +451,7 @@ export function SettingsContextRail({
                       trigger("toggle");
                       onOpenSection("backup");
                     }}
-                    className="w-full text-center type-micro text-brand hover:underline font-medium pt-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded"
+                    className="w-full text-center type-micro text-brand-text hover:underline font-medium pt-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded"
                   >
                     Open Backup & Import Tools →
                   </button>
@@ -447,7 +469,7 @@ export function SettingsContextRail({
               >
                 <h3 className="flex items-center gap-2 text-xs font-medium text-foreground">
                   <CheckCircle2
-                    className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                    className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400"
                     aria-hidden="true"
                     strokeWidth={2.25}
                   />
@@ -480,13 +502,18 @@ export function SettingsContextRail({
                 <dl className="p-2.5 rounded-lg bg-secondary/40 border border-border/50 divide-y divide-border/30 text-xs">
                   <div className="flex items-center justify-between py-1.5 first:pt-0">
                     <dt className="text-muted-foreground">Account</dt>
-                    <dd className="font-mono text-foreground truncate max-w-[150px]">
+                    <dd
+                      className={cn(
+                        "text-foreground truncate max-w-[150px]",
+                        userEmail && "font-mono",
+                      )}
+                    >
                       {userEmail || "Registered"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-1.5">
                     <dt className="text-muted-foreground">Sync Tier</dt>
-                    <dd className="font-semibold text-brand">
+                    <dd className="font-semibold text-brand-text">
                       Cloud Persisted
                     </dd>
                   </div>

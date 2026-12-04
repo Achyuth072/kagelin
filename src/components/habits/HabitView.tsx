@@ -188,7 +188,7 @@ export function HabitView(props: HabitViewProps) {
         <div className="flex items-center gap-2 mb-1.5">
           <span
             data-testid="habit-header-badge"
-            className="text-[10px] sm:text-xs font-mono uppercase text-brand tracking-wider font-semibold"
+            className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold"
           >
             {habitIdBadge}
           </span>

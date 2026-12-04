@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   formatDoDate,
+  getTaskTemporalProminence,
   isRescheduleNeeded,
 } from "@/components/tasks/task-utils";
 
@@ -73,6 +74,76 @@ describe("task-utils schedule disambiguation", () => {
         isPlannedToday: false,
         isRescheduleNeeded: false,
       });
+    });
+  });
+
+  describe("getTaskTemporalProminence", () => {
+    it("returns active for overdue, due today, planned today, reschedule needed, and evening tasks", () => {
+      expect(
+        getTaskTemporalProminence(
+          { due_date: "2026-11-18", do_date: null, is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("active");
+      expect(
+        getTaskTemporalProminence(
+          { due_date: "2026-11-19", do_date: null, is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("active");
+      expect(
+        getTaskTemporalProminence(
+          { due_date: null, do_date: "2026-11-19", is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("active");
+      expect(
+        getTaskTemporalProminence(
+          { due_date: null, do_date: "2026-11-15", is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("active");
+      expect(
+        getTaskTemporalProminence(
+          {
+            due_date: null,
+            do_date: null,
+            is_completed: false,
+            is_evening: true,
+          },
+          referenceToday,
+        ),
+      ).toBe("active");
+    });
+
+    it("returns deferred for future-scheduled and unscheduled incomplete tasks", () => {
+      expect(
+        getTaskTemporalProminence(
+          { due_date: "2026-11-25", do_date: null, is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("deferred");
+      expect(
+        getTaskTemporalProminence(
+          { due_date: null, do_date: "2026-11-20", is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("deferred");
+      expect(
+        getTaskTemporalProminence(
+          { due_date: null, do_date: null, is_completed: false },
+          referenceToday,
+        ),
+      ).toBe("deferred");
+    });
+
+    it("returns active for completed tasks so completed-ink classes own styling", () => {
+      expect(
+        getTaskTemporalProminence(
+          { due_date: null, do_date: null, is_completed: true },
+          referenceToday,
+        ),
+      ).toBe("active");
     });
   });
 });

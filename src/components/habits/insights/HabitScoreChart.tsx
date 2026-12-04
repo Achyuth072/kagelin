@@ -132,13 +132,18 @@ export function HabitScoreChart({ habit, entries }: HabitScoreChartProps) {
               {format(parseISO(activePoint.date), "MMM d")}
             </span>
             <span className="text-muted-foreground mx-1.5">·</span>
-            <span className="font-semibold" style={{ color: habit.color }}>
+            <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground">
+              <span
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: habit.color }}
+                aria-hidden="true"
+              />
               <AnimatedNumber
                 value={activePoint.score}
                 suffix="%"
                 duration={160}
               />{" "}
-              Score
+              <span className="font-sans">Score</span>
             </span>
           </div>
         )}

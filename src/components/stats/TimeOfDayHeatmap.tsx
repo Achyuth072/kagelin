@@ -178,12 +178,14 @@ export function TimeOfDayHeatmap({ matrix, className }: TimeOfDayHeatmapProps) {
             Focus by Time of Day
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-2">
-            <span>{readoutText}</span>
+            <span className={cn(selectedCell && "font-mono tabular-nums")}>
+              {readoutText}
+            </span>
             {selectedCell && (
               <button
                 type="button"
                 onClick={() => setSelectedCell(null)}
-                className="text-[11px] font-mono text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-secondary hover:bg-accent border border-border"
+                className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-secondary hover:bg-accent border border-border"
                 title="Reset selection"
               >
                 <RotateCcw className="h-2.5 w-2.5" strokeWidth={2.25} />
@@ -229,10 +231,10 @@ export function TimeOfDayHeatmap({ matrix, className }: TimeOfDayHeatmapProps) {
                       isCurrentHour ? "current-hour-header" : undefined
                     }
                     className={cn(
-                      "text-center text-[10px] font-mono select-none relative flex flex-col items-center justify-center h-5",
+                      "text-center text-[10px] font-mono tabular-nums select-none relative flex flex-col items-center justify-center h-5",
                       isCurrentHour
-                        ? "text-brand font-semibold"
-                        : "text-muted-foreground/60",
+                        ? "text-brand-text font-semibold"
+                        : "text-muted-foreground",
                     )}
                     title={
                       isCurrentHour
@@ -333,14 +335,16 @@ export function TimeOfDayHeatmap({ matrix, className }: TimeOfDayHeatmapProps) {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 text-[10px] font-mono text-muted-foreground/70 pt-0.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 text-[10px] text-muted-foreground pt-0.5">
             <span className="sm:hidden whitespace-nowrap">
               ← Swipe runway for all 24h →
             </span>
             <span className="hidden sm:inline whitespace-nowrap">
               24-hour focus runway
             </span>
-            <span className="whitespace-nowrap">Intensity: 0m → 60m+</span>
+            <span className="font-mono tabular-nums whitespace-nowrap">
+              Intensity: 0m → 60m+
+            </span>
           </div>
         </>
       )}

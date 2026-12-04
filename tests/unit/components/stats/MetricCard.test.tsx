@@ -49,7 +49,7 @@ describe("MetricCard", () => {
     });
     expect(trendBadge).toBeInTheDocument();
     expect(trendBadge).toHaveClass(
-      "text-destructive",
+      "text-destructive-surface-foreground",
       "bg-destructive-surface",
       "border-destructive-surface-border",
     );

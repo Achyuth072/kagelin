@@ -62,8 +62,8 @@ export function DayColumn({
           className={cn(
             "text-[10px] md:text-xs uppercase tracking-wider",
             isToday
-              ? "text-brand font-bold"
-              : "text-muted-foreground/70 font-medium",
+              ? "text-brand-text font-bold"
+              : "text-muted-foreground font-medium",
           )}
         >
           {format(column.date, "EEE")}
@@ -74,7 +74,7 @@ export function DayColumn({
             onDateNumberClick?.(column.date);
           }}
           className={cn(
-            "text-lg md:text-xl font-bold inline-flex items-center justify-center transition-colors duration-150",
+            "text-lg md:text-xl font-mono tabular-nums font-bold inline-flex items-center justify-center transition-colors duration-150",
             "hover:bg-brand/10 rounded-lg w-9 h-9 md:w-11 md:h-11",
             isToday && "bg-brand text-white shadow-sm hover:bg-brand/90",
           )}
@@ -109,7 +109,10 @@ export function DayColumn({
             }}
           >
             <div className="truncate leading-tight">
-              {dragPreview.timeLabel} · {dragPreview.taskTitle}
+              <span className="font-mono tabular-nums">
+                {dragPreview.timeLabel}
+              </span>{" "}
+              · {dragPreview.taskTitle}
             </div>
           </div>
         )}
@@ -163,7 +166,7 @@ export function DayColumn({
               <ReadableText text={event.title} />
             </div>
             {heightPx > 40 && (
-              <div className="text-[9px] md:text-[10px] leading-tight font-medium text-muted-foreground">
+              <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80">
                 {formatTime(event.start)}
               </div>
             )}

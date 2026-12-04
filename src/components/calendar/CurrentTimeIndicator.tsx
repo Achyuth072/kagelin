@@ -34,7 +34,7 @@ export function CurrentTimeIndicator({ className }: CurrentTimeIndicatorProps) {
       {/* Painted after the line, so it stacks on top. */}
       <div className="absolute left-0 flex items-center h-0 overflow-visible -translate-y-1/2">
         <div className="rounded-full bg-brand w-[2px] h-4 md:h-5" />
-        <span className="rounded bg-brand text-white font-bold leading-none whitespace-nowrap shadow-sm ml-2 px-1.5 py-0.5 text-[9px] md:text-[10px] uppercase tracking-wider">
+        <span className="rounded bg-brand text-white font-mono tabular-nums font-bold leading-none whitespace-nowrap shadow-sm ml-2 px-1.5 py-0.5 text-[9px] md:text-[10px] uppercase tracking-wider">
           {formatTime(now)}
         </span>
       </div>

@@ -326,7 +326,7 @@ function GoalField({ label, value, unit, onCommit }: GoalFieldProps) {
             }
           }}
           placeholder="Off"
-          className="w-24 h-9 md:h-8 text-right text-base md:text-sm"
+          className="w-24 h-9 md:h-8 text-right font-mono tabular-nums text-base md:text-sm"
         />
         {unit && (
           <span id={descId} className="sr-only">
@@ -560,7 +560,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 className={cn(
                   "p-1.5 rounded-md shrink-0 transition-colors border",
                   isActive
-                    ? "bg-secondary/80 text-brand border-border/50"
+                    ? "bg-secondary/80 text-brand-text border-border/50"
                     : "bg-secondary/30 text-muted-foreground border-transparent",
                 )}
                 aria-hidden="true"
@@ -569,7 +569,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium leading-none">{tab.label}</p>
-                <p className="type-micro text-muted-foreground/80 mt-1 truncate">
+                <p className="type-micro text-muted-foreground mt-1 truncate">
                   {tab.description}
                 </p>
               </div>
@@ -746,7 +746,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
                           setTimeFormat(fmt);
                         }}
                         className={cn(
-                          "py-1.5 px-3 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          fmt !== "system" && "font-mono tabular-nums",
                           isFmtActive
                             ? "bg-brand text-brand-foreground border-brand"
                             : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
@@ -792,7 +793,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                           setDensity(opt);
                         }}
                         className={cn(
-                          "py-1.5 px-3 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           isActive
                             ? "bg-brand text-brand-foreground border-brand"
                             : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
@@ -851,7 +852,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                           setMobileSwipeLeftAction(opt.value);
                         }}
                         className={cn(
-                          "py-1.5 px-2 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "py-1.5 px-2 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           isActive
                             ? "bg-brand text-brand-foreground border-brand"
                             : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
@@ -997,7 +998,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   <span className="type-ui font-semibold text-foreground">
                     Guest Mode
                   </span>
-                  <span className="type-micro font-mono px-2 py-0.5 rounded-full bg-brand text-brand-foreground font-semibold uppercase tracking-wider">
+                  <span className="type-micro px-2 py-0.5 rounded-full bg-brand text-brand-foreground font-semibold uppercase tracking-wider">
                     Local Only
                   </span>
                 </div>
@@ -1223,8 +1224,9 @@ export function SettingsClient({ version }: SettingsClientProps) {
           className="group mx-auto flex flex-col items-center gap-1.5 min-h-[44px] md:min-h-0 min-w-[44px] p-2.5 rounded-lg transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="flex items-center gap-2">
-            <span className="type-ui text-muted-foreground/80 group-hover:text-foreground transition-colors">
-              Kagelin • v{version}
+            <span className="type-ui text-muted-foreground group-hover:text-foreground transition-colors">
+              Kagelin •{" "}
+              <span className="font-mono tabular-nums">v{version}</span>
             </span>
             <PreviewBadge version={version} />
           </div>

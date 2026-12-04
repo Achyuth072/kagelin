@@ -388,7 +388,7 @@ export function NotificationSettings() {
                           <div className="flex items-center justify-between gap-3 w-full">
                             <span className="truncate">{tz.label}</span>
                             {tz.offset && (
-                              <span className="text-xs text-muted-foreground font-mono shrink-0">
+                              <span className="text-xs text-muted-foreground font-mono tabular-nums shrink-0">
                                 {tz.offset}
                               </span>
                             )}

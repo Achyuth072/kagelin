@@ -24,7 +24,10 @@ const SelectTrigger = React.forwardRef<
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 opacity-50" strokeWidth={2.25} />
+      <ChevronDown
+        className="h-4 w-4 text-muted-foreground"
+        strokeWidth={2.25}
+      />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));

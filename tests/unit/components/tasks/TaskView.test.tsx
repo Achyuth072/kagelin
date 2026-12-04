@@ -372,7 +372,11 @@ describe("TaskView - normalized form patterns & surface parity", () => {
     const { unmount } = renderTaskView({ mode: "create" });
     const createBadge = screen.getByTestId("task-header-badge");
     expect(createBadge).toHaveTextContent("TASK-NEW");
-    expect(createBadge).toHaveClass("font-mono", "uppercase", "text-brand");
+    expect(createBadge).toHaveClass(
+      "font-mono",
+      "uppercase",
+      "text-brand-text",
+    );
     unmount();
 
     renderTaskView({
@@ -381,7 +385,7 @@ describe("TaskView - normalized form patterns & surface parity", () => {
     });
     const editBadge = screen.getByTestId("task-header-badge");
     expect(editBadge).toHaveTextContent("TASK-102");
-    expect(editBadge).toHaveClass("font-mono", "uppercase", "text-brand");
+    expect(editBadge).toHaveClass("font-mono", "uppercase", "text-brand-text");
   });
 
   it("renders unboxed standalone native input with border-b border-border", () => {

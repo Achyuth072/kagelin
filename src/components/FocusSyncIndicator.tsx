@@ -55,14 +55,12 @@ function SyncIndicatorInner() {
       <Link2
         className={cn(
           "h-4 w-4 transition-opacity duration-500",
-          isSynced
-            ? "text-brand opacity-70"
-            : "text-muted-foreground opacity-30",
+          isSynced ? "text-brand-text" : "text-muted-foreground",
         )}
         strokeWidth={2.25}
       />
       {isSynced && (
-        <span className="hidden sm:inline text-[13px] text-muted-foreground/70">
+        <span className="hidden sm:inline text-[13px] text-muted-foreground">
           Syncing
         </span>
       )}

@@ -93,7 +93,7 @@ describe("Toaster component", () => {
     const classNames = lastCall?.toastOptions?.classNames;
     expect(classNames?.toast).toContain("select-none");
     expect(classNames?.toast).toContain("cursor-default");
-    expect(classNames?.error).toContain("select-text");
+    expect(classNames?.error).not.toContain("select-text");
     expect(classNames?.closeButton).toContain("text-muted-foreground");
     expect(classNames?.closeButton).toContain("hover:text-foreground");
     expect(classNames?.closeButton).toContain("hover:bg-muted/60");

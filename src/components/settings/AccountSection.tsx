@@ -203,7 +203,7 @@ export function AccountSection() {
       {displayError && (
         <div
           role="alert"
-          className="flex items-center gap-2 p-3.5 rounded-lg border border-destructive-surface-border bg-destructive-surface text-destructive text-sm font-medium"
+          className="flex items-center gap-2 p-3.5 rounded-lg border border-destructive-surface-border bg-destructive-surface text-destructive-surface-foreground text-sm font-medium"
         >
           <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2.25} />
           <span>{displayError}</span>
@@ -216,7 +216,7 @@ export function AccountSection() {
             <Link2 className="h-4 w-4 text-brand" strokeWidth={2.25} />
             Connected Providers
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+          <CardDescription className="text-xs text-muted-foreground lowercase">
             Manage the providers connected to your account.
           </CardDescription>
         </CardHeader>
@@ -332,7 +332,7 @@ export function AccountSection() {
             <KeyRound className="h-4 w-4 text-brand" strokeWidth={2.25} />
             {hasPassword ? "Change Password" : "Set Password"}
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+          <CardDescription className="text-xs text-muted-foreground lowercase">
             {hasPassword
               ? "Update your existing account password."
               : "Set a password to enable email and password sign-in for your account."}
@@ -343,7 +343,7 @@ export function AccountSection() {
             <AuthPasswordField
               id="account-password-input"
               label="New Password"
-              labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+              labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground"
               inputClassName="h-11 sm:h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all text-base sm:text-sm"
               value={password}
               onChange={(value) => {
@@ -366,7 +366,7 @@ export function AccountSection() {
               <div className="space-y-2">
                 <Label
                   htmlFor="account-password-nonce"
-                  className="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+                  className="text-[11px] uppercase tracking-wider text-muted-foreground"
                 >
                   Verification code
                 </Label>
@@ -378,7 +378,7 @@ export function AccountSection() {
                   onChange={(e) => setNonce(e.target.value)}
                   disabled={passwordSubmitting}
                   placeholder="Enter the code from your email"
-                  className="h-11 sm:h-10 bg-background/30 border-border/40 focus-visible:border-brand/50 text-base sm:text-sm"
+                  className="h-11 sm:h-10 bg-background/30 border-border/40 focus-visible:border-brand/50 font-mono tabular-nums text-base sm:text-sm"
                 />
                 <p className="text-xs text-muted-foreground">
                   For your security, we sent a code to your email to confirm

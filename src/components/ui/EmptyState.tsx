@@ -33,7 +33,7 @@ export function EmptyState({
         className,
       )}
     >
-      <Icon className="h-6 w-6 text-muted-foreground/60" strokeWidth={2.25} />
+      <Icon className="h-6 w-6 text-muted-foreground" strokeWidth={2.25} />
       <div className="space-y-2">
         {title && <h2 className="type-h2">{title}</h2>}
         <p className="text-sm text-muted-foreground max-w-xs mx-auto">

@@ -664,11 +664,11 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                   "group-data-[state=collapsed]:opacity-0 group-data-[state=collapsed]:pointer-events-none",
               )}
             >
-              <span className="text-[11px] font-medium text-muted-foreground tracking-tight whitespace-nowrap leading-none">
+              <span className="text-[11px] font-mono tabular-nums font-medium text-muted-foreground tracking-tight whitespace-nowrap leading-none">
                 v{version}
               </span>
               {version.includes("preview") && (
-                <span className="shrink-0 px-1.5 py-0.5 rounded-[3px] bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-[0.08em] border border-brand/20 leading-none">
+                <span className="shrink-0 px-1.5 py-0.5 rounded-[3px] bg-brand/10 text-brand-text text-[9px] font-bold uppercase tracking-[0.08em] border border-brand/20 leading-none">
                   Preview
                 </span>
               )}

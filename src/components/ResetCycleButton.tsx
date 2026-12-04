@@ -23,7 +23,7 @@ export interface ResetCycleButtonProps {
 }
 
 const ACTIVE_CLASSES =
-  "text-[11px] font-medium uppercase tracking-widest text-muted-foreground/70 hover:text-muted-foreground hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer";
+  "text-[11px] font-medium uppercase tracking-widest text-muted-foreground hover:text-foreground hover:underline underline-offset-4 transition-colors duration-150 cursor-pointer";
 
 export function ResetCycleButton({
   className,

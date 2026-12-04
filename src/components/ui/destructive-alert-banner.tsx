@@ -22,15 +22,17 @@ export function DestructiveAlertBanner({
     >
       <div className="flex items-center gap-2 min-w-0">
         <TriangleAlert
-          className="h-4 w-4 shrink-0 text-destructive"
+          className="h-4 w-4 shrink-0 text-destructive-surface-foreground"
           strokeWidth={2.25}
         />
-        <p className="text-sm text-destructive truncate">{message}</p>
+        <p className="text-sm text-destructive-surface-foreground truncate">
+          {message}
+        </p>
       </div>
       <Button
         size="sm"
         variant="outline"
-        className="h-8 shrink-0 gap-1.5 border-destructive-surface-border bg-transparent text-destructive hover:bg-destructive-surface-hover"
+        className="h-8 shrink-0 gap-1.5 border-destructive-surface-border bg-transparent text-destructive-surface-foreground hover:bg-destructive-surface-hover"
         onClick={onAction}
       >
         <ActionIcon className="h-3.5 w-3.5" strokeWidth={2.25} />

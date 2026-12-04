@@ -53,9 +53,7 @@ function SectionHeader({
       <h3
         className={cn(
           "type-h3 tracking-tight",
-          variant === "muted"
-            ? "text-muted-foreground/70"
-            : "text-foreground/70",
+          variant === "muted" ? "text-muted-foreground" : "text-foreground/70",
         )}
       >
         {icon && (
@@ -305,7 +303,7 @@ function TaskListViewBase({
                 {evening.map((task) => renderSortableTask(task))}
                 {evening.length === 0 && (
                   <div className="h-12 flex items-center justify-center border-2 border-dashed border-primary/20 rounded-xl mx-1">
-                    <span className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-widest">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                       Drop here for evening
                     </span>
                   </div>

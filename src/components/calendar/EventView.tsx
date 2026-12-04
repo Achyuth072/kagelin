@@ -440,7 +440,7 @@ export function EventView({
         <div className="px-4 pt-4 pb-2 shrink-0">
           <span
             data-testid="event-header-badge"
-            className="text-[10px] sm:text-xs font-mono uppercase text-brand tracking-wider font-semibold block mb-0.5"
+            className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold block mb-0.5"
           >
             {eventIdBadge}
           </span>
@@ -631,7 +631,12 @@ export function EventView({
                       strokeWidth={2.25}
                     />
                   </IconCell>
-                  <span className="text-sm text-foreground">
+                  <span
+                    className={cn(
+                      "text-sm text-foreground",
+                      safeStartDate && "font-mono tabular-nums",
+                    )}
+                  >
                     {safeStartDate
                       ? allDay
                         ? format(safeStartDate, "PPP")
@@ -675,7 +680,12 @@ export function EventView({
                         strokeWidth={2.25}
                       />
                     </IconCell>
-                    <span className="text-sm text-foreground">
+                    <span
+                      className={cn(
+                        "text-sm text-foreground",
+                        safeStartDate && "font-mono tabular-nums",
+                      )}
+                    >
                       {safeStartDate
                         ? allDay
                           ? format(safeStartDate, "PPP")
@@ -731,7 +741,12 @@ export function EventView({
                       strokeWidth={2.25}
                     />
                   </IconCell>
-                  <span className="text-sm text-muted-foreground">
+                  <span
+                    className={cn(
+                      "text-sm text-muted-foreground",
+                      safeEndDate && "font-mono tabular-nums",
+                    )}
+                  >
                     {safeEndDate
                       ? allDay
                         ? format(safeEndDate, "PPP")
@@ -775,7 +790,12 @@ export function EventView({
                         strokeWidth={2.25}
                       />
                     </IconCell>
-                    <span className="text-sm text-muted-foreground">
+                    <span
+                      className={cn(
+                        "text-sm text-muted-foreground",
+                        safeEndDate && "font-mono tabular-nums",
+                      )}
+                    >
                       {safeEndDate
                         ? allDay
                           ? format(safeEndDate, "PPP")
@@ -842,14 +862,14 @@ export function EventView({
                           "text-sm flex-1 truncate",
                           field.value
                             ? "text-foreground"
-                            : "text-muted-foreground/60",
+                            : "text-muted-foreground",
                         )}
                       >
                         {field.value || "Add location"}
                       </span>
                       {field.value && (
                         <span
-                          className="ml-auto mr-1 flex-shrink-0 rounded p-0.5 text-muted-foreground/50 hover:text-foreground hover:bg-muted transition-seijaku-fast cursor-pointer"
+                          className="ml-auto mr-1 flex-shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-seijaku-fast cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation();
                             field.onChange("");

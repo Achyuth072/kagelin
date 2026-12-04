@@ -82,15 +82,13 @@ function RailSection({
           {icon}
           <span>{title}</span>
         </div>
-        <span className="text-[11px] tabular-nums text-muted-foreground">
+        <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
           {tasks.length}
         </span>
       </div>
 
       {tasks.length === 0 ? (
-        <p className="px-2 py-2 text-xs text-muted-foreground/80">
-          {emptyLabel}
-        </p>
+        <p className="px-2 py-2 text-xs text-muted-foreground">{emptyLabel}</p>
       ) : (
         <ul className="space-y-1">
           {tasks.map((task) => (
