@@ -211,7 +211,7 @@ export function HabitCompactRow({
             e.stopPropagation();
             onViewInsights();
           }}
-          className="order-3 sm:order-4 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-md text-muted-foreground opacity-75 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast hover:bg-secondary hover:text-foreground shrink-0"
+          className="relative order-3 sm:order-4 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-md text-muted-foreground opacity-75 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast active:scale-95 hover:bg-secondary/60 hover:text-foreground shrink-0 before:absolute before:-inset-1.5 before:content-[''] sm:before:hidden"
           aria-label="View insights"
           title="View Insights"
         >
@@ -283,7 +283,7 @@ function CompactMatrixCell({
   const buttonContent = (
     <span
       className={cn(
-        "flex h-full w-full items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast",
+        "flex h-full w-full items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast active:scale-95",
         filled
           ? "border-transparent text-white"
           : missed

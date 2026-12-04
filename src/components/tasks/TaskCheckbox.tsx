@@ -24,13 +24,13 @@ export function TaskCheckbox({ checked, label, onToggle }: TaskCheckboxProps) {
     >
       <span
         className={cn(
-          "w-4 h-4 rounded-[4px] border-[1.5px] transition-colors duration-150 flex items-center justify-center group-focus-visible/check:ring-2 group-focus-visible/check:ring-brand-text group-focus-visible/check:ring-offset-1 group-focus-visible/check:ring-offset-card",
+          "w-[18px] h-[18px] rounded-[5px] border-2 transition-[color,background-color,border-color,transform] duration-150 flex items-center justify-center group-active/check:scale-95 group-focus-visible/check:ring-2 group-focus-visible/check:ring-brand-text group-focus-visible/check:ring-offset-1 group-focus-visible/check:ring-offset-card",
           checked
             ? "bg-brand border-brand text-brand-foreground"
-            : "border-muted-foreground bg-card",
+            : "border-muted-foreground bg-card group-hover/check:border-foreground",
         )}
       >
-        {checked && <Check className="h-3 w-3" strokeWidth={2.25} />}
+        {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.25} />}
       </span>
     </button>
   );

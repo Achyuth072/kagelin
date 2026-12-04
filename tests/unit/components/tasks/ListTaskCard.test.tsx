@@ -196,9 +196,9 @@ describe("ListTaskCard", () => {
     expect(checkButton?.className).toContain("-m-3.5");
     const visualBox = checkButton?.querySelector("span");
     expect(visualBox?.className).toContain("border-muted-foreground");
-    expect(visualBox?.className).toContain("border-[1.5px]");
-    expect(visualBox?.className).toContain("w-4");
-    expect(visualBox?.className).toContain("h-4");
+    expect(visualBox?.className).toContain("border-2");
+    expect(visualBox?.className).toContain("w-[18px]");
+    expect(visualBox?.className).toContain("h-[18px]");
 
     // Zero-layout-shift hover cluster
     const cluster = screen.getByTestId("hover-action-cluster");
