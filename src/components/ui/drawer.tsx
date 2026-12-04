@@ -106,13 +106,17 @@ DrawerClose.displayName = "DrawerClose";
 const DrawerOverlay = React.forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Backdrop>
->(({ className, ...props }, ref) => (
+>(({ className, onClick, ...props }, ref) => (
   <DrawerPrimitive.Backdrop
     ref={ref}
     className={cn(
       "fixed inset-0 z-50 bg-black/60 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity [transition-duration:calc(300ms*var(--drawer-swipe-strength,1))] ease-seijaku will-change-[opacity] data-[swiping]:duration-0 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none",
       className,
     )}
+    onClick={(e) => {
+      e.stopPropagation();
+      onClick?.(e);
+    }}
     {...props}
   />
 ));
@@ -200,7 +204,10 @@ const DrawerContent = React.forwardRef<HTMLDivElement, DrawerContentProps>(
     return (
       <DrawerPortal>
         <DrawerOverlay className={overlayClassName} />
-        <DrawerPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center pb-[var(--drawer-keyboard-inset,0px)]">
+        <DrawerPrimitive.Viewport
+          className="fixed inset-0 z-50 flex items-end justify-center pb-[var(--drawer-keyboard-inset,0px)]"
+          onClick={(e) => e.stopPropagation()}
+        >
           <DrawerPrimitive.Popup
             ref={setPopupRef}
             data-slot="drawer-content"
