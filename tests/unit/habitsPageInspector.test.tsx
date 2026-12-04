@@ -15,12 +15,15 @@ import { useUiStore } from "@/lib/store/uiStore";
 
 let mockHabits: HabitWithEntries[] = [];
 let isDockedWideMock = true;
+let isSmUpMock = true;
+let isCoarsePointerMock = false;
 let searchParamsString = "";
 
 const openAddHabitMock = vi.fn();
 const openEditHabitMock = vi.fn();
 const openHabitInsightsMock = vi.fn();
 const updateHabitMutateMock = vi.fn();
+const onToggleMock = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(searchParamsString),
@@ -29,8 +32,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/hooks/useMediaQuery", () => ({
   useMediaQuery: (query: string) => {
     if (query === "(min-width: 1280px)") return isDockedWideMock;
+    if (query === "(min-width: 640px)") return isSmUpMock;
     return true;
   },
+}));
+
+vi.mock("@/lib/hooks/useCoarsePointer", () => ({
+  useCoarsePointer: () => isCoarsePointerMock,
 }));
 
 vi.mock("@/lib/hooks/useHabits", () => ({
@@ -54,7 +62,7 @@ vi.mock("@/lib/hooks/useHabitMutations", () => ({
 
 vi.mock("@/lib/hooks/useHabitCellActions", () => ({
   useHabitCellActions: () => ({
-    onToggle: vi.fn(),
+    onToggle: onToggleMock,
     onLogValue: vi.fn(),
     onClearValue: vi.fn(),
   }),
@@ -128,6 +136,8 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     isDockedWideMock = true;
+    isSmUpMock = true;
+    isCoarsePointerMock = false;
     searchParamsString = "";
     mockHabits = [
       makeHabit("habit-1", "Morning Run"),
@@ -388,5 +398,66 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
     expect(
       screen.queryByTestId("habits-context-rail-slot"),
     ).not.toBeInTheDocument();
+  });
+
+  it("on mobile (<640px), tapping a Compact row opens HabitSheet on Insights and hides per-row BarChart2", () => {
+    isDockedWideMock = false;
+    isSmUpMock = false;
+    useUiStore.setState({ isDesktop: false });
+
+    renderHabitsPage();
+
+    expect(
+      screen.queryByRole("button", { name: /View insights/i }),
+    ).not.toBeInTheDocument();
+
+    const row = screen.getByRole("button", { name: "Edit habit Morning Run" });
+    fireEvent.click(row);
+
+    expect(openHabitInsightsMock).toHaveBeenCalledWith(mockHabits[0]);
+    expect(openEditHabitMock).not.toHaveBeenCalled();
+  });
+
+  it("on mobile (<640px), tapping a day cell toggles the entry without opening HabitSheet and uses vertical-primary coarse hit-slop", () => {
+    isDockedWideMock = false;
+    isSmUpMock = false;
+    isCoarsePointerMock = true;
+    useUiStore.setState({ isDesktop: false });
+
+    renderHabitsPage();
+
+    const row = screen.getByRole("button", { name: "Edit habit Morning Run" });
+    const todayCell = row.querySelector<HTMLButtonElement>(
+      'button[data-today="true"]',
+    );
+    expect(todayCell).not.toBeNull();
+    expect(todayCell!.className).toContain("before:-inset-y-1.5");
+    expect(todayCell!.className).toContain("before:-inset-x-0.5");
+    expect(todayCell!.className).not.toContain("before:-inset-1.5");
+
+    fireEvent.click(todayCell!);
+
+    expect(onToggleMock).toHaveBeenCalledWith(format(new Date(), "yyyy-MM-dd"));
+    expect(openHabitInsightsMock).not.toHaveBeenCalled();
+    expect(openEditHabitMock).not.toHaveBeenCalled();
+  });
+
+  it("on tablet (640px-1279px), Compact row tap still opens Edit and shows per-row View insights", () => {
+    isDockedWideMock = false;
+    isSmUpMock = true;
+    useUiStore.setState({ isDesktop: false });
+
+    renderHabitsPage();
+
+    const insightsButtons = screen.getAllByRole("button", {
+      name: /View insights/i,
+    });
+    expect(insightsButtons).toHaveLength(2);
+
+    const row = screen.getByRole("button", { name: "Edit habit Morning Run" });
+    fireEvent.click(row);
+
+    expect(openEditHabitMock).toHaveBeenCalledWith(mockHabits[0]);
+    expect(openHabitInsightsMock).not.toHaveBeenCalled();
   });
 });

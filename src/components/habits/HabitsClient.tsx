@@ -31,6 +31,7 @@ export function HabitsClient() {
   const setHabitViewMode = useUiStore((s) => s.setHabitViewMode);
   const quietChrome = useUiStore((s) => s.quietChrome);
   const isDockedWide = useMediaQuery("(min-width: 1280px)");
+  const isSmUp = useMediaQuery("(min-width: 640px)");
   const isAnyModalOpen = useIsAnyModalOpen();
   const [, startTransition] = useTransition();
   const [restSeasonOpen, setRestSeasonOpen] = useState(false);
@@ -324,8 +325,8 @@ export function HabitsClient() {
             <div className="pb-12">
               <HabitCompactList
                 habits={habits}
-                onEditHabit={handleEditHabit}
-                onViewInsights={handleViewInsights}
+                onEditHabit={isSmUp ? handleEditHabit : handleViewInsights}
+                onViewInsights={isSmUp ? handleViewInsights : undefined}
               />
             </div>
           ) : (

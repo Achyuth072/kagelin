@@ -157,12 +157,13 @@ describe("HabitCompactRow rolling-7 strip", () => {
     expect(onEdit).toHaveBeenCalledTimes(2);
   });
 
-  it("applies expanded touch target before:-inset-1.5 on coarse pointers", () => {
+  it("applies vertical-primary expanded touch target on coarse pointers", () => {
     vi.mocked(useCoarsePointerModule.useCoarsePointer).mockReturnValue(true);
     const { container } = render(<HabitCompactRow habit={mockHabit} />);
     const activeButtons = container.querySelectorAll("button");
     expect(activeButtons.length).toBeGreaterThan(0);
-    expect(activeButtons[0]).toHaveClass("before:-inset-1.5");
+    expect(activeButtons[0]).toHaveClass("before:-inset-y-1.5");
+    expect(activeButtons[0]).toHaveClass("before:-inset-x-0.5");
   });
 
   it("renders an ENTRY_VALUE_REST cell with ', rest' aria-label, dashed styling, and cycles to done on click", () => {

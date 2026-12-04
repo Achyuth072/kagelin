@@ -141,10 +141,10 @@ export function HabitCompactRow({
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}
       className={cn(
-        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
+        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 sm:gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
         density === "compact"
-          ? "py-2 sm:py-1.5 sm:min-h-[42px]"
-          : "py-3 sm:py-2.5 sm:min-h-[52px]",
+          ? "py-1.5 sm:min-h-[42px]"
+          : "py-2 sm:py-2.5 sm:min-h-[52px]",
         isSelected && "ring-1 ring-inset ring-brand-text bg-accent z-10",
       )}
     >
@@ -254,7 +254,7 @@ export function HabitCompactRow({
             e.stopPropagation();
             onViewInsights();
           }}
-          className="relative order-3 sm:order-4 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-md text-muted-foreground opacity-75 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast active:scale-95 hover:bg-secondary/60 hover:text-foreground shrink-0 before:absolute before:-inset-1.5 before:content-[''] sm:before:hidden"
+          className="relative order-3 sm:order-4 hidden sm:flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast active:scale-95 hover:bg-secondary/60 hover:text-foreground shrink-0"
           aria-label="View insights"
           title="View Insights"
         >
@@ -336,7 +336,7 @@ function CompactMatrixCell({
               : skipped
                 ? "bg-secondary border border-border text-muted-foreground"
                 : isToday
-                  ? "border-2 border-border-strong bg-secondary hover:border-brand"
+                  ? "border-2 border-foreground/45 bg-secondary hover:border-brand"
                   : "border border-border bg-background hover:border-border-strong",
       )}
       style={filled ? { backgroundColor: color } : undefined}
@@ -376,7 +376,8 @@ function CompactMatrixCell({
       title={cellTitle}
       className={cn(
         "relative flex h-8 w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0",
-        coarse && "before:absolute before:-inset-1.5 before:content-['']",
+        coarse &&
+          "before:absolute before:-inset-y-1.5 before:-inset-x-0.5 before:content-['']",
       )}
     >
       {buttonContent}

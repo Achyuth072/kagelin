@@ -272,7 +272,7 @@ export function HabitCompactList({
                 aria-pressed={filter === "all"}
                 onClick={() => setFilter("all")}
                 className={cn(
-                  "px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none",
+                  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']",
                   filter === "all"
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground",
@@ -285,7 +285,7 @@ export function HabitCompactList({
                 aria-pressed={filter === "pending"}
                 onClick={() => setFilter("pending")}
                 className={cn(
-                  "px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none inline-flex items-center gap-1",
+                  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none inline-flex items-center gap-1 before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']",
                   filter === "pending"
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground",
@@ -351,7 +351,7 @@ export function HabitCompactList({
             items={habitIds}
             strategy={verticalListSortingStrategy}
           >
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border rounded-b-xl overflow-hidden">
               {displayHabits.map((habit) => (
                 <SortableHabitCompactRow
                   key={habit.id}
