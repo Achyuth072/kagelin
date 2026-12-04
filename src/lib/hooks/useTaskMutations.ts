@@ -195,6 +195,38 @@ function reconcileTempTaskId(
   });
 }
 
+function buildOptimisticTask(
+  newTask: CreateTaskInput,
+  clientId: string,
+  isGuestMode: boolean,
+  now: string,
+  defaultDayOrder = 0,
+): Task {
+  return {
+    id: clientId,
+    user_id: isGuestMode ? "guest" : "",
+    project_id: newTask.project_id || null,
+    parent_id: newTask.parent_id || null,
+    content: newTask.content,
+    description: newTask.description || null,
+    priority: newTask.priority || 4,
+    due_date: newTask.due_date || null,
+    do_date: newTask.do_date || null,
+    is_evening: newTask.is_evening || false,
+    is_completed: false,
+    completed_at: null,
+    day_order: newTask.day_order ?? defaultDayOrder,
+    recurrence: null,
+    recurring_series_id: null,
+    reminder_days: newTask.reminder_days ?? 127,
+    google_event_id: null,
+    google_etag: null,
+    created_at: now,
+    updated_at: now,
+    subtasks: [],
+  };
+}
+
 export function useCreateTask() {
   const queryClient = useQueryClient();
   const { isGuestMode } = useAuth();
@@ -213,29 +245,12 @@ export function useCreateTask() {
         clientId;
 
       const now = new Date().toISOString();
-      const optimisticTask: Task = {
-        id: clientId,
-        user_id: isGuestMode ? "guest" : "",
-        project_id: newTask.project_id || null,
-        parent_id: newTask.parent_id || null,
-        content: newTask.content,
-        description: newTask.description || null,
-        priority: newTask.priority || 4,
-        due_date: newTask.due_date || null,
-        do_date: newTask.do_date || null,
-        is_evening: newTask.is_evening || false,
-        is_completed: false,
-        completed_at: null,
-        day_order: 0,
-        recurrence: null,
-        recurring_series_id: null,
-        reminder_days: newTask.reminder_days ?? 127,
-        google_event_id: null,
-        google_etag: null,
-        created_at: now,
-        updated_at: now,
-        subtasks: [],
-      };
+      const optimisticTask = buildOptimisticTask(
+        newTask,
+        clientId,
+        isGuestMode,
+        now,
+      );
 
       applyOptimisticTaskInsert(queryClient, snapshot, optimisticTask);
 
@@ -285,29 +300,13 @@ export function useCreateTasks() {
         taskWithId._clientId = clientId;
         clientIds.push(clientId);
 
-        const optimisticTask: Task = {
-          id: clientId,
-          user_id: isGuestMode ? "guest" : "",
-          project_id: newTask.project_id || null,
-          parent_id: newTask.parent_id || null,
-          content: newTask.content,
-          description: newTask.description || null,
-          priority: newTask.priority || 4,
-          due_date: newTask.due_date || null,
-          do_date: newTask.do_date || null,
-          is_evening: newTask.is_evening || false,
-          is_completed: false,
-          completed_at: null,
-          day_order: newTask.day_order ?? index,
-          recurrence: null,
-          recurring_series_id: null,
-          reminder_days: newTask.reminder_days ?? 127,
-          google_event_id: null,
-          google_etag: null,
-          created_at: now,
-          updated_at: now,
-          subtasks: [],
-        };
+        const optimisticTask = buildOptimisticTask(
+          newTask,
+          clientId,
+          isGuestMode,
+          now,
+          index,
+        );
 
         applyOptimisticTaskInsert(queryClient, snapshot, optimisticTask);
       });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  CHECKLIST_PASTE_MAX_ITEM_LENGTH,
   CHECKLIST_PASTE_MAX_ITEMS,
   formatChecklistPasteToast,
   parseChecklistPaste,
@@ -74,6 +75,16 @@ describe("parseChecklistPaste", () => {
     expect(result.items[49]).toBe("Step 50");
     expect(result.truncated).toBe(true);
     expect(result.totalCount).toBe(62);
+  });
+
+  it("truncates pasted items exceeding the 500-char content limit", () => {
+    const longLine = `- ${"a".repeat(520)}`;
+    const result = parseChecklistPaste(longLine);
+
+    expect(CHECKLIST_PASTE_MAX_ITEM_LENGTH).toBe(500);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toHaveLength(500);
+    expect(result.hasListMarkers).toBe(true);
   });
 
   it("formats 1-line summary toast copy using canonical step terminology", () => {

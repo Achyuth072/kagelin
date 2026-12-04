@@ -78,7 +78,10 @@ import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { parseTaskInput, formatTaskNlpChip } from "@/lib/utils/nlp-task";
-import { parseChecklistPaste } from "@/lib/utils/checklist-paste";
+import {
+  CHECKLIST_PASTE_MAX_ITEMS,
+  parseChecklistPaste,
+} from "@/lib/utils/checklist-paste";
 import {
   useCreateTask,
   useCreateTasks,
@@ -627,7 +630,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                           </span>
                           {stagedBulkPaste.truncated && (
                             <span className="ml-auto font-mono text-[11px] text-muted-foreground">
-                              first 50
+                              first {CHECKLIST_PASTE_MAX_ITEMS}
                             </span>
                           )}
                         </CommandItem>

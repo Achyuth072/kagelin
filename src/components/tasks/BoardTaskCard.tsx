@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Check, Moon, Play, Trash2 } from "lucide-react";
+import { Moon, Play, Trash2 } from "lucide-react";
+import { TaskCheckbox } from "./TaskCheckbox";
 import { StepProgressBadge } from "./StepProgressBadge";
 import { PriorityGlyph } from "./PriorityGlyph";
 import { cn } from "@/lib/utils";
@@ -57,30 +58,11 @@ export function BoardTaskCard({
             onClick={(e) => e.stopPropagation()}
             data-testid="board-checkbox-container"
           >
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={task.is_completed}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleComplete(!task.is_completed);
-              }}
-              aria-label={`Toggle complete ${task.content ?? ""}`}
-              className="group/check h-11 w-11 -m-3.5 flex items-center justify-center rounded-full focus-visible:outline-none"
-            >
-              <span
-                className={cn(
-                  "w-4 h-4 rounded-[4px] border-[1.5px] transition-colors duration-150 flex items-center justify-center group-focus-visible/check:ring-2 group-focus-visible/check:ring-brand-text group-focus-visible/check:ring-offset-1 group-focus-visible/check:ring-offset-card",
-                  task.is_completed
-                    ? "bg-brand border-brand text-brand-foreground"
-                    : "border-muted-foreground bg-card",
-                )}
-              >
-                {task.is_completed && (
-                  <Check className="h-3 w-3" strokeWidth={2.25} />
-                )}
-              </span>
-            </button>
+            <TaskCheckbox
+              checked={task.is_completed}
+              label={task.content ?? ""}
+              onToggle={handleComplete}
+            />
           </div>
 
           <p className="text-sm font-medium leading-tight flex-1 min-w-0">

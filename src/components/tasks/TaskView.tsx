@@ -575,7 +575,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                 aria-pressed={isActive}
                 onClick={() => handleTemporalPreset(id)}
                 className={cn(
-                  "flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer",
+                  "flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer",
                   isActive
                     ? "bg-accent border-border-strong text-brand-text font-semibold"
                     : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",

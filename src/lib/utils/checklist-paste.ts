@@ -1,4 +1,5 @@
 export const CHECKLIST_PASTE_MAX_ITEMS = 50;
+export const CHECKLIST_PASTE_MAX_ITEM_LENGTH = 500;
 
 export interface ParsedChecklistPaste {
   items: string[];
@@ -19,6 +20,7 @@ const CHECKBOX_PREFIX_RE = /^\[[ xX]\](?:\s+|$)/;
 export function parseChecklistPaste(
   raw: string,
   maxItems: number = CHECKLIST_PASTE_MAX_ITEMS,
+  maxItemLength: number = CHECKLIST_PASTE_MAX_ITEM_LENGTH,
 ): ParsedChecklistPaste {
   const lines = raw.split(/\r?\n|\r/);
   const parsed: string[] = [];
@@ -42,7 +44,7 @@ export function parseChecklistPaste(
       lineHadMarker = true;
     }
 
-    const cleaned = line.trim();
+    const cleaned = line.trim().slice(0, maxItemLength).trimEnd();
     if (!cleaned) continue;
 
     if (lineHadMarker) {

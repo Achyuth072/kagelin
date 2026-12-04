@@ -3,7 +3,8 @@
 import { useUiStore } from "@/lib/store/uiStore";
 
 import React, { useEffect, useRef } from "react";
-import { Check, ChevronDown, Moon, Play, Trash2 } from "lucide-react";
+import { ChevronDown, Moon, Play, Trash2 } from "lucide-react";
+import { TaskCheckbox } from "./TaskCheckbox";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
 import { taskDomId } from "./task-utils";
@@ -172,30 +173,11 @@ export function ListTaskCard({
         onClick={(e) => e.stopPropagation()}
         data-testid="task-checkbox-container"
       >
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={task.is_completed}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleComplete(!task.is_completed);
-          }}
-          aria-label={`Toggle complete ${task.content ?? ""}`}
-          className="group/check h-11 w-11 -m-3.5 flex items-center justify-center rounded-full focus-visible:outline-none"
-        >
-          <span
-            className={cn(
-              "w-4 h-4 rounded-[4px] border-[1.5px] transition-colors duration-150 flex items-center justify-center group-focus-visible/check:ring-2 group-focus-visible/check:ring-brand-text group-focus-visible/check:ring-offset-1 group-focus-visible/check:ring-offset-card",
-              task.is_completed
-                ? "bg-brand border-brand text-brand-foreground"
-                : "border-muted-foreground bg-card",
-            )}
-          >
-            {task.is_completed && (
-              <Check className="h-3 w-3" strokeWidth={2.25} />
-            )}
-          </span>
-        </button>
+        <TaskCheckbox
+          checked={task.is_completed}
+          label={task.content ?? ""}
+          onToggle={handleComplete}
+        />
       </div>
 
       <div role="gridcell" className="flex-1 min-w-0 pr-1">
