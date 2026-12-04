@@ -408,10 +408,12 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
     renderHabitsPage();
 
     expect(
-      screen.queryByRole("button", { name: /View insights/i }),
+      screen.queryByRole("button", { name: /^View insights$/i }),
     ).not.toBeInTheDocument();
 
-    const row = screen.getByRole("button", { name: "Edit habit Morning Run" });
+    const row = screen.getByRole("button", {
+      name: "View insights for Morning Run",
+    });
     fireEvent.click(row);
 
     expect(openHabitInsightsMock).toHaveBeenCalledWith(mockHabits[0]);
@@ -426,7 +428,9 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
 
     renderHabitsPage();
 
-    const row = screen.getByRole("button", { name: "Edit habit Morning Run" });
+    const row = screen.getByRole("button", {
+      name: "View insights for Morning Run",
+    });
     const todayCell = row.querySelector<HTMLButtonElement>(
       'button[data-today="true"]',
     );

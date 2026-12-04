@@ -21,6 +21,7 @@ interface SortableHabitCompactRowProps {
   dayCount?: RollingHorizon;
   isSelected?: boolean;
   isDndDisabled?: boolean;
+  rowAction?: "edit" | "insights";
 }
 
 // Memoized to prevent useSortable drag frames from re-rendering row contents.
@@ -33,6 +34,7 @@ const HabitRowContent = memo(
     isDesktop,
     dayCount,
     isSelected,
+    rowAction,
     attributes,
     listeners,
     setActivatorNodeRef,
@@ -50,6 +52,7 @@ const HabitRowContent = memo(
         isDesktop={isDesktop}
         dayCount={dayCount}
         isSelected={isSelected}
+        rowAction={rowAction}
         dragListeners={listeners}
         dragAttributes={attributes}
         dragActivatorRef={setActivatorNodeRef}
@@ -63,6 +66,7 @@ const HabitRowContent = memo(
     prev.isDesktop === next.isDesktop &&
     prev.dayCount === next.dayCount &&
     prev.isSelected === next.isSelected &&
+    prev.rowAction === next.rowAction &&
     prev.attributes["aria-disabled"] === next.attributes["aria-disabled"],
 );
 
@@ -77,6 +81,7 @@ export function SortableHabitCompactRow({
   dayCount,
   isSelected = false,
   isDndDisabled = false,
+  rowAction = "edit",
 }: SortableHabitCompactRowProps) {
   const {
     attributes,
@@ -110,6 +115,7 @@ export function SortableHabitCompactRow({
         isDesktop={isDesktop}
         dayCount={dayCount}
         isSelected={isSelected}
+        rowAction={rowAction}
         attributes={attributes}
         listeners={listeners}
         setActivatorNodeRef={setActivatorNodeRef}

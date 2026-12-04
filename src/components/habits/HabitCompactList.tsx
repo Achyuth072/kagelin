@@ -28,6 +28,7 @@ import type { HabitWithEntries } from "@/lib/hooks/useHabits";
 import { useReorderHabits } from "@/lib/hooks/useHabitMutations";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { computeReorderPairs } from "@/lib/utils/habit-dnd";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
 import {
@@ -53,7 +54,11 @@ interface HabitCompactListProps {
   onEditHabit: (habit: HabitWithEntries) => void;
   onViewInsights?: (habit: HabitWithEntries) => void;
   selectedHabitId?: string | null;
+  rowAction?: "edit" | "insights";
 }
+
+const FILTER_BUTTON_BASE_CLASS =
+  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']";
 
 function horizonForWidth(width: number): RollingHorizon {
   if (width >= 1160) return 21;
@@ -102,8 +107,10 @@ export function HabitCompactList({
   onEditHabit,
   onViewInsights,
   selectedHabitId = null,
+  rowAction = "edit",
 }: HabitCompactListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
+  const isSmUp = useMediaQuery("(min-width: 640px)");
   const { trigger: triggerHaptic } = useHaptic();
   const reorderMutation = useReorderHabits();
 
@@ -144,7 +151,13 @@ export function HabitCompactList({
   const now = new Date();
   const summary = deriveHabitsContextSummary(habits, now);
   const pendingCount = summary.pendingHabits.length;
-  const isFiltered = filter === "pending";
+  const isFiltered = !isSmUp && filter === "pending";
+
+  const handleFilterChange = (next: "all" | "pending") => {
+    if (next === filter) return;
+    triggerHaptic("toggle");
+    setFilter(next);
+  };
 
   const baseHabits = activeId || lockLocal ? localHabits : habits;
   const pendingIds = isFiltered
@@ -270,9 +283,9 @@ export function HabitCompactList({
               <button
                 type="button"
                 aria-pressed={filter === "all"}
-                onClick={() => setFilter("all")}
+                onClick={() => handleFilterChange("all")}
                 className={cn(
-                  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']",
+                  FILTER_BUTTON_BASE_CLASS,
                   filter === "all"
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground",
@@ -283,9 +296,10 @@ export function HabitCompactList({
               <button
                 type="button"
                 aria-pressed={filter === "pending"}
-                onClick={() => setFilter("pending")}
+                onClick={() => handleFilterChange("pending")}
                 className={cn(
-                  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none inline-flex items-center gap-1 before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']",
+                  FILTER_BUTTON_BASE_CLASS,
+                  "inline-flex items-center gap-1",
                   filter === "pending"
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground",
@@ -328,7 +342,7 @@ export function HabitCompactList({
 
         <div
           data-testid="mobile-timeline-header"
-          className="sm:hidden sticky top-0 z-10 grid grid-cols-7 gap-1.5 px-4 py-1.5 border-b border-border bg-secondary text-center select-none"
+          className="sm:hidden sticky top-0 z-20 grid grid-cols-7 gap-1.5 px-4 py-1.5 border-b border-border bg-secondary text-center select-none"
         >
           <CompactHeaderDayCells days={mobileHeaderDays} />
         </div>
@@ -365,6 +379,7 @@ export function HabitCompactList({
                   dayCount={dayCount}
                   isSelected={selectedHabitId === habit.id}
                   isDndDisabled={isDndDisabled}
+                  rowAction={rowAction}
                 />
               ))}
             </div>

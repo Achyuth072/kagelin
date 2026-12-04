@@ -327,6 +327,7 @@ export function HabitsClient() {
                 habits={habits}
                 onEditHabit={isSmUp ? handleEditHabit : handleViewInsights}
                 onViewInsights={isSmUp ? handleViewInsights : undefined}
+                rowAction={isSmUp ? "edit" : "insights"}
               />
             </div>
           ) : (

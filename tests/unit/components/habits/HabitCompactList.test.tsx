@@ -482,7 +482,7 @@ describe("HabitCompactList", () => {
       });
     });
 
-    it("uses overflow-x-clip on outer container and sticky top-0 z-10 bg-secondary on mobile timeline header", () => {
+    it("uses overflow-x-clip on outer container and sticky top-0 z-20 bg-secondary on mobile timeline header", () => {
       render(
         <HabitCompactList habits={mockHabits} onEditHabit={onEditHabit} />,
       );
@@ -495,7 +495,7 @@ describe("HabitCompactList", () => {
       expect(mobileHeader).toHaveClass(
         "sticky",
         "top-0",
-        "z-10",
+        "z-20",
         "bg-secondary",
       );
     });

@@ -87,11 +87,25 @@ describe("HabitCompactRow rolling-7 strip", () => {
     expect(container.querySelectorAll(".bg-transparent")).toHaveLength(5);
   });
 
-  it("marks the rightmost (today) cell with data-today", () => {
+  it("marks the rightmost (today) cell with data-today and strengthened empty border anchor", () => {
     const { container } = render(<HabitCompactRow habit={mockHabit} />);
     const buttons = container.querySelectorAll("button");
     const todayButton = buttons[buttons.length - 1];
     expect(todayButton).toHaveAttribute("data-today", "true");
+    expect(todayButton.firstElementChild).toHaveClass("border-foreground/45");
+  });
+
+  it("uses View insights aria-label when rowAction is insights", () => {
+    render(
+      <HabitCompactRow
+        habit={mockHabit}
+        onEdit={vi.fn()}
+        rowAction="insights"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "View insights for Test Habit" }),
+    ).toBeInTheDocument();
   });
 
   it("treats a null start_date as no before-start cutoff", () => {

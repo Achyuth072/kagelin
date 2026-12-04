@@ -80,6 +80,7 @@ interface HabitCompactRowProps {
   isDesktop?: boolean;
   dayCount?: RollingHorizon;
   isSelected?: boolean;
+  rowAction?: "edit" | "insights";
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   dragActivatorRef?: (element: HTMLElement | null) => void;
@@ -100,6 +101,7 @@ export function HabitCompactRow({
   isDesktop,
   dayCount = 7,
   isSelected = false,
+  rowAction = "edit",
   dragListeners,
   dragAttributes,
   dragActivatorRef,
@@ -129,7 +131,13 @@ export function HabitCompactRow({
       tabIndex={0}
       data-habit-row="true"
       data-selected={isSelected ? "true" : undefined}
-      aria-label={onEdit ? `Edit habit ${habit.name}` : undefined}
+      aria-label={
+        onEdit
+          ? rowAction === "insights"
+            ? `View insights for ${habit.name}`
+            : `Edit habit ${habit.name}`
+          : undefined
+      }
       onClick={onEdit}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -246,7 +254,7 @@ export function HabitCompactRow({
         </div>
       </div>
 
-      {/* View Insights Button (top-right on mobile, trailing on desktop) */}
+      {/* View Insights Button (trailing on desktop) */}
       {onViewInsights && (
         <button
           type="button"
@@ -254,7 +262,7 @@ export function HabitCompactRow({
             e.stopPropagation();
             onViewInsights();
           }}
-          className="relative order-3 sm:order-4 hidden sm:flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast active:scale-95 hover:bg-secondary/60 hover:text-foreground shrink-0"
+          className="relative sm:order-4 hidden sm:flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast active:scale-95 hover:bg-secondary/60 hover:text-foreground shrink-0"
           aria-label="View insights"
           title="View Insights"
         >
