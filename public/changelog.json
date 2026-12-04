@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.56.0-preview.3",
+    "date": "2026-12-04",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add mobile thumb-zone temporal preset chips to TaskSheet",
+        "Guest offline-first mutations and sidebar queue counter",
+        "Support multi-line quick-capture paste in Command Menu",
+        "Support multi-line checklist paste in steps and task editor",
+        "Live j/k inspector sync, 220ms completion settle, and non-selectable toasts"
+      ],
+      "Fixed": [
+        "Enforce 44px mobile preset touch targets, 500-char paste limit, and review cleanups",
+        "Update checkbox styles for tasks"
+      ]
+    }
+  },
+  {
     "version": "1.56.0-preview.2",
     "date": "2026-12-03",
     "channel": "preview",
@@ -889,21 +907,6 @@
         "Avoid evaluating onboarding card eligibility during demo mode",
         "Remove redundant mouse action recordings from caller views",
         "Centralize shortcut tip recording in action providers and fix clipping"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.2",
-    "date": "2026-10-12",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Trigger shortcut tips on mouse use and suppress on hotkeys",
-        "Add shortcut tips toggle to preferences settings",
-        "Add shortcut tips state and useShortcutTips hook"
-      ],
-      "Fixed": [
-        "Restore and preserve recurrence state in edit views"
       ]
     }
   }
