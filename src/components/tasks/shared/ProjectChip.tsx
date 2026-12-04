@@ -19,13 +19,9 @@ export function ProjectChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded-[4px] border text-foreground/85 min-w-0",
+        "inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded-[4px] border border-border/80 bg-muted text-foreground/80 min-w-0",
         className,
       )}
-      style={{
-        backgroundColor: `color-mix(in srgb, ${project.color} 14%, var(--color-card))`,
-        borderColor: `color-mix(in srgb, ${project.color} 30%, var(--color-card))`,
-      }}
     >
       <span
         className="w-1.5 h-1.5 rounded-[2px] flex-shrink-0"
