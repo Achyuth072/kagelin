@@ -72,4 +72,20 @@ describe("MetricCard", () => {
     expect(valueEl).toBeInTheDocument();
     expect(valueEl).toHaveTextContent("42");
   });
+
+  it("renders unit separately in compact mode for wrappable layout", () => {
+    const { container } = render(
+      <MetricCard
+        title="Total Volume"
+        value="2165"
+        unit="glasses"
+        icon={Clock}
+        size="compact"
+      />,
+    );
+    const valueEl = container.querySelector(".tabular-nums");
+    expect(valueEl).toHaveClass("wrap-break-word", "text-lg");
+    expect(screen.getByText("2,165")).toBeInTheDocument();
+    expect(screen.getByText("glasses")).toBeInTheDocument();
+  });
 });

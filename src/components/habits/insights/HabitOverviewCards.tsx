@@ -27,6 +27,14 @@ interface HabitOverviewCardsProps {
   entries: HabitEntry[];
 }
 
+function stripUnit(formatted: string, unit?: string | null): string {
+  if (!unit) return formatted;
+  const suffix = ` ${unit}`;
+  return formatted.endsWith(suffix)
+    ? formatted.slice(0, -suffix.length)
+    : formatted;
+}
+
 export function HabitOverviewCards({
   habit,
   entries,
@@ -35,6 +43,7 @@ export function HabitOverviewCards({
 
   if (isMeasurable) {
     const metrics = calculateMeasurableOverviewMetrics(habit, entries);
+    const unit = habit.unit || undefined;
     return (
       <div className="grid grid-cols-2 gap-3">
         <MetricCard
@@ -56,13 +65,15 @@ export function HabitOverviewCards({
         />
         <MetricCard
           title="30-Day Average"
-          value={metrics.thirtyDayAverage}
+          value={stripUnit(metrics.thirtyDayAverage, habit.unit)}
+          unit={unit}
           icon={Activity}
           size="compact"
         />
         <MetricCard
           title="Total Volume"
-          value={metrics.totalVolume}
+          value={stripUnit(metrics.totalVolume, habit.unit)}
+          unit={unit}
           icon={Trophy}
           size="compact"
         />

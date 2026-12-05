@@ -5,8 +5,8 @@
     "channel": "stable",
     "sections": {
       "Added": [
-        "Guest-first login with direct offline entry",
-        "60-second cooldown signup confirmation email resend",
+        "Start as a guest right away without an account",
+        "Resend signup confirmation email from sign-up",
         "Calendar task rail with 15-minute drag-to-timeblock",
         "Side-by-side calendar event and task inspector",
         "Compact habits ledger with adaptive rolling horizon",
@@ -19,7 +19,7 @@
         "Live j/k keyboard sync with docked task inspector",
         "Kanban board overlay scrolling and unified card surfaces",
         "Typography, warm paper contrast, and 44px touch targets",
-        "Offline mutation queue counter and guest sync safety"
+        "Sidebar counter for pending offline changes"
       ]
     }
   },

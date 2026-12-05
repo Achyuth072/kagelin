@@ -140,9 +140,10 @@ describe("HabitOverviewCards", () => {
     expect(screen.getByText("Target Met Rate")).toBeInTheDocument();
     expect(screen.getByText("67%")).toBeInTheDocument(); // 2 of 3 met = 67%
     expect(screen.getByText("30-Day Average")).toBeInTheDocument();
-    expect(screen.getByText("0.7 km")).toBeInTheDocument(); // 20 / 30 = 0.67 -> 0.7 km
+    expect(screen.getByText("0.7")).toBeInTheDocument(); // 20 / 30 = 0.67 -> 0.7 km
     expect(screen.getByText("Total Volume")).toBeInTheDocument();
-    expect(screen.getByText("20 km")).toBeInTheDocument(); // 6 + 4 + 10 = 20 km
+    expect(screen.getByText("20")).toBeInTheDocument(); // 6 + 4 + 10 = 20 km
+    expect(screen.getAllByText("km")).toHaveLength(2);
   });
 
   it("renders Days Logged card when measurable habit has no target", () => {
