@@ -117,7 +117,7 @@ export function GoalsCard({ className }: GoalsCardProps) {
                     strokeWidth={6}
                     label={`${displayValue} of ${ring.target}${ring.unit} — ${ring.label}`}
                   >
-                    <span className="text-sm font-bold text-foreground tabular-nums">
+                    <span className="text-sm font-mono font-bold text-foreground tabular-nums">
                       <AnimatedNumber value={displayValue} />/{ring.target}
                       {ring.unit}
                     </span>

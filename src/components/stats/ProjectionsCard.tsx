@@ -96,7 +96,10 @@ export function ProjectionsCard({ className }: ProjectionsCardProps) {
                         </span>
                       </div>
                       <span className="text-xs sm:text-sm text-muted-foreground shrink-0 pl-5.5 sm:pl-0">
-                        {risk.currentStreak}d streak — log today to keep it
+                        <span className="font-mono tabular-nums">
+                          {risk.currentStreak}d
+                        </span>{" "}
+                        streak — log today to keep it
                       </span>
                     </li>
                   ))}
@@ -137,7 +140,7 @@ function ProjectionMetric({
         <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
           {label}
         </span>
-        <span className="text-2xl font-semibold tracking-[-0.02em] tabular-nums">
+        <span className="text-2xl font-mono font-semibold tracking-[-0.02em] tabular-nums">
           <AnimatedNumber value={projected} />
         </span>
       </div>

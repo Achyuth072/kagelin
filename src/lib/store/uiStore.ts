@@ -17,7 +17,8 @@ export interface GoalsState {
 export type ShortcutTipAction =
   "newTask" | "newHabit" | "newEvent" | "newProject" | "logbook";
 
-export type BoardInspectMode = "overlay" | "split";
+export type MobileSwipeLeftAction =
+  "delete" | "defer_tomorrow" | "defer_evening" | "focus";
 
 export type StepId = "task" | "habit" | "focus" | "import";
 
@@ -54,11 +55,9 @@ interface UiState {
   sortBy: SortOption;
   groupBy: GroupOption;
   viewMode: TaskViewMode;
-  boardInspectMode: BoardInspectMode;
   setSortBy: (sort: SortOption) => void;
   setGroupBy: (group: GroupOption) => void;
   setViewMode: (mode: TaskViewMode) => void;
-  setBoardInspectMode: (mode: BoardInspectMode) => void;
   // Set by drag handlers so the day_order-freeze effect skips drag-driven sortBy switches.
   customSortEnteredViaDrag: boolean;
   setCustomSortEnteredViaDrag: (value: boolean) => void;
@@ -75,6 +74,11 @@ interface UiState {
   setTimeFormat: (format: "12h" | "24h" | "system") => void;
   density: "comfortable" | "compact";
   setDensity: (density: "comfortable" | "compact") => void;
+  mobileSwipeLeftAction: MobileSwipeLeftAction;
+  setMobileSwipeLeftAction: (action: MobileSwipeLeftAction) => void;
+  calendarTaskRailOpen: boolean;
+  setCalendarTaskRailOpen: (open: boolean) => void;
+  toggleCalendarTaskRail: () => void;
   quietChrome: boolean;
   setQuietChrome: (enabled: boolean) => void;
   toggleQuietChrome: () => void;
@@ -170,11 +174,9 @@ export const useUiStore = create<UiState>()(
       sortBy: "date",
       groupBy: "none",
       viewMode: "list",
-      boardInspectMode: "overlay",
       setSortBy: (sort) => set({ sortBy: sort }),
       setGroupBy: (group) => set({ groupBy: group }),
       setViewMode: (mode) => set({ viewMode: mode }),
-      setBoardInspectMode: (mode) => set({ boardInspectMode: mode }),
       customSortEnteredViaDrag: false,
       setCustomSortEnteredViaDrag: (value) =>
         set({ customSortEnteredViaDrag: value }),
@@ -192,6 +194,13 @@ export const useUiStore = create<UiState>()(
       setTimeFormat: (format) => set({ timeFormat: format }),
       density: "comfortable",
       setDensity: (density) => set({ density }),
+      mobileSwipeLeftAction: "delete",
+      setMobileSwipeLeftAction: (action) =>
+        set({ mobileSwipeLeftAction: action }),
+      calendarTaskRailOpen: false,
+      setCalendarTaskRailOpen: (open) => set({ calendarTaskRailOpen: open }),
+      toggleCalendarTaskRail: () =>
+        set((state) => ({ calendarTaskRailOpen: !state.calendarTaskRailOpen })),
       quietChrome: false,
       setQuietChrome: (enabled) => set({ quietChrome: enabled }),
       toggleQuietChrome: () =>

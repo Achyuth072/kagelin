@@ -35,3 +35,36 @@ export function useTodayFocusSessions() {
     },
   });
 }
+
+export function useTodayFocusTotalSeconds() {
+  const { isGuestMode } = useAuth();
+  const currentTime = useCurrentTime(60_000);
+  const todayDate = format(currentTime, "yyyy-MM-dd");
+
+  return useQuery({
+    queryKey: ["today-focus-seconds", isGuestMode, todayDate],
+    staleTime: 30_000,
+    queryFn: async (): Promise<number> => {
+      const startIso = startOfDay(currentTime).toISOString();
+
+      if (isGuestMode) {
+        return mockStore
+          .getFocusLogs()
+          .filter((log) => log.start_time >= startIso)
+          .reduce((sum, log) => sum + (log.duration_seconds ?? 0), 0);
+      }
+
+      const { data, error } = await supabase
+        .from("focus_logs")
+        .select("duration_seconds")
+        .gte("start_time", startIso)
+        .limit(500);
+
+      if (error) throw error;
+      return (data ?? []).reduce(
+        (sum, row) => sum + (row.duration_seconds ?? 0),
+        0,
+      );
+    },
+  });
+}

@@ -113,6 +113,63 @@ describe("AuthProvider", () => {
     expect(result.current.user?.id).toBe("guest");
   });
 
+  it("syncs initialIsGuest into localStorage when localStorage is empty", async () => {
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase(null) as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={true}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.isGuestMode).toBe(true);
+    expect(localStorage.getItem("kanso_guest_mode")).toBe("true");
+  });
+
+  it("does not re-enter guest mode on SIGNED_OUT when mounted with initialIsGuest={true}", async () => {
+    let authCallback:
+      ((event: string, session: Session | null) => void) | null = null;
+    const supabase = mockSupabase(null);
+    supabase.auth.onAuthStateChange = vi.fn((callback) => {
+      authCallback = callback;
+      queueMicrotask(() => callback("INITIAL_SESSION", null));
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={true}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isGuestMode).toBe(true);
+    });
+
+    authCallback!("SIGNED_IN", mockSession);
+    await waitFor(() => {
+      expect(result.current.isGuestMode).toBe(false);
+      expect(result.current.user?.id).toBe("real-user-id");
+    });
+
+    authCallback!("SIGNED_OUT", null);
+    await waitFor(() => {
+      expect(result.current.user).toBeNull();
+    });
+    expect(result.current.isGuestMode).toBe(false);
+    expect(localStorage.getItem("kanso_guest_mode")).toBeNull();
+  });
+
   it("passes the given Provider straight through to supabase.auth.signInWithOAuth, redirect included", async () => {
     const supabase = mockSupabase(null);
     vi.mocked(createClient).mockReturnValue(

@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
+import { useMutationState } from "@tanstack/react-query";
 import packageJson from "../../../package.json";
 const { version } = packageJson;
 import type { Project } from "@/lib/types/task";
@@ -48,6 +49,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
+import { useIsOnline } from "@/lib/hooks/useIsOnline";
 import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
 import { formatModChord } from "@/lib/utils/platform";
 import { KeyHint } from "@/components/ui/key-hint";
@@ -144,17 +146,6 @@ function NavKey({ keys, always }: { keys: string; always?: boolean }) {
   );
 }
 
-const subscribeOnline = (cb: () => void) => {
-  window.addEventListener("online", cb);
-  window.addEventListener("offline", cb);
-  return () => {
-    window.removeEventListener("online", cb);
-    window.removeEventListener("offline", cb);
-  };
-};
-const getOnlineSnapshot = () => navigator.onLine;
-const getOnlineServerSnapshot = () => true;
-
 interface AppSidebarProps {
   onOpenSearch: () => void;
 }
@@ -188,18 +179,22 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
   const { isGuestMode } = useAuth();
   const { status: encryptionStatus } = useEncryptionGate();
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const isOnline = useSyncExternalStore(
-    subscribeOnline,
-    getOnlineSnapshot,
-    getOnlineServerSnapshot,
-  );
+  const isOnline = useIsOnline();
+  const pendingMutations = useMutationState({
+    filters: { status: "pending" },
+  });
+  const pendingMutationCount = pendingMutations.length;
+  const hasQueuedOfflineMutations =
+    !isOnline && !isGuestMode && pendingMutationCount > 0;
 
   const ownershipMeta = !isOnline
     ? {
         icon: HardDrive,
         iconClass: "text-muted-foreground",
         label: "Offline",
-        status: "Local",
+        status: hasQueuedOfflineMutations
+          ? `${pendingMutationCount} queued`
+          : "Local",
       }
     : isGuestMode || encryptionStatus === "not-applicable"
       ? {
@@ -628,7 +623,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                   setInspectorOpen(true);
                 }}
                 tooltip={`${ownershipMeta.label} · ${ownershipMeta.status}`}
-                aria-label={`Data & Ownership: ${ownershipMeta.label}`}
+                aria-label={`Data & Ownership: ${ownershipMeta.label} · ${ownershipMeta.status}`}
                 className="text-foreground/70"
               >
                 <div className="flex items-center justify-center w-5 h-5 shrink-0">
@@ -637,7 +632,15 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                     strokeWidth={2.25}
                   />
                 </div>
-                <span className="truncate">{ownershipMeta.label}</span>
+                <span className="truncate">
+                  {ownershipMeta.label}
+                  {hasQueuedOfflineMutations && (
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {ownershipMeta.status}
+                    </span>
+                  )}
+                </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -661,11 +664,11 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                   "group-data-[state=collapsed]:opacity-0 group-data-[state=collapsed]:pointer-events-none",
               )}
             >
-              <span className="text-[11px] font-medium text-muted-foreground tracking-tight whitespace-nowrap leading-none">
+              <span className="text-[11px] font-mono tabular-nums font-medium text-muted-foreground tracking-tight whitespace-nowrap leading-none">
                 v{version}
               </span>
               {version.includes("preview") && (
-                <span className="shrink-0 px-1.5 py-0.5 rounded-[3px] bg-brand/10 text-brand text-[9px] font-bold uppercase tracking-[0.08em] border border-brand/20 leading-none">
+                <span className="shrink-0 px-1.5 py-0.5 rounded-[3px] bg-brand/10 text-brand-text text-[9px] font-bold uppercase tracking-[0.08em] border border-brand/20 leading-none">
                   Preview
                 </span>
               )}

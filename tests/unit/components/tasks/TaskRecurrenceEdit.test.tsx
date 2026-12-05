@@ -27,6 +27,7 @@ const renderWithQuery = (ui: React.ReactElement) => {
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useCreateTask: vi.fn(),
+  useCreateTasks: vi.fn(() => ({ mutate: vi.fn() })),
   useUpdateTask: vi.fn(),
   useDeleteTask: vi.fn(),
   useToggleTask: vi.fn(),

@@ -67,6 +67,7 @@ interface HabitViewBaseProps {
   errors?: FieldErrors<CreateHabitInput>;
   habitId?: string;
   autoFocusTitle?: boolean;
+  layout?: "sheet" | "panel";
 }
 
 export type HabitViewProps =
@@ -115,6 +116,7 @@ export function HabitView(props: HabitViewProps) {
     errors,
     habitId,
     autoFocusTitle,
+    layout = "sheet",
   } = props;
 
   const { trigger } = useHaptic();
@@ -181,14 +183,22 @@ export function HabitView(props: HabitViewProps) {
     .filter(Boolean)
     .join(" · ");
 
+  const isPanel = layout === "panel";
+
   return (
-    <div className="flex flex-col flex-1 overflow-hidden w-full max-w-full">
+    <div
+      data-layout={layout}
+      className={cn(
+        "flex flex-col flex-1 overflow-hidden w-full max-w-full",
+        isPanel && "h-full bg-card text-card-foreground",
+      )}
+    >
       {/* Title Input with Header-Integrated Icon Avatar Button */}
       <div className="px-4 pt-4.5 pb-2.5 sm:pt-5 sm:pb-3 shrink-0">
         <div className="flex items-center gap-2 mb-1.5">
           <span
             data-testid="habit-header-badge"
-            className="text-[10px] sm:text-xs font-mono uppercase text-brand tracking-wider font-semibold"
+            className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold"
           >
             {habitIdBadge}
           </span>
@@ -234,7 +244,11 @@ export function HabitView(props: HabitViewProps) {
             onChange={(e) => setName(e.target.value.replace(/[\r\n]+/g, " "))}
             onKeyDown={handleTitleKeyDown}
             autoFocus={
-              autoFocusTitle !== undefined ? autoFocusTitle : isFinePointer
+              autoFocusTitle !== undefined
+                ? autoFocusTitle
+                : isPanel
+                  ? false
+                  : isFinePointer
             }
             className={cn(
               "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
@@ -457,7 +471,12 @@ export function HabitView(props: HabitViewProps) {
       </div>
 
       {/* Anchored Footer */}
-      <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background w-full max-w-full">
+      <div
+        className={cn(
+          "shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 bg-background w-full max-w-full",
+          !isPanel && "pb-[calc(1rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         <div className="flex items-center gap-2">
           {mode === "edit" && (
             <Button

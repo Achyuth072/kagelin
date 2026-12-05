@@ -2,8 +2,15 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
-import { useDeleteTask, useToggleTask } from "@/lib/hooks/useTaskMutations";
+import {
+  useDeleteTask,
+  useToggleTask,
+  useUpdateTask,
+} from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
+import { useUiStore } from "@/lib/store/uiStore";
+import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
+import { buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
 import {
   DraggableAttributes,
   DraggableSyntheticListeners,
@@ -39,6 +46,8 @@ interface TaskItemProps {
   onHintShown?: () => void;
 }
 
+const COMPLETE_SETTLE_MS = 220;
+
 function TaskItemBase({
   task,
   onSelect,
@@ -67,6 +76,9 @@ function TaskItemBase({
   const [hasRenderedSubtasks, setHasRenderedSubtasks] = useState(false);
   const [isHandleActive, setIsHandleActive] = useState(false);
   const [shouldAnimate, setShouldAnimate] = useState(false);
+  const [isSettlingComplete, setIsSettlingComplete] = useState(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (isExpanded) {
@@ -76,6 +88,11 @@ function TaskItemBase({
 
   const deleteMutation = useDeleteTask();
   const toggleMutation = useToggleTask();
+  const updateMutation = useUpdateTask();
+  const mobileSwipeLeftAction = useUiStore(
+    (state) => state.mobileSwipeLeftAction,
+  );
+  const { formatTime } = useTimeFormat();
   const router = useRouter();
 
   useEffect(() => {
@@ -87,23 +104,60 @@ function TaskItemBase({
     }
   }, [isKeyboardSelected]);
 
-  const handlePlayFocus = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const startFocusForTask = () => {
     triggerHaptic?.("thud");
     setActiveTaskId?.(task.id);
     useTimerStore.getState().requestFocusStart();
     router.push("/focus");
   };
 
+  const handlePlayFocus = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    startFocusForTask();
+  };
+
+  const toggleMutationRef = useRef(toggleMutation);
+  const taskIdRef = useRef(task.id);
+
+  useEffect(() => {
+    toggleMutationRef.current = toggleMutation;
+    taskIdRef.current = task.id;
+  }, [toggleMutation, task.id]);
+
+  useEffect(() => {
+    return () => {
+      if (animateTimerRef.current) {
+        clearTimeout(animateTimerRef.current);
+        animateTimerRef.current = null;
+      }
+      if (settleTimerRef.current) {
+        clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+        toggleMutationRef.current.mutate({
+          id: taskIdRef.current,
+          is_completed: true,
+        });
+      }
+    };
+  }, []);
+
   const handleComplete = (
     checked: boolean,
     options?: { showToast?: boolean },
   ) => {
     triggerHaptic?.(checked ? "success" : "toggle");
-    setIsChecking(true);
     if (checked) {
+      if (settleTimerRef.current) return;
+      setIsChecking(true);
       setShouldAnimate(true);
-      setTimeout(() => setShouldAnimate(false), 1000);
+      setIsSettlingComplete(true);
+      if (animateTimerRef.current) {
+        clearTimeout(animateTimerRef.current);
+      }
+      animateTimerRef.current = setTimeout(() => {
+        animateTimerRef.current = null;
+        setShouldAnimate(false);
+      }, 1000);
       if (options?.showToast) {
         notify("Task completed", {
           action: {
@@ -114,11 +168,35 @@ function TaskItemBase({
           },
         });
       }
-    } else {
-      setShouldAnimate(false);
+      // Hold a brief 220ms ink-check settle before moving the task out of the active list.
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        toggleMutation.mutate(
+          { id: task.id, is_completed: true },
+          {
+            onSettled: () => {
+              setIsChecking(false);
+              setIsSettlingComplete(false);
+            },
+          },
+        );
+      }, COMPLETE_SETTLE_MS);
+      return;
     }
+
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+      setIsSettlingComplete(false);
+      setShouldAnimate(false);
+      setIsChecking(false);
+      return;
+    }
+
+    setIsChecking(true);
+    setShouldAnimate(false);
     toggleMutation.mutate(
-      { id: task.id, is_completed: checked },
+      { id: task.id, is_completed: false },
       {
         onSettled: () => setIsChecking(false),
       },
@@ -143,6 +221,11 @@ function TaskItemBase({
     setIsExpanded(!isExpanded);
   };
 
+  const displayTask =
+    isSettlingComplete && !task.is_completed
+      ? { ...task, is_completed: true }
+      : task;
+
   const contentClassName = "relative flex group items-center cursor-pointer";
 
   return (
@@ -152,19 +235,12 @@ function TaskItemBase({
         "group/item relative",
         viewMode !== "board" && isExpanded && "pb-4 border-b border-border/40",
         isDragging && "will-change-transform",
-        task.is_completed && "task-ink-completed-card",
+        displayTask.is_completed && "task-ink-completed-card",
       )}
     >
-      {/* Accent stripe for list view: extends along full height including expanded subtasks */}
-      {project && viewMode !== "board" && (
-        <div
-          className="absolute left-0 top-0 bottom-0 w-1 sm:w-1.5 pointer-events-none z-10"
-          style={{ backgroundColor: project.color }}
-        />
-      )}
       {viewMode === "board" ? (
         <BoardTaskCard
-          task={task}
+          task={displayTask}
           project={project}
           handleComplete={handleComplete}
           handlePlayFocus={handlePlayFocus}
@@ -186,7 +262,7 @@ function TaskItemBase({
           onClick={(e) => onSelect?.(task, e)}
         >
           <ListTaskCard
-            task={task}
+            task={displayTask}
             isDesktop={isDesktop}
             isExpanded={isExpanded}
             toggleExpand={toggleExpand}
@@ -218,10 +294,43 @@ function TaskItemBase({
           triggerHaptic={triggerHaptic}
           shouldShowHint={shouldShowHint}
           onHintShown={onHintShown}
+          swipeLeftAction={mobileSwipeLeftAction}
           onSwipeLeft={() => {
-            triggerHaptic?.("thud");
-            setPendingDelete(true);
-            setShowDeleteDialog(true);
+            if (mobileSwipeLeftAction === "focus") {
+              startFocusForTask();
+              return;
+            }
+            if (mobileSwipeLeftAction === "delete") {
+              triggerHaptic?.("thud");
+              setPendingDelete(true);
+              setShowDeleteDialog(true);
+              return;
+            }
+            triggerHaptic?.("toggle");
+            const prevDoDate = task.do_date;
+            const prevIsEvening = task.is_evening;
+            const patch = buildSwipeDeferUpdate(
+              mobileSwipeLeftAction,
+              task.do_date,
+            );
+            updateMutation.mutate({ id: task.id, ...patch });
+            const eveningTimeLabel = formatTime(new Date(2024, 0, 1, 18, 0));
+            const message =
+              mobileSwipeLeftAction === "defer_evening"
+                ? `Deferred to Evening (${eveningTimeLabel})`
+                : "Deferred to Tomorrow";
+            notify(message, {
+              action: {
+                label: "Undo",
+                onClick: () => {
+                  updateMutation.mutate({
+                    id: task.id,
+                    do_date: prevDoDate,
+                    is_evening: prevIsEvening,
+                  });
+                },
+              },
+            });
           }}
           onSwipeRight={() => {
             handleComplete(true, { showToast: true });
@@ -237,7 +346,7 @@ function TaskItemBase({
           suspended={isDndActive}
         >
           <ListTaskCard
-            task={task}
+            task={displayTask}
             isDesktop={isDesktop}
             isExpanded={isExpanded}
             toggleExpand={toggleExpand}
@@ -281,7 +390,11 @@ function TaskItemBase({
           >
             <div className="py-1">
               {hasRenderedSubtasks && (
-                <SubtaskList taskId={task.id} projectId={task.project_id} />
+                <SubtaskList
+                  taskId={task.id}
+                  projectId={task.project_id}
+                  mode="checklist"
+                />
               )}
             </div>
           </div>

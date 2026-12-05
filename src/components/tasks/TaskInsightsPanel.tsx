@@ -128,7 +128,7 @@ export function TaskInsightsPanel({
                       className={cn(
                         "text-[10px] md:text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 border",
                         isOnTime
-                          ? "text-brand bg-brand/10 border-brand/20"
+                          ? "text-brand-text bg-brand/10 border-brand/20"
                           : "text-muted-foreground bg-secondary/50 border-border/50",
                       )}
                     >

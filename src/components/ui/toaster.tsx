@@ -62,7 +62,7 @@ export function Toaster() {
             "py-2.5 px-4 sm:py-3 sm:px-5",
             "w-fit",
             "transition-all duration-300 ease-seijaku",
-            "[&_[data-icon]]:text-foreground/60",
+            "[&_[data-icon]]:text-muted-foreground",
           ),
           // Prevents loading spinner from displacing resolved toast icons
           icon: "relative flex size-5 shrink-0 items-center justify-center [&>svg]:w-5 [&>svg]:h-5 [&>.sonner-loading-wrapper]:absolute [&>.sonner-loading-wrapper]:inset-0 [&>.sonner-loading-wrapper]:m-auto [&>.sonner-loading-wrapper]:pointer-events-none",
@@ -71,13 +71,10 @@ export function Toaster() {
             "font-semibold text-[13px] sm:text-sm tracking-tight leading-tight",
           description:
             "text-[12px] sm:text-sm text-muted-foreground leading-normal",
-          error: cn(
-            "[&_[data-icon]]:text-destructive",
-            "select-text cursor-auto",
-          ),
+          error: "[&_[data-icon]]:text-destructive",
           actionButton: cn(
             NOTIFICATION_LINK_BUTTON_CLASS,
-            "text-brand ml-auto sm:ml-0",
+            "text-brand-text ml-auto sm:ml-0",
           ),
           cancelButton: cn(
             NOTIFICATION_LINK_BUTTON_CLASS,
@@ -86,7 +83,7 @@ export function Toaster() {
           closeButton: cn(
             "order-last shrink-0",
             "flex size-6 items-center justify-center rounded-md",
-            "cursor-pointer text-muted-foreground/80 hover:bg-muted/60 hover:text-foreground",
+            "cursor-pointer text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             "transition-seijaku-fast",
             "focus:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
           ),

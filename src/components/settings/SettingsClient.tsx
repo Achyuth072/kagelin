@@ -2,6 +2,7 @@
 
 import { useRef, useState, useId } from "react";
 import { useTheme } from "next-themes";
+import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useAuth } from "@/components/AuthProvider";
 import { useActiveBanner } from "@/components/bannerSlot";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,11 @@ import { notify } from "@/lib/notify";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
-import { useUiStore, type GoalsState } from "@/lib/store/uiStore";
+import {
+  useUiStore,
+  type GoalsState,
+  type MobileSwipeLeftAction,
+} from "@/lib/store/uiStore";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
@@ -321,7 +326,7 @@ function GoalField({ label, value, unit, onCommit }: GoalFieldProps) {
             }
           }}
           placeholder="Off"
-          className="w-24 h-9 md:h-8 text-right text-base md:text-sm"
+          className="w-24 h-9 md:h-8 text-right font-mono tabular-nums text-base md:text-sm"
         />
         {unit && (
           <span id={descId} className="sr-only">
@@ -342,9 +347,16 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const hapticsEnabled = useUiStore((state) => state.hapticsEnabled);
   const setHapticsEnabled = useUiStore((state) => state.setHapticsEnabled);
   const timeFormat = useUiStore((state) => state.timeFormat);
+  const { formatTime } = useTimeFormat();
   const setTimeFormat = useUiStore((state) => state.setTimeFormat);
   const density = useUiStore((state) => state.density);
   const setDensity = useUiStore((state) => state.setDensity);
+  const mobileSwipeLeftAction = useUiStore(
+    (state) => state.mobileSwipeLeftAction,
+  );
+  const setMobileSwipeLeftAction = useUiStore(
+    (state) => state.setMobileSwipeLeftAction,
+  );
   const showDailyBrief = useUiStore((state) => state.showDailyBrief);
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const goals = useUiStore((state) => state.goals);
@@ -548,7 +560,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 className={cn(
                   "p-1.5 rounded-md shrink-0 transition-colors border",
                   isActive
-                    ? "bg-secondary/80 text-brand border-border/50"
+                    ? "bg-secondary/80 text-brand-text border-border/50"
                     : "bg-secondary/30 text-muted-foreground border-transparent",
                 )}
                 aria-hidden="true"
@@ -557,7 +569,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium leading-none">{tab.label}</p>
-                <p className="type-micro text-muted-foreground/80 mt-1 truncate">
+                <p className="type-micro text-muted-foreground mt-1 truncate">
                   {tab.description}
                 </p>
               </div>
@@ -734,7 +746,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
                           setTimeFormat(fmt);
                         }}
                         className={cn(
-                          "py-1.5 px-3 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          fmt !== "system" && "font-mono tabular-nums",
                           isFmtActive
                             ? "bg-brand text-brand-foreground border-brand"
                             : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
@@ -780,13 +793,72 @@ export function SettingsClient({ version }: SettingsClientProps) {
                           setDensity(opt);
                         }}
                         className={cn(
-                          "py-1.5 px-3 rounded-md text-xs font-mono font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           isActive
                             ? "bg-brand text-brand-foreground border-brand"
                             : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
                         )}
                       >
                         {opt === "comfortable" ? "Comfortable" : "Compact"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border/60 bg-background">
+                <div className="flex items-center gap-3">
+                  <ArrowLeft
+                    className="h-4 w-4 text-muted-foreground"
+                    strokeWidth={2.25}
+                  />
+                  <div>
+                    <p className="text-sm font-medium">
+                      Mobile Left-Swipe Action
+                    </p>
+                    <p className="type-micro text-muted-foreground">
+                      Choose what swiping left on a task does on mobile
+                      (right-swipe always completes)
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5"
+                  role="radiogroup"
+                  aria-label="Mobile Left-Swipe Action"
+                >
+                  {(
+                    [
+                      { value: "delete", label: "Delete" },
+                      { value: "focus", label: "Focus" },
+                      { value: "defer_tomorrow", label: "Tomorrow" },
+                      {
+                        value: "defer_evening",
+                        label: `Evening (${formatTime(new Date(2024, 0, 1, 18, 0))})`,
+                      },
+                    ] as { value: MobileSwipeLeftAction; label: string }[]
+                  ).map((opt) => {
+                    const isActive = mobileSwipeLeftAction === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        id={`swipe-left-option-${opt.value}`}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => {
+                          trigger("toggle");
+                          setMobileSwipeLeftAction(opt.value);
+                        }}
+                        className={cn(
+                          "py-1.5 px-2 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isActive
+                            ? "bg-brand text-brand-foreground border-brand"
+                            : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
+                        )}
+                      >
+                        {opt.label}
                       </button>
                     );
                   })}
@@ -926,7 +998,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   <span className="type-ui font-semibold text-foreground">
                     Guest Mode
                   </span>
-                  <span className="type-micro font-mono px-2 py-0.5 rounded-full bg-brand text-brand-foreground font-semibold uppercase tracking-wider">
+                  <span className="type-micro px-2 py-0.5 rounded-full bg-brand text-brand-foreground font-semibold uppercase tracking-wider">
                     Local Only
                   </span>
                 </div>
@@ -1152,8 +1224,9 @@ export function SettingsClient({ version }: SettingsClientProps) {
           className="group mx-auto flex flex-col items-center gap-1.5 min-h-[44px] md:min-h-0 min-w-[44px] p-2.5 rounded-lg transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <div className="flex items-center gap-2">
-            <span className="type-ui text-muted-foreground/80 group-hover:text-foreground transition-colors">
-              Kagelin • v{version}
+            <span className="type-ui text-muted-foreground group-hover:text-foreground transition-colors">
+              Kagelin •{" "}
+              <span className="font-mono tabular-nums">v{version}</span>
             </span>
             <PreviewBadge version={version} />
           </div>

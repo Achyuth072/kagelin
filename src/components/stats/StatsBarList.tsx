@@ -54,7 +54,7 @@ export function StatsBarList({
                 <ReadableText text={item.label} />
               </span>
             </div>
-            <div className="sm:hidden text-right text-sm tabular-nums text-muted-foreground shrink-0 font-medium">
+            <div className="sm:hidden text-right text-sm font-mono tabular-nums text-muted-foreground shrink-0 font-medium">
               {item.displayValue}
             </div>
           </div>
@@ -67,7 +67,7 @@ export function StatsBarList({
               }}
             />
           </div>
-          <div className="hidden sm:block w-12 shrink-0 text-right text-sm tabular-nums text-muted-foreground">
+          <div className="hidden sm:block w-12 shrink-0 text-right text-sm font-mono tabular-nums text-muted-foreground">
             {item.displayValue}
           </div>
         </div>

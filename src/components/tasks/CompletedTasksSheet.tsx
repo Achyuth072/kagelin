@@ -59,7 +59,7 @@ const CompletedTaskItem = React.memo(({ task }: { task: Task }) => {
     <div className="flex items-start gap-3 py-2 px-4 mx-2 rounded-md hover:bg-muted/40 transition-seijaku-fast group min-h-[44px]">
       <button onClick={handleUncomplete} aria-label="Mark task incomplete">
         <CheckCircle2
-          className="h-5 w-5 text-foreground/50 hover:text-foreground transition-seijaku-fast"
+          className="h-5 w-5 text-muted-foreground hover:text-foreground transition-seijaku-fast"
           strokeWidth={2.25}
         />
       </button>
@@ -69,7 +69,7 @@ const CompletedTaskItem = React.memo(({ task }: { task: Task }) => {
           <ReadableText text={task.content} />
         </p>
         {completedDate && (
-          <div className="flex items-center gap-1 mt-1 text-xs text-foreground/60 font-medium">
+          <div className="flex items-center gap-1 mt-1 text-xs font-mono tabular-nums text-muted-foreground font-medium">
             <Clock className="h-3 w-3" strokeWidth={2.25} />
             {formattedDate}
           </div>

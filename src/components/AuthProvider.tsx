@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { setMutationNetworkMode } from "@/components/QueryProvider";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
@@ -39,6 +40,10 @@ type AuthContextType = {
     email: string,
     password: string,
     captchaToken: string,
+  ) => Promise<{ error: AuthError | null }>;
+  resendSignupConfirmation: (
+    email: string,
+    captchaToken?: string,
   ) => Promise<{ error: AuthError | null }>;
   signInWithPassword: (
     email: string,
@@ -112,6 +117,10 @@ export function AuthProvider({
   const lastRealUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    setMutationNetworkMode(queryClient, isGuestMode);
+  }, [queryClient, isGuestMode]);
+
+  useEffect(() => {
     // Purge cached content on passive session termination so subsequent logins cannot inherit keys.
     const purge = () => {
       purgeDeviceContent(queryClient).catch((err) =>
@@ -138,8 +147,9 @@ export function AuthProvider({
       setIsGuestMode(false);
     };
 
-    const applyNoRealSession = () => {
-      if (hasGuestFlag()) {
+    const applyNoRealSession = (allowInitialGuest = false) => {
+      if ((allowInitialGuest && initialIsGuest) || hasGuestFlag()) {
+        setGuestFlag();
         setUser(makeGuestUser());
         setIsGuestMode(true);
       } else {
@@ -159,7 +169,7 @@ export function AuthProvider({
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) applyRealSession(session);
-      else applyNoRealSession();
+      else applyNoRealSession(true);
       setLoading(false);
     });
 
@@ -175,7 +185,7 @@ export function AuthProvider({
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase.auth, queryClient]);
+  }, [supabase.auth, queryClient, initialIsGuest]);
 
   const getCallbackUrl = () => {
     if (typeof window === "undefined") return "/auth/callback";
@@ -219,6 +229,21 @@ export function AuthProvider({
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(EMAIL_CONFIRMED_PATH)}`,
           captchaToken,
+        },
+      });
+      return { error };
+    },
+    [supabase.auth],
+  );
+
+  const resendSignupConfirmation = useCallback(
+    async (email: string, captchaToken?: string) => {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(EMAIL_CONFIRMED_PATH)}`,
+          ...(captchaToken ? { captchaToken } : {}),
         },
       });
       return { error };
@@ -355,6 +380,7 @@ export function AuthProvider({
         signInWithOAuth,
         signInWithMagicLink,
         signUpWithPassword,
+        resendSignupConfirmation,
         signInWithPassword,
         resetPasswordForEmail,
         updatePassword,

@@ -60,7 +60,7 @@ describe("ListTaskCard", () => {
 
     const plannedChip = screen.getByText("Planned Today").parentElement;
     expect(plannedChip).toBeDefined();
-    expect(plannedChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(plannedChip).toHaveClass("text-foreground", "font-semibold");
     expect(screen.getByText(/Dec 31/)).toBeDefined();
   });
 
@@ -116,7 +116,10 @@ describe("ListTaskCard", () => {
 
     const overdueChip = screen.getByText("Due Jan 15").parentElement;
     expect(overdueChip).toBeInTheDocument();
-    expect(overdueChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(overdueChip).toHaveClass(
+      "text-warning-surface-foreground",
+      "font-semibold",
+    );
     expect(overdueChip).not.toHaveClass("border-dashed");
   });
 
@@ -151,7 +154,10 @@ describe("ListTaskCard", () => {
     // Hard contractual deadline overdue chip
     const overdueChip = screen.getByText("Due Jan 15").parentElement;
     expect(overdueChip).toBeInTheDocument();
-    expect(overdueChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(overdueChip).toHaveClass(
+      "text-warning-surface-foreground",
+      "font-semibold",
+    );
     expect(overdueChip).not.toHaveClass("border-dashed");
   });
 
@@ -188,6 +194,11 @@ describe("ListTaskCard", () => {
     expect(checkButton?.className).toContain("h-11");
     expect(checkButton?.className).toContain("w-11");
     expect(checkButton?.className).toContain("-m-3.5");
+    const visualBox = checkButton?.querySelector("span");
+    expect(visualBox?.className).toContain("border-muted-foreground");
+    expect(visualBox?.className).toContain("border-2");
+    expect(visualBox?.className).toContain("w-[18px]");
+    expect(visualBox?.className).toContain("h-[18px]");
 
     // Zero-layout-shift hover cluster
     const cluster = screen.getByTestId("hover-action-cluster");
@@ -198,11 +209,17 @@ describe("ListTaskCard", () => {
     expect(screen.getAllByRole("img", { name: "Priority P1" })).toHaveLength(1);
     expect(screen.getByText("P1")).toBeInTheDocument();
 
-    // Steps fraction chip button
+    // Steps fraction button with inline progress
     const stepsButton = screen.getByRole("button", { name: "Expand steps" });
-    expect(stepsButton).toHaveTextContent("1/2 steps");
+    expect(stepsButton).toHaveTextContent("1/2");
     fireEvent.click(stepsButton);
     expect(toggleExpand).toHaveBeenCalled();
+
+    // Project renders inline colored dot without a left accent stripe
+    expect(
+      container.querySelector('div[style*="background-color"]'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Client Work")).toBeInTheDocument();
 
     // Checkbox click
     if (checkButton) {
@@ -211,7 +228,7 @@ describe("ListTaskCard", () => {
     }
   });
 
-  it("renders visible play button on mobile while keeping delete button desktop-only", () => {
+  it("hides hover action cluster (play and delete) on mobile rows and hides DragHandle when drag props are absent", () => {
     const handlePlayFocus = vi.fn();
     const onDeleteRequest = vi.fn();
 
@@ -230,24 +247,18 @@ describe("ListTaskCard", () => {
 
     const cluster = screen.getByTestId("hover-action-cluster");
     expect(cluster).toBeInTheDocument();
-    expect(cluster.className).not.toContain("hidden md:flex");
-    expect(cluster.className).toContain("opacity-100");
+    expect(cluster.className).toContain("hidden md:flex");
+
+    expect(screen.queryByTestId("task-drag-handle")).not.toBeInTheDocument();
 
     const playButton = screen.getByRole("button", {
       name: "Start focus timer",
     });
-    expect(playButton).toBeInTheDocument();
     fireEvent.click(playButton);
     expect(handlePlayFocus).toHaveBeenCalledTimes(1);
-
-    const deleteButton = screen.getByRole("button", {
-      name: "Delete task",
-    });
-    expect(deleteButton).toBeInTheDocument();
-    expect(deleteButton.className).toContain("hidden md:inline-flex");
   });
 
-  it("renders crisp matte indicator with data-vim-focused and aria-current when isKeyboardSelected is true", () => {
+  it("renders crisp matte indicator with data-vim-focused and aria-current without inset rounded-xl when isKeyboardSelected is true", () => {
     const task: Task = { ...baseTask };
     const { container } = render(
       <ListTaskCard
@@ -271,5 +282,6 @@ describe("ListTaskCard", () => {
     expect(row?.className).toContain("ring-inset");
     expect(row?.className).toContain("ring-brand-text");
     expect(row?.className).toContain("bg-accent");
+    expect(row?.className).not.toContain("rounded-xl");
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { format, parseISO } from "date-fns";
 import {
@@ -28,12 +28,17 @@ import type { HabitWithEntries } from "@/lib/hooks/useHabits";
 import { useReorderHabits } from "@/lib/hooks/useHabitMutations";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { computeReorderPairs } from "@/lib/utils/habit-dnd";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
-import { getRolling7Days } from "@/lib/utils/habit-rolling";
-import { dayValue } from "@/lib/utils/habit-score";
+import {
+  getRollingDays,
+  type RollingDay,
+  type RollingHorizon,
+} from "@/lib/utils/habit-rolling";
+import { deriveHabitsContextSummary } from "@/lib/utils/habitContext";
 import { cn } from "@/lib/utils";
-import { HabitCompactRow } from "./HabitCompactRow";
+import { HabitCompactRow, HORIZON_STRIP_CLASSES } from "./HabitCompactRow";
 import { SortableHabitCompactRow } from "./SortableHabitCompactRow";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 
@@ -48,20 +53,27 @@ interface HabitCompactListProps {
   habits: HabitWithEntries[];
   onEditHabit: (habit: HabitWithEntries) => void;
   onViewInsights?: (habit: HabitWithEntries) => void;
+  selectedHabitId?: string | null;
+  rowAction?: "edit" | "insights";
+}
+
+const FILTER_BUTTON_BASE_CLASS =
+  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']";
+
+function horizonForWidth(width: number): RollingHorizon {
+  if (width >= 1160) return 21;
+  if (width >= 820) return 14;
+  return 7;
 }
 
 /**
  * Timeline Matrix compact view (Ink & Matte ledger):
- * - Folio-continuous container with synchronized 7-day timeline header on both desktop and mobile.
- * - Desktop: 28px × 28px squircle cells (w-[236px]) with 6px (gap-1.5) tactile gaps.
+ * - Folio-continuous container with synchronized adaptive timeline header (7d / 14d / 21d) on desktop.
+ * - Desktop: 28px × 28px squircle cells (w-[236px] / w-[470px] / w-[708px]) with 6px (gap-1.5) tactile gaps.
  * - Mobile: Full-width synchronized 7-day column strip with 32px tap tiles.
  * - Drag-to-reorder via dnd-kit hybrid (desktop left-edge handle, mobile long-press).
  */
-function CompactHeaderDayCells({
-  days,
-}: {
-  days: ReturnType<typeof getRolling7Days>;
-}) {
+function CompactHeaderDayCells({ days }: { days: RollingDay[] }) {
   return (
     <>
       {days.map((d) => {
@@ -94,12 +106,16 @@ export function HabitCompactList({
   habits,
   onEditHabit,
   onViewInsights,
+  selectedHabitId = null,
+  rowAction = "edit",
 }: HabitCompactListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
+  const isSmUp = useMediaQuery("(min-width: 640px)");
   const { trigger: triggerHaptic } = useHaptic();
   const reorderMutation = useReorderHabits();
 
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "pending">("all");
   // Holds local order across the reorder mutation's async cache update, until
   // onSettled fires — prevents the list snapping back to server order.
   const [lockLocal, setLockLocal] = useState(false);
@@ -107,17 +123,53 @@ export function HabitCompactList({
   // displayHabits falls through to the source `habits`, so no effect sync.
   const [localHabits, setLocalHabits] = useState<HabitWithEntries[]>(habits);
 
-  const displayHabits = activeId || lockLocal ? localHabits : habits;
-  const habitIds = displayHabits.map((h) => h.id);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [measuredHorizon, setMeasuredHorizon] = useState<RollingHorizon>(7);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const initialWidth = el.getBoundingClientRect().width;
+    if (initialWidth > 0) {
+      setMeasuredHorizon(horizonForWidth(initialWidth));
+    }
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (typeof width === "number" && width > 0) {
+        setMeasuredHorizon(horizonForWidth(width));
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const dayCount: RollingHorizon = isDesktop ? measuredHorizon : 7;
 
   const now = new Date();
-  const todayStr = format(now, "yyyy-MM-dd");
-  const headerDays = getRolling7Days([], now, null);
+  const summary = deriveHabitsContextSummary(habits, now);
+  const pendingCount = summary.pendingHabits.length;
+  const isFiltered = !isSmUp && filter === "pending";
 
-  const completedTodayCount = habits.filter((h) => {
-    const entry = h.entries.find((e) => e.date === todayStr);
-    return entry != null && dayValue(entry.value, h) >= 1;
-  }).length;
+  const handleFilterChange = (next: "all" | "pending") => {
+    if (next === filter) return;
+    triggerHaptic("toggle");
+    setFilter(next);
+  };
+
+  const baseHabits = activeId || lockLocal ? localHabits : habits;
+  const pendingIds = isFiltered
+    ? new Set(summary.pendingHabits.map((h) => h.id))
+    : null;
+  const displayHabits = pendingIds
+    ? baseHabits.filter((h) => pendingIds.has(h.id))
+    : baseHabits;
+  const habitIds = displayHabits.map((h) => h.id);
+
+  const headerDays = getRollingDays([], now, null, dayCount);
+  const mobileHeaderDays = dayCount === 7 ? headerDays : headerDays.slice(-7);
 
   const mouseSensor = useSensor(MouseSensor, {
     activationConstraint: isDesktop
@@ -131,6 +183,7 @@ export function HabitCompactList({
     coordinateGetter: sortableKeyboardCoordinates,
   });
   const isModalOpen = useIsAnyModalOpen();
+  const isDndDisabled = isModalOpen || isFiltered;
   const sensors = useSensors(mouseSensor, touchSensor, keyboardSensor);
 
   // Cancel any in-flight habit reorder immediately if a modal opens mid-interaction.
@@ -143,7 +196,7 @@ export function HabitCompactList({
   }, [isModalOpen, activeId, habits]);
 
   const handleDragStart = (event: DragStartEvent) => {
-    if (isModalOpen) return;
+    if (isDndDisabled) return;
     setLocalHabits(habits);
     setActiveId(event.active.id as string);
     triggerHaptic("toggle");
@@ -200,20 +253,86 @@ export function HabitCompactList({
       // idle, which is pure overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
     >
-      <div className="w-full max-w-5xl flex flex-col rounded-xl border border-border bg-card overflow-hidden">
+      <div
+        ref={containerRef}
+        data-testid="compact-ledger-container"
+        className="w-full max-w-7xl flex flex-col rounded-xl border border-border bg-card overflow-x-clip"
+      >
         {/* Synchronized Timeline Header */}
-        <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border select-none">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border rounded-t-xl select-none">
+          {/* Mobile (<640px) Today Summary Strip & All | Pending Filter */}
+          <div
+            data-testid="mobile-summary-strip"
+            className="flex sm:hidden items-center justify-between gap-2 w-full min-w-0"
+          >
+            <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono tabular-nums text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {summary.doneTodayCount}/{habits.length} done
+              </span>
+              <span aria-hidden="true" className="text-border">
+                ·
+              </span>
+              <span>Avg {summary.averageScore}%</span>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Filter habits"
+              className="inline-flex items-center rounded-lg bg-card border border-border p-0.5 shrink-0"
+            >
+              <button
+                type="button"
+                aria-pressed={filter === "all"}
+                onClick={() => handleFilterChange("all")}
+                className={cn(
+                  FILTER_BUTTON_BASE_CLASS,
+                  filter === "all"
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                aria-pressed={filter === "pending"}
+                onClick={() => handleFilterChange("pending")}
+                className={cn(
+                  FILTER_BUTTON_BASE_CLASS,
+                  "inline-flex items-center gap-1",
+                  filter === "pending"
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span>Pending</span>
+                {pendingCount > 0 && (
+                  <span className="font-mono tabular-nums text-[10px] opacity-80">
+                    {pendingCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Desktop (sm+) Header */}
+          <div className="hidden sm:flex items-center gap-2.5 min-w-0">
             <span className="text-xs font-semibold tracking-tight uppercase text-foreground">
               Habits
             </span>
             <span className="text-[11px] font-mono font-medium bg-card border border-border text-muted-foreground px-2 py-0.5 rounded-full tabular-nums">
-              {completedTodayCount} of {habits.length} done today
+              {summary.doneTodayCount} of {habits.length} done today
             </span>
           </div>
 
           <div className="hidden sm:flex items-center gap-x-3 shrink-0">
-            <div className="grid grid-cols-7 gap-1.5 w-[236px] text-center">
+            <div
+              data-testid="desktop-timeline-header"
+              className={cn(
+                "grid gap-1.5 text-center",
+                HORIZON_STRIP_CLASSES[dayCount].header,
+              )}
+            >
               <CompactHeaderDayCells days={headerDays} />
             </div>
             {/* Spacer matching row's onViewInsights button (w-7) for column alignment */}
@@ -223,31 +342,49 @@ export function HabitCompactList({
 
         <div
           data-testid="mobile-timeline-header"
-          className="sm:hidden grid grid-cols-7 gap-1.5 px-4 py-1.5 border-b border-border bg-secondary text-center select-none"
+          className="sm:hidden sticky top-0 z-20 grid grid-cols-7 gap-1.5 px-4 py-1.5 border-b border-border bg-secondary text-center select-none"
         >
-          <CompactHeaderDayCells days={headerDays} />
+          <CompactHeaderDayCells days={mobileHeaderDays} />
         </div>
 
-        <SortableContext
-          items={habitIds}
-          strategy={verticalListSortingStrategy}
-        >
-          <div className="divide-y divide-border">
-            {displayHabits.map((habit) => (
-              <SortableHabitCompactRow
-                key={habit.id}
-                habit={habit}
-                icon={getHabitIcon(habit.icon)}
-                onEdit={() => onEditHabit(habit)}
-                onViewInsights={
-                  onViewInsights ? () => onViewInsights(habit) : undefined
-                }
-                isDesktop={isDesktop}
-                isDndDisabled={isModalOpen}
-              />
-            ))}
+        {isFiltered && displayHabits.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-8 text-center bg-card rounded-b-xl">
+            <p className="text-sm font-medium text-foreground">
+              All caught up for today
+            </p>
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className="px-3 py-1.5 rounded-lg border border-border bg-secondary text-xs font-medium text-foreground hover:bg-muted transition-colors motion-reduce:transition-none"
+            >
+              Show all
+            </button>
           </div>
-        </SortableContext>
+        ) : (
+          <SortableContext
+            items={habitIds}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="divide-y divide-border rounded-b-xl overflow-hidden">
+              {displayHabits.map((habit) => (
+                <SortableHabitCompactRow
+                  key={habit.id}
+                  habit={habit}
+                  icon={getHabitIcon(habit.icon)}
+                  onEdit={() => onEditHabit(habit)}
+                  onViewInsights={
+                    onViewInsights ? () => onViewInsights(habit) : undefined
+                  }
+                  isDesktop={isDesktop}
+                  dayCount={dayCount}
+                  isSelected={selectedHabitId === habit.id}
+                  isDndDisabled={isDndDisabled}
+                  rowAction={rowAction}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        )}
       </div>
 
       {typeof document !== "undefined" &&
@@ -266,6 +403,7 @@ export function HabitCompactList({
                   habit={activeHabit}
                   icon={getHabitIcon(activeHabit.icon)}
                   isDesktop={isDesktop}
+                  dayCount={dayCount}
                 />
               </div>
             )}

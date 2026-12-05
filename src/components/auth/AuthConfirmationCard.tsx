@@ -10,6 +10,7 @@ export function AuthConfirmationCard({
   title,
   description,
   descriptionMaxWidthClassName = "max-w-[260px]",
+  extraContent,
   actionLabel,
   onAction,
 }: {
@@ -17,6 +18,7 @@ export function AuthConfirmationCard({
   title: string;
   description: React.ReactNode;
   descriptionMaxWidthClassName?: string;
+  extraContent?: React.ReactNode;
   actionLabel: string;
   onAction: () => void;
 }) {
@@ -41,6 +43,7 @@ export function AuthConfirmationCard({
           {description}
         </p>
       </div>
+      {extraContent}
       <Button
         variant="ghost"
         size="sm"

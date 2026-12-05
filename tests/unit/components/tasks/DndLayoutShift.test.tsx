@@ -181,11 +181,9 @@ describe("TaskList DnD layout shift protection", () => {
         sortBy: "date",
         groupBy: "none",
         viewMode: "list",
-        boardInspectMode: "overlay",
         setSortBy: vi.fn(),
         setGroupBy: vi.fn(),
         setViewMode: vi.fn(),
-        setBoardInspectMode: vi.fn(),
         customSortEnteredViaDrag: false,
         setCustomSortEnteredViaDrag: vi.fn(),
         habitViewMode: "grid",
@@ -265,6 +263,11 @@ describe("TaskList DnD layout shift protection", () => {
         registerOpenDialog: vi.fn(),
         dayCutOpen: false,
         setDayCutOpen: vi.fn(),
+        mobileSwipeLeftAction: "delete",
+        setMobileSwipeLeftAction: vi.fn(),
+        calendarTaskRailOpen: false,
+        setCalendarTaskRailOpen: vi.fn(),
+        toggleCalendarTaskRail: vi.fn(),
       }),
     );
   });

@@ -47,12 +47,11 @@ describe("Step Progress Badge", () => {
       const badge = screen.getByTestId("step-progress-badge");
       expect(badge).toBeTruthy();
       expect(badge.textContent).toContain("2/5");
-      expect(badge.className).not.toContain("text-brand");
-      expect(badge.querySelector(".lucide-list-checks")).toBeTruthy();
-      expect(badge.querySelector(".lucide-check-circle-2")).toBeNull();
+      expect(badge.querySelector(".bg-brand")).toBeNull();
+      expect(badge.querySelector(".bg-foreground\\/60")).toBeTruthy();
     });
 
-    it("renders completed progress badge (e.g. 5/5) with CheckCircle2 icon and brand color when all steps are completed", () => {
+    it("renders completed progress badge (e.g. 5/5) with brand fill when all steps are completed", () => {
       const subtasks = [
         { id: "s1", is_completed: true },
         { id: "s2", is_completed: true },
@@ -64,12 +63,8 @@ describe("Step Progress Badge", () => {
       render(<StepProgressBadge subtasks={subtasks} />);
 
       const badge = screen.getByTestId("step-progress-badge");
-      expect(badge.querySelector("svg")?.getAttribute("class")).toContain(
-        "lucide",
-      );
       expect(badge.textContent).toContain("5/5");
-      expect(badge.className).toContain("text-brand");
-      expect(badge.querySelector(".lucide-list-checks")).toBeNull();
+      expect(badge.querySelector(".bg-brand")).toBeTruthy();
     });
   });
 
@@ -109,11 +104,11 @@ describe("Step Progress Badge", () => {
       const badge = screen.getByTestId("step-progress-badge");
       expect(badge).toBeTruthy();
       expect(badge.textContent).toContain("1/3");
-      expect(badge.className).not.toContain("text-brand");
-      expect(badge.querySelector(".lucide-list-checks")).toBeTruthy();
+      expect(badge.querySelector(".bg-brand")).toBeNull();
+      expect(badge.querySelector(".bg-foreground\\/60")).toBeTruthy();
     });
 
-    it("renders completed badge (e.g. 3/3) with CheckCircle2 icon and brand color on board card", () => {
+    it("renders completed badge (e.g. 3/3) with brand fill on board card", () => {
       const taskWithAllCompletedSteps: Task = {
         ...baseTask,
         subtasks: [
@@ -135,11 +130,7 @@ describe("Step Progress Badge", () => {
       const badge = screen.getByTestId("step-progress-badge");
       expect(badge).toBeTruthy();
       expect(badge.textContent).toContain("3/3");
-      expect(badge.className).toContain("text-brand");
-      expect(badge.querySelector("svg")?.getAttribute("class")).toContain(
-        "lucide",
-      );
-      expect(badge.querySelector(".lucide-list-checks")).toBeNull();
+      expect(badge.querySelector(".bg-brand")).toBeTruthy();
     });
   });
 });

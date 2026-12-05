@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { getMonthDays, getRolling7Days } from "@/lib/utils/habit-rolling";
+import {
+  getMonthDays,
+  getRolling7Days,
+  getRollingDays,
+} from "@/lib/utils/habit-rolling";
 import type { HabitEntry } from "@/lib/types/habit";
 
 function entry(date: string, value: number): HabitEntry {
@@ -74,6 +78,41 @@ describe("getRolling7Days", () => {
     );
     expect(byDate["2026-06-08"]).toBe(true);
     expect(byDate["2026-06-09"]).toBe(false);
+  });
+});
+
+describe("getRollingDays", () => {
+  const today = new Date("2026-06-11T10:00:00");
+
+  it("returns 7 ordered days ending today", () => {
+    const days = getRollingDays([], today, "2020-01-01", 7);
+    expect(days).toHaveLength(7);
+    expect(days[0].date).toBe("2026-06-05");
+    expect(days[6].date).toBe("2026-06-11");
+    expect(days[6].isToday).toBe(true);
+  });
+
+  it("returns 14 ordered days ending today", () => {
+    const entries = [entry("2026-05-29", 1), entry("2026-06-11", 0)];
+    const days = getRollingDays(entries, today, "2026-05-30", 14);
+    expect(days).toHaveLength(14);
+    expect(days[0].date).toBe("2026-05-29");
+    expect(days[0].isBeforeStart).toBe(true);
+    expect(days[0].value).toBe(1);
+    expect(days[1].date).toBe("2026-05-30");
+    expect(days[1].isBeforeStart).toBe(false);
+    expect(days[13].date).toBe("2026-06-11");
+    expect(days[13].isToday).toBe(true);
+    expect(days[13].hasEntry).toBe(true);
+  });
+
+  it("returns 21 ordered days ending today", () => {
+    const days = getRollingDays([], today, null, 21);
+    expect(days).toHaveLength(21);
+    expect(days[0].date).toBe("2026-05-22");
+    expect(days[20].date).toBe("2026-06-11");
+    expect(days.filter((d) => d.isToday)).toHaveLength(1);
+    expect(days[20].isToday).toBe(true);
   });
 });
 

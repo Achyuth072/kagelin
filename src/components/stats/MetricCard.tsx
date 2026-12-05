@@ -48,7 +48,7 @@ export function MetricCard({
           </p>
           <p
             className={cn(
-              "font-semibold tracking-[-0.02em] tabular-nums",
+              "font-mono font-semibold tracking-[-0.02em] tabular-nums",
               compact ? "text-2xl" : "text-2xl md:text-4xl",
             )}
           >
@@ -65,10 +65,10 @@ export function MetricCard({
               className={cn(
                 "text-[11px] md:text-xs font-bold flex items-center gap-1 w-fit px-2 py-0.5 rounded-md mt-1.5 border transition-all",
                 trend.value === 0
-                  ? "text-muted-foreground bg-secondary border-border"
+                  ? "text-foreground/75 bg-secondary border-border"
                   : trend.isPositive
                     ? "text-brand-text bg-muted border-border"
-                    : "text-destructive bg-destructive-surface border-destructive-surface-border",
+                    : "text-destructive-surface-foreground bg-destructive-surface border-destructive-surface-border",
               )}
             >
               {trend.value === 0 ? (
@@ -90,7 +90,7 @@ export function MetricCard({
                   strokeWidth={2.25}
                 />
               )}
-              <span className="tracking-tight tabular-nums">
+              <span className="font-mono tracking-tight tabular-nums">
                 <AnimatedNumber value={Math.abs(trend.value)} suffix="%" />
               </span>
             </div>

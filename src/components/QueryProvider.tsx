@@ -20,12 +20,27 @@ import {
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
 
+export function setMutationNetworkMode(client: QueryClient, isGuest: boolean) {
+  const current = client.getDefaultOptions();
+  client.setDefaultOptions({
+    ...current,
+    mutations: {
+      ...current.mutations,
+      networkMode: isGuest ? "always" : "online",
+    },
+  });
+}
+
 export default function QueryProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const [queryClient] = useState(() => {
+    const initialIsGuest =
+      typeof window !== "undefined" &&
+      localStorage.getItem("kanso_guest_mode") === "true";
+
     const client = new QueryClient({
       defaultOptions: {
         queries: {
@@ -36,6 +51,7 @@ export default function QueryProvider({
           networkMode: "offlineFirst",
         },
         mutations: {
+          networkMode: initialIsGuest ? "always" : "online",
           // A purge does not stop a pending retry, which would reseal a discarded change after unlock.
           retry: (failureCount, error) =>
             failureCount < 1 && !isContentKeyUnavailableError(error),
@@ -45,6 +61,10 @@ export default function QueryProvider({
 
     client.setMutationDefaults(["createTask"], {
       mutationFn: taskMutations.create,
+      scope: { id: "tasks" },
+    });
+    client.setMutationDefaults(["createTasks"], {
+      mutationFn: taskMutations.createMany,
       scope: { id: "tasks" },
     });
     client.setMutationDefaults(["toggleTask"], {

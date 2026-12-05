@@ -1,0 +1,256 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+} from "@tanstack/react-query";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { AppSidebar } from "@/components/layout/AppSidebar";
+
+const mockUseAuth = vi.fn();
+const mockUseEncryptionGate = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("next/image", () => ({
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img {...props} alt={props.alt ?? ""} />
+  ),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...rest
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/components/AuthProvider", () => ({
+  useAuth: () => mockUseAuth(),
+}));
+
+vi.mock("@/lib/hooks/useEncryptionGate", () => ({
+  useEncryptionGate: () => mockUseEncryptionGate(),
+}));
+
+vi.mock("@/components/CompletedTasksProvider", () => ({
+  useCompletedTasks: () => ({ openSheet: vi.fn() }),
+}));
+
+vi.mock("@/lib/hooks/useProjects", () => ({
+  useProjects: () => ({ data: [] }),
+}));
+
+vi.mock("@/components/ProjectActionsProvider", () => ({
+  useProjectActions: () => ({
+    openCreateProject: vi.fn(),
+    openEditProject: vi.fn(),
+    openDeleteProject: vi.fn(),
+  }),
+}));
+
+vi.mock("@/components/layout/OwnershipInspectorDialog", () => ({
+  OwnershipInspectorDialog: () => null,
+}));
+
+vi.mock("@/components/ui/sidebar", () => ({
+  SIDEBAR_COLLAPSE: { hideContent: "" },
+  Sidebar: ({ children }: { children: React.ReactNode }) => (
+    <aside>{children}</aside>
+  ),
+  SidebarContent: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+  SidebarGroup: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+  SidebarGroupContent: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+  SidebarGroupLabel: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+  SidebarMenu: ({ children }: { children: React.ReactNode }) => (
+    <ul>{children}</ul>
+  ),
+  SidebarMenuAction: ({ children }: { children: React.ReactNode }) => (
+    <button type="button">{children}</button>
+  ),
+  SidebarMenuButton: ({
+    children,
+    tooltip,
+    asChild: _asChild,
+    isActive: _isActive,
+    ...rest
+  }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    tooltip?: string;
+    asChild?: boolean;
+    isActive?: boolean;
+  }) => (
+    <button type="button" data-tooltip={tooltip} {...rest}>
+      {children}
+    </button>
+  ),
+  SidebarMenuItem: ({ children }: { children: React.ReactNode }) => (
+    <li>{children}</li>
+  ),
+  SidebarHeader: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+  SidebarFooter: ({ children }: { children: React.ReactNode }) => (
+    <footer>{children}</footer>
+  ),
+  SidebarSeparator: () => <hr />,
+  SidebarTrigger: () => <button type="button">Toggle</button>,
+  useSidebar: () => ({ isMobile: false, setOpenMobile: vi.fn() }),
+}));
+
+function setNavigatorOnline(online: boolean) {
+  Object.defineProperty(window.navigator, "onLine", {
+    configurable: true,
+    value: online,
+  });
+  onlineManager.setOnline(online);
+  window.dispatchEvent(new Event(online ? "online" : "offline"));
+}
+
+function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      mutations: {
+        networkMode: "online",
+      },
+    },
+  });
+}
+
+describe("AppSidebar offline queue counter", () => {
+  beforeEach(() => {
+    setNavigatorOnline(true);
+    mockUseAuth.mockReturnValue({ isGuestMode: false });
+    mockUseEncryptionGate.mockReturnValue({ status: "unlocked" });
+  });
+
+  afterEach(() => {
+    setNavigatorOnline(true);
+  });
+
+  it("shows Encrypted · Cloud-persisted for Registered accounts when online", () => {
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const btn = screen.getByRole("button", {
+      name: /Data & Ownership/i,
+    });
+    expect(btn).toHaveTextContent("Encrypted");
+    expect(btn).toHaveAttribute("data-tooltip", "Encrypted · Cloud-persisted");
+  });
+
+  it("shows Offline · Local for Registered accounts when offline with zero queued mutations", () => {
+    setNavigatorOnline(false);
+    const queryClient = createTestQueryClient();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const btn = screen.getByRole("button", {
+      name: /Data & Ownership/i,
+    });
+    expect(btn).toHaveTextContent("Offline");
+    expect(btn).not.toHaveTextContent("queued");
+    expect(btn).toHaveAttribute("data-tooltip", "Offline · Local");
+  });
+
+  it("shows Offline · N queued reactively for Registered accounts when offline with pending mutations and returns to Encrypted when online", async () => {
+    setNavigatorOnline(false);
+    const queryClient = createTestQueryClient();
+
+    function QueuedMutator() {
+      const { mutate } = useMutation({
+        mutationKey: ["createTask"],
+        mutationFn: () => Promise.resolve("ok"),
+      });
+      return (
+        <button type="button" onClick={() => mutate()}>
+          Queue Mutation
+        </button>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QueuedMutator />
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const queueBtn = screen.getByRole("button", { name: "Queue Mutation" });
+    fireEvent.click(queueBtn);
+    fireEvent.click(queueBtn);
+
+    const btn = screen.getByRole("button", {
+      name: /Data & Ownership/i,
+    });
+
+    await waitFor(() => {
+      expect(btn).toHaveTextContent("Offline");
+      expect(btn).toHaveTextContent("2 queued");
+      expect(btn).toHaveAttribute("data-tooltip", "Offline · 2 queued");
+    });
+
+    act(() => {
+      setNavigatorOnline(true);
+    });
+
+    await waitFor(() => {
+      expect(btn).toHaveTextContent("Encrypted");
+      expect(btn).toHaveAttribute(
+        "data-tooltip",
+        "Encrypted · Cloud-persisted",
+      );
+    });
+  });
+
+  it("shows Offline · Local for Guests while offline even if mutations exist", () => {
+    mockUseAuth.mockReturnValue({ isGuestMode: true });
+    mockUseEncryptionGate.mockReturnValue({ status: "not-applicable" });
+    setNavigatorOnline(false);
+    const queryClient = createTestQueryClient();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const btn = screen.getByRole("button", {
+      name: /Data & Ownership/i,
+    });
+    expect(btn).toHaveTextContent("Offline");
+    expect(btn).not.toHaveTextContent("queued");
+    expect(btn).toHaveAttribute("data-tooltip", "Offline · Local");
+  });
+});

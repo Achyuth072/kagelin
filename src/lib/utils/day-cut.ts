@@ -98,3 +98,63 @@ export function buildDayCutUpdate(
       };
   }
 }
+
+export type SwipeDeferAction = "defer_tomorrow" | "defer_evening";
+
+export interface SwipeDeferUpdate {
+  do_date: string;
+  is_evening: boolean;
+}
+
+// Defers only the operational do_date; due_date is a deadline and must never
+// shift. Evening means 6:00 PM local, rolling to tomorrow once that has passed;
+// tomorrow preserves any time already on do_date.
+export function buildSwipeDeferUpdate(
+  action: SwipeDeferAction,
+  currentDoDate: string | null | undefined,
+  now: Date = new Date(),
+): SwipeDeferUpdate {
+  if (action === "defer_evening") {
+    const target = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      18,
+      0,
+      0,
+      0,
+    );
+    if (now.getTime() >= target.getTime()) {
+      target.setDate(target.getDate() + 1);
+    }
+    return {
+      do_date: target.toISOString(),
+      is_evening: true,
+    };
+  }
+
+  const tomorrow = addDays(now, 1);
+  if (currentDoDate && currentDoDate.includes("T")) {
+    const parsed = parseISO(currentDoDate);
+    if (!isNaN(parsed.getTime())) {
+      const target = new Date(
+        tomorrow.getFullYear(),
+        tomorrow.getMonth(),
+        tomorrow.getDate(),
+        parsed.getHours(),
+        parsed.getMinutes(),
+        parsed.getSeconds(),
+        parsed.getMilliseconds(),
+      );
+      return {
+        do_date: target.toISOString(),
+        is_evening: false,
+      };
+    }
+  }
+
+  return {
+    do_date: format(tomorrow, "yyyy-MM-dd"),
+    is_evening: false,
+  };
+}

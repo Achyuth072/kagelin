@@ -419,16 +419,22 @@ export function AppMigrationDialog({
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Total tasks found</dt>
-                <dd className="font-medium">{googleTasksPreview.totalTasks}</dd>
+                <dd className="font-mono tabular-nums font-medium">
+                  {googleTasksPreview.totalTasks}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Top-level tasks</dt>
-                <dd>{googleTasksPreview.rootTasksCount}</dd>
+                <dd className="font-mono tabular-nums">
+                  {googleTasksPreview.rootTasksCount}
+                </dd>
               </div>
               {googleTasksPreview.subtasksCount > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Steps</dt>
-                  <dd>{googleTasksPreview.subtasksCount}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {googleTasksPreview.subtasksCount}
+                  </dd>
                 </div>
               )}
               {subtasksFlattened > 0 && (
@@ -436,23 +442,29 @@ export function AppMigrationDialog({
                   <dt className="text-muted-foreground">
                     Nested steps flattened
                   </dt>
-                  <dd>{subtasksFlattened}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {subtasksFlattened}
+                  </dd>
                 </div>
               )}
               {dateRange && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Scheduled range</dt>
-                  <dd>{dateRange}</dd>
+                  <dd className="font-mono tabular-nums">{dateRange}</dd>
                 </div>
               )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Projects detected</dt>
-                <dd>{googleTasksPreview.projects.length}</dd>
+                <dd className="font-mono tabular-nums">
+                  {googleTasksPreview.projects.length}
+                </dd>
               </div>
               {googleTasksPreview.newProjectCount > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">New projects</dt>
-                  <dd>{googleTasksPreview.newProjectCount}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {googleTasksPreview.newProjectCount}
+                  </dd>
                 </div>
               )}
               {googleTasksPreview.mergedProjectCount > 0 && (
@@ -460,13 +472,17 @@ export function AppMigrationDialog({
                   <dt className="text-muted-foreground">
                     Merged into existing
                   </dt>
-                  <dd>{googleTasksPreview.mergedProjectCount}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {googleTasksPreview.mergedProjectCount}
+                  </dd>
                 </div>
               )}
               {googleTasksPreview.duplicateTasksSkipped > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Duplicates skipped</dt>
-                  <dd>{googleTasksPreview.duplicateTasksSkipped}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {googleTasksPreview.duplicateTasksSkipped}
+                  </dd>
                 </div>
               )}
               {googleTasksPreview.subtasksReassigned > 0 && (
@@ -474,7 +490,9 @@ export function AppMigrationDialog({
                   <dt className="text-muted-foreground">
                     Steps re-attached to matching tasks
                   </dt>
-                  <dd>{googleTasksPreview.subtasksReassigned}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {googleTasksPreview.subtasksReassigned}
+                  </dd>
                 </div>
               )}
               {completedTasksCount > 0 && (
@@ -511,7 +529,7 @@ export function AppMigrationDialog({
                       className="flex items-center justify-between gap-3"
                     >
                       <span className="truncate">{project.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
                         {project.status === "inbox"
                           ? "Inbox"
                           : project.status === "merged"
@@ -579,40 +597,52 @@ export function AppMigrationDialog({
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Total tasks found</dt>
-                <dd className="font-medium">{todoistPreview.totalTasks}</dd>
+                <dd className="font-mono tabular-nums font-medium">
+                  {todoistPreview.totalTasks}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Top-level tasks</dt>
-                <dd>{todoistPreview.rootTasksCount}</dd>
+                <dd className="font-mono tabular-nums">
+                  {todoistPreview.rootTasksCount}
+                </dd>
               </div>
               {todoistPreview.subtasksCount > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Steps</dt>
-                  <dd>{todoistPreview.subtasksCount}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {todoistPreview.subtasksCount}
+                  </dd>
                 </div>
               )}
               {todoistPreview.recurringCount > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Recurring tasks</dt>
-                  <dd>{todoistPreview.recurringCount}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {todoistPreview.recurringCount}
+                  </dd>
                 </div>
               )}
               {dateRange && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Scheduled range</dt>
-                  <dd>{dateRange}</dd>
+                  <dd className="font-mono tabular-nums">{dateRange}</dd>
                 </div>
               )}
               {isArchive && (
                 <>
                   <div className="flex justify-between">
                     <dt className="text-muted-foreground">Projects detected</dt>
-                    <dd>{todoistPreview.projects.length}</dd>
+                    <dd className="font-mono tabular-nums">
+                      {todoistPreview.projects.length}
+                    </dd>
                   </div>
                   {todoistPreview.newProjectCount > 0 && (
                     <div className="flex justify-between">
                       <dt className="text-muted-foreground">New projects</dt>
-                      <dd>{todoistPreview.newProjectCount}</dd>
+                      <dd className="font-mono tabular-nums">
+                        {todoistPreview.newProjectCount}
+                      </dd>
                     </div>
                   )}
                   {todoistPreview.mergedProjectCount > 0 && (
@@ -620,7 +650,9 @@ export function AppMigrationDialog({
                       <dt className="text-muted-foreground">
                         Merged into existing
                       </dt>
-                      <dd>{todoistPreview.mergedProjectCount}</dd>
+                      <dd className="font-mono tabular-nums">
+                        {todoistPreview.mergedProjectCount}
+                      </dd>
                     </div>
                   )}
                   {todoistPreview.duplicateTasksSkipped > 0 && (
@@ -628,7 +660,9 @@ export function AppMigrationDialog({
                       <dt className="text-muted-foreground">
                         Duplicates skipped
                       </dt>
-                      <dd>{todoistPreview.duplicateTasksSkipped}</dd>
+                      <dd className="font-mono tabular-nums">
+                        {todoistPreview.duplicateTasksSkipped}
+                      </dd>
                     </div>
                   )}
                   {todoistPreview.subtasksReassigned > 0 && (
@@ -636,7 +670,9 @@ export function AppMigrationDialog({
                       <dt className="text-muted-foreground">
                         Steps re-attached to matching tasks
                       </dt>
-                      <dd>{todoistPreview.subtasksReassigned}</dd>
+                      <dd className="font-mono tabular-nums">
+                        {todoistPreview.subtasksReassigned}
+                      </dd>
                     </div>
                   )}
                 </>
@@ -672,7 +708,7 @@ export function AppMigrationDialog({
                       className="flex items-center justify-between gap-3"
                     >
                       <span className="truncate">{project.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
                         {TODOIST_PROJECT_STATUS_LABELS[project.status]} ·{" "}
                         {project.tasks.length} tasks
                       </span>
@@ -737,22 +773,28 @@ export function AppMigrationDialog({
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Events found</dt>
-                <dd>{preview.totalParsed}</dd>
+                <dd className="font-mono tabular-nums">
+                  {preview.totalParsed}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">New events</dt>
-                <dd>{preview.toCreate.length}</dd>
+                <dd className="font-mono tabular-nums">
+                  {preview.toCreate.length}
+                </dd>
               </div>
               {preview.duplicateCount > 0 && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Duplicates skipped</dt>
-                  <dd>{preview.duplicateCount}</dd>
+                  <dd className="font-mono tabular-nums">
+                    {preview.duplicateCount}
+                  </dd>
                 </div>
               )}
               {dateRange && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Date range</dt>
-                  <dd>{dateRange}</dd>
+                  <dd className="font-mono tabular-nums">{dateRange}</dd>
                 </div>
               )}
             </dl>

@@ -111,7 +111,7 @@ export function HabitMonthGrid({ habit }: HabitMonthGridProps) {
               "h-7 sm:h-8 text-xs font-medium rounded-lg border border-border/50 bg-secondary/40 shadow-none transition-seijaku-fast focus-visible:ring-2 focus-visible:ring-brand",
               "w-7 sm:w-auto px-0 sm:px-2.5",
               isCurrentMonth
-                ? "text-muted-foreground/50 disabled:opacity-40"
+                ? "text-muted-foreground disabled:opacity-50"
                 : "text-foreground hover:bg-secondary/60",
             )}
           >
@@ -153,7 +153,7 @@ export function HabitMonthGrid({ habit }: HabitMonthGridProps) {
             <span
               key={i}
               aria-hidden
-              className="text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-muted-foreground/60 h-4 flex items-center justify-center w-full max-w-8 mx-auto"
+              className="text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-muted-foreground h-4 flex items-center justify-center w-full max-w-8 mx-auto"
             >
               {d}
             </span>

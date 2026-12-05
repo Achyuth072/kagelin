@@ -47,4 +47,16 @@ describe("HabitDeepLink", () => {
     expect(openHabitInsights).not.toHaveBeenCalled();
     expect(replaceState).not.toHaveBeenCalled();
   });
+
+  it("delegates to onOpenHabit and preserves URL when preserveUrl is true", () => {
+    const onOpenHabit = vi.fn();
+    search = "habit=habit-1";
+    render(
+      <HabitDeepLink habits={[run]} onOpenHabit={onOpenHabit} preserveUrl />,
+    );
+
+    expect(onOpenHabit).toHaveBeenCalledWith(run);
+    expect(openHabitInsights).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+  });
 });

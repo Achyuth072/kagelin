@@ -7,9 +7,11 @@ import {
   useTransform,
 } from "motion/react";
 import * as m from "motion/react-m";
-import { Trash2, Check } from "lucide-react";
+import { Trash2, Check, Sun, Moon, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePrefersReducedMotion } from "@/lib/hooks/usePrefersReducedMotion";
+import type { MobileSwipeLeftAction } from "@/lib/store/uiStore";
+import { SWIPE_LEFT_ACTION_CONFIG } from "@/lib/utils/swipeActions";
 
 interface SwipeableTaskContentProps {
   children: React.ReactNode;
@@ -27,6 +29,7 @@ interface SwipeableTaskContentProps {
   triggerHaptic?: (signature?: "tick" | "toggle" | "thud" | "success") => void;
   shouldShowHint?: boolean;
   onHintShown?: () => void;
+  swipeLeftAction?: MobileSwipeLeftAction;
 }
 
 const SWIPE_THRESHOLD = 75;
@@ -49,6 +52,7 @@ export function SwipeableTaskContent({
   triggerHaptic,
   shouldShowHint = false,
   onHintShown,
+  swipeLeftAction = "delete",
 }: SwipeableTaskContentProps) {
   const x = useMotionValue(0);
   const hasHapticFiredRef = useRef(false);
@@ -163,8 +167,28 @@ export function SwipeableTaskContent({
     );
   }
 
+  const leftActionConfig = SWIPE_LEFT_ACTION_CONFIG[swipeLeftAction];
+  const leftActionIcon =
+    leftActionConfig.icon === "play" ? (
+      <Play className="h-5 w-5 fill-current" strokeWidth={2.25} />
+    ) : leftActionConfig.icon === "moon" ? (
+      <Moon className="h-5 w-5" strokeWidth={2.25} />
+    ) : leftActionConfig.icon === "sun" ? (
+      <Sun className="h-5 w-5" strokeWidth={2.25} />
+    ) : (
+      <Trash2 className="h-5 w-5" strokeWidth={2.25} />
+    );
+
   return (
-    <div className="relative overflow-hidden">
+    <div
+      className="relative overflow-hidden"
+      aria-description={
+        !isDesktop && !isCompleted
+          ? leftActionConfig.ariaDescription
+          : undefined
+      }
+      data-swipe-left-action={swipeLeftAction}
+    >
       <m.div
         className="absolute inset-0 bg-brand flex items-center pl-4"
         style={{ opacity: completeBgOpacity }}
@@ -178,14 +202,17 @@ export function SwipeableTaskContent({
       </m.div>
 
       <m.div
-        className="absolute inset-0 bg-destructive flex items-center justify-end pr-4"
+        className={cn(
+          "absolute inset-0 flex items-center justify-end pr-4",
+          leftActionConfig.bgClass,
+        )}
         style={{ opacity: deleteBgOpacity }}
       >
         <m.div
           style={{ opacity: rightIconOpacity, scale: rightIconScale }}
-          className="text-destructive-foreground pointer-events-none"
+          className={cn("pointer-events-none", leftActionConfig.fgClass)}
         >
-          <Trash2 className="h-5 w-5" strokeWidth={2.25} />
+          {leftActionIcon}
         </m.div>
       </m.div>
 
@@ -207,7 +234,7 @@ export function SwipeableTaskContent({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         className={cn(
-          "relative z-10 bg-background touch-pan-y select-none",
+          "relative z-10 bg-card touch-pan-y select-none",
           className,
         )}
         onClick={onClick}

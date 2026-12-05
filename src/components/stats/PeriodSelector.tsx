@@ -51,7 +51,10 @@ export function PeriodSelector({
             <TabsTrigger
               key={opt.value}
               value={opt.value}
-              className="relative min-w-[38px] px-2.5 tabular-nums data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+              className={cn(
+                "relative min-w-[38px] px-2.5 tabular-nums data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none",
+                opt.value !== "all" && "font-mono",
+              )}
             >
               {isActive && (
                 <m.span

@@ -115,7 +115,7 @@ export const TaskNotesRow = forwardRef<TaskNotesRowHandle, TaskNotesRowProps>(
           }
         }}
       >
-        <IconCell className="pt-[5px] text-muted-foreground">
+        <IconCell className="pt-[2px] text-muted-foreground">
           <FileText className="h-4 w-4" strokeWidth={2.25} />
         </IconCell>
         {unreadable ? (

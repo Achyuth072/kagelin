@@ -17,6 +17,7 @@ const mockDeleteTaskMutate = vi.fn();
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useCreateTask: () => ({ mutate: mockCreateTaskMutate }),
+  useCreateTasks: () => ({ mutate: vi.fn() }),
   useToggleTask: () => ({ mutate: mockToggleTaskMutate }),
   useUpdateTask: () => ({ mutate: mockUpdateTaskMutate }),
   useDeleteTask: () => ({ mutate: mockDeleteTaskMutate }),

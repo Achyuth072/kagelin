@@ -75,4 +75,56 @@ describe("HabitQuantityPopover", () => {
     ).toBeInTheDocument();
     expect(document.querySelector('[data-slot="drawer-content"]')).toBeNull();
   });
+
+  it("does not bubble outside-overlay click to parent card/row on mobile", () => {
+    mockIsMobile = true;
+    const onParentClick = vi.fn();
+    render(
+      <div onClick={onParentClick}>
+        <HabitQuantityPopover
+          stored={null}
+          unit="pages"
+          targetValue={10}
+          onLog={vi.fn()}
+          onClear={vi.fn()}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+          >
+            Log pages
+          </button>
+        </HabitQuantityPopover>
+      </div>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Log pages" }));
+    const overlay = document.querySelector(".fixed.inset-0");
+    expect(overlay).toBeInTheDocument();
+
+    fireEvent.click(overlay!);
+    expect(onParentClick).not.toHaveBeenCalled();
+  });
+
+  it("shows an explicit Clear action when an entry exists and calls onClear", () => {
+    mockIsMobile = false;
+    const onClear = vi.fn();
+    render(
+      <HabitQuantityPopover
+        stored={5}
+        unit="pages"
+        targetValue={10}
+        onLog={vi.fn()}
+        onClear={onClear}
+      >
+        <button type="button">Log pages</button>
+      </HabitQuantityPopover>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Log pages" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
 });

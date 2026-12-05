@@ -53,17 +53,15 @@ export function TelemetryConsentPrompt() {
           exit={{ y: 24, opacity: 0 }}
           transition={prefersReducedMotion ? { duration: 0 } : SEIJAKU_SPRING}
           className={cn(
-            "fixed inset-x-0 bottom-[calc(var(--mobile-nav-height)+0.75rem)] md:bottom-[calc(1.5rem+var(--offline-pill-offset,0px))] md:left-auto md:right-6 md:inset-x-auto z-[var(--z-prompt)]",
-            "flex justify-center md:justify-end px-4 md:px-0 pointer-events-none",
+            "fixed inset-x-0 bottom-[calc(var(--mobile-nav-height)+0.75rem)] md:bottom-[calc(1.5rem+var(--offline-pill-offset,0px))] z-[var(--z-prompt)]",
+            "flex justify-center px-4 pointer-events-none",
           )}
         >
           <div
             ref={bannerRef}
             className={cn(
-              // max-w-md is what mobile actually renders at (the px-4 wrapper
-              // already caps it tighter there); md: widens it once there's
-              // room, so the copy doesn't wrap to 3 lines on desktop.
               "w-full max-w-md md:max-w-xl p-2.5 sm:p-3 rounded-lg",
+              "select-none cursor-default",
               "bg-card text-foreground border border-border/80 shadow-sm",
               "pointer-events-auto flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4",
               "transition-colors duration-200",

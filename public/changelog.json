@@ -1,5 +1,109 @@
 [
   {
+    "version": "1.56.0-preview.5",
+    "date": "2026-12-04",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Enhance HabitQuantityPopover with improved mobile interactions and clear action"
+      ],
+      "Fixed": [
+        "Update ProjectChip styles for improved visual consistency"
+      ]
+    }
+  },
+  {
+    "version": "1.56.0-preview.4",
+    "date": "2026-12-04",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Improve mobile compact row ergonomics and unify insights sheet tap",
+        "Add mobile summary strip, pending filter, and sticky timeline header",
+        "Add dual-sheet habit inspector with URL reflection and docs",
+        "Add docked habits context rail and >=1280px compact split slot",
+        "Adaptive 7d/14d/21d rolling horizon in compact habits ledger",
+        "Align task checkbox and habit controls with DESIGN.md ink weight and touch targets",
+        "Typography sweep, task temporal dimming, and warm paper contrast pass"
+      ],
+      "Improved": [
+        "Address habits compact layout review findings"
+      ],
+      "Fixed": [
+        "Address mobile compact habits review findings"
+      ]
+    }
+  },
+  {
+    "version": "1.56.0-preview.3",
+    "date": "2026-12-04",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add mobile thumb-zone temporal preset chips to TaskSheet",
+        "Guest offline-first mutations and sidebar queue counter",
+        "Support multi-line quick-capture paste in Command Menu",
+        "Support multi-line checklist paste in steps and task editor",
+        "Live j/k inspector sync, 220ms completion settle, and non-selectable toasts"
+      ],
+      "Fixed": [
+        "Enforce 44px mobile preset touch targets, 500-char paste limit, and review cleanups",
+        "Update checkbox styles for tasks"
+      ]
+    }
+  },
+  {
+    "version": "1.56.0-preview.2",
+    "date": "2026-12-03",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Polish task cards, inline subtasks, board layout, mobile focus swipe, and day context rail"
+      ],
+      "Improved": [
+        "Address tasks polish code review, add warning tokens, and update docs"
+      ],
+      "Fixed": [
+        "Align task/event icon rows, polish full subtask list, and keep split view open on nav",
+        "Allow scrolling board past overlay drawer and keep 320px columns",
+        "Align tasks split-view animation, unify card surfaces, and polish mobile task interactions"
+      ]
+    }
+  },
+  {
+    "version": "1.56.0-preview.1",
+    "date": "2026-12-03",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add calendar drag-to-timeblock from task rail with 15-min snapping and undo",
+        "Add collapsible calendar task rail and do_date 30m timeblock display",
+        "Add xl+ dual-sheet inspector for calendar events and tasks",
+        "Add customizable mobile left-swipe action",
+        "Add signup confirmation resend with cooldown and put GitHub OAuth first"
+      ],
+      "Fixed": [
+        "Polish calendar dual-sheet inspector, drag preview, and 4-day task rail",
+        "Address calendar timeblock review findings and thin calendar route"
+      ]
+    }
+  },
+  {
+    "version": "1.56.0-preview.0",
+    "date": "2026-12-02",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Invert /login to guest-first CTA and ownership footer",
+        "Support direct guest entry via ?start=guest and serve /robots.txt"
+      ],
+      "Fixed": [
+        "Center telemetry consent prompt on desktop",
+        "Prevent guest re-entry on sign-out and clarify auth sync copy"
+      ]
+    }
+  },
+  {
     "version": "1.55.0",
     "date": "2026-12-02",
     "channel": "stable",
@@ -796,108 +900,6 @@
       ],
       "Fixed": [
         "Hide shortcut tips preference setting on mobile devices"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0",
-    "date": "2026-10-13",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "\"Meet Kagelin\" interactive tutorial project and a dismissible \"Start Here\" card on Home for new accounts and guest mode",
-        "Logbook groups and paginates completed tasks by completion date",
-        "Contextual shortcut tips suggest keyboard shortcuts when actions are performed with the mouse",
-        "Shortcut tips toggle in Preferences to enable or disable suggestions",
-        "Search and shortcut key indicators in the desktop sidebar",
-        "Empty pages feature a clear purpose line, a primary action button, and its keyboard shortcut"
-      ],
-      "Improved": [
-        "Telemetry prompt is deferred until after your first real action instead of greeting you immediately",
-        "Shortcut list opens with \"?\" (alongside Shift+H) and is labeled with \"?\" across menus and dialogs"
-      ],
-      "Fixed": [
-        "Save, edit, and delete calendar events in guest mode",
-        "Task and event edit views preserve recurrence settings",
-        "Task creation view no longer triggers eager validation before typing",
-        "Mobile calendar, habits, and home screens correctly size to header, banner, and navigation heights without overflow",
-        "Dialogs stay closed across reloads, and first visits skip the guest backup reminder"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.3",
-    "date": "2026-10-13",
-    "channel": "preview",
-    "sections": {
-      "Improved": [
-        "Address review findings in ui store, memoization, hotkeys and navigation"
-      ],
-      "Fixed": [
-        "Prevent eager validation on task creation view open",
-        "Avoid evaluating onboarding card eligibility during demo mode",
-        "Remove redundant mouse action recordings from caller views",
-        "Centralize shortcut tip recording in action providers and fix clipping"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.2",
-    "date": "2026-10-12",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Trigger shortcut tips on mouse use and suppress on hotkeys",
-        "Add shortcut tips toggle to preferences settings",
-        "Add shortcut tips state and useShortcutTips hook"
-      ],
-      "Fixed": [
-        "Restore and preserve recurrence state in edit views"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.1",
-    "date": "2026-10-12",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Group and paginate completed tasks in Logbook with dates",
-        "Add Meet Kagelin to Start Here card, About, and Search",
-        "Shape guest demo data around Meet Kagelin tutorial project",
-        "Turn guest demo data into a tutorial",
-        "Show the telemetry prompt only after the first real action",
-        "Add a Start here card to Home for new accounts"
-      ],
-      "Fixed": [
-        "Keep dialogs closed after reload and skip the backup reminder on a first visit"
-      ]
-    }
-  },
-  {
-    "version": "1.48.0-preview.0",
-    "date": "2026-10-09",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Give empty pages a purpose line, one action and its key",
-        "Show search and shortcut keys in the desktop sidebar"
-      ],
-      "Fixed": [
-        "Open the shortcuts list with ? and label it ? in the dialog and command menu",
-        "Drop clipped nav spacers that left hidden scroll overflow on fixed-height mobile pages",
-        "Size mobile calendar, habits and home to the real header, banner and nav heights",
-        "Save, edit and delete calendar events in guest mode"
-      ]
-    }
-  },
-  {
-    "version": "1.47.1",
-    "date": "2026-10-09",
-    "channel": "stable",
-    "sections": {
-      "Fixed": [
-        "Show encryption upgrade progress as a themed toast"
       ]
     }
   }

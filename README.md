@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://kagelin.app">
-    <img src="https://raw.githubusercontent.com/Achyuth072/kagelin/main/public/kagelin-icon.png" width="80" alt="Kagelin" />
+    <img src="public/kagelin-icon.png" width="80" alt="Kagelin" />
   </a>
 </p>
 
@@ -8,25 +8,30 @@
 
 # Kagelin
 
-## Work quietly. Own everything
+### One quiet, offline-first workspace for tasks, habits, calendar, and focus.
+
+Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To Do**, and **Loop Habit Tracker**. Works offline in your browser with no account, backs up to your own WebDAV server, or syncs with zero-knowledge encryption.
+
+<p>
+  <a href="https://app.kagelin.app/?start=guest"><strong>Try it now (no account)</strong></a> ·
+  <a href="https://kagelin.app"><strong>Website</strong></a> ·
+  <a href="docs/features.md"><strong>Features</strong></a> ·
+  <a href="docs/shortcuts.md"><strong>Shortcuts</strong></a> ·
+  <a href="https://www.reddit.com/r/Kagelin/"><strong>r/Kagelin</strong></a>
+</p>
 
 [![License: AGPL-3.0](https://img.shields.io/github/license/Achyuth072/kagelin?style=flat&labelColor=24292e)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/Achyuth072/kagelin/ci.yml?branch=main&style=flat&label=CI&logo=github&logoColor=white&labelColor=24292e)](../../actions/workflows/ci.yml)
-[![Deployed on Vercel](https://img.shields.io/github/deployments/Achyuth072/kagelin/production?style=flat&label=deployment&logo=vercel&logoColor=white&labelColor=24292e)](https://kagelin.app)
-
-[![Stable](https://img.shields.io/github/v/release/Achyuth072/kagelin?style=flat&label=Stable&labelColor=06599d&color=043b69)](../../releases)
-[![Preview](https://img.shields.io/github/package-json/v/Achyuth072/kagelin/dev?style=flat&label=Preview&labelColor=2c2c47&color=1c1c39)](../../releases)
-
+[![Stable](https://img.shields.io/github/v/release/Achyuth072/kagelin?style=flat&label=Release&labelColor=06599d&color=043b69)](../../releases)
 [![Sponsor](https://img.shields.io/github/sponsors/Achyuth072?style=flat&logo=githubsponsors&labelColor=24292e)](https://github.com/sponsors/Achyuth072)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=flat&logo=kofi&logoColor=white&labelColor=24292e)](https://ko-fi.com/oneakira)
+
+</div>
 
 ## Use it
 
-**[app.kagelin.app](https://app.kagelin.app)** — installable as a PWA, works fully offline in guest mode. No account needed.
+**[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline with no account required.
 
-_Currently in preview — expect rough edges._
-
-</div>
+Switching from another app? Client-side migration is built in (**Settings → Import & Export**) for **Todoist** (CSV/ZIP + export), **TickTick** (CSV), **[Microsoft To Do](https://kagelin.app/switch/microsoft-to-do)** (OAuth / Graph JSON / Outlook CSV), **Google Tasks** (OAuth / Takeout), **Loop Habit Tracker** (`.db` round-trip), and **`.ics`** calendars.
 
 ## Screenshots
 
@@ -42,7 +47,7 @@ _Currently in preview — expect rough edges._
 </p>
 <p align="center">
   <img src="public/screenshots/command-pallete-desktop.webp" alt="Command palette" width="70%" /><br />
-  <sub>Command palette (Ctrl/Cmd+K)</sub>
+  <sub>Command palette (<code>Ctrl/Cmd+K</code>)</sub>
 </p>
 
 ## Why Kagelin
@@ -50,18 +55,17 @@ _Currently in preview — expect rough edges._
 Most productivity apps want your email before you've written a single task, and keep your data on their servers either way. Kagelin doesn't.
 
 - **Nothing to sign up for.** Tasks, habits, focus, and calendar — all offline in guest mode. Account only if you want cloud sync.
-- **Your data, your server.** Guest mode keeps everything on your device, and backs up to your own Nextcloud, Synology, or any WebDAV server. No middleman.
-- **Take everything with you.** Encrypted ZIP export, full data deletion, and standard `.ics` files. Leaving is always an option.
+- **Free forever core (AGPL-3.0).** Offline mode, zero-knowledge encryption (`libsodium`), WebDAV backup, all importers/exporters, and self-hosting stay free and open source.
+- **Your data, your server.** Back up to Nextcloud, Synology, or any WebDAV server, or leave anytime with encrypted ZIPs, Todoist backups, Loop `.db` files, and standard `.ics` calendars.
 
 ## Features
 
-- **Tasks & projects**: board and list views, recurring tasks, subtasks, batch triage, and Day Cut.
-- **Focus & habits**: a cross-device Pomodoro timer, flexible habit frequencies, and rest seasons.
-- **Calendar**: year, month, week, day, and schedule views with Google and Outlook sync.
-- **Capture & search**: a command menu with quick capture and OS share-to-task.
-- **Reminders**: push notifications plus morning and evening briefings.
-- **Data ownership & portability**: guest mode, zero-knowledge encryption, WebDAV backup, migration from other apps, and full export.
-- **Stats & insights**: trends, projections, per-item insights, and goal tracking.
+- **Tasks & projects:** Folio list and Kanban board views, natural-language quick-add, subtasks, strict/flexible recurrence, batch triage, Day Cut, and Vim navigation.
+- **Focus & habits:** Server-anchored Pomodoro timer with PiP, Yes/No and measurable habits, flexible frequencies, **Rest Seasons**, and Loop `.db` parity.
+- **Calendar:** Year, Month, Week, 4-Day, Day, and Schedule views with drag-to-timeblock, Google & Outlook sync, and `.ics` import/export.
+- **Capture & reminders:** `Ctrl/Cmd+K` command menu, OS share-to-task, Web Push notifications, and morning/evening briefings.
+- **Data ownership:** Guest mode, client-side zero-knowledge encryption, WebDAV backup, 6-app migration, and full export.
+- **Stats & insights:** 24-hour activity runway, adaptive trends, projections, per-item insights, and CSV/JSON export.
 
 See the [full feature list](docs/features.md).
 
@@ -81,24 +85,24 @@ A few essentials — see the [full shortcut list](docs/shortcuts.md) for everyth
 <details>
 <summary><strong>Stack</strong></summary>
 
-- **Next.js 16.4.2** (App Router) + **React 19.3.0** (React Compiler)
+- **Next.js 16** (App Router) + **React 19** (React Compiler)
 - **Supabase** (Postgres, Auth, Realtime)
 - **TanStack Query v5** (IndexedDB persistence) + **Zustand v5**
-- **Tailwind CSS v4** + **Shadcn UI** (Radix)
-- **Motion** (LazyMotion) + **@dnd-kit** (flat-DOM drag-and-drop)
+- **Tailwind CSS v4** + **Shadcn UI** (Radix) + **Base UI**
+- **Motion** (`LazyMotion`) + **@dnd-kit** (flat-DOM drag-and-drop)
 - **Serwist** (typed service worker, offline-first PWA)
-- **tsdav** (CalDAV, currently deferred) + **ical.js** (ICS import/export)
 - **libsodium-wrappers-sumo** (zero-knowledge content encryption)
-- **sql.js** (uhabits `.db` import/export)
+- **sql.js** (uhabits `.db` import/export) + **ical.js** (`.ics` import/export)
 
 </details>
 
 ## Setup
 
-**Prerequisites**: Node.js 24+, a Supabase project with the schema from `supabase/schema.sql` and relevant migrations from `supabase/migrations`.
+**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`. _(Single-container Docker self-hosting is on the roadmap.)_
 
 ```bash
 git clone https://github.com/Achyuth072/kagelin.git
+cd kagelin
 npm install
 cp .env.example .env.local   # add all relevant keys
 npm run dev
@@ -106,9 +110,9 @@ npm run dev
 
 ## Contributing & Feedback
 
-Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) — all PRs must target the `dev` branch, not `main`.
+Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) — all PRs target `dev`, not `main`.
 
-Bug reports and feature requests go in [GitHub Issues](../../issues). For questions and discussion, use [GitHub Discussions](../../discussions).
+Bug reports and feature requests go in [GitHub Issues](../../issues); questions and feedback in [GitHub Discussions](../../discussions) or [r/Kagelin](https://www.reddit.com/r/Kagelin/).
 
 ## License
 

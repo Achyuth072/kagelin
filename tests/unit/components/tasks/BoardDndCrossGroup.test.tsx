@@ -104,7 +104,6 @@ vi.mock("@/components/tasks/TaskGhost", () => ({
   TaskGhost: () => <div data-testid="task-ghost" />,
 }));
 
-// KanbanBoardProvider just renders children
 vi.mock("@/components/kanban", () => ({
   KanbanBoardProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>
@@ -235,11 +234,9 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         sortBy: "custom",
         groupBy: "none",
         viewMode: "board",
-        boardInspectMode: "overlay",
         setSortBy: vi.fn(),
         setGroupBy: vi.fn(),
         setViewMode: vi.fn(),
-        setBoardInspectMode: vi.fn(),
         customSortEnteredViaDrag: false,
         setCustomSortEnteredViaDrag: vi.fn(),
         habitViewMode: "grid",
@@ -321,6 +318,11 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         registerOpenDialog: vi.fn(),
         dayCutOpen: false,
         setDayCutOpen: vi.fn(),
+        mobileSwipeLeftAction: "delete",
+        setMobileSwipeLeftAction: vi.fn(),
+        calendarTaskRailOpen: false,
+        setCalendarTaskRailOpen: vi.fn(),
+        toggleCalendarTaskRail: vi.fn(),
       }),
     );
   });

@@ -119,7 +119,7 @@ function CloudSyncCard({
             <Cloud className="h-4 w-4 text-brand" strokeWidth={2.25} />
             WebDAV Backup
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+          <CardDescription className="text-xs text-muted-foreground lowercase">
             Keep a copy on a WebDAV server you control.
           </CardDescription>
         </CardHeader>
@@ -128,7 +128,7 @@ function CloudSyncCard({
             <div className="space-y-1.5">
               <Label
                 htmlFor="webdav-url"
-                className="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+                className="text-[11px] uppercase tracking-wider text-muted-foreground"
               >
                 Server URL
               </Label>
@@ -149,7 +149,7 @@ function CloudSyncCard({
               <div className="space-y-1.5">
                 <Label
                   htmlFor="webdav-user"
-                  className="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+                  className="text-[11px] uppercase tracking-wider text-muted-foreground"
                 >
                   Username
                 </Label>
@@ -169,7 +169,7 @@ function CloudSyncCard({
               <div className="space-y-1.5">
                 <Label
                   htmlFor="webdav-pass"
-                  className="text-[11px] uppercase tracking-wider text-muted-foreground/60"
+                  className="text-[11px] uppercase tracking-wider text-muted-foreground"
                 >
                   Password
                 </Label>
@@ -204,11 +204,14 @@ function CloudSyncCard({
                 />
               ) : connectionStatus === "success" ? (
                 <Check
-                  className="h-3.5 w-3.5 text-green-500"
+                  className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400"
                   strokeWidth={2.25}
                 />
               ) : connectionStatus === "error" ? (
-                <X className="h-3.5 w-3.5 text-red-500" strokeWidth={2.25} />
+                <X
+                  className="h-3.5 w-3.5 text-destructive"
+                  strokeWidth={2.25}
+                />
               ) : (
                 <Server className="h-3.5 w-3.5" strokeWidth={2.25} />
               )}
@@ -297,7 +300,7 @@ function BackupRemindersCard() {
           <BellRing className="h-4 w-4 text-brand" strokeWidth={2.25} />
           Backup Reminders
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+        <CardDescription className="text-xs text-muted-foreground lowercase">
           Get nudged to export a backup, since your data is stored on this
           device only.
         </CardDescription>
@@ -683,7 +686,7 @@ export function BackupSyncSettings() {
                   />
                   Local Backup
                 </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground/80 lowercase">
+                <CardDescription className="text-xs text-muted-foreground lowercase">
                   Export your {isGuestMode ? "local" : "cloud"} data to a ZIP
                   file or restore from a backup.
                 </CardDescription>

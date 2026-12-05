@@ -29,4 +29,8 @@ describe("proxy matcher", () => {
     expect(matches("/icons/icon-192.png")).toBe(false);
     expect(matches("/manifest.json")).toBe(false);
   });
+
+  it("does not gate /robots.txt behind auth", () => {
+    expect(matches("/robots.txt")).toBe(false);
+  });
 });

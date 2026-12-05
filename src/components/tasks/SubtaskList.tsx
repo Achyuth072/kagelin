@@ -30,6 +30,7 @@ import { Trash2, Plus } from "lucide-react";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
 import {
   useCreateTask,
+  useCreateTasks,
   useToggleTask,
   useDeleteTask,
   useUpdateTask,
@@ -45,6 +46,10 @@ import { computeReorderPairs } from "@/lib/utils/task-dnd";
 import { useUiStore } from "@/lib/store/uiStore";
 import type { Task } from "@/lib/types/task";
 import { notify } from "@/lib/notify";
+import {
+  parseChecklistPaste,
+  formatChecklistPasteToast,
+} from "@/lib/utils/checklist-paste";
 import {
   ReadableText,
   UNREADABLE_LABEL,
@@ -70,6 +75,7 @@ interface SubtaskListProps {
   onPendingContentChange?: (content: string) => void;
   onCollapse?: () => void;
   allowReorder?: boolean;
+  mode?: "full" | "checklist";
 }
 
 interface SubtaskRowProps {
@@ -134,7 +140,7 @@ function SubtaskItemContent({
         disabled={isDraftMode}
         aria-label={`Mark "${content ?? UNREADABLE_LABEL}" complete`}
         className={cn(
-          "relative mt-0.5 h-3.5 w-3.5 !rounded-[3.5px] border",
+          "relative h-3.5 w-3.5 !rounded-[3.5px] border shrink-0",
           touchTargetClasses.default,
           priorityCheckboxClasses[4],
         )}
@@ -153,7 +159,7 @@ function SubtaskItemContent({
           onBlur={() => onSaveEdit(id)}
           onKeyDown={(e) => onEditKeyDown(e, id, index)}
           aria-label="Edit step"
-          className="flex-1 h-7 py-0 px-0 text-[14px] bg-transparent border-none shadow-none focus-visible:ring-0"
+          className="flex-1 h-7 py-0 px-0 text-[13px] bg-transparent border-none shadow-none focus-visible:ring-0"
         />
       ) : (
         <div
@@ -167,7 +173,7 @@ function SubtaskItemContent({
             }
           }}
           className={cn(
-            "flex-1 text-[14px] leading-snug transition-colors duration-150 break-all cursor-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm",
+            "flex-1 text-[13px] leading-snug transition-colors duration-150 break-words cursor-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm",
             isCompleted &&
               "text-muted-foreground/60 line-through decoration-muted-foreground/20",
           )}
@@ -180,7 +186,7 @@ function SubtaskItemContent({
         size="icon"
         aria-label="Delete step"
         className={cn(
-          "relative h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-destructive md:text-muted-foreground md:hover:text-destructive hover:bg-destructive-surface-hover rounded-lg",
+          "relative h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover rounded-lg",
           !isDesktop && touchTargetClasses.delete,
         )}
         onClick={() => {
@@ -213,7 +219,7 @@ function SortableSubtaskItem(props: SubtaskRowProps) {
       ref={setNodeRef}
       style={dndStyle}
       className={cn(
-        "group relative flex min-h-11 items-center gap-2.5 py-1.5 px-3 hover:bg-secondary/10 rounded-lg transition-colors",
+        "group relative flex min-h-9 items-center gap-2.5 py-1 px-2 hover:bg-secondary/10 rounded-md transition-colors",
         isDragging ? "z-20 opacity-30" : "z-10 opacity-100",
         isDragging && "will-change-transform",
         dropLineClasses(dropLine),
@@ -233,8 +239,53 @@ function SortableSubtaskItem(props: SubtaskRowProps) {
 
 function StaticSubtaskItem(props: SubtaskRowProps) {
   return (
-    <div className="group flex min-h-11 items-center gap-3 py-1.5 px-3 hover:bg-secondary/10 rounded-lg transition-colors">
+    <div className="group flex min-h-9 items-center gap-2.5 py-1 px-2 hover:bg-secondary/10 rounded-md transition-colors">
       <SubtaskItemContent {...props} />
+    </div>
+  );
+}
+
+function ChecklistSubtaskItem({
+  id,
+  content,
+  isCompleted,
+  isDraftMode,
+  onToggle,
+}: Pick<
+  SubtaskRowProps,
+  "id" | "content" | "isCompleted" | "isDraftMode" | "onToggle"
+>) {
+  return (
+    <div
+      className="flex min-h-9 items-center gap-2.5 py-1 px-2 hover:bg-secondary/10 rounded-md transition-colors cursor-pointer"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isDraftMode) {
+          onToggle(id, !isCompleted);
+        }
+      }}
+    >
+      <Checkbox
+        checked={isCompleted}
+        onCheckedChange={(checked) => onToggle(id, checked as boolean)}
+        onClick={(e) => e.stopPropagation()}
+        disabled={isDraftMode}
+        aria-label={`Mark "${content ?? UNREADABLE_LABEL}" complete`}
+        className={cn(
+          "relative h-3.5 w-3.5 !rounded-[3.5px] border shrink-0",
+          touchTargetClasses.default,
+          priorityCheckboxClasses[4],
+        )}
+      />
+      <span
+        className={cn(
+          "flex-1 text-[13px] leading-snug transition-colors duration-150 break-words",
+          isCompleted &&
+            "text-muted-foreground/60 line-through decoration-muted-foreground/20",
+        )}
+      >
+        <ReadableText text={content} />
+      </span>
     </div>
   );
 }
@@ -248,6 +299,7 @@ export default function SubtaskList({
   onPendingContentChange: setControlledPendingContent,
   onCollapse,
   allowReorder = false,
+  mode = "full",
 }: SubtaskListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
   const { trigger: triggerHaptic } = useHaptic();
@@ -273,6 +325,7 @@ export default function SubtaskList({
 
   const { data: subtasks } = useSubtasks(taskId || null);
   const createMutation = useCreateTask();
+  const createManyMutation = useCreateTasks();
   const toggleMutation = useToggleTask();
   const updateMutation = useUpdateTask();
   const deleteMutation = useDeleteTask();
@@ -496,6 +549,33 @@ export default function SubtaskList({
     newStepInputRef.current?.focus();
   };
 
+  const handleNewStepPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData?.getData("text");
+    if (!text || !/[\r\n]/.test(text)) return;
+
+    const parsed = parseChecklistPaste(text);
+    if (parsed.items.length < 2) return;
+
+    e.preventDefault();
+    setNewSubtaskContent("");
+
+    if (isDraftMode) {
+      onDraftSubtasksChange?.([...draftSubtasks, ...parsed.items]);
+    } else {
+      createManyMutation.mutate(
+        parsed.items.map((content) => ({
+          content,
+          project_id: projectId || undefined,
+          parent_id: taskId,
+          priority: 4,
+        })),
+      );
+    }
+
+    notify(formatChecklistPasteToast(parsed.items.length, parsed.truncated));
+    newStepInputRef.current?.focus();
+  };
+
   const handleNewStepKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       if (e.metaKey || e.ctrlKey) {
@@ -549,11 +629,26 @@ export default function SubtaskList({
     }
   };
 
+  const isChecklistMode = mode === "checklist";
+
   const rows = displayItems.map((item, index) => {
     const id = getItemId(item, index);
     const content = typeof item === "string" ? item : item.content;
     const isCompleted = typeof item === "string" ? false : item.is_completed;
     const isEditing = editingId === id;
+
+    if (isChecklistMode) {
+      return (
+        <ChecklistSubtaskItem
+          key={id}
+          id={id}
+          content={content}
+          isCompleted={isCompleted}
+          isDraftMode={isDraftMode}
+          onToggle={handleToggleSubtask}
+        />
+      );
+    }
 
     const rowProps: SubtaskRowProps = {
       id,
@@ -581,8 +676,11 @@ export default function SubtaskList({
   });
 
   return (
-    <div className="space-y-1 py-1 w-full">
-      {allowReorder ? (
+    <div
+      className="w-full space-y-0.5 py-0.5"
+      data-testid={isChecklistMode ? "subtask-checklist" : undefined}
+    >
+      {allowReorder && !isChecklistMode ? (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -638,29 +736,32 @@ export default function SubtaskList({
         rows
       )}
 
-      <div className="flex items-center gap-3 px-3 pt-1 group">
-        <button
-          type="button"
-          aria-label="Add step"
-          disabled={!newSubtaskContent.trim()}
-          className={cn(
-            "relative flex items-center justify-center w-3.5 h-3.5 shrink-0 text-muted-foreground group-focus-within:text-brand hover:text-brand disabled:hover:text-muted-foreground transition-colors",
-            !isDesktop && touchTargetClasses.default,
-          )}
-          onClick={() => handleAddSubtask()}
-        >
-          <Plus className="h-3 w-3" strokeWidth={2.25} />
-        </button>
-        <Input
-          ref={newStepInputRef}
-          value={newSubtaskContent}
-          onChange={(e) => setNewSubtaskContent(e.target.value)}
-          onKeyDown={handleNewStepKeyDown}
-          placeholder="Add a step..."
-          aria-label="Add a step"
-          className="flex-1 h-8 text-[14px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
-        />
-      </div>
+      {!isChecklistMode && (
+        <div className="flex items-center gap-2.5 px-2 pt-1 group">
+          <button
+            type="button"
+            aria-label="Add step"
+            disabled={!newSubtaskContent.trim()}
+            className={cn(
+              "relative flex items-center justify-center w-3.5 h-3.5 shrink-0 text-muted-foreground group-focus-within:text-brand hover:text-brand disabled:hover:text-muted-foreground transition-colors",
+              !isDesktop && touchTargetClasses.default,
+            )}
+            onClick={() => handleAddSubtask()}
+          >
+            <Plus className="h-3 w-3" strokeWidth={2.25} />
+          </button>
+          <Input
+            ref={newStepInputRef}
+            value={newSubtaskContent}
+            onChange={(e) => setNewSubtaskContent(e.target.value)}
+            onKeyDown={handleNewStepKeyDown}
+            onPaste={handleNewStepPaste}
+            placeholder="Add a step..."
+            aria-label="Add a step"
+            className="flex-1 h-8 text-[13px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
+          />
+        </div>
+      )}
     </div>
   );
 }

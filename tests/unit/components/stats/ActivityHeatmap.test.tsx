@@ -33,7 +33,11 @@ describe("ActivityHeatmap", () => {
     render(<ActivityHeatmap />);
     expect(screen.getByText("Activity Heatmap")).toBeInTheDocument();
     expect(
-      screen.getByText("142 active days in the past year"),
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          el.textContent === "142 active days in the past year",
+      ),
     ).toBeInTheDocument();
   });
 

@@ -4,13 +4,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import SubtaskList from "@/components/tasks/SubtaskList";
 
-const { mockTrigger, mockUseSubtasks, mockToggleMutate, mockNotify } =
-  vi.hoisted(() => ({
-    mockTrigger: vi.fn(),
-    mockUseSubtasks: vi.fn((): { data: unknown[] } => ({ data: [] })),
-    mockToggleMutate: vi.fn(),
-    mockNotify: vi.fn(),
-  }));
+const {
+  mockTrigger,
+  mockUseSubtasks,
+  mockToggleMutate,
+  mockCreateTasksMutate,
+  mockNotify,
+} = vi.hoisted(() => ({
+  mockTrigger: vi.fn(),
+  mockUseSubtasks: vi.fn((): { data: unknown[] } => ({ data: [] })),
+  mockToggleMutate: vi.fn(),
+  mockCreateTasksMutate: vi.fn(),
+  mockNotify: vi.fn(),
+}));
 
 vi.mock("@/lib/notify", () => ({
   notify: Object.assign((...args: unknown[]) => mockNotify(...args), {
@@ -34,6 +40,7 @@ vi.mock("@/lib/hooks/useSubtasks", () => ({
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useCreateTask: () => ({ mutate: vi.fn() }),
+  useCreateTasks: () => ({ mutate: mockCreateTasksMutate }),
   useToggleTask: () => ({ mutate: mockToggleMutate }),
   useDeleteTask: () => ({ mutate: vi.fn() }),
   useUpdateTask: () => ({ mutate: vi.fn() }),
@@ -119,8 +126,30 @@ describe("SubtaskList - mobile delete affordance", () => {
     expect(deleteButton).toHaveClass("md:group-hover:opacity-100");
     expect(deleteButton.className).not.toMatch(/(?<!md:)group-hover:opacity/);
 
-    expect(deleteButton).toHaveClass("text-destructive");
-    expect(deleteButton).toHaveClass("md:text-muted-foreground");
+    expect(deleteButton).toHaveClass("text-muted-foreground");
+    expect(deleteButton).toHaveClass("hover:text-destructive");
+    expect(deleteButton).not.toHaveClass("text-destructive");
+  });
+
+  it("in checklist mode renders only checkboxes and step text without add-step or delete controls", () => {
+    render(
+      <SubtaskList
+        projectId={null}
+        draftSubtasks={["Review notes", "Send follow-up"]}
+        onDraftSubtasksChange={vi.fn()}
+        mode="checklist"
+      />,
+    );
+
+    expect(screen.getByTestId("subtask-checklist")).toBeInTheDocument();
+    expect(screen.getByText("Review notes")).toBeInTheDocument();
+    expect(screen.getByText("Send follow-up")).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Add a step..."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete step" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -553,5 +582,96 @@ describe("SubtaskList - completion haptics", () => {
 
     fireEvent.keyDown(stepButton, { key: "Enter", code: "Enter" });
     expect(screen.getByLabelText("Edit step")).toBeInTheDocument();
+  });
+});
+
+describe("SubtaskList - multi-line checklist paste", () => {
+  it("appends draft steps verbatim in create mode and shows a 1-line summary toast", () => {
+    mockNotify.mockClear();
+    renderDraftSubtaskList();
+
+    const input = screen.getByPlaceholderText("Add a step...");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "- Buy milk tomorrow\n- [x] Walk the dog\n\n3. Call mom",
+      },
+    });
+
+    expect(screen.getByText("Buy milk tomorrow")).toBeInTheDocument();
+    expect(screen.getByText("Walk the dog")).toBeInTheDocument();
+    expect(screen.getByText("Call mom")).toBeInTheDocument();
+    expect(mockNotify).toHaveBeenCalledWith("Added 3 steps");
+  });
+
+  it("persists batch steps in edit mode via useCreateTasks", () => {
+    mockNotify.mockClear();
+    mockCreateTasksMutate.mockClear();
+    mockUseSubtasks.mockReturnValue({ data: [] });
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SubtaskList taskId="task-42" projectId="proj-1" />
+      </QueryClientProvider>,
+    );
+
+    const input = screen.getByPlaceholderText("Add a step...");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "First line\nSecond line",
+      },
+    });
+
+    expect(mockCreateTasksMutate).toHaveBeenCalledWith([
+      {
+        content: "First line",
+        project_id: "proj-1",
+        parent_id: "task-42",
+        priority: 4,
+      },
+      {
+        content: "Second line",
+        project_id: "proj-1",
+        parent_id: "task-42",
+        priority: 4,
+      },
+    ]);
+    expect(mockNotify).toHaveBeenCalledWith("Added 2 steps");
+  });
+
+  it("caps pasted steps at 50 and shows the limit reached toast", () => {
+    mockNotify.mockClear();
+    renderDraftSubtaskList();
+
+    const lines = Array.from({ length: 55 }, (_, i) => `- Item ${i + 1}`).join(
+      "\n",
+    );
+    const input = screen.getByPlaceholderText("Add a step...");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => lines,
+      },
+    });
+
+    expect(screen.getByText("Item 1")).toBeInTheDocument();
+    expect(screen.getByText("Item 50")).toBeInTheDocument();
+    expect(screen.queryByText("Item 51")).not.toBeInTheDocument();
+    expect(mockNotify).toHaveBeenCalledWith(
+      "Added first 50 steps (limit reached)",
+    );
+  });
+
+  it("does not intercept single-line paste", () => {
+    mockNotify.mockClear();
+    renderDraftSubtaskList();
+
+    const input = screen.getByPlaceholderText("Add a step...");
+    fireEvent.paste(input, {
+      clipboardData: {
+        getData: () => "- Single step",
+      },
+    });
+
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(screen.queryByText("Single step")).not.toBeInTheDocument();
   });
 });

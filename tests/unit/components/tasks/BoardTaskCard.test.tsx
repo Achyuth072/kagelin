@@ -39,10 +39,11 @@ describe("BoardTaskCard", () => {
       />,
     );
 
-    // 44px tap area via -m-3.5 p-3.5
-    const checkboxContainer = screen.getByTestId("board-checkbox-container");
-    expect(checkboxContainer.className).toContain("-m-3.5");
-    expect(checkboxContainer.className).toContain("p-3.5");
+    // 44px tap area via h-11 w-11 -m-3.5 on TaskCheckbox
+    const checkbox = screen.getByRole("checkbox");
+    expect(checkbox.className).toContain("h-11");
+    expect(checkbox.className).toContain("w-11");
+    expect(checkbox.className).toContain("-m-3.5");
 
     // Stepped priority glyph for P1
     const glyph = screen.getByRole("img", { name: "Priority P1" });
@@ -52,8 +53,12 @@ describe("BoardTaskCard", () => {
     // Project chip
     expect(screen.getByText("Work")).toBeInTheDocument();
 
-    // Checkbox toggle
-    const checkbox = screen.getByRole("checkbox");
+    // Checkbox toggle & WCAG 1.4.11 contrast border
+    const visualBox = checkbox.querySelector("span");
+    expect(visualBox?.className).toContain("border-muted-foreground");
+    expect(visualBox?.className).toContain("border-2");
+    expect(visualBox?.className).toContain("w-[18px]");
+    expect(visualBox?.className).toContain("h-[18px]");
     fireEvent.click(checkbox);
     expect(handleComplete).toHaveBeenCalled();
   });
@@ -74,7 +79,7 @@ describe("BoardTaskCard", () => {
 
     const plannedChip = screen.getByText("Planned Today").parentElement;
     expect(plannedChip).toBeInTheDocument();
-    expect(plannedChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(plannedChip).toHaveClass("text-foreground", "font-semibold");
   });
 
   it("renders overdue due_date chip with high-contrast emphasis", () => {
@@ -92,7 +97,10 @@ describe("BoardTaskCard", () => {
     );
 
     const dueChip = screen.getByText("Jan 1").parentElement;
-    expect(dueChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(dueChip).toHaveClass(
+      "text-warning-surface-foreground",
+      "font-semibold",
+    );
   });
 
   it("renders expired do_date with operational replanning styling and prompt without overdue breach badge", () => {
@@ -142,7 +150,10 @@ describe("BoardTaskCard", () => {
 
     const dueChip = screen.getByText("Jan 15").parentElement;
     expect(dueChip).toBeInTheDocument();
-    expect(dueChip).toHaveClass("bg-secondary/70", "font-semibold");
+    expect(dueChip).toHaveClass(
+      "text-warning-surface-foreground",
+      "font-semibold",
+    );
     expect(dueChip).not.toHaveClass("border-dashed");
   });
 
@@ -172,7 +183,7 @@ describe("BoardTaskCard", () => {
     expect(handleFocus).toHaveBeenCalled();
   });
 
-  it("renders 14x14 squircle checkbox with custom checkmark when completed", () => {
+  it("renders 16x16 squircle checkbox with brand fill and custom checkmark when completed", () => {
     const completedTask: Task = {
       ...baseTask,
       is_completed: true,
@@ -189,7 +200,15 @@ describe("BoardTaskCard", () => {
     const checkbox = screen.getByRole("checkbox");
     expect(checkbox).toHaveAttribute("aria-checked", "true");
     const squircle = checkbox.querySelector("span");
-    expect(squircle).toHaveClass("w-3.5", "h-3.5", "rounded-[3.5px]");
+    expect(squircle).toHaveClass(
+      "w-[18px]",
+      "h-[18px]",
+      "rounded-[5px]",
+      "border-2",
+      "bg-brand",
+      "border-brand",
+      "text-brand-foreground",
+    );
   });
 
   it("renders crisp matte indicator with data-vim-focused and aria-current when isKeyboardSelected is true", () => {

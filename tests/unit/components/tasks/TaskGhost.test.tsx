@@ -66,10 +66,15 @@ describe("TaskGhost", () => {
     const title = screen.getByText("Implement list ghost parity");
     expect(title.closest("p")?.className).toContain("type-body");
 
-    // Project accent stripe exists with list view dimensions
-    const accentStripe = container.querySelector('[style*="background-color"]');
-    expect(accentStripe).toBeInTheDocument();
-    expect(accentStripe?.className).toContain("w-1 md:w-1.5");
+    // Project inline dot exists without a left accent stripe
+    const projectDot = container.querySelector(
+      'span[style*="background-color"]',
+    );
+    expect(projectDot).toBeInTheDocument();
+    expect(projectDot?.className).toContain("rounded");
+    expect(
+      container.querySelector('div[style*="background-color"]'),
+    ).not.toBeInTheDocument();
   });
 
   it("renders board view with board card layout and step progress badge", () => {

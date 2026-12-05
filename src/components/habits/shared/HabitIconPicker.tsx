@@ -107,7 +107,7 @@ const IconButton = memo(
         className={cn(
           "h-9 w-9 px-0 transition-[color,background-color,border-color,transform] duration-150 shrink-0 border rounded-lg shadow-none flex items-center justify-center transform-gpu",
           isSelected
-            ? "text-brand bg-brand/10 border-transparent font-semibold"
+            ? "text-brand-text bg-brand/10 border-transparent font-semibold"
             : "border-border/50 bg-background hover:bg-secondary text-muted-foreground hover:text-foreground",
           variant === "compact" && "w-10",
         )}
@@ -142,7 +142,7 @@ export function HabitIconPicker({
     <div className="grid gap-3 w-full overflow-hidden">
       <div className="space-y-1.5 overflow-hidden">
         {variant !== "compact" && (
-          <Label className="text-xs text-muted-foreground/60">Icon</Label>
+          <Label className="text-xs text-muted-foreground">Icon</Label>
         )}
         <div
           ref={scrollRef}

@@ -257,11 +257,9 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         sortBy: "custom",
         groupBy: "none",
         viewMode: "list",
-        boardInspectMode: "overlay",
         setSortBy: vi.fn(),
         setGroupBy: vi.fn(),
         setViewMode: vi.fn(),
-        setBoardInspectMode: vi.fn(),
         customSortEnteredViaDrag: false,
         setCustomSortEnteredViaDrag: vi.fn(),
         habitViewMode: "grid",
@@ -341,6 +339,11 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         registerOpenDialog: vi.fn(),
         dayCutOpen: false,
         setDayCutOpen: vi.fn(),
+        mobileSwipeLeftAction: "delete",
+        setMobileSwipeLeftAction: vi.fn(),
+        calendarTaskRailOpen: false,
+        setCalendarTaskRailOpen: vi.fn(),
+        toggleCalendarTaskRail: vi.fn(),
       }),
     );
   });

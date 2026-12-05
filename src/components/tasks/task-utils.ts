@@ -102,6 +102,27 @@ export function formatDoDate(
   };
 }
 
+export type TaskTemporalProminence = "active" | "deferred";
+
+/**
+ * Classifies whether an incomplete task belongs to Today's active ink
+ * (overdue, due/planned today, needs rescheduling, or evening) or should
+ * step down subtly in contrast (future scheduled or unscheduled).
+ */
+export function getTaskTemporalProminence(
+  task: Partial<
+    Pick<Task, "do_date" | "due_date" | "is_completed" | "is_evening">
+  >,
+  today: Date = new Date(),
+): TaskTemporalProminence {
+  if (task.is_completed) return "active";
+  if (task.is_evening) return "active";
+  const category = categorizeTaskSchedule(task, today);
+  return category === "scheduled" || category === "unscheduled"
+    ? "deferred"
+    : "active";
+}
+
 /**
  * Stable DOM id for a task card, used as the `aria-activedescendant` target
  * on the scroll container that owns keyboard (Vim) navigation.

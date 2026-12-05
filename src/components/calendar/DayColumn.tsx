@@ -1,6 +1,7 @@
 "use client";
 
 import { format, isSameDay } from "date-fns";
+import { useDroppable } from "@dnd-kit/core";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +19,11 @@ import { getCalendarEventChipStyle } from "./calendar-event-chip";
 
 interface DayColumnProps {
   column: DayColumnData;
+  dragPreview?: {
+    topPx: number;
+    timeLabel: string;
+    taskTitle: string;
+  } | null;
   className?: string;
   style?: React.CSSProperties;
   onDateNumberClick?: (date: Date) => void;
@@ -26,6 +32,7 @@ interface DayColumnProps {
 
 export function DayColumn({
   column,
+  dragPreview,
   className,
   style,
   onDateNumberClick,
@@ -33,6 +40,11 @@ export function DayColumn({
 }: DayColumnProps) {
   const { formatTime } = useTimeFormat();
   const isToday = isSameDay(column.date, new Date());
+  const droppableId = `day-column:${format(column.date, "yyyy-MM-dd")}`;
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: droppableId,
+    data: { type: "day-column", date: column.date },
+  });
 
   return (
     <div
@@ -50,8 +62,8 @@ export function DayColumn({
           className={cn(
             "text-[10px] md:text-xs uppercase tracking-wider",
             isToday
-              ? "text-brand font-bold"
-              : "text-muted-foreground/70 font-medium",
+              ? "text-brand-text font-bold"
+              : "text-muted-foreground font-medium",
           )}
         >
           {format(column.date, "EEE")}
@@ -62,7 +74,7 @@ export function DayColumn({
             onDateNumberClick?.(column.date);
           }}
           className={cn(
-            "text-lg md:text-xl font-bold inline-flex items-center justify-center transition-colors duration-150",
+            "text-lg md:text-xl font-mono tabular-nums font-bold inline-flex items-center justify-center transition-colors duration-150",
             "hover:bg-brand/10 rounded-lg w-9 h-9 md:w-11 md:h-11",
             isToday && "bg-brand text-white shadow-sm hover:bg-brand/90",
           )}
@@ -71,13 +83,40 @@ export function DayColumn({
         </button>
       </div>
 
-      {hours.map((hour) => (
-        <div
-          key={hour}
-          className="border-t border-border"
-          style={{ height: `${HOUR_HEIGHT}px` }}
-        />
-      ))}
+      <div
+        ref={setDropRef}
+        data-testid="day-column-dropzone"
+        className={cn(
+          "relative transition-colors",
+          isOver && "bg-brand/[0.06] ring-1 ring-inset ring-brand/30",
+        )}
+      >
+        {hours.map((hour) => (
+          <div
+            key={hour}
+            className="border-t border-border"
+            style={{ height: `${HOUR_HEIGHT}px` }}
+          />
+        ))}
+        {dragPreview && (
+          <div
+            data-testid="day-column-drag-preview"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-1 z-30 rounded-sm border border-dashed border-brand bg-brand/10 px-1.5 py-0.5 text-[10px] font-medium text-brand-text overflow-hidden"
+            style={{
+              top: `${dragPreview.topPx}px`,
+              height: `${HOUR_HEIGHT / 2}px`,
+            }}
+          >
+            <div className="truncate leading-tight">
+              <span className="font-mono tabular-nums">
+                {dragPreview.timeLabel}
+              </span>{" "}
+              · {dragPreview.taskTitle}
+            </div>
+          </div>
+        )}
+      </div>
 
       {isToday && <CurrentTimeIndicator />}
 
@@ -91,6 +130,7 @@ export function DayColumn({
         return (
           <div
             key={event.id}
+            data-calendar-item="true"
             role="button"
             tabIndex={0}
             aria-label={`${timeText}: ${titleText}`}
@@ -126,7 +166,7 @@ export function DayColumn({
               <ReadableText text={event.title} />
             </div>
             {heightPx > 40 && (
-              <div className="text-[9px] md:text-[10px] leading-tight font-medium text-muted-foreground">
+              <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80">
                 {formatTime(event.start)}
               </div>
             )}

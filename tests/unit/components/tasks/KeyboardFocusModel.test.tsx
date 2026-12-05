@@ -270,7 +270,7 @@ describe("Keyboard focus model (aria-activedescendant)", () => {
       "[data-testid='docked-task-inspector']",
     ) as HTMLElement;
     expect(inspector).toBeInTheDocument();
-    expect(inspector).toHaveClass("w-[40%]");
+    expect(inspector).toHaveClass("w-[380px]");
     expect(inspector).toHaveClass("pt-2");
 
     // DOM focus remains on the scroll container (non-stealing focus contract)
@@ -351,12 +351,12 @@ describe("Keyboard focus model (aria-activedescendant)", () => {
     const inspector = container.querySelector(
       "[data-testid='docked-task-inspector']",
     );
-    expect(inspector).toHaveClass("w-[40%]");
+    expect(inspector).toHaveClass("w-[380px]");
 
     fireEvent.keyDown(document, { key: "Escape", code: "Escape" });
     await waitFor(() => {
       expect(inspector).toHaveClass("w-0");
-      expect(scrollContainer).toHaveClass("w-full");
+      expect(scrollContainer).toHaveClass("flex-1");
     });
   });
 

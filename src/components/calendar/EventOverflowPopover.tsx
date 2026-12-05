@@ -39,7 +39,7 @@ export const EventOverflowPopover = memo(
               e.stopPropagation();
               trigger("toggle"); // Toggle haptic
             }}
-            className="text-[10px] md:text-xs text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap"
+            className="text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap"
           >
             +{remainingEvents.length}
             {isMobile ? "" : " more"}
@@ -54,7 +54,7 @@ export const EventOverflowPopover = memo(
           onClick={(e) => e.stopPropagation()}
         >
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2">
+            <h4 className="text-xs font-mono tabular-nums font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2">
               {format(day, "EEE, MMM d")}
             </h4>
             <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1 scrollbar-hide">
@@ -65,6 +65,7 @@ export const EventOverflowPopover = memo(
                 return (
                   <div
                     key={event.id}
+                    data-calendar-item="true"
                     role="button"
                     tabIndex={0}
                     aria-label={`${timeText}: ${titleText}`}
@@ -93,11 +94,11 @@ export const EventOverflowPopover = memo(
                       <ReadableText text={event.title} />
                     </span>
                     <div className="flex items-center justify-between gap-2 overflow-hidden">
-                      <span className="text-[10px] font-medium shrink-0 text-muted-foreground">
+                      <span className="text-[10px] font-mono tabular-nums font-medium shrink-0 text-foreground/80">
                         {formatTime(event.start)}
                       </span>
                       {(event.location || isUnreadable(event, "location")) && (
-                        <span className="text-[9px] truncate flex items-center gap-0.5 text-muted-foreground">
+                        <span className="text-[9px] truncate flex items-center gap-0.5 text-foreground/80">
                           <MapPin
                             className="h-2.5 w-2.5 shrink-0"
                             strokeWidth={2.25}

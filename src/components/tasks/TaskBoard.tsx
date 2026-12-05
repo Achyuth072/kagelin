@@ -180,8 +180,8 @@ export function TaskBoard({
       className={cn(
         "flex items-start h-full overflow-x-auto pb-12 md:pb-6 px-4 md:px-6 gap-6 transition-[padding] duration-200 motion-reduce:transition-none",
         isDesktop ? "custom-scrollbar" : "scrollbar-hide",
-        !isDndActive && "snap-x snap-mandatory",
-        hasOverlayDrawer && "pr-[464px]",
+        !isDndActive && !hasOverlayDrawer && "snap-x snap-mandatory",
+        hasOverlayDrawer && "pr-[464px] md:pr-[464px]",
       )}
     >
       {boardColumns.map((group) => (
@@ -276,7 +276,7 @@ const KanbanColumn = memo(function KanbanColumn({
           })}
           {group.tasks.length === 0 && (
             <div className="h-24 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border/40 rounded-xl">
-              <span className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-widest">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                 Ma (Void)
               </span>
               {onAddTask && (

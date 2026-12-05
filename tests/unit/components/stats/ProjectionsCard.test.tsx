@@ -60,7 +60,11 @@ describe("ProjectionsCard", () => {
     // Streaks at risk
     expect(screen.getByText("Morning Meditation Practice")).toBeInTheDocument();
     expect(
-      screen.getByText(/12d streak — log today to keep it/i),
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          /12d streak — log today to keep it/i.test(el.textContent ?? ""),
+      ),
     ).toBeInTheDocument();
 
     // Responsive streak row

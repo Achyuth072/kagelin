@@ -63,18 +63,46 @@ describe("AuthPage", () => {
     mockAuth();
   });
 
-  it("renders the sign-in heading when mounted at /login", () => {
+  it("renders the guest-first sign-in heading and primary guest CTA before the form at /login", () => {
     render(<AuthPage initialMode="sign-in" />);
     expect(
-      screen.getByRole("heading", { name: "Welcome back" }),
+      screen.getByRole("heading", {
+        name: "Welcome to Kagelin",
+      }),
     ).toBeInTheDocument();
+
+    const guestBtn = screen.getByRole("button", {
+      name: "Continue as guest",
+    });
+    const passwordInput = screen.getByLabelText("Password");
+    expect(
+      guestBtn.compareDocumentPosition(passwordInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it("renders the sign-up heading when mounted at /signup", () => {
+  it("renders the sign-up heading and sync subtitle when mounted at /signup", () => {
     render(<AuthPage initialMode="sign-up" />);
     expect(
       screen.getByRole("heading", { name: "Create your account" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "An account backs up your tasks, habits, and focus data to the cloud across devices. Everything else works in guest mode.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the ownership footer copy without loss-framed text", () => {
+    render(<AuthPage initialMode="sign-in" />);
+    expect(
+      screen.getByText(
+        /Guest data stays on this device\. Export a ZIP or back it up to your own WebDAV server anytime\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/will be lost if cleared/i),
+    ).not.toBeInTheDocument();
   });
 
   it("toggles between sign-in and sign-up without a navigation/route change", () => {
@@ -91,13 +119,17 @@ describe("AuthPage", () => {
       screen.getByRole("button", { name: "Already have an account? Sign in" }),
     );
     expect(
-      screen.getByRole("heading", { name: "Welcome back" }),
+      screen.getByRole("heading", {
+        name: "Welcome to Kagelin",
+      }),
     ).toBeInTheDocument();
   });
 
-  it("renders Guest as a text link outside the OAuth row, not paired with a Provider", () => {
+  it("renders Guest outside the OAuth row, not paired with a Provider", () => {
     render(<AuthPage initialMode="sign-in" />);
-    const guestBtn = screen.getByRole("button", { name: "Continue as guest" });
+    const guestBtn = screen.getByRole("button", {
+      name: "Continue as guest",
+    });
     expect(guestBtn).toBeInTheDocument();
 
     const providerButtons = ["Google", "GitHub", "GitLab"].map((label) =>
@@ -150,7 +182,7 @@ describe("AuthPage", () => {
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
 
-  it("signs in as guest and navigates home when the guest link is clicked", () => {
+  it("signs in as guest and navigates home when the guest button is clicked", () => {
     const signInAsGuest = vi.fn();
     mockAuth({ signInAsGuest });
     render(<AuthPage initialMode="sign-in" />);

@@ -74,7 +74,7 @@ export function DeleteUserDataDialog({
     <div className="space-y-4 py-2">
       <div className="p-3 rounded-lg bg-destructive-surface border border-destructive-surface-border flex items-start gap-3">
         <AlertTriangle
-          className="h-5 w-5 text-destructive shrink-0 mt-0.5"
+          className="h-5 w-5 text-destructive-surface-foreground shrink-0 mt-0.5"
           strokeWidth={2.25}
         />
         <p className="text-sm text-foreground/90 font-medium leading-relaxed">
@@ -83,7 +83,7 @@ export function DeleteUserDataDialog({
       </div>
 
       <div className="space-y-2">
-        <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 px-1">
+        <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground px-1">
           Type <span className="text-foreground">delete</span> to confirm
         </label>
         <Input

@@ -53,9 +53,7 @@ function SectionHeader({
       <h3
         className={cn(
           "type-h3 tracking-tight",
-          variant === "muted"
-            ? "text-muted-foreground/70"
-            : "text-foreground/70",
+          variant === "muted" ? "text-muted-foreground" : "text-foreground/70",
         )}
       >
         {icon && (
@@ -89,7 +87,6 @@ interface TaskListViewProps {
   triggerHaptic: (signature?: "tick" | "toggle" | "thud" | "success") => void;
   setActiveTaskId: (taskId: string) => void;
   onAddTask?: () => void;
-  isInspectorOpen?: boolean;
 }
 
 function TaskListViewBase({
@@ -109,7 +106,6 @@ function TaskListViewBase({
   triggerHaptic,
   setActiveTaskId,
   onAddTask,
-  isInspectorOpen = false,
 }: TaskListViewProps) {
   const { completed } = processedTasks;
   const groups = groupTasks;
@@ -173,10 +169,7 @@ function TaskListViewBase({
 
   return (
     <div
-      className={cn(
-        "px-4 md:px-6 pb-12 md:pb-8 flex flex-col gap-8 touch-manipulation",
-        !isInspectorOpen && "max-w-4xl",
-      )}
+      className="px-4 md:px-6 pb-20 md:pb-[calc(4.5rem+var(--offline-pill-offset,0px))] flex flex-col gap-8 touch-manipulation max-w-4xl xl:max-w-none"
       data-testid="task-list-container"
       data-spotlight={
         quietChrome && Boolean(keyboardSelectedId) ? "active" : undefined
@@ -310,7 +303,7 @@ function TaskListViewBase({
                 {evening.map((task) => renderSortableTask(task))}
                 {evening.length === 0 && (
                   <div className="h-12 flex items-center justify-center border-2 border-dashed border-primary/20 rounded-xl mx-1">
-                    <span className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-widest">
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                       Drop here for evening
                     </span>
                   </div>

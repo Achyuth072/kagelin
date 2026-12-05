@@ -3,11 +3,14 @@
 import { useUiStore } from "@/lib/store/uiStore";
 
 import React, { useEffect, useRef } from "react";
-import { Check, ChevronDown, Calendar, Moon, Play, Trash2 } from "lucide-react";
+import { ChevronDown, Moon, Play, Trash2 } from "lucide-react";
+import { TaskCheckbox } from "./TaskCheckbox";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
-import { formatDueDate, isOverdue, taskDomId } from "./task-utils";
+import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
+import { DueDateChip } from "./shared/DueDateChip";
+import { ProjectChip } from "./shared/ProjectChip";
 import {
   DraggableAttributes,
   DraggableSyntheticListeners,
@@ -118,6 +121,13 @@ export function ListTaskCard({
     }
   };
 
+  const temporalProminence = getTaskTemporalProminence(task);
+  const isDeferredInk =
+    !task.is_completed &&
+    temporalProminence === "deferred" &&
+    !isKeyboardSelected &&
+    !isMultiSelected;
+
   return (
     <div
       id={taskDomId(task.id)}
@@ -125,6 +135,7 @@ export function ListTaskCard({
       aria-selected={isMultiSelected || isKeyboardSelected}
       aria-current={isKeyboardSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
+      data-temporal-prominence={temporalProminence}
       aria-description={
         !isDesktop && !task.is_completed
           ? "Long-press to multi-select, swipe right to complete, swipe left to delete"
@@ -132,13 +143,11 @@ export function ListTaskCard({
       }
       className={cn(
         "group relative flex items-start transition-colors cursor-pointer select-none w-full touch-manipulation",
-        density === "compact"
-          ? "py-2 px-3 pl-3.5 sm:pl-4"
-          : "p-3.5 sm:p-4 pl-4 sm:pl-5",
+        density === "compact" ? "py-2 px-3 sm:px-4" : "p-3.5 sm:p-4",
         !isExpanded && "border-b border-border",
         isMultiSelected && "bg-accent border-l-2 border-l-brand",
         isKeyboardSelected
-          ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10 rounded-xl"
+          ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
           : !isMultiSelected && "hover:bg-secondary/10",
       )}
       data-task-row="true"
@@ -154,25 +163,15 @@ export function ListTaskCard({
         }
       }}
     >
-      {project && !isExpanded && (
-        <div
-          className="absolute left-0 top-0 bottom-0 w-1 sm:w-1.5"
-          style={{ backgroundColor: project.color }}
-        />
-      )}
-
-      {(isDesktop || dragListeners || dragAttributes) && (
+      {isDesktop && (dragListeners || dragAttributes) && (
         <DragHandle
           ref={dragActivatorRef}
           dragListeners={dragListeners}
           dragAttributes={dragAttributes}
-          variant={isDesktop ? "desktop" : "mobile"}
+          variant="desktop"
           onPointerDown={onHandlePointerDown}
           onPointerUp={onHandlePointerUp}
-          className={cn(
-            "shrink-0 self-center",
-            isDesktop ? "-ml-1 mr-0.5" : "-ml-1.5 mr-1",
-          )}
+          className="absolute left-0.5 top-1/2 -translate-y-1/2 z-10"
         />
       )}
 
@@ -182,30 +181,11 @@ export function ListTaskCard({
         onClick={(e) => e.stopPropagation()}
         data-testid="task-checkbox-container"
       >
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={task.is_completed}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleComplete(!task.is_completed);
-          }}
-          aria-label={`Toggle complete ${task.content ?? ""}`}
-          className="h-11 w-11 -m-3.5 flex items-center justify-center transition-colors rounded-full hover:bg-secondary/40"
-        >
-          <span
-            className={cn(
-              "w-3.5 h-3.5 rounded-[3.5px] border transition-colors duration-150 flex items-center justify-center",
-              task.is_completed
-                ? "bg-foreground border-foreground text-background"
-                : "border-border/80 group-hover:border-brand bg-card",
-            )}
-          >
-            {task.is_completed && (
-              <Check className="h-2.5 w-2.5" strokeWidth={2.25} />
-            )}
-          </span>
-        </button>
+        <TaskCheckbox
+          checked={task.is_completed}
+          label={task.content ?? ""}
+          onToggle={handleComplete}
+        />
       </div>
 
       <div role="gridcell" className="flex-1 min-w-0 pr-1">
@@ -215,7 +195,9 @@ export function ListTaskCard({
               <span
                 className={cn(
                   task.is_completed &&
-                    "task-ink-completed-text line-through text-muted-foreground/60",
+                    "task-ink-completed-text line-through text-muted-foreground",
+                  isDeferredInk &&
+                    "text-foreground/75 group-hover:text-foreground group-focus-within:text-foreground transition-colors",
                 )}
                 data-animate={shouldAnimate}
               >
@@ -226,14 +208,14 @@ export function ListTaskCard({
 
           <div
             data-testid="hover-action-cluster"
-            className="flex w-14 justify-end items-center gap-1 flex-shrink-0 opacity-100 pointer-events-auto md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150"
+            className="hidden md:flex w-14 justify-end items-center gap-1 flex-shrink-0 md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150"
           >
             <button
               type="button"
               title="Focus (f)"
               aria-label="Start focus timer"
               onClick={handlePlayFocus}
-              className="h-9 w-9 md:h-7 md:w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand hover:bg-secondary/50 transition-colors"
+              className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand-text hover:bg-secondary/50 transition-colors"
             >
               <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2.25} />
             </button>
@@ -242,49 +224,44 @@ export function ListTaskCard({
               title="Delete (d)"
               aria-label="Delete task"
               onClick={onDeleteRequest}
-              className="hidden md:inline-flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-secondary/50 transition-colors"
+              className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-secondary/50 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mt-2 text-xs">
-          <DoDateChip doDate={task.do_date} isCompleted={task.is_completed} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs">
+          <DoDateChip
+            doDate={task.do_date}
+            isCompleted={task.is_completed}
+            variant="inline"
+          />
 
-          {task.due_date && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md border transition-colors",
-                !task.is_completed && isOverdue(task.due_date)
-                  ? "bg-secondary/70 border-border/80 text-foreground font-semibold"
-                  : "bg-secondary/35 border-border/40 text-muted-foreground",
-              )}
-            >
-              <Calendar className="h-3 w-3" strokeWidth={2.25} />
-              <span>Due {formatDueDate(task.due_date)}</span>
-            </span>
-          )}
+          <DueDateChip
+            dueDate={task.due_date}
+            isCompleted={task.is_completed}
+            prefix="Due"
+          />
 
           {task.priority < 4 && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-secondary/35 border border-border/40 text-foreground">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-[11px] font-mono font-medium transition-colors",
+                isDeferredInk
+                  ? "text-muted-foreground group-hover:text-foreground/80 group-focus-within:text-foreground/80"
+                  : "text-foreground/80",
+              )}
+            >
               <PriorityGlyph level={task.priority} />
               <span>P{task.priority}</span>
             </span>
           )}
 
-          {project && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-secondary/35 border border-border/40 text-muted-foreground">
-              <span
-                className="w-2 h-2 rounded-full flex-shrink-0"
-                style={{ backgroundColor: project.color }}
-              />
-              <span>{project.name || "Inbox"}</span>
-            </span>
-          )}
+          <ProjectChip project={project} maxWidthClassName="max-w-none" />
 
           {task.is_evening && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-secondary/35 border border-border/40 text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
               <Moon className="h-3 w-3 fill-current" strokeWidth={2.25} />
               <span>Evening</span>
             </span>
@@ -296,10 +273,10 @@ export function ListTaskCard({
               onClick={toggleExpand}
               aria-label={isExpanded ? "Collapse steps" : "Expand steps"}
               className={cn(
-                "relative min-h-7 sm:min-h-6 before:absolute before:-inset-y-1.5 before:inset-x-0 inline-flex items-center gap-1.5 text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors",
+                "relative min-h-6 before:absolute before:-inset-y-2 before:inset-x-0 inline-flex items-center gap-1.5 text-[11px] font-mono px-1.5 py-0.5 -my-0.5 rounded-md transition-colors",
                 isExpanded
-                  ? "bg-secondary/70 border-border/80 text-foreground font-semibold"
-                  : "bg-secondary/40 hover:bg-secondary/70 border-border/50 text-foreground",
+                  ? "bg-secondary/70 text-foreground font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-secondary/50",
               )}
             >
               <ChevronDown
@@ -309,13 +286,41 @@ export function ListTaskCard({
                 )}
                 strokeWidth={2.25}
               />
-              <span>
-                {completedSteps}/{totalSteps} steps
+              <span className="tabular-nums">
+                {completedSteps}/{totalSteps}
+              </span>
+              <span
+                aria-hidden="true"
+                className="w-7 h-1 rounded-full bg-border/70 overflow-hidden"
+              >
+                <span
+                  className={cn(
+                    "block h-full rounded-full transition-[width] duration-200",
+                    completedSteps === totalSteps
+                      ? "bg-brand"
+                      : "bg-foreground/50",
+                  )}
+                  style={{
+                    width: `${Math.round((completedSteps / totalSteps) * 100)}%`,
+                  }}
+                />
               </span>
             </button>
           )}
         </div>
       </div>
+
+      {!isDesktop && (dragListeners || dragAttributes) && (
+        <DragHandle
+          ref={dragActivatorRef}
+          dragListeners={dragListeners}
+          dragAttributes={dragAttributes}
+          variant="mobile"
+          onPointerDown={onHandlePointerDown}
+          onPointerUp={onHandlePointerUp}
+          className="shrink-0 self-center ml-1 -mr-1"
+        />
+      )}
     </div>
   );
 }

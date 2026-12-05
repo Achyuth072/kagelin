@@ -87,7 +87,7 @@ const MonthDayCell = memo(
           "relative p-0.5 pb-0.5 md:p-2 md:pb-1 flex flex-col h-full min-h-16 md:min-h-21",
           "cursor-pointer transition-colors overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:z-20",
           isCompact && "p-0.5 md:p-1 md:pb-0.5",
-          !isCurrentMonth && "bg-muted/5 opacity-40",
+          !isCurrentMonth && "bg-secondary/50",
           isCurrentDay ? "bg-brand/10" : "hover:bg-accent/30",
         )}
       >
@@ -99,11 +99,11 @@ const MonthDayCell = memo(
               onDateNumberClick?.(day);
             }}
             className={cn(
-              "text-xs md:text-sm font-bold transition-colors duration-150 hover:bg-brand/10",
+              "text-xs md:text-sm font-mono tabular-nums font-bold transition-colors duration-150 hover:bg-brand/10",
               "w-6 h-6 md:w-8 md:h-8 flex items-center justify-center rounded-lg",
               isCompact && "w-5 h-5 md:w-6 md:h-6 text-[10px] md:text-xs",
               isCurrentDay && "bg-brand text-white shadow-sm hover:bg-brand/90",
-              !isCurrentMonth && "text-muted-foreground/50",
+              !isCurrentMonth && "text-muted-foreground",
             )}
           >
             {format(day, "d")}
@@ -124,6 +124,7 @@ const MonthDayCell = memo(
               return (
                 <div
                   key={event.id}
+                  data-calendar-item="true"
                   role="button"
                   tabIndex={0}
                   aria-label={`${timeText}: ${titleText}`}
@@ -149,7 +150,7 @@ const MonthDayCell = memo(
                   })}
                   title={titleText}
                 >
-                  <span className="hidden md:inline text-muted-foreground">
+                  <span className="hidden md:inline font-mono tabular-nums text-foreground/80">
                     {timeText}{" "}
                   </span>
                   <ReadableText text={event.title} />
@@ -230,7 +231,7 @@ const MonthView = memo(
               key={day}
               role="columnheader"
               aria-label={day}
-              className="p-3 text-center text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest"
+              className="p-3 text-center text-[11px] font-bold text-muted-foreground uppercase tracking-widest"
             >
               {day}
             </div>

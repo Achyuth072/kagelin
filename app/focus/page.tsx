@@ -274,7 +274,7 @@ export default function FocusPage() {
   };
 
   const chromeDimCls = state.isRunning
-    ? "opacity-50 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200"
+    ? "opacity-75 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200"
     : "transition-opacity duration-200";
 
   return (
@@ -337,7 +337,7 @@ export default function FocusPage() {
               {MODE_LABELS[state.mode]}
             </h1>
             {isPausedMidSession && (
-              <span className="bg-muted border border-border text-muted-foreground font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-md">
+              <span className="bg-muted border border-border text-foreground/75 font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-md">
                 PAUSED
               </span>
             )}

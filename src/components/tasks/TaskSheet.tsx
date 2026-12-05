@@ -86,10 +86,12 @@ export default function TaskSheet({
             </div>
           )}
 
-          <div className="overflow-y-auto scrollbar-thin flex-1 min-h-0">
-            {tab === "insights" && hasSeries ? (
+          {tab === "insights" && hasSeries ? (
+            <div className="overflow-y-auto scrollbar-thin flex-1 min-h-0">
               <TaskInsightsPanel task={effectiveTask!} />
-            ) : (
+            </div>
+          ) : (
+            <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
               <TaskEditorProvider
                 task={effectiveTask}
                 open={open}
@@ -99,8 +101,8 @@ export default function TaskSheet({
               >
                 <TaskView layout="sheet" />
               </TaskEditorProvider>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

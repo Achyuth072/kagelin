@@ -21,7 +21,11 @@ import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
 import { useCoarsePointer } from "@/lib/hooks/useCoarsePointer";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { getCurrentStreak } from "@/lib/utils/habit-streak";
-import { getRolling7Days, type RollingDay } from "@/lib/utils/habit-rolling";
+import {
+  getRollingDays,
+  type RollingDay,
+  type RollingHorizon,
+} from "@/lib/utils/habit-rolling";
 import {
   getFrequencyProgress,
   frequencyProgressLabel,
@@ -47,12 +51,36 @@ import { HabitQuantityPopover } from "./HabitQuantityPopover";
 import { getContrastingColor } from "@/lib/utils/color";
 import { cn } from "@/lib/utils";
 
+export const HORIZON_STRIP_CLASSES: Record<
+  RollingHorizon,
+  { header: string; rowWidth: string; rowGrid: string }
+> = {
+  7: {
+    header: "grid-cols-7 w-[236px]",
+    rowWidth: "sm:w-[236px]",
+    rowGrid: "grid-cols-7",
+  },
+  14: {
+    header: "grid-cols-[repeat(14,minmax(0,1fr))] w-[470px]",
+    rowWidth: "sm:w-[470px]",
+    rowGrid: "grid-cols-[repeat(14,minmax(0,1fr))]",
+  },
+  21: {
+    header: "grid-cols-[repeat(21,minmax(0,1fr))] w-[708px]",
+    rowWidth: "sm:w-[708px]",
+    rowGrid: "grid-cols-[repeat(21,minmax(0,1fr))]",
+  },
+};
+
 interface HabitCompactRowProps {
   habit: HabitWithEntries;
   icon?: LucideIcon;
   onEdit?: () => void;
   onViewInsights?: () => void;
   isDesktop?: boolean;
+  dayCount?: RollingHorizon;
+  isSelected?: boolean;
+  rowAction?: "edit" | "insights";
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   dragActivatorRef?: (element: HTMLElement | null) => void;
@@ -71,6 +99,9 @@ export function HabitCompactRow({
   onEdit,
   onViewInsights,
   isDesktop,
+  dayCount = 7,
+  isSelected = false,
+  rowAction = "edit",
   dragListeners,
   dragAttributes,
   dragActivatorRef,
@@ -81,7 +112,7 @@ export function HabitCompactRow({
 
   const today = new Date();
   const streak = getCurrentStreak(habit, habit.entries, today);
-  const days = getRolling7Days(habit.entries, today, habit.start_date);
+  const days = getRollingDays(habit.entries, today, habit.start_date, dayCount);
 
   const showLastDoneNext = isOnceEveryDDays(habit);
   const showFrequencyRing = showsFrequencyRing(habit);
@@ -98,7 +129,15 @@ export function HabitCompactRow({
     <div
       role="button"
       tabIndex={0}
-      aria-label={onEdit ? `Edit habit ${habit.name}` : undefined}
+      data-habit-row="true"
+      data-selected={isSelected ? "true" : undefined}
+      aria-label={
+        onEdit
+          ? rowAction === "insights"
+            ? `View insights for ${habit.name}`
+            : `Edit habit ${habit.name}`
+          : undefined
+      }
       onClick={onEdit}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -110,10 +149,11 @@ export function HabitCompactRow({
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}
       className={cn(
-        "group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
+        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 sm:gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
         density === "compact"
-          ? "py-2 sm:py-1.5 sm:min-h-[42px]"
-          : "py-3 sm:py-2.5 sm:min-h-[52px]",
+          ? "py-1.5 sm:min-h-[42px]"
+          : "py-2 sm:py-2.5 sm:min-h-[52px]",
+        isSelected && "ring-1 ring-inset ring-brand-text bg-accent z-10",
       )}
     >
       {/* Left: Desktop Drag Handle + Icon + Stacked Name & Cadence */}
@@ -183,9 +223,20 @@ export function HabitCompactRow({
         </div>
       )}
 
-      {/* 7-Day Squircle Matrix (full width on mobile, 236px on sm+) */}
-      <div className="order-4 w-full sm:order-3 sm:w-[236px] shrink-0">
-        <div className="grid grid-cols-7 gap-1.5 w-full">
+      {/* Rolling Squircle Matrix (full width on mobile, 236/470/708px on sm+) */}
+      <div
+        className={cn(
+          "order-4 w-full sm:order-3 shrink-0",
+          HORIZON_STRIP_CLASSES[dayCount].rowWidth,
+        )}
+      >
+        <div
+          data-testid="compact-row-matrix"
+          className={cn(
+            "grid gap-1.5 w-full",
+            HORIZON_STRIP_CLASSES[dayCount].rowGrid,
+          )}
+        >
           {days.map((day) => (
             <CompactMatrixCell
               key={day.date}
@@ -203,7 +254,7 @@ export function HabitCompactRow({
         </div>
       </div>
 
-      {/* View Insights Button (top-right on mobile, trailing on desktop) */}
+      {/* View Insights Button (trailing on desktop) */}
       {onViewInsights && (
         <button
           type="button"
@@ -211,7 +262,7 @@ export function HabitCompactRow({
             e.stopPropagation();
             onViewInsights();
           }}
-          className="order-3 sm:order-4 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-md text-muted-foreground opacity-75 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast hover:bg-secondary hover:text-foreground shrink-0"
+          className="relative sm:order-4 hidden sm:flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-seijaku-fast active:scale-95 hover:bg-secondary/60 hover:text-foreground shrink-0"
           aria-label="View insights"
           title="View Insights"
         >
@@ -283,7 +334,7 @@ function CompactMatrixCell({
   const buttonContent = (
     <span
       className={cn(
-        "flex h-full w-full items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast",
+        "flex h-full w-full items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast active:scale-95",
         filled
           ? "border-transparent text-white"
           : missed
@@ -293,7 +344,7 @@ function CompactMatrixCell({
               : skipped
                 ? "bg-secondary border border-border text-muted-foreground"
                 : isToday
-                  ? "border-2 border-border-strong bg-secondary hover:border-brand"
+                  ? "border-2 border-foreground/45 bg-secondary hover:border-brand"
                   : "border border-border bg-background hover:border-border-strong",
       )}
       style={filled ? { backgroundColor: color } : undefined}
@@ -333,7 +384,8 @@ function CompactMatrixCell({
       title={cellTitle}
       className={cn(
         "relative flex h-8 w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0",
-        coarse && "before:absolute before:-inset-1.5 before:content-['']",
+        coarse &&
+          "before:absolute before:-inset-y-1.5 before:-inset-x-0.5 before:content-['']",
       )}
     >
       {buttonContent}

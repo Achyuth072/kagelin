@@ -556,10 +556,15 @@ being invented under a conflicting name.
 ### Dual-Sheet Inspector
 
 The dynamic, docked side pane on desktop (`≥1280px`) used for viewing and editing
-task details alongside the execution list. Unlike a permanent split view, the
-dual-sheet inspector opens conditionally only when a task is selected, collapsing
-to restore full screen width to the list when closed. In Board view, it renders
-as an unblurred overlay drawer to preserve horizontal column real estate.
+task details alongside the execution list, viewing and editing existing calendar
+events or timeblocked tasks on `/calendar`, and inspecting or editing Habits
+alongside the Compact ledger on `/habits` (opening on **Insights** by default
+with an **Edit | Insights** header toggle). Unlike a permanent split view, the
+dual-sheet inspector opens conditionally only when an item is selected —
+swapping in-place with the Context Rail when chrome is visible, or sliding in on
+demand in `quietChrome` mode and collapsing to restore full screen width when
+closed. In Board view, it renders as an unblurred overlay drawer to preserve
+horizontal column real estate.
 _Avoid_: split pane, side panel, detail sidebar (implying permanent mounting).
 
 ### Task Sheet
@@ -568,6 +573,23 @@ The responsive modal dialog / bottom drawer used for task creation and editing
 across mobile and tablet viewports (`<1280px`). Preserves synthetic back-anchor
 navigation on mobile cold opens.
 _Avoid_: task popup, edit modal.
+
+### Defer
+
+Postponing when to work on a Task by moving its operational `Do Date` to a later
+slot — specifically **Evening** (same day at 6:00 PM local, rolling to tomorrow at
+6:00 PM if already past 6:00 PM, marked as evening) or **Tomorrow** (next day,
+preserving any existing time) — without altering the Task's `Due Date` deadline.
+Deferring is reversible via undo and never deletes or completes the Task.
+_Avoid_: snooze (conflates with notification reminders), reschedule deadline.
+
+### Timeblock
+
+Scheduling a Task onto a specific time slot on the calendar by assigning a timed
+`Do Date`, rather than creating a separate Calendar Event. The Task remains the
+single source of truth (leaving its `Due Date` deadline untouched) and appears on
+the calendar grid for that time window.
+_Avoid_: converting a task to an event, linked event.
 
 ### Grid / Bento view _(rejected)_
 

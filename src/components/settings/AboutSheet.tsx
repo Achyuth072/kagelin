@@ -60,7 +60,7 @@ function AboutRow({
       </div>
       {href && (
         <ExternalLink
-          className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0"
+          className="h-3.5 w-3.5 text-muted-foreground shrink-0"
           strokeWidth={2.25}
         />
       )}
@@ -108,7 +108,7 @@ export function AboutSheet({
             About Kagelin
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.01em] text-foreground pt-1">
-            v{version}
+            <span className="font-mono tabular-nums">v{version}</span>
             <PreviewBadge version={version} />
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>

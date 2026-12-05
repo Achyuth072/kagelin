@@ -94,7 +94,7 @@ const ScheduleView = memo(
                   <div className="flex items-baseline gap-3">
                     <div
                       className={cn(
-                        "text-3xl font-bold px-2 rounded-lg min-w-[2.5rem] h-10 flex items-center justify-center",
+                        "text-3xl font-mono tabular-nums font-bold px-2 rounded-lg min-w-[2.5rem] h-10 flex items-center justify-center",
                         isToday && "text-white bg-brand shadow-sm",
                       )}
                     >
@@ -104,12 +104,12 @@ const ScheduleView = memo(
                       <div
                         className={cn(
                           "text-sm font-medium",
-                          isToday && "text-brand",
+                          isToday && "text-brand-text",
                         )}
                       >
                         {format(date, "EEEE")}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs font-mono tabular-nums text-muted-foreground">
                         {format(date, "MMMM yyyy")}
                       </div>
                     </div>
@@ -135,18 +135,18 @@ const ScheduleView = memo(
                           })}
                         >
                           {/* Time */}
-                          <div className="shrink-0 w-20 text-sm text-muted-foreground">
+                          <div className="shrink-0 w-20 text-sm text-foreground/80">
                             {event.allDay ? (
                               "All day"
                             ) : (
-                              <>
+                              <div className="font-mono tabular-nums">
                                 <div>{formatTime(event.start)}</div>
                                 {event.end && (
                                   <div className="text-xs">
                                     {formatTime(event.end)}
                                   </div>
                                 )}
-                              </>
+                              </div>
                             )}
                           </div>
 

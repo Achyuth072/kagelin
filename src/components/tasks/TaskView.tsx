@@ -1,9 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { addDays, isSameDay, parseISO } from "date-fns";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { buildDayCutUpdate, buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
+import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
+import { useCreateTasks } from "@/lib/hooks/useTaskMutations";
+import { notify } from "@/lib/notify";
+import {
+  CHECKLIST_PASTE_MAX_ITEMS,
+  formatChecklistPasteToast,
+  parseChecklistPaste,
+} from "@/lib/utils/checklist-paste";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import {
   Select,
@@ -18,9 +28,13 @@ import {
   ChevronDown,
   Inbox,
   ListTodo,
+  Play,
   Save,
   Send,
   SlidersHorizontal,
+  Sun,
+  Sunrise,
+  Sunset,
   Trash2,
   X,
 } from "lucide-react";
@@ -56,6 +70,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     setDueDate,
     doDate,
     setDoDate,
+    isEvening,
     setIsEvening,
     priority,
     setPriority,
@@ -90,6 +105,8 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   } = useTaskEditorContext();
 
   const { trigger } = useHaptic();
+  const startFocus = useStartTaskFocus();
+  const createManyTasks = useCreateTasks();
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
@@ -126,16 +143,51 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
 
   const handleTitlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData?.getData("text");
-    if (text && /[\r\n]/.test(text)) {
-      e.preventDefault();
-      const sanitized = text.replace(/[\r\n]+/g, " ");
-      const input = e.currentTarget;
-      const start = input.selectionStart ?? 0;
-      const end = input.selectionEnd ?? 0;
-      const nextValue =
-        input.value.slice(0, start) + sanitized + input.value.slice(end);
-      setContent(nextValue);
+    if (!text || !/[\r\n]/.test(text)) return;
+
+    e.preventDefault();
+
+    const isTitleEmpty = !content.trim();
+    const parsed = parseChecklistPaste(
+      text,
+      isTitleEmpty ? CHECKLIST_PASTE_MAX_ITEMS + 1 : CHECKLIST_PASTE_MAX_ITEMS,
+    );
+
+    if (parsed.items.length >= 2 && parsed.hasListMarkers) {
+      const stepsToAdd = isTitleEmpty ? parsed.items.slice(1) : parsed.items;
+      if (isTitleEmpty) {
+        setContent(parsed.items[0]);
+      }
+
+      if (mode === "create") {
+        setDraftSubtasks([...draftSubtasks, ...stepsToAdd]);
+      } else if (initialTask) {
+        const projectId =
+          selectedProjectId === "inbox"
+            ? undefined
+            : selectedProjectId || undefined;
+        createManyTasks.mutate(
+          stepsToAdd.map((stepContent) => ({
+            content: stepContent,
+            project_id: projectId,
+            parent_id: initialTask.id,
+            priority: 4,
+          })),
+        );
+      }
+
+      setShowSubtasks(true);
+      notify(formatChecklistPasteToast(stepsToAdd.length, parsed.truncated));
+      return;
     }
+
+    const sanitized = text.replace(/[\r\n]+/g, " ");
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+    const nextValue =
+      input.value.slice(0, start) + sanitized + input.value.slice(end);
+    setContent(nextValue);
   };
 
   const { data: editSubtasks = [] } = useSubtasks(
@@ -168,20 +220,79 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           })()
         : "TASK-102";
 
+  type TemporalPreset = "today" | "evening" | "tomorrow";
+  const showMobileTemporalPresets = layout === "sheet" && isMobile;
+
+  const now = new Date();
+  const tomorrow = addDays(now, 1);
+  const activeTemporalPreset: TemporalPreset | null = !doDate
+    ? null
+    : isEvening
+      ? isSameDay(doDate, now) || isSameDay(doDate, tomorrow)
+        ? "evening"
+        : null
+      : isSameDay(doDate, now)
+        ? "today"
+        : isSameDay(doDate, tomorrow)
+          ? "tomorrow"
+          : null;
+
+  const handleTemporalPreset = (preset: TemporalPreset) => {
+    trigger("tick");
+    if (activeTemporalPreset === preset) {
+      setDoDate(undefined);
+      setIsEvening(false);
+      return;
+    }
+
+    const currentNow = new Date();
+    if (preset === "today") {
+      const { do_date } = buildDayCutUpdate("today", currentNow);
+      setDoDate(do_date ? parseISO(do_date) : undefined);
+      setIsEvening(false);
+      return;
+    }
+
+    if (preset === "evening") {
+      const { do_date, is_evening } = buildSwipeDeferUpdate(
+        "defer_evening",
+        null,
+        currentNow,
+      );
+      setDoDate(parseISO(do_date));
+      setIsEvening(is_evening);
+      return;
+    }
+
+    const hasExplicitTime = Boolean(
+      doDate &&
+      (doDate.getHours() !== 0 ||
+        doDate.getMinutes() !== 0 ||
+        doDate.getSeconds() !== 0 ||
+        doDate.getMilliseconds() !== 0),
+    );
+    const { do_date, is_evening } = buildSwipeDeferUpdate(
+      "defer_tomorrow",
+      hasExplicitTime && doDate ? doDate.toISOString() : null,
+      currentNow,
+    );
+    setDoDate(parseISO(do_date));
+    setIsEvening(is_evening);
+  };
+
   return (
     <div
       className={cn(
         "flex flex-col w-full max-w-full overflow-hidden bg-card text-card-foreground",
-        mode === "create"
-          ? "h-auto"
-          : cn("transition-all", layout === "sheet" ? "h-auto" : "h-full"),
+        layout === "sheet" ? "flex-1 min-h-0" : "h-full",
+        mode === "edit" && "transition-all",
       )}
     >
       {/* Title Input — unboxed native input, border-b (FORM_PATTERNS.md lines 35-39) */}
       <div className="px-4 pt-4 pb-2 shrink-0">
         <span
           data-testid="task-header-badge"
-          className="text-[10px] sm:text-xs font-mono uppercase text-brand tracking-wider font-semibold block mb-0.5"
+          className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold block mb-0.5"
         >
           {taskIdBadge}
         </span>
@@ -377,14 +488,12 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
 
       {/* Main Body: Steps Checklist & Notes */}
       <div
-        className={cn(
-          "flex-1 min-h-0 w-full px-4 py-2 space-y-1",
-          mode === "edit" && "overflow-y-auto",
-        )}
+        data-testid="task-sheet-body"
+        className="flex-1 min-h-0 w-full px-4 py-2 space-y-1 overflow-y-auto scrollbar-thin"
       >
         {/* Row 1: Steps Checklist */}
         <div className="flex items-start gap-3 px-2 py-2 rounded-md hover:bg-accent transition-colors">
-          <IconCell className="text-muted-foreground">
+          <IconCell className="h-9 items-center pt-0 text-muted-foreground">
             <ListTodo className="h-4 w-4" strokeWidth={2.25} />
           </IconCell>
           <div className="flex-1 text-xs space-y-2">
@@ -443,8 +552,48 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         />
       </div>
 
+      {/* Mobile Thumb-Zone Temporal Preset Chips (pinned above footer) */}
+      {showMobileTemporalPresets && (
+        <div
+          data-testid="mobile-temporal-presets"
+          role="group"
+          aria-label="Quick schedule Do Date"
+          className="shrink-0 flex items-center gap-2 px-4 py-2 border-t border-border/80 bg-background w-full max-w-full"
+        >
+          {(
+            [
+              { id: "today", label: "Today", Icon: Sun },
+              { id: "evening", label: "Evening", Icon: Sunset },
+              { id: "tomorrow", label: "Tomorrow", Icon: Sunrise },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const isActive = activeTemporalPreset === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => handleTemporalPreset(id)}
+                className={cn(
+                  "flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer",
+                  isActive
+                    ? "bg-accent border-border-strong text-brand-text font-semibold"
+                    : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Anchored Footer — Project Selector on Left, Action CTAs on Right */}
-      <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background w-full max-w-full">
+      <div
+        data-testid="task-sheet-footer"
+        className="shrink-0 flex items-center justify-between gap-3 p-4 border-t border-border/80 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-background w-full max-w-full"
+      >
         {/* Project Selector anchored in footer */}
         <Select
           value={selectedProjectId || "inbox"}
@@ -497,6 +646,19 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
             <span className="type-micro font-mono text-muted-foreground hidden sm:inline">
               Shift+↵ add another
             </span>
+          )}
+          {mode === "edit" && initialTask && !initialTask.is_completed && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              onClick={() => startFocus(initialTask.id)}
+              aria-label="Start focus timer"
+              title="Focus (f)"
+              className="h-9 w-9 p-0 border border-border/80 text-muted-foreground hover:text-brand"
+            >
+              <Play className="h-4 w-4 fill-current" strokeWidth={2.25} />
+            </Button>
           )}
           {mode === "edit" && (
             <Button
