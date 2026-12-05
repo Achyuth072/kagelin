@@ -17,7 +17,10 @@ const HabitScoreChart = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[180px] w-full rounded-lg bg-muted border border-border" />
+      <div className="space-y-4" data-testid="habit-score-chart-skeleton">
+        <div className="h-8 w-44 rounded-lg bg-muted" />
+        <div className="h-[200px] w-full rounded-lg bg-muted border border-border" />
+      </div>
     ),
   },
 );

@@ -16,6 +16,11 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 
 const mockUseAuth = vi.fn();
 const mockUseEncryptionGate = vi.fn();
+const mockUseSidebar = vi.fn(() => ({
+  isMobile: false,
+  setOpenMobile: vi.fn(),
+}));
+const mockOwnershipInspector = vi.fn((_props: { open: boolean }) => null);
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -66,7 +71,8 @@ vi.mock("@/components/ProjectActionsProvider", () => ({
 }));
 
 vi.mock("@/components/layout/OwnershipInspectorDialog", () => ({
-  OwnershipInspectorDialog: () => null,
+  OwnershipInspectorDialog: (props: { open: boolean }) =>
+    mockOwnershipInspector(props),
 }));
 
 vi.mock("@/components/ui/sidebar", () => ({
@@ -118,7 +124,7 @@ vi.mock("@/components/ui/sidebar", () => ({
   ),
   SidebarSeparator: () => <hr />,
   SidebarTrigger: () => <button type="button">Toggle</button>,
-  useSidebar: () => ({ isMobile: false, setOpenMobile: vi.fn() }),
+  useSidebar: () => mockUseSidebar(),
 }));
 
 function setNavigatorOnline(online: boolean) {
@@ -145,6 +151,8 @@ describe("AppSidebar offline queue counter", () => {
     setNavigatorOnline(true);
     mockUseAuth.mockReturnValue({ isGuestMode: false });
     mockUseEncryptionGate.mockReturnValue({ status: "unlocked" });
+    mockUseSidebar.mockReturnValue({ isMobile: false, setOpenMobile: vi.fn() });
+    mockOwnershipInspector.mockClear();
   });
 
   afterEach(() => {
@@ -252,5 +260,40 @@ describe("AppSidebar offline queue counter", () => {
     expect(btn).toHaveTextContent("Offline");
     expect(btn).not.toHaveTextContent("queued");
     expect(btn).toHaveAttribute("data-tooltip", "Offline · Local");
+  });
+
+  it("defers opening OwnershipInspectorDialog until popstate after closing mobile sidebar", async () => {
+    const setOpenMobile = vi.fn();
+    mockUseSidebar.mockReturnValue({ isMobile: true, setOpenMobile });
+    window.history.pushState({ modalId: 1 }, "");
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const btn = screen.getByRole("button", { name: /Data & Ownership/i });
+    fireEvent.click(btn);
+
+    expect(setOpenMobile).toHaveBeenCalledWith(false);
+    const lastCallBeforePop =
+      mockOwnershipInspector.mock.calls[
+        mockOwnershipInspector.mock.calls.length - 1
+      ]?.[0];
+    expect(lastCallBeforePop?.open).toBe(false);
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    await waitFor(() => {
+      const lastCallAfterPop =
+        mockOwnershipInspector.mock.calls[
+          mockOwnershipInspector.mock.calls.length - 1
+        ]?.[0];
+      expect(lastCallAfterPop?.open).toBe(true);
+    });
   });
 });

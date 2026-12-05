@@ -58,6 +58,7 @@ import { useProjects } from "@/lib/hooks/useProjects";
 import { useProjectActions } from "@/components/ProjectActionsProvider";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { runAfterModalBack } from "@/lib/hooks/useBackNavigation";
 import {
   Drawer,
   DrawerContent,
@@ -619,8 +620,12 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
               <SidebarMenuButton
                 onClick={() => {
                   trigger("toggle");
-                  if (isMobile) setOpenMobile(false);
-                  setInspectorOpen(true);
+                  if (isMobile) {
+                    setOpenMobile(false);
+                    runAfterModalBack(() => setInspectorOpen(true));
+                  } else {
+                    setInspectorOpen(true);
+                  }
                 }}
                 tooltip={`${ownershipMeta.label} · ${ownershipMeta.status}`}
                 aria-label={`Data & Ownership: ${ownershipMeta.label} · ${ownershipMeta.status}`}

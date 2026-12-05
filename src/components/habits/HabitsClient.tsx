@@ -209,21 +209,26 @@ export function HabitsClient() {
       data-testid="docked-habit-inspector"
       data-habit-inspector="true"
       className={cn(
-        "h-full overflow-hidden z-10 duration-150 motion-reduce:transition-none",
+        "h-full overflow-hidden z-10 duration-150 motion-reduce:transition-none transform-gpu",
         quietChrome
-          ? "shrink-0 transition-[width,opacity,transform]"
-          : "absolute inset-0 transition-[opacity,transform]",
+          ? cn(
+              "shrink-0 transition-[width,opacity,translate]",
+              selectedHabit ? "w-[380px] 2xl:w-[440px]" : "w-0",
+            )
+          : "absolute inset-0 transition-[opacity,translate]",
         selectedHabit
-          ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
-          : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
+          ? "opacity-100 translate-x-0 pointer-events-auto"
+          : "opacity-0 translate-x-2 pointer-events-none",
       )}
       style={{ transitionTimingFunction: "var(--ease-fast)" }}
     >
-      <div className="h-full w-full rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm">
-        <HabitDetailPanel
-          habit={selectedHabit ? activeInspectorHabit : null}
-          onClose={handleCloseInspector}
-        />
+      <div className="h-full w-[380px] 2xl:w-[440px] pt-2 pr-4 md:pr-6 pb-8 pl-2">
+        <div className="h-full w-full rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm">
+          <HabitDetailPanel
+            habit={selectedHabit ? activeInspectorHabit : null}
+            onClose={handleCloseInspector}
+          />
+        </div>
       </div>
     </div>
   );
