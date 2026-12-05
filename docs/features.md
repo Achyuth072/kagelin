@@ -5,22 +5,22 @@ Full feature list for [Kagelin](../README.md).
 ## Tasks & Organization
 
 - **Search** (`Ctrl/Cmd+K`): instant search across tasks, habits, and events, plus navigation and actions.
-- **Command menu & quick capture**: a verb-first menu — type plain text to create a task, use `>` for quick capture, filter with `h:` or `e:`, and act on the selected task (open, start focus, delete).
+- **Command menu & quick capture**: a verb-first menu — type plain text to create a task, use `>` for quick capture (including multi-line paste), filter with `h:` or `e:`, and act on the selected task (open, start focus, delete).
 - **Batch triage**: `Ctrl/Cmd+Click` or `Shift+Click` (long-press on mobile) selects multiple tasks; move them to Today, Tomorrow, a project, or Inbox, mark them done, or delete them in one pass.
 - **Day Cut**: a rollover dialog for lingering overdue tasks with today, tomorrow, or someday decisions, reachable from the command menu and the daily brief.
 - **Share to task**: the PWA share target turns a link or text shared from your OS into a prefilled task.
 - **Copy as Markdown**: copy today's focus, overdue, and completed tasks as a checklist from the command menu or Ownership Inspector.
-- **Task views**: Board and List view with 2D keyboard navigation.
-- **Touch gestures**: swipeable task cards on mobile to complete or reschedule, with long-press drag-and-drop reordering.
+- **Task views**: Board and List view with 2D keyboard navigation, plus a docked Day Context Rail on desktop showing today's counts, schedule, and focus summary.
+- **Touch gestures**: swipeable task cards on mobile to complete, focus, or reschedule (with customizable left-swipe action), plus long-press drag-and-drop reordering.
 - **Logbook**: completed tasks grouped and paginated by completion date.
 - **Vim navigation & task controls**: `gg`/`G` navigation, `yy` yank, `p` paste, and `u` undo.
-- **Split View**: Desktop List opens a master-detail panel automatically.
+- **Split View**: Desktop List opens a master-detail panel automatically, staying in sync as you navigate with `j`/`k`.
 - **Projects**: multi-level project structure with archiving and mobile drawers.
 - **Group, filter & sort**: group by project, priority, or due date with drag-and-drop across groups, and sort by date or priority.
-- **Priorities & dates**: P1–P4 priorities, separate do and due dates, and per-task reminders.
+- **Priorities & dates**: P1–P4 priorities, separate do and due dates, mobile thumb-zone temporal preset chips, and per-task reminders.
 - **Recurring tasks**: per-task Strict (anchors to due date) or Flexible (anchors to completion) recurrence.
 - **Notes editor**: markdown formatting toolbar with live preview for task notes.
-- **Steps (subtasks)**: add, edit, and drag-to-reorder steps in the edit sheet, with a progress badge on list and board cards.
+- **Steps (subtasks)**: add, edit, paste multi-line checklists, and drag-to-reorder steps in the edit sheet, with inline steps and progress badges on task cards.
 - **Task insights**: per-recurring-task completion logs and focus time.
 - **Todoist migration**: single-project CSV and multi-project ZIP backup import and export with 1:1 priority mapping, step attachment, section mapping, recurrence rules, and deduplication.
 - **Instant updates**: tasks, events, and habits update on screen immediately and roll back if saving fails.
@@ -43,7 +43,7 @@ Full feature list for [Kagelin](../README.md).
 - **Rest seasons**: pause one or all habits for up to 90 days with Recovery, Travel, Exam week, or Family presets plus a note; rest days don't break cadence and can be cleared.
 - **Skip and edit history**: mark a day as skipped from any habit screen, and open and edit any past day from habit insights.
 - **Habit insights**: overview cards, score history, best streaks, frequency and month grids, a heatmap, and past-day editing.
-- **Compact habit view**: collapsible drawer with a tappable rolling-7 day strip, drag-and-drop reordering, and per-day logging.
+- **Compact habit view**: adaptive 7/14/21-day rolling ledger with pending filter, mobile summary strip, drag-and-drop reordering, per-day logging, and a docked desktop context rail + dual-sheet habit inspector.
 - **uhabits portability**: full-fidelity Loop Habit Tracker `.db` import and export, plus CSV and zip export, with provenance-preserving round-trips.
 - **Activity heatmap**: visualize focus minutes and habit completions over time.
 
@@ -51,14 +51,15 @@ Full feature list for [Kagelin](../README.md).
 
 - **Flexible views**: Year, Month, Week, desktop 4-Day, mobile 3-Day, Day, and Schedule (the next 30 days), with edge-gated paging, a current-time indicator, and overflow popovers for busy days.
 - **Event creation**: quick event creation with natural-language time parsing.
+- **Timeblocking**: collapsible calendar task rail with drag-to-timeblock (15-minute snapping and undo), `do_date` 30-minute timeblock display, and a desktop dual-sheet inspector for events and tasks.
 - **Multi-provider sync**: Google Calendar and Microsoft Outlook, with per-calendar selection, a primary write target, read-only secondary calendars, and independent reconnect or disconnect per provider.
 - **Event reminders**: set per event, with a default lead time and controls in the event form and notification settings.
 - **ICS portability**: universal `.ics` (RFC 5545) import and export, with a confirmation step for large files and no duplicates on re-import.
 
 ## Data Ownership
 
-- **Guest Mode**: full-featured, zero-footprint experience in `localStorage` — no account needed. Includes a guided "Meet Kagelin" tutorial project and a dismissible "Start Here" card on Home (resettable at any time from Settings).
-- **Accounts & Auth**: Google, GitHub, or GitLab sign-in, breach-checked email/password, or magic-link email, with multi-provider identity linking, password reset and change, and sign out of just this device or all devices.
+- **Guest Mode**: full-featured, zero-footprint experience in `localStorage` with offline-first mutations and a sidebar queue counter — no account needed (`?start=guest`). Includes a guided "Meet Kagelin" tutorial project and a dismissible "Start Here" card on Home (resettable at any time from Settings).
+- **Accounts & Auth**: Google, GitHub, or GitLab sign-in, breach-checked email/password (with confirmation resend cooldown), or magic-link email, with multi-provider identity linking, password reset and change, and sign out of just this device or all devices.
 - **Zero-knowledge encryption**: tasks, habits, projects, labels, and calendar content are encrypted on your device under a passphrase Kagelin never sees. We can't read what you wrote — only that an item exists and when it's due. A recovery code is your backup, and you can lock your content manually or automatically after a configurable period of inactivity without signing out. If you think your key leaked, rotate it: everything is re-encrypted under a new key, other devices are signed out, and only a device that holds the current key can change your passphrase, reissue your recovery code, or rotate the key. Anything that can't be decrypted shows as "Can't be read" in place, instead of breaking the whole list.
 - **Diagnostic export**: a content-free bundle you can review and attach to bug reports.
 - **WebDAV backup**: keep a copy of everything on a server you own (Nextcloud, Synology). Available at every tier, account or not. It is a backup, not a sync: each upload replaces the last.
