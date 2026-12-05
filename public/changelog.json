@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.56.1",
+    "date": "2026-12-05",
+    "channel": "stable",
+    "sections": {
+      "Fixed": [
+        "Eliminate habits siderail shift/snap and mobile ownership dialog close race",
+        "Highlight inspected tasks and align hover states with Ink & Matte",
+        "Make measurable habit insight cards responsive and polish changelog copy"
+      ]
+    }
+  },
+  {
     "version": "1.56.0",
     "date": "2026-12-05",
     "channel": "stable",
@@ -898,19 +910,6 @@
       ],
       "Improved": [
         "Optimize validate pipeline and memory usage for WSL2"
-      ]
-    }
-  },
-  {
-    "version": "1.48.1",
-    "date": "2026-10-14",
-    "channel": "stable",
-    "sections": {
-      "Improved": [
-        "Replace modal notes editor with inline auto-expanding notes and URL awareness"
-      ],
-      "Fixed": [
-        "Hide shortcut tips preference setting on mobile devices"
       ]
     }
   }
