@@ -230,4 +230,25 @@ describe("BoardTaskCard", () => {
     expect(card?.className).toContain("ring-brand-text");
     expect(card?.className).toContain("bg-accent");
   });
+
+  it("renders crisp matte indicator and aria-current without data-vim-focused when isInspected is true", () => {
+    const { container } = render(
+      <BoardTaskCard
+        task={baseTask}
+        project={undefined}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        isInspected={true}
+      />,
+    );
+
+    const card = container.firstElementChild;
+    expect(card).not.toHaveAttribute("data-vim-focused");
+    expect(card).toHaveAttribute("aria-current", "true");
+    expect(card).not.toHaveAttribute("aria-selected", "true");
+    expect(card?.className).toContain("ring-1");
+    expect(card?.className).toContain("ring-inset");
+    expect(card?.className).toContain("ring-brand-text");
+    expect(card?.className).toContain("bg-accent");
+  });
 });

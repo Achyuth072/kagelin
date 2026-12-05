@@ -252,6 +252,36 @@ describe("Vim Keyboard Navigation & Highlighting", () => {
     expect(boardCard).toHaveAttribute("aria-current", "true");
   });
 
+  it("passes inspectedTaskId down to BoardTaskCard in TaskBoard without setting data-vim-focused", () => {
+    const processedTasks: ProcessedTasks = {
+      active: [buildTask({ id: "t1", content: "Inspected 1" })],
+      evening: [],
+      completed: [],
+      groups: null,
+    };
+
+    render(
+      <TaskBoard
+        presentation={processedTasks}
+        projectsMap={new Map()}
+        isDesktop={true}
+        triggerHaptic={vi.fn()}
+        setActiveTaskId={vi.fn()}
+        keyboardSelectedId={null}
+        inspectedTaskId="t1"
+      />,
+    );
+
+    const cardText = screen.getByText("Inspected 1");
+    const boardCard = cardText.closest(".group\\/card");
+    expect(boardCard?.className).toContain("ring-1");
+    expect(boardCard?.className).toContain("ring-inset");
+    expect(boardCard?.className).toContain("ring-brand-text");
+    expect(boardCard?.className).toContain("bg-accent");
+    expect(boardCard).not.toHaveAttribute("data-vim-focused");
+    expect(boardCard).toHaveAttribute("aria-current", "true");
+  });
+
   // Unlike the guest-mode-backed sibling suites (TaskListHotkeyGating.test.tsx,
   // KeyboardFocusModel.test.tsx), useTasks/useUiStore here are synchronous
   // in-memory mocks with no query fetch in the loop, so a render commits

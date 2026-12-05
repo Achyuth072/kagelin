@@ -1150,6 +1150,7 @@ function TaskListBase({
                 handleTaskClick={handleTaskClick}
                 onLongPressSelect={toggleBatchSelectId}
                 keyboardSelectedId={keyboardSelectedId}
+                inspectedTaskId={selectedTask?.id ?? null}
                 selectedIds={selectedIds}
                 isDndActive={dnd.isDragging}
                 isDndDisabled={isAnyModalOpen}

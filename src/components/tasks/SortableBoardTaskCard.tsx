@@ -14,6 +14,7 @@ interface SortableBoardTaskCardProps {
   triggerHaptic?: (signature?: "tick" | "toggle" | "thud" | "success") => void;
   setActiveTaskId?: (taskId: string) => void;
   isKeyboardSelected?: boolean;
+  isInspected?: boolean;
   isDndDisabled?: boolean;
 }
 
@@ -25,6 +26,7 @@ export const SortableBoardTaskCard = memo(function SortableBoardTaskCard({
   triggerHaptic,
   setActiveTaskId,
   isKeyboardSelected,
+  isInspected,
   isDndDisabled = false,
 }: SortableBoardTaskCardProps) {
   const {
@@ -78,6 +80,7 @@ export const SortableBoardTaskCard = memo(function SortableBoardTaskCard({
           setActiveTaskId={setActiveTaskId}
           viewMode="board"
           isKeyboardSelected={isKeyboardSelected}
+          isInspected={isInspected}
         />
       </div>
     </div>

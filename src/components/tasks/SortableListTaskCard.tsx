@@ -12,6 +12,7 @@ interface SortableListTaskCardProps {
   onSelect?: (task: Task, event?: React.MouseEvent) => void;
   onLongPressSelect?: (taskId: string) => void;
   isKeyboardSelected?: boolean;
+  isInspected?: boolean;
   isMultiSelected?: boolean;
   viewMode?: TaskViewMode;
   isDndActive?: boolean;
@@ -31,6 +32,7 @@ const TaskItemContent = memo(
     onSelect,
     onLongPressSelect,
     isKeyboardSelected,
+    isInspected,
     isMultiSelected,
     viewMode,
     attributes,
@@ -59,6 +61,7 @@ const TaskItemContent = memo(
         dragAttributes={attributes}
         isDragging={isDragging}
         isKeyboardSelected={isKeyboardSelected}
+        isInspected={isInspected}
         isMultiSelected={isMultiSelected}
         viewMode={viewMode}
         dragActivatorRef={setActivatorNodeRef}
@@ -80,6 +83,7 @@ const TaskItemContent = memo(
       prev.task.priority === next.task.priority &&
       prev.task.subtasks === next.task.subtasks &&
       prev.isKeyboardSelected === next.isKeyboardSelected &&
+      prev.isInspected === next.isInspected &&
       prev.isMultiSelected === next.isMultiSelected &&
       prev.viewMode === next.viewMode &&
       prev.isDragging === next.isDragging &&
@@ -101,6 +105,7 @@ export default function SortableListTaskCard({
   onSelect,
   onLongPressSelect,
   isKeyboardSelected,
+  isInspected,
   isMultiSelected,
   viewMode,
   isDndActive,
@@ -141,6 +146,7 @@ export default function SortableListTaskCard({
         onSelect={onSelect}
         onLongPressSelect={onLongPressSelect}
         isKeyboardSelected={isKeyboardSelected}
+        isInspected={isInspected}
         isMultiSelected={isMultiSelected}
         viewMode={viewMode}
         attributes={isDndDisabled ? undefined : attributes}

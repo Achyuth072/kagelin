@@ -35,6 +35,7 @@ interface ListTaskCardProps {
   dragActivatorRef?: (element: HTMLElement | null) => void;
   shouldAnimate?: boolean;
   isKeyboardSelected?: boolean;
+  isInspected?: boolean;
   isMultiSelected?: boolean;
   onLongPressSelect?: (taskId: string) => void;
   triggerHaptic?: (signature?: "tick" | "toggle" | "thud" | "success") => void;
@@ -59,6 +60,7 @@ export function ListTaskCard({
   dragActivatorRef,
   shouldAnimate = false,
   isKeyboardSelected = false,
+  isInspected = false,
   isMultiSelected = false,
   onLongPressSelect,
   triggerHaptic,
@@ -121,11 +123,12 @@ export function ListTaskCard({
     }
   };
 
+  const isSelected = isKeyboardSelected || isInspected;
   const temporalProminence = getTaskTemporalProminence(task);
   const isDeferredInk =
     !task.is_completed &&
     temporalProminence === "deferred" &&
-    !isKeyboardSelected &&
+    !isSelected &&
     !isMultiSelected;
 
   return (
@@ -133,7 +136,7 @@ export function ListTaskCard({
       id={taskDomId(task.id)}
       role="row"
       aria-selected={isMultiSelected || isKeyboardSelected}
-      aria-current={isKeyboardSelected ? "true" : undefined}
+      aria-current={isSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       data-temporal-prominence={temporalProminence}
       aria-description={
@@ -146,9 +149,9 @@ export function ListTaskCard({
         density === "compact" ? "py-2 px-3 sm:px-4" : "p-3.5 sm:p-4",
         !isExpanded && "border-b border-border",
         isMultiSelected && "bg-accent border-l-2 border-l-brand",
-        isKeyboardSelected
+        isSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
-          : !isMultiSelected && "hover:bg-secondary/10",
+          : !isMultiSelected && "hover:bg-accent/50",
       )}
       data-task-row="true"
       data-testid="task-list-row"

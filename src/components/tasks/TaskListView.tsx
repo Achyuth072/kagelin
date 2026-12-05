@@ -78,6 +78,7 @@ interface TaskListViewProps {
   handleTaskClick: (task: Task, event?: React.MouseEvent) => void;
   onLongPressSelect?: (taskId: string) => void;
   keyboardSelectedId: string | null;
+  inspectedTaskId?: string | null;
   selectedIds?: Set<string>;
   isDndActive?: boolean;
   isDndDisabled?: boolean;
@@ -97,6 +98,7 @@ function TaskListViewBase({
   handleTaskClick,
   onLongPressSelect,
   keyboardSelectedId,
+  inspectedTaskId = null,
   selectedIds,
   isDndActive,
   isDndDisabled = false,
@@ -141,6 +143,7 @@ function TaskListViewBase({
         onSelect={handleTaskClick}
         onLongPressSelect={onLongPressSelect}
         isKeyboardSelected={task.id === keyboardSelectedId}
+        isInspected={task.id === inspectedTaskId}
         isMultiSelected={selectedIds?.has(task.id) ?? false}
         isDndActive={isDndActive}
         isDndDisabled={isDndDisabled}
@@ -331,6 +334,7 @@ function TaskListViewBase({
                   onSelect={handleTaskClick}
                   onLongPressSelect={onLongPressSelect}
                   isKeyboardSelected={task.id === keyboardSelectedId}
+                  isInspected={task.id === inspectedTaskId}
                   isMultiSelected={selectedIds?.has(task.id) ?? false}
                   isDndActive={isDndActive}
                   project={project}

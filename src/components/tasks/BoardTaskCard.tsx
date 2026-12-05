@@ -24,6 +24,7 @@ interface BoardTaskCardProps {
   toggleExpand?: (e: React.MouseEvent) => void;
   isExpanded?: boolean;
   isKeyboardSelected?: boolean;
+  isInspected?: boolean;
 }
 
 export function BoardTaskCard({
@@ -35,26 +36,26 @@ export function BoardTaskCard({
   onClick,
   shouldAnimate,
   isKeyboardSelected,
+  isInspected = false,
 }: BoardTaskCardProps) {
+  const isSelected = Boolean(isKeyboardSelected || isInspected);
   const temporalProminence = getTaskTemporalProminence(task);
   const isDeferredInk =
-    !task.is_completed &&
-    temporalProminence === "deferred" &&
-    !isKeyboardSelected;
+    !task.is_completed && temporalProminence === "deferred" && !isSelected;
 
   return (
     <div
       id={taskDomId(task.id)}
       role="gridcell"
       aria-selected={isKeyboardSelected}
-      aria-current={isKeyboardSelected ? "true" : undefined}
+      aria-current={isSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       data-temporal-prominence={temporalProminence}
       className={cn(
         "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl transition-[color,background-color,border-color,transform] duration-150",
-        isKeyboardSelected
+        isSelected
           ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
-          : "hover:border-border",
+          : "hover:border-border-strong",
       )}
       onClick={onClick}
     >

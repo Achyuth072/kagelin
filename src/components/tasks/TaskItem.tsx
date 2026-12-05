@@ -34,6 +34,7 @@ interface TaskItemProps {
   dragAttributes?: DraggableAttributes;
   isDragging?: boolean;
   isKeyboardSelected?: boolean;
+  isInspected?: boolean;
   isMultiSelected?: boolean;
   viewMode?: TaskViewMode;
   dragActivatorRef?: (element: HTMLElement | null) => void;
@@ -56,6 +57,7 @@ function TaskItemBase({
   dragAttributes,
   isDragging = false,
   isKeyboardSelected = false,
+  isInspected = false,
   isMultiSelected = false,
   viewMode = "list",
   dragActivatorRef,
@@ -252,6 +254,7 @@ function TaskItemBase({
           onClick={() => onSelect?.(task)}
           shouldAnimate={shouldAnimate}
           isKeyboardSelected={isKeyboardSelected}
+          isInspected={isInspected}
         />
       ) : isDesktop ? (
         /* Desktop fast path: no Framer Motion wrapper, which thrashed
@@ -281,6 +284,7 @@ function TaskItemBase({
             dragActivatorRef={dragActivatorRef}
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
+            isInspected={isInspected}
             isMultiSelected={isMultiSelected}
           />
         </div>
@@ -365,6 +369,7 @@ function TaskItemBase({
             dragActivatorRef={dragActivatorRef}
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
+            isInspected={isInspected}
             isMultiSelected={isMultiSelected}
             onLongPressSelect={onLongPressSelect}
             triggerHaptic={triggerHaptic}

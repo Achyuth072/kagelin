@@ -200,6 +200,11 @@ export function TaskBoard({
               ? keyboardSelectedId
               : null
           }
+          inspectedTaskId={
+            group.tasks.some((t) => t.id === inspectedTaskId)
+              ? inspectedTaskId
+              : null
+          }
         />
       ))}
     </div>
@@ -214,6 +219,7 @@ const KanbanColumn = memo(function KanbanColumn({
   setActiveTaskId,
   triggerHaptic,
   keyboardSelectedId,
+  inspectedTaskId,
   isDndDisabled = false,
   onAddTask,
 }: {
@@ -224,6 +230,7 @@ const KanbanColumn = memo(function KanbanColumn({
   setActiveTaskId: (taskId: string) => void;
   triggerHaptic: (signature?: "tick" | "toggle" | "thud" | "success") => void;
   keyboardSelectedId?: string | null;
+  inspectedTaskId?: string | null;
   isDndDisabled?: boolean;
   onAddTask?: () => void;
 }) {
@@ -270,6 +277,7 @@ const KanbanColumn = memo(function KanbanColumn({
                 triggerHaptic={triggerHaptic}
                 setActiveTaskId={setActiveTaskId}
                 isKeyboardSelected={task.id === keyboardSelectedId}
+                isInspected={task.id === inspectedTaskId}
                 isDndDisabled={isDndDisabled}
               />
             );

@@ -284,4 +284,31 @@ describe("ListTaskCard", () => {
     expect(row?.className).toContain("bg-accent");
     expect(row?.className).not.toContain("rounded-xl");
   });
+
+  it("renders crisp matte indicator and aria-current without data-vim-focused when isInspected is true", () => {
+    const task: Task = { ...baseTask };
+    const { container } = render(
+      <ListTaskCard
+        task={task}
+        isDesktop={true}
+        isExpanded={false}
+        toggleExpand={vi.fn()}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        onDeleteRequest={vi.fn()}
+        project={undefined}
+        isInspected={true}
+      />,
+    );
+
+    const row = container.querySelector("[data-task-row]");
+    expect(row).toBeInTheDocument();
+    expect(row).not.toHaveAttribute("data-vim-focused");
+    expect(row).toHaveAttribute("aria-current", "true");
+    expect(row).toHaveAttribute("aria-selected", "false");
+    expect(row?.className).toContain("ring-1");
+    expect(row?.className).toContain("ring-inset");
+    expect(row?.className).toContain("ring-brand-text");
+    expect(row?.className).toContain("bg-accent");
+  });
 });
