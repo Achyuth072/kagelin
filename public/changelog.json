@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.56.0",
+    "date": "2026-12-05",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Guest-first login with direct offline entry",
+        "60-second cooldown signup confirmation email resend",
+        "Calendar task rail with 15-minute drag-to-timeblock",
+        "Side-by-side calendar event and task inspector",
+        "Compact habits ledger with adaptive rolling horizon",
+        "Dual-sheet habit inspector and docked context rail",
+        "Tasks day context rail and customizable swipe actions",
+        "Multi-line checklist and quick-capture paste support",
+        "Mobile thumb-zone date preset chips in task editor"
+      ],
+      "Improved": [
+        "Live j/k keyboard sync with docked task inspector",
+        "Kanban board overlay scrolling and unified card surfaces",
+        "Typography, warm paper contrast, and 44px touch targets",
+        "Offline mutation queue counter and guest sync safety"
+      ]
+    }
+  },
+  {
     "version": "1.56.0-preview.5",
     "date": "2026-12-04",
     "channel": "preview",
@@ -881,19 +905,6 @@
     "version": "1.48.1",
     "date": "2026-10-14",
     "channel": "stable",
-    "sections": {
-      "Improved": [
-        "Replace modal notes editor with inline auto-expanding notes and URL awareness"
-      ],
-      "Fixed": [
-        "Hide shortcut tips preference setting on mobile devices"
-      ]
-    }
-  },
-  {
-    "version": "1.48.1-preview.0",
-    "date": "2026-10-14",
-    "channel": "preview",
     "sections": {
       "Improved": [
         "Replace modal notes editor with inline auto-expanding notes and URL awareness"
