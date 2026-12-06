@@ -128,4 +128,19 @@ describe("useBackAnchor", () => {
       expect(mockBack).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("does not clobber an active modal history entry on cold non-root mount", () => {
+    vi.mocked(usePathname).mockReturnValue("/habits");
+    setLocation("http://localhost:3000/habits");
+    window.history.replaceState({ modalId: 42 }, "", "/habits");
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    replaceStateSpy.mockClear();
+
+    renderHook(() => useBackAnchor());
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(window.__backAnchorSettled).toBe(true);
+    window.history.replaceState(null, "", "/");
+  });
 });

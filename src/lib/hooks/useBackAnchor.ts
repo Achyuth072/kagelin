@@ -82,7 +82,7 @@ export function useBackAnchor() {
         params.delete("connecting");
         const cleaned = params.toString();
         window.history.replaceState(
-          {},
+          window.history.state ?? {},
           "",
           pathname + (cleaned ? `?${cleaned}` : ""),
         );
@@ -92,6 +92,13 @@ export function useBackAnchor() {
         // remounting this hook and re-arming the bounce forever. The marker
         // outlives that reload, so a second attempt stands down instead.
         if (wasPending) {
+          anchor.current = null;
+          settle();
+          return;
+        }
+        // If a child effect already pushed a modal history entry, don't
+        // clobber it with a replaceState("/") + push(target) bounce.
+        if (window.history.state?.modalId !== undefined) {
           anchor.current = null;
           settle();
           return;

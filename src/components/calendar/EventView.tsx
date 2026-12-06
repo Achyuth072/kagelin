@@ -252,14 +252,11 @@ export function EventView({
 
   useScrollIsolation(locationListRef, locationOpen);
 
-  // On mobile, back gesture closes an open popover before dismissing the drawer.
-  const isDrawer = useMediaQuery("(max-width: 640px)");
-  useBackNavigation(isDrawer && locationOpen, () => setLocationOpen(false));
-  useBackNavigation(isDrawer && showStartPicker, () =>
-    setShowStartPicker(false),
-  );
-  useBackNavigation(isDrawer && showEndPicker, () => setShowEndPicker(false));
-  useBackNavigation(isDrawer && reminderOpen, () => setReminderOpen(false));
+  // Back gesture / close request closes an open popover before dismissing the dialog/drawer.
+  useBackNavigation(locationOpen, () => setLocationOpen(false));
+  useBackNavigation(showStartPicker, () => setShowStartPicker(false));
+  useBackNavigation(showEndPicker, () => setShowEndPicker(false));
+  useBackNavigation(reminderOpen, () => setReminderOpen(false));
 
   useEffect(() => {
     if (open) {

@@ -69,7 +69,7 @@ export function ResponsiveDialog({
 }: ResponsiveDialogProps) {
   const isMobile = useMediaQuery("(max-width: 640px)");
 
-  useBackNavigation(isMobile && open, () => onOpenChange(false));
+  useBackNavigation(open, () => onOpenChange(false));
 
   if (isMobile) {
     return (
