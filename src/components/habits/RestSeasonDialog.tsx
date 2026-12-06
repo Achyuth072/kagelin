@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
-import { Pause, Trash2 } from "lucide-react";
+import {
+  Calendar as CalendarIcon,
+  ChevronDown,
+  Pause,
+  Trash2,
+} from "lucide-react";
+import type { DateRange } from "react-day-picker";
+import { Calendar } from "@/components/ui/calendar";
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -46,6 +53,7 @@ export function RestSeasonDialog({
     () => getDefaultDateRange().startDate,
   );
   const [endDate, setEndDate] = useState(() => getDefaultDateRange().endDate);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const [customNote, setCustomNote] = useState("");
 
@@ -55,6 +63,7 @@ export function RestSeasonDialog({
       const defaults = getDefaultDateRange();
       setStartDate(defaults.startDate);
       setEndDate(defaults.endDate);
+      setCalendarOpen(false);
     }
   }
 
@@ -81,6 +90,26 @@ export function RestSeasonDialog({
     !isRangeTooLong &&
     targetHabitIds.length > 0 &&
     !applyRestSeason.isPending;
+
+  const selectedRange: DateRange | undefined = startDate
+    ? {
+        from: parseISO(startDate),
+        to: endDate ? parseISO(endDate) : undefined,
+      }
+    : undefined;
+
+  const handleRangeSelect = (range: DateRange | undefined) => {
+    trigger("tick");
+    if (!range?.from) {
+      setStartDate("");
+      setEndDate("");
+      return;
+    }
+    const nextStart = format(range.from, "yyyy-MM-dd");
+    const nextEnd = range.to ? format(range.to, "yyyy-MM-dd") : nextStart;
+    setStartDate(nextStart);
+    setEndDate(nextEnd);
+  };
 
   const toggleHabitId = (id: string) => {
     trigger("toggle");
@@ -217,31 +246,59 @@ export function RestSeasonDialog({
                   : `${dayCount} ${dayCount === 1 ? "day" : "days"}`}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground block">
-                  Start
-                </span>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-base sm:text-sm font-mono text-foreground focus:outline-none focus:border-border-strong"
+            <button
+              type="button"
+              aria-expanded={calendarOpen}
+              aria-label="Select rest season date range"
+              onClick={() => {
+                trigger("toggle");
+                setCalendarOpen((prev) => !prev);
+              }}
+              className="w-full flex items-center justify-between gap-2 bg-secondary border border-border hover:border-border-strong rounded-lg h-10 px-3 text-sm font-mono tabular-nums text-foreground transition-seijaku-fast focus:outline-none focus:border-border-strong"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                <CalendarIcon
+                  className="h-4 w-4 text-muted-foreground shrink-0"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
                 />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground block">
-                  End
+                <span className="truncate">
+                  {startDate && endDate
+                    ? `${format(parseISO(startDate), "MMM d, yyyy")} – ${format(parseISO(endDate), "MMM d, yyyy")}`
+                    : "Select dates"}
                 </span>
-                <input
-                  type="date"
-                  value={endDate}
-                  min={startDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-lg h-9 px-2.5 text-base sm:text-sm font-mono text-foreground focus:outline-none focus:border-border-strong"
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 text-muted-foreground shrink-0 transition-transform duration-150",
+                  calendarOpen && "rotate-180",
+                )}
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+            </button>
+
+            {calendarOpen && (
+              <div className="bg-card border border-border rounded-lg p-1.5 flex justify-center">
+                <Calendar
+                  mode="range"
+                  selected={selectedRange}
+                  onSelect={handleRangeSelect}
+                  defaultMonth={selectedRange?.from}
+                  captionLayout="label"
+                  className="w-full flex justify-center p-0"
+                  classNames={{
+                    month: "space-y-2 w-full",
+                    month_grid: "w-full border-collapse",
+                    weekdays: "flex w-full justify-between",
+                    week: "flex w-full justify-between mt-1",
+                    day: "p-0 font-normal",
+                    weekday:
+                      "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem] text-center",
+                  }}
                 />
-              </label>
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Reason Presets */}
