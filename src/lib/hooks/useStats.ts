@@ -346,7 +346,7 @@ export function useStats(period: StatsPeriod = "30d") {
 
   return useQuery({
     queryKey: ["stats-dashboard", isGuestMode, period],
-    staleTime: 60000,
+    staleTime: 5 * 60 * 1000,
     placeholderData: (previousData) => previousData,
     queryFn: async (): Promise<StatsData> => {
       let rawLogs, rawTasks, rawHabitEntries, rawHabits;

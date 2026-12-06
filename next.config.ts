@@ -42,8 +42,8 @@ const nextConfig: NextConfig = {
     cpus: 2,
     webpackMemoryOptimizations: true,
     staleTimes: {
-      dynamic: 300,
-      static: 300,
+      dynamic: 1800,
+      static: 1800,
     },
   },
   async headers() {

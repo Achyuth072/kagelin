@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { NumberFlowGroup } from "@number-flow/react";
 import {
@@ -21,6 +20,10 @@ import { TimeOfDayHeatmap } from "@/components/stats/TimeOfDayHeatmap";
 import { HabitScoreComparison } from "@/components/stats/HabitScoreComparison";
 import { ProjectBreakdownCard } from "@/components/stats/breakdowns/ProjectBreakdownCard";
 import { PriorityBreakdownCard } from "@/components/stats/breakdowns/PriorityBreakdownCard";
+import { FocusTrendChart } from "@/components/stats/FocusTrendChart";
+import { ActivityHeatmap } from "@/components/stats/ActivityHeatmap";
+import { GoalsCard } from "@/components/stats/GoalsCard";
+import { ProjectionsCard } from "@/components/stats/ProjectionsCard";
 import { useStats } from "@/lib/hooks/useStats";
 import { useProjects } from "@/lib/hooks/useProjects";
 import { useTasks } from "@/lib/hooks/useTasks";
@@ -30,51 +33,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/lib/store/uiStore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { StatsPeriod } from "@/lib/types/stats";
-
-// Lazy load components (D3/Recharts are large)
-const FocusTrendChart = dynamic(
-  () =>
-    import("@/components/stats/FocusTrendChart").then((mod) => ({
-      default: mod.FocusTrendChart,
-    })),
-  {
-    loading: () => <Skeleton className="h-64 w-full rounded-xl" />,
-    ssr: false,
-  },
-);
-
-const ActivityHeatmap = dynamic(
-  () =>
-    import("@/components/stats/ActivityHeatmap").then((mod) => ({
-      default: mod.ActivityHeatmap,
-    })),
-  {
-    loading: () => <Skeleton className="h-48 w-full rounded-xl" />,
-    ssr: false,
-  },
-);
-
-const GoalsCard = dynamic(
-  () =>
-    import("@/components/stats/GoalsCard").then((mod) => ({
-      default: mod.GoalsCard,
-    })),
-  {
-    loading: () => <Skeleton className="h-48 w-full rounded-xl" />,
-    ssr: false,
-  },
-);
-
-const ProjectionsCard = dynamic(
-  () =>
-    import("@/components/stats/ProjectionsCard").then((mod) => ({
-      default: mod.ProjectionsCard,
-    })),
-  {
-    loading: () => <Skeleton className="h-48 w-full rounded-xl" />,
-    ssr: false,
-  },
-);
 
 const PERIOD_LABELS: Record<StatsPeriod, string> = {
   "7d": "Last 7 days",

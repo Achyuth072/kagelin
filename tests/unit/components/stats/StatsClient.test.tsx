@@ -74,13 +74,18 @@ vi.mock("@/lib/hooks/useHeatmapData", () => ({
   useHeatmapData: () => mockHeatmapState,
 }));
 
-// Mock dynamic imports to keep test fast and focused
-vi.mock("next/dynamic", () => ({
-  default: () => {
-    return function MockDynamicComponent() {
-      return <div data-testid="dynamic-mock" />;
-    };
-  },
+// Mock heavy child sections to keep test fast and focused
+vi.mock("@/components/stats/FocusTrendChart", () => ({
+  FocusTrendChart: () => <div data-testid="focus-trend-chart-mock" />,
+}));
+vi.mock("@/components/stats/ActivityHeatmap", () => ({
+  ActivityHeatmap: () => <div data-testid="activity-heatmap-mock" />,
+}));
+vi.mock("@/components/stats/GoalsCard", () => ({
+  GoalsCard: () => <div data-testid="goals-card-mock" />,
+}));
+vi.mock("@/components/stats/ProjectionsCard", () => ({
+  ProjectionsCard: () => <div data-testid="projections-card-mock" />,
 }));
 
 describe("StatsClient", () => {

@@ -368,6 +368,7 @@ export function useMarkHabitComplete() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });
+      queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
     },
   });
 }
@@ -446,6 +447,7 @@ export function useApplyRestSeason() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });
+      queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
     },
   });
 }

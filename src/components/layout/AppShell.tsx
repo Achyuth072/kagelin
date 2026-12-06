@@ -357,7 +357,12 @@ function AppShellContent({ children }: AppShellProps) {
       "/focus",
       "/settings",
     ];
+    const PREFETCH_COOLDOWN_MS = 5 * 60 * 1000;
+    let lastPrefetchAt = 0;
+    let cancelPrefetch: (() => void) | undefined;
+
     const prefetchRoutes = () => {
+      lastPrefetchAt = Date.now();
       routes.forEach((route) => {
         try {
           router.prefetch(route);
@@ -365,16 +370,30 @@ function AppShellContent({ children }: AppShellProps) {
       });
     };
 
-    let cancelPrefetch: (() => void) | undefined;
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      const handle = (window as Window).requestIdleCallback(prefetchRoutes, {
-        timeout: 1500,
-      });
-      cancelPrefetch = () => (window as Window).cancelIdleCallback(handle);
-    } else {
-      const timer = setTimeout(prefetchRoutes, 1500);
-      cancelPrefetch = () => clearTimeout(timer);
-    }
+    const schedulePrefetch = () => {
+      cancelPrefetch?.();
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        const handle = (window as Window).requestIdleCallback(prefetchRoutes, {
+          timeout: 1500,
+        });
+        cancelPrefetch = () => (window as Window).cancelIdleCallback(handle);
+      } else {
+        const timer = setTimeout(prefetchRoutes, 1500);
+        cancelPrefetch = () => clearTimeout(timer);
+      }
+    };
+
+    schedulePrefetch();
+
+    const onVisibilityChange = () => {
+      if (
+        !document.hidden &&
+        Date.now() - lastPrefetchAt >= PREFETCH_COOLDOWN_MS
+      ) {
+        schedulePrefetch();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("signup") === "1") {
@@ -386,13 +405,15 @@ function AppShellContent({ children }: AppShellProps) {
 
     return () => {
       cancelPrefetch?.();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [router]);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTo(0, 0);
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (el && el.scrollTop !== 0) {
+      el.scrollTop = 0;
     }
   }, [pathname]);
 
