@@ -72,7 +72,7 @@ export default function RecurrencePicker({
           className={cn(
             "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
             hasRecurrence
-              ? "bg-secondary border-border font-semibold text-foreground"
+              ? "bg-accent border-border-strong font-semibold text-foreground"
               : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
           )}
           onClick={() => {
@@ -119,7 +119,7 @@ export default function RecurrencePicker({
                     className={cn(
                       "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer",
                       isSelected
-                        ? "bg-secondary border-border text-foreground font-semibold"
+                        ? "bg-accent border-border-strong text-foreground font-semibold"
                         : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
                     )}
                     onClick={() => {
@@ -135,7 +135,7 @@ export default function RecurrencePicker({
                     <span>{preset.label}</span>
                     {isSelected && (
                       <Check
-                        className="h-3 w-3 text-brand shrink-0"
+                        className="h-3 w-3 text-brand-text shrink-0"
                         strokeWidth={2.25}
                       />
                     )}
@@ -192,7 +192,7 @@ export default function RecurrencePicker({
             className={cn(
               "h-9 w-9 p-0 transition-colors duration-150 group relative border border-input bg-background hover:bg-accent hover:text-accent-foreground shadow-none",
               hasRecurrence
-                ? "text-brand-text bg-accent border-border-strong hover:bg-accent hover:text-brand-text border-transparent"
+                ? "text-brand-text bg-accent border-border-strong hover:bg-accent hover:text-brand-text"
                 : "text-muted-foreground hover:text-foreground hover:bg-accent",
             )}
             onClick={() => {
@@ -218,7 +218,7 @@ export default function RecurrencePicker({
         )}
       </PopoverTrigger>
       <PopoverContent
-        className="w-52 p-1 rounded-lg border border-border/60 bg-popover text-popover-foreground outline-none"
+        className="w-52 p-1 rounded-lg border border-border bg-popover text-popover-foreground outline-none"
         align="start"
         sideOffset={4}
         collisionPadding={16}
@@ -239,7 +239,7 @@ export default function RecurrencePicker({
                   "relative flex w-full cursor-pointer select-none items-center justify-between rounded-sm px-2.5 py-1.5 text-xs sm:text-[13px] outline-none transition-seijaku-fast",
                   isSelected
                     ? "bg-accent text-accent-foreground font-medium"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground",
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
                 onClick={() => {
                   trigger("toggle");
@@ -255,7 +255,7 @@ export default function RecurrencePicker({
                 <span>{preset.label}</span>
                 {isSelected && (
                   <Check
-                    className="h-3.5 w-3.5 text-brand shrink-0"
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
                     strokeWidth={2.25}
                   />
                 )}
@@ -265,7 +265,7 @@ export default function RecurrencePicker({
 
           {value && (
             <>
-              <div className="-mx-1 my-1 h-px bg-border/40" />
+              <div className="-mx-1 my-1 h-px bg-border" />
               <div className="p-1 pt-0.5">
                 <div className="flex items-center justify-between px-1 mb-1.5">
                   <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">

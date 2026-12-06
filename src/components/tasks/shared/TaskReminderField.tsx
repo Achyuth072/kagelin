@@ -68,8 +68,8 @@ export function TaskReminderField({
           "inline-flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-medium rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
           isMobile ? "px-2" : "px-2.5",
           isCustomized
-            ? "bg-secondary/70 border-border/80 font-semibold text-foreground"
-            : "bg-secondary/40 hover:bg-secondary/60 border-border/50 text-muted-foreground hover:text-foreground",
+            ? "bg-accent border-border-strong font-semibold text-foreground"
+            : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
         )}
         onClick={() => {
           trigger("toggle");
@@ -123,7 +123,7 @@ export function TaskReminderField({
                     "relative h-7 w-7 sm:h-8 sm:w-8 rounded-lg text-xs font-semibold flex items-center justify-center border transition-seijaku-fast",
                     active
                       ? "bg-brand text-brand-foreground border-transparent"
-                      : "text-muted-foreground bg-secondary/10 border-border/40 hover:text-foreground hover:bg-secondary/40",
+                      : "text-muted-foreground bg-secondary border-border hover:text-foreground hover:bg-accent",
                   )}
                 >
                   {label}

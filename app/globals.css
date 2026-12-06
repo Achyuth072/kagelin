@@ -122,17 +122,6 @@
   --z-toast: 80;
 }
 
-/* iOS reserves ~34px for the home indicator; cap the padding at the item's
-   own bottom pad so labels sit close to it, like native tab bars do. */
-@supports (-webkit-touch-callout: none) {
-  :root {
-    --mobile-safe-bottom: min(
-      env(safe-area-inset-bottom, 0px),
-      var(--mobile-nav-item-pad)
-    );
-  }
-}
-
 :root {
   --background: 45 14% 97%;
   --foreground: 0 0% 18%;

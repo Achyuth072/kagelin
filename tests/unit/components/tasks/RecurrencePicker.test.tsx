@@ -135,7 +135,8 @@ describe("RecurrencePicker Repetition State", () => {
     });
     expect(chip.className).toContain("text-foreground");
     expect(chip.className).toContain("font-semibold");
-    expect(chip.className).toContain("bg-secondary");
+    expect(chip.className).toContain("bg-accent");
+    expect(chip.className).toContain("border-border-strong");
   });
 
   it("should toggle inline expansion on chip click and allow selecting presets and modes", () => {

@@ -416,7 +416,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               className={cn(
                 "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
                 priority !== 4
-                  ? "bg-secondary border-border font-semibold text-foreground"
+                  ? "bg-accent border-border-strong font-semibold text-foreground"
                   : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
               )}
               aria-label={`Priority P${priority}`}
@@ -655,7 +655,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               onClick={() => startFocus(initialTask.id)}
               aria-label="Start focus timer"
               title="Focus (f)"
-              className="h-9 w-9 p-0 border border-border/80 text-muted-foreground hover:text-brand"
+              className="h-9 w-9 p-0 border border-border text-muted-foreground hover:text-brand-text"
             >
               <Play className="h-4 w-4 fill-current" strokeWidth={2.25} />
             </Button>

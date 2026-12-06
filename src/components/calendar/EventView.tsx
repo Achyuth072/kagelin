@@ -479,7 +479,7 @@ export function EventView({
               data-testid="property-strip"
               className="py-1 px-0.5 flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0 flex-1 pr-2"
             >
-              <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2.5 py-1 border border-border/80 shrink-0 min-h-10">
+              <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2.5 py-1 border border-border shrink-0 min-h-10">
                 <Sun
                   className="h-3.5 w-3.5 text-muted-foreground"
                   strokeWidth={2.25}
@@ -512,17 +512,17 @@ export function EventView({
                 className={cn(
                   "flex items-center gap-1.5 rounded-md px-2.5 py-1 border transition-colors shrink-0 h-7 sm:h-8 text-xs sm:text-[13px] font-medium cursor-pointer",
                   reminderMinutes !== null
-                    ? "bg-secondary border-border/80 font-semibold text-foreground"
-                    : "bg-secondary hover:bg-accent border-border/80 text-muted-foreground hover:text-foreground",
+                    ? "bg-accent border-border-strong font-semibold text-foreground"
+                    : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
                   (isRecurring || isGuestMode) &&
-                    "opacity-50 cursor-not-allowed hover:bg-secondary/40 hover:text-muted-foreground",
+                    "opacity-50 cursor-not-allowed hover:bg-secondary hover:text-muted-foreground",
                 )}
               >
                 <BellRing
                   className={cn(
                     "h-3.5 w-3.5 shrink-0",
                     reminderMinutes !== null
-                      ? "text-brand"
+                      ? "text-brand-text"
                       : "text-muted-foreground",
                   )}
                   strokeWidth={2.25}
@@ -569,14 +569,14 @@ export function EventView({
                       className={cn(
                         "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer",
                         isSelected
-                          ? "bg-secondary border-border/80 text-foreground font-semibold"
-                          : "bg-secondary hover:bg-accent border-border/80 text-muted-foreground hover:text-foreground",
+                          ? "bg-accent border-border-strong text-foreground font-semibold"
+                          : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
                       )}
                     >
                       <span>{o.label}</span>
                       {isSelected && (
                         <Check
-                          className="h-3 w-3 text-brand shrink-0"
+                          className="h-3 w-3 text-brand-text shrink-0"
                           strokeWidth={2.25}
                         />
                       )}

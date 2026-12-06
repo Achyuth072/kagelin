@@ -11,8 +11,8 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        brand: "bg-secondary/10 border border-border/40 text-muted-foreground",
-        card: "bg-secondary/20 border border-border/40 text-muted-foreground",
+        brand: "bg-secondary border border-border text-muted-foreground",
+        card: "bg-secondary border border-border text-muted-foreground",
       },
       size: {
         default: "h-10",
@@ -34,8 +34,8 @@ const tabsTriggerVariants = cva(
     variants: {
       variant: {
         brand:
-          "text-muted-foreground hover:text-foreground hover:bg-secondary/40 data-[state=active]:bg-brand data-[state=active]:text-brand-foreground data-[state=active]:border-brand/20 data-[state=active]:shadow-none",
-        card: "text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:border-border/80 data-[state=active]:text-foreground data-[state=active]:shadow-xs [&_svg]:transition-colors data-[state=active]:[&_svg]:text-brand",
+          "text-muted-foreground hover:text-foreground hover:bg-accent data-[state=active]:bg-brand data-[state=active]:text-brand-foreground data-[state=active]:border-brand/20 data-[state=active]:shadow-none",
+        card: "text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:border-border data-[state=active]:text-foreground data-[state=active]:shadow-xs [&_svg]:transition-colors data-[state=active]:[&_svg]:text-brand-text",
       },
       size: {
         default: "h-8 px-3 text-[13px]",

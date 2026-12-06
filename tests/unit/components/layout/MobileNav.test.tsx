@@ -106,4 +106,28 @@ describe("MobileNav", () => {
     fireEvent.click(screen.getByTestId("mobile-add-action"));
     expect(mockOpenAddTask).toHaveBeenCalledTimes(2);
   });
+
+  it("meets iOS/Android touch-target, accessibility, and non-color active indicator standards", () => {
+    mockUsePathname.mockReturnValue("/habits");
+    render(<MobileNav />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    expect(nav).toBeInTheDocument();
+
+    const addButton = screen.getByTestId("mobile-add-action");
+    expect(addButton.className).toContain("h-11");
+    expect(addButton.className).toContain("w-11");
+    expect(addButton.className).toContain("touch-manipulation");
+    expect(addButton.className).toContain("select-none");
+
+    const activeLink = screen.getByRole("link", { name: "Habits" });
+    const inactiveLink = screen.getByRole("link", { name: "Tasks" });
+
+    expect(activeLink).toHaveAttribute("aria-current", "page");
+    expect(activeLink.className).toContain("touch-manipulation");
+    expect(activeLink.className).toContain("select-none");
+    expect(screen.getByText("Habits").className).toContain("font-semibold");
+    expect(screen.getByText("Tasks").className).toContain("font-medium");
+    expect(inactiveLink).not.toHaveAttribute("aria-current");
+  });
 });

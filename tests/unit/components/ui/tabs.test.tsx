@@ -44,7 +44,8 @@ describe("Tabs Component", () => {
     const list = screen.getByRole("tablist");
     const overviewTab = screen.getByRole("tab", { name: "Overview" });
 
-    expect(list.className).toContain("bg-secondary/10");
+    expect(list.className).toContain("bg-secondary");
+    expect(list.className).toContain("border-border");
     expect(overviewTab.className).toContain("data-[state=active]:bg-brand");
   });
 

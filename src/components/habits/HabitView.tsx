@@ -221,7 +221,7 @@ export function HabitView(props: HabitViewProps) {
               "h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-transform active:scale-95 border shadow-xs cursor-pointer",
               appearanceOpen
                 ? "ring-2 ring-brand border-brand"
-                : "border-border/80 hover:bg-secondary/40",
+                : "border-border hover:bg-accent",
             )}
             style={{
               backgroundColor: `${color}15`,
@@ -317,8 +317,8 @@ export function HabitView(props: HabitViewProps) {
             className={cn(
               "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
               frequencyOpen
-                ? "bg-secondary border-border/80 text-foreground font-semibold"
-                : "bg-secondary hover:bg-accent border-border/80 text-muted-foreground hover:text-foreground",
+                ? "bg-accent border-border-strong text-foreground font-semibold"
+                : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
             )}
           >
             <Repeat

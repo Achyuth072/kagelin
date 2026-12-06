@@ -134,7 +134,12 @@ describe("HabitScoreChart", () => {
     render(<HabitScoreChart habit={dailyHabit} entries={entries} />);
 
     const tabList = screen.getByRole("tablist");
-    expect(tabList).toHaveClass("h-7", "sm:h-8", "bg-secondary/20");
+    expect(tabList).toHaveClass(
+      "h-7",
+      "sm:h-8",
+      "bg-secondary",
+      "border-border",
+    );
 
     expect(screen.getByRole("tab", { name: "Week" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Month" })).toBeInTheDocument();
