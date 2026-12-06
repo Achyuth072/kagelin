@@ -1134,7 +1134,7 @@ function TaskListBase({
                 setActiveTaskId={setActiveTaskId}
                 groupBy={groupBy}
                 keyboardSelectedId={keyboardSelectedId}
-                inspectedTaskId={selectedTask?.id ?? null}
+                inspectedTaskId={isDesktop ? (selectedTask?.id ?? null) : null}
                 isDndActive={dnd.isDragging}
                 isDndDisabled={isAnyModalOpen}
                 onScroll={handleContainerScroll}
@@ -1150,7 +1150,7 @@ function TaskListBase({
                 handleTaskClick={handleTaskClick}
                 onLongPressSelect={toggleBatchSelectId}
                 keyboardSelectedId={keyboardSelectedId}
-                inspectedTaskId={selectedTask?.id ?? null}
+                inspectedTaskId={isDesktop ? (selectedTask?.id ?? null) : null}
                 selectedIds={selectedIds}
                 isDndActive={dnd.isDragging}
                 isDndDisabled={isAnyModalOpen}

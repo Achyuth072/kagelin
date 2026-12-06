@@ -65,6 +65,7 @@ const TaskItemContent = memo(
         isMultiSelected={isMultiSelected}
         viewMode={viewMode}
         dragActivatorRef={setActivatorNodeRef}
+        showDragHandle={true}
         isDndActive={isDndActive}
         project={project}
         isDesktop={isDesktop}

@@ -33,6 +33,7 @@ interface ListTaskCardProps {
   onHandlePointerDown?: () => void;
   onHandlePointerUp?: () => void;
   dragActivatorRef?: (element: HTMLElement | null) => void;
+  showDragHandle?: boolean;
   shouldAnimate?: boolean;
   isKeyboardSelected?: boolean;
   isInspected?: boolean;
@@ -58,6 +59,7 @@ export function ListTaskCard({
   onHandlePointerDown,
   onHandlePointerUp,
   dragActivatorRef,
+  showDragHandle = false,
   shouldAnimate = false,
   isKeyboardSelected = false,
   isInspected = false,
@@ -123,7 +125,7 @@ export function ListTaskCard({
     }
   };
 
-  const isSelected = isKeyboardSelected || isInspected;
+  const isSelected = isKeyboardSelected || (isDesktop && isInspected);
   const temporalProminence = getTaskTemporalProminence(task);
   const isDeferredInk =
     !task.is_completed &&
@@ -166,7 +168,7 @@ export function ListTaskCard({
         }
       }}
     >
-      {isDesktop && (dragListeners || dragAttributes) && (
+      {isDesktop && (showDragHandle || dragListeners || dragAttributes) && (
         <DragHandle
           ref={dragActivatorRef}
           dragListeners={dragListeners}
@@ -313,7 +315,7 @@ export function ListTaskCard({
         </div>
       </div>
 
-      {!isDesktop && (dragListeners || dragAttributes) && (
+      {!isDesktop && (showDragHandle || dragListeners || dragAttributes) && (
         <DragHandle
           ref={dragActivatorRef}
           dragListeners={dragListeners}

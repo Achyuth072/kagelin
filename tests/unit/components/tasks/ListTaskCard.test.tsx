@@ -311,4 +311,46 @@ describe("ListTaskCard", () => {
     expect(row?.className).toContain("ring-brand-text");
     expect(row?.className).toContain("bg-accent");
   });
+
+  it("does not highlight or set aria-current when isInspected is true on mobile", () => {
+    const task: Task = { ...baseTask };
+    const { container } = render(
+      <ListTaskCard
+        task={task}
+        isDesktop={false}
+        isExpanded={false}
+        toggleExpand={vi.fn()}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        onDeleteRequest={vi.fn()}
+        project={undefined}
+        isInspected={true}
+      />,
+    );
+
+    const row = container.querySelector("[data-task-row]");
+    expect(row).toBeInTheDocument();
+    expect(row).not.toHaveAttribute("aria-current");
+    expect(row).not.toHaveClass("ring-brand-text");
+    expect(row).not.toHaveClass("bg-accent");
+  });
+
+  it("keeps mobile drag handle mounted when showDragHandle is true even if DnD listeners are disabled", () => {
+    const task: Task = { ...baseTask };
+    const { getByTestId } = render(
+      <ListTaskCard
+        task={task}
+        isDesktop={false}
+        isExpanded={false}
+        toggleExpand={vi.fn()}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        onDeleteRequest={vi.fn()}
+        project={undefined}
+        showDragHandle={true}
+      />,
+    );
+
+    expect(getByTestId("task-drag-handle")).toBeInTheDocument();
+  });
 });

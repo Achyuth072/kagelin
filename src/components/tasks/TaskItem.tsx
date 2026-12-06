@@ -38,6 +38,7 @@ interface TaskItemProps {
   isMultiSelected?: boolean;
   viewMode?: TaskViewMode;
   dragActivatorRef?: (element: HTMLElement | null) => void;
+  showDragHandle?: boolean;
   isDndActive?: boolean;
   project?: { color: string; name: string | null };
   isDesktop?: boolean;
@@ -61,6 +62,7 @@ function TaskItemBase({
   isMultiSelected = false,
   viewMode = "list",
   dragActivatorRef,
+  showDragHandle = false,
   isDndActive,
   project,
   isDesktop = false,
@@ -282,6 +284,7 @@ function TaskItemBase({
             onHandlePointerDown={() => setIsHandleActive(true)}
             onHandlePointerUp={() => setIsHandleActive(false)}
             dragActivatorRef={dragActivatorRef}
+            showDragHandle={showDragHandle}
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
             isInspected={isInspected}
@@ -367,6 +370,7 @@ function TaskItemBase({
             onHandlePointerDown={() => setIsHandleActive(true)}
             onHandlePointerUp={() => setIsHandleActive(false)}
             dragActivatorRef={dragActivatorRef}
+            showDragHandle={showDragHandle}
             shouldAnimate={shouldAnimate}
             isKeyboardSelected={isKeyboardSelected}
             isInspected={isInspected}
