@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { NumberFlowGroup } from "@number-flow/react";
 import {
   Target,
   CheckCircle2,
@@ -171,42 +172,44 @@ export function StatsClient() {
           isAllLoading={statsPeriod === "all" && isFetching}
         />
 
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
-          <MetricCard
-            title="Total Focus"
-            value={`${stats?.totalFocusHours || 0}h`}
-            icon={Clock}
-            trend={hasComparison ? stats?.trends?.focus : undefined}
-          />
-          <MetricCard
-            title="Sessions"
-            value={stats?.totalSessions?.toString() || "0"}
-            icon={Zap}
-          />
-          <MetricCard
-            title="Tasks"
-            value={stats?.tasksCompleted?.toString() || "0"}
-            icon={CheckCircle2}
-            trend={hasComparison ? stats?.trends?.tasks : undefined}
-          />
-          <MetricCard
-            title="Streak"
-            value={`${stats?.currentStreak || 0}d`}
-            icon={Flame}
-          />
-          <MetricCard
-            title="Rate"
-            value={`${stats?.completionRate || 0}%`}
-            icon={Target}
-            trend={hasComparison ? stats?.trends?.rate : undefined}
-          />
-          <MetricCard
-            title="Habits"
-            value={stats?.habitReps?.toString() || "0"}
-            icon={Repeat}
-            trend={hasComparison ? stats?.trends?.habitReps : undefined}
-          />
-        </div>
+        <NumberFlowGroup>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
+            <MetricCard
+              title="Total Focus"
+              value={`${stats?.totalFocusHours || 0}h`}
+              icon={Clock}
+              trend={hasComparison ? stats?.trends?.focus : undefined}
+            />
+            <MetricCard
+              title="Sessions"
+              value={stats?.totalSessions?.toString() || "0"}
+              icon={Zap}
+            />
+            <MetricCard
+              title="Tasks"
+              value={stats?.tasksCompleted?.toString() || "0"}
+              icon={CheckCircle2}
+              trend={hasComparison ? stats?.trends?.tasks : undefined}
+            />
+            <MetricCard
+              title="Streak"
+              value={`${stats?.currentStreak || 0}d`}
+              icon={Flame}
+            />
+            <MetricCard
+              title="Rate"
+              value={`${stats?.completionRate || 0}%`}
+              icon={Target}
+              trend={hasComparison ? stats?.trends?.rate : undefined}
+            />
+            <MetricCard
+              title="Habits"
+              value={stats?.habitReps?.toString() || "0"}
+              icon={Repeat}
+              trend={hasComparison ? stats?.trends?.habitReps : undefined}
+            />
+          </div>
+        </NumberFlowGroup>
 
         <div>
           <GoalsCard />

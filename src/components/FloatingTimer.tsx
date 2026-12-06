@@ -102,16 +102,10 @@ export const FloatingTimer = memo(function FloatingTimer() {
           ref={timerRef}
           data-testid="floating-timer"
           initial={
-            prefersReducedMotion
-              ? { opacity: 0 }
-              : { opacity: 0, y: 100, scale: 0.8 }
+            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 100 }
           }
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={
-            prefersReducedMotion
-              ? { opacity: 0 }
-              : { opacity: 0, y: 100, scale: 0.8 }
-          }
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 100 }}
           transition={prefersReducedMotion ? { duration: 0 } : SEIJAKU_SPRING}
           className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-[var(--z-floating)] bg-card border border-border rounded-xl shadow-sm p-4 min-w-[200px] select-none overflow-hidden"
           style={{ touchAction: "none" }}

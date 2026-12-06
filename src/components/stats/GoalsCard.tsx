@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { NumberFlowGroup } from "@number-flow/react";
 import { Target } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -99,36 +100,42 @@ export function GoalsCard({ className }: GoalsCardProps) {
         {isLoading ? (
           <Skeleton className="h-32 w-full rounded-lg" />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {rings.map((ring) => {
-              const displayValue =
-                ring.unit === "h"
-                  ? Math.round(ring.value * 10) / 10
-                  : ring.value;
-              return (
-                <div
-                  key={ring.key}
-                  className="flex flex-col items-center gap-2 text-center"
-                >
-                  <CircularProgress
-                    value={ring.value}
-                    max={ring.target}
-                    size={72}
-                    strokeWidth={6}
-                    label={`${displayValue} of ${ring.target}${ring.unit} — ${ring.label}`}
+          <NumberFlowGroup>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {rings.map((ring) => {
+                const displayValue =
+                  ring.unit === "h"
+                    ? Math.round(ring.value * 10) / 10
+                    : ring.value;
+                return (
+                  <div
+                    key={ring.key}
+                    className="flex flex-col items-center gap-2 text-center"
                   >
-                    <span className="text-sm font-mono font-bold text-foreground tabular-nums">
-                      <AnimatedNumber value={displayValue} />/{ring.target}
-                      {ring.unit}
+                    <CircularProgress
+                      value={ring.value}
+                      max={ring.target}
+                      size={72}
+                      strokeWidth={6}
+                      label={`${displayValue} of ${ring.target}${ring.unit} — ${ring.label}`}
+                    >
+                      <span className="inline-flex items-baseline justify-center whitespace-nowrap text-sm font-mono font-bold text-foreground tabular-nums">
+                        <AnimatedNumber
+                          value={displayValue}
+                          className="tabular-nums"
+                        />
+                        /{ring.target}
+                        {ring.unit}
+                      </span>
+                    </CircularProgress>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {ring.label}
                     </span>
-                  </CircularProgress>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {ring.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+          </NumberFlowGroup>
         )}
       </div>
     </Card>

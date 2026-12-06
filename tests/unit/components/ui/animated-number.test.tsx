@@ -124,12 +124,18 @@ describe("AnimatedNumber", () => {
     expect(el?.animated).toBe(false);
   });
 
-  it("allows setting willChange prop for GPU layer promotion", () => {
-    const { container } = render(
-      <AnimatedNumber value={42} willChange={true} />,
-    );
+  it("enables willChange by default for GPU layer promotion", () => {
+    const { container } = render(<AnimatedNumber value={42} />);
     const el = container.querySelector("number-flow-react");
     expect(el?.hasAttribute("data-will-change")).toBe(true);
+  });
+
+  it("allows disabling willChange via prop", () => {
+    const { container } = render(
+      <AnimatedNumber value={42} willChange={false} />,
+    );
+    const el = container.querySelector("number-flow-react");
+    expect(el?.hasAttribute("data-will-change")).toBe(false);
   });
 
   it("disables animation when document is hidden to conserve resources", () => {

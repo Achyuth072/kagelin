@@ -73,7 +73,7 @@ export function MetricCard({
               : "text-2xl md:text-4xl",
           )}
         >
-          <AnimatedNumber value={value} />
+          <AnimatedNumber value={value} className="tabular-nums" />
           {unit && (
             <span className="ml-1 text-xs font-sans font-medium tracking-normal text-muted-foreground">
               {unit}
@@ -89,7 +89,7 @@ export function MetricCard({
                 : `${trend.isPositive ? "Increased" : "Decreased"} by ${Math.abs(trend.value)}% compared to last period`
             }
             className={cn(
-              "text-[11px] md:text-xs font-bold flex items-center gap-1 w-fit px-2 py-0.5 rounded-md mt-0.5 border transition-all",
+              "text-[11px] md:text-xs font-bold flex items-center gap-1 w-fit px-2 py-0.5 rounded-md mt-0.5 border transition-colors",
               trend.value === 0
                 ? "text-foreground/75 bg-secondary border-border"
                 : trend.isPositive
@@ -117,7 +117,11 @@ export function MetricCard({
               />
             )}
             <span className="font-mono tracking-tight tabular-nums">
-              <AnimatedNumber value={Math.abs(trend.value)} suffix="%" />
+              <AnimatedNumber
+                value={Math.abs(trend.value)}
+                suffix="%"
+                className="tabular-nums"
+              />
             </span>
           </div>
         )}
