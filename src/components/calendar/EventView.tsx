@@ -35,19 +35,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from "@/components/ui/responsive-dialog";
+import { useIsDrawer } from "@/components/ui/responsive-dialog";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { DateTimeWizard } from "@/components/ui/date-time-wizard";
+import {
+  DateTimeWizard,
+  DateTimeWizardSubView,
+} from "@/components/ui/date-time-wizard";
 import {
   useCreateCalendarEvent,
   useUpdateCalendarEvent,
@@ -64,7 +62,6 @@ import { parseEventInput } from "@/lib/utils/nlp-event";
 import { cn } from "@/lib/utils";
 import { IconCell } from "@/components/ui/IconCell";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
-import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import { useScrollIsolation } from "@/lib/hooks/useScrollIsolation";
@@ -158,7 +155,7 @@ export function EventView({
   const updateEvent = useUpdateCalendarEvent();
   const deleteEvent = useDeleteCalendarEvent();
   const isFinePointer = useMediaQuery("(pointer: fine)");
-  const isMobile = useIsMobile();
+  const isDrawer = useIsDrawer();
   const normalizedDefaultDate = coerceValidDate(defaultDate);
   const normalizedEventStart = coerceValidDate(event?.start);
   const normalizedEventEnd = coerceValidDate(event?.end);
@@ -423,6 +420,44 @@ export function EventView({
       })();
 
   const hoverCls = isRecurring ? "" : "hover:bg-muted/40";
+  const activeDrawerPicker = isDrawer
+    ? showStartPicker
+      ? "start"
+      : showEndPicker
+        ? "end"
+        : null
+    : null;
+  const closeDrawerPicker = () => {
+    setShowStartPicker(false);
+    setShowEndPicker(false);
+  };
+
+  if (activeDrawerPicker !== null) {
+    const isStart = activeDrawerPicker === "start";
+    const pickerTitle = isStart
+      ? allDay
+        ? "Start date"
+        : "Start date and time"
+      : allDay
+        ? "End date"
+        : "End date and time";
+    return (
+      <DateTimeWizardSubView
+        headerLabel={pickerTitle}
+        backAriaLabel="Back to event form"
+        onBack={closeDrawerPicker}
+        className={cn(
+          "h-auto",
+          layout === "sheet" ? "max-h-[85dvh]" : "h-full",
+        )}
+        title={pickerTitle}
+        date={isStart ? safeStartDate : safeEndDate}
+        setDate={isStart ? handleStartDateChange : handleEndDateChange}
+        onClose={closeDrawerPicker}
+        showTime={!allDay}
+      />
+    );
+  }
 
   return (
     <>
@@ -601,60 +636,42 @@ export function EventView({
               !isRecurring && "hover:bg-muted/40 transition-seijaku-fast",
             )}
           >
-            {isMobile ? (
-              <ResponsiveDialog
-                open={showStartPicker}
-                onOpenChange={setShowStartPicker}
+            {isDrawer ? (
+              <button
+                type="button"
+                aria-label={
+                  safeStartDate
+                    ? allDay
+                      ? "Start date"
+                      : "Start date and time"
+                    : "Pick a date"
+                }
+                disabled={isRecurring}
+                onClick={() => {
+                  trigger("tick");
+                  setShowStartPicker(true);
+                }}
+                className="w-full flex items-center gap-3 px-2 py-2 text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <button
-                  type="button"
-                  aria-label={
-                    safeStartDate
-                      ? allDay
-                        ? "Start date"
-                        : "Start date and time"
-                      : "Pick a date"
-                  }
-                  disabled={isRecurring}
-                  onClick={() => {
-                    trigger("tick");
-                    setShowStartPicker(true);
-                  }}
-                  className="w-full flex items-center gap-3 px-2 py-2 text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <IconCell>
-                    <Calendar
-                      className="h-4 w-4 text-muted-foreground"
-                      strokeWidth={2.25}
-                    />
-                  </IconCell>
-                  <span
-                    className={cn(
-                      "text-sm text-foreground",
-                      safeStartDate && "font-mono tabular-nums",
-                    )}
-                  >
-                    {safeStartDate
-                      ? allDay
-                        ? format(safeStartDate, "PPP")
-                        : format(safeStartDate, "PPP p")
-                      : "Pick a date"}
-                  </span>
-                </button>
-                <ResponsiveDialogContent className="w-full p-0">
-                  <ResponsiveDialogHeader className="sr-only">
-                    <ResponsiveDialogTitle>
-                      Start date and time
-                    </ResponsiveDialogTitle>
-                  </ResponsiveDialogHeader>
-                  <DateTimeWizard
-                    date={safeStartDate}
-                    setDate={handleStartDateChange}
-                    onClose={() => setShowStartPicker(false)}
-                    showTime={!allDay}
+                <IconCell>
+                  <Calendar
+                    className="h-4 w-4 text-muted-foreground"
+                    strokeWidth={2.25}
                   />
-                </ResponsiveDialogContent>
-              </ResponsiveDialog>
+                </IconCell>
+                <span
+                  className={cn(
+                    "text-sm text-foreground",
+                    safeStartDate && "font-mono tabular-nums",
+                  )}
+                >
+                  {safeStartDate
+                    ? allDay
+                      ? format(safeStartDate, "PPP")
+                      : format(safeStartDate, "PPP p")
+                    : "Pick a date"}
+                </span>
+              </button>
             ) : (
               <Popover open={showStartPicker} onOpenChange={setShowStartPicker}>
                 <PopoverTrigger asChild>
@@ -711,60 +728,42 @@ export function EventView({
               </Popover>
             )}
 
-            {isMobile ? (
-              <ResponsiveDialog
-                open={showEndPicker}
-                onOpenChange={setShowEndPicker}
+            {isDrawer ? (
+              <button
+                type="button"
+                aria-label={
+                  safeEndDate
+                    ? allDay
+                      ? "End date"
+                      : "End date and time"
+                    : "Pick an end time"
+                }
+                disabled={isRecurring}
+                onClick={() => {
+                  trigger("tick");
+                  setShowEndPicker(true);
+                }}
+                className="w-full flex items-center gap-3 px-2 py-2 text-left disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <button
-                  type="button"
-                  aria-label={
-                    safeEndDate
-                      ? allDay
-                        ? "End date"
-                        : "End date and time"
-                      : "Pick an end time"
-                  }
-                  disabled={isRecurring}
-                  onClick={() => {
-                    trigger("tick");
-                    setShowEndPicker(true);
-                  }}
-                  className="w-full flex items-center gap-3 px-2 py-2 text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <IconCell>
-                    <Clock
-                      className="h-4 w-4 text-muted-foreground"
-                      strokeWidth={2.25}
-                    />
-                  </IconCell>
-                  <span
-                    className={cn(
-                      "text-sm text-muted-foreground",
-                      safeEndDate && "font-mono tabular-nums",
-                    )}
-                  >
-                    {safeEndDate
-                      ? allDay
-                        ? format(safeEndDate, "PPP")
-                        : format(safeEndDate, "PPP p")
-                      : "Pick an end time"}
-                  </span>
-                </button>
-                <ResponsiveDialogContent className="w-full p-0">
-                  <ResponsiveDialogHeader className="sr-only">
-                    <ResponsiveDialogTitle>
-                      End date and time
-                    </ResponsiveDialogTitle>
-                  </ResponsiveDialogHeader>
-                  <DateTimeWizard
-                    date={safeEndDate}
-                    setDate={handleEndDateChange}
-                    onClose={() => setShowEndPicker(false)}
-                    showTime={!allDay}
+                <IconCell>
+                  <Clock
+                    className="h-4 w-4 text-muted-foreground"
+                    strokeWidth={2.25}
                   />
-                </ResponsiveDialogContent>
-              </ResponsiveDialog>
+                </IconCell>
+                <span
+                  className={cn(
+                    "text-sm text-muted-foreground",
+                    safeEndDate && "font-mono tabular-nums",
+                  )}
+                >
+                  {safeEndDate
+                    ? allDay
+                      ? format(safeEndDate, "PPP")
+                      : format(safeEndDate, "PPP p")
+                    : "Pick an end time"}
+                </span>
+              </button>
             ) : (
               <Popover open={showEndPicker} onOpenChange={setShowEndPicker}>
                 <PopoverTrigger asChild>

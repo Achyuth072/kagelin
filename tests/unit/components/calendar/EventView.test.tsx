@@ -173,10 +173,7 @@ describe("EventView standalone component", () => {
     });
     fireEvent.click(tomorrowBtn);
 
-    const doneBtn = screen.getByRole("button", { name: /done/i });
-    fireEvent.click(doneBtn);
-
-    // Tomorrow at preserved 10:00 AM with preserved 1h duration -> 11:00 AM
+    // Quick preset commits and closes in 1 tap; tomorrow preserves 10:00 AM and 1h duration -> 11:00 AM
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const tomorrowMonthDay = tomorrow.toLocaleDateString("en-US", {

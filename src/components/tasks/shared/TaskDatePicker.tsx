@@ -14,6 +14,7 @@ import {
   ResponsiveDialogContent,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
+  useIsDrawer,
 } from "@/components/ui/responsive-dialog";
 import { DateTimeWizard } from "@/components/ui/date-time-wizard";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ interface TaskDatePickerProps {
   onEveningSelect?: () => void;
   allowClear?: boolean;
   isCompleted?: boolean;
+  inlineInDrawer?: boolean;
 }
 
 export function TaskDatePicker({
@@ -64,6 +66,7 @@ export function TaskDatePicker({
   onEveningSelect,
   allowClear = true,
   isCompleted = false,
+  inlineInDrawer = false,
 }: TaskDatePickerProps) {
   const isCompact = variant === "compact";
   const isChip = variant === "chip";
@@ -90,6 +93,7 @@ export function TaskDatePicker({
         : undefined);
   const { trigger } = useHaptic();
   const { formatDateWithTime } = useTimeFormat();
+  const isDrawer = useIsDrawer();
 
   const prefix = isDoDate
     ? "Do"
@@ -236,6 +240,28 @@ export function TaskDatePicker({
         />
       </button>
     ) : null;
+
+  if (isDrawer && inlineInDrawer) {
+    return (
+      <div className="inline-flex items-center">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            trigger("toggle");
+            onOpenChange(true);
+          }}
+          className={buttonClassName}
+          title={buttonTitle}
+          aria-label={buttonAriaLabel}
+          aria-expanded={open}
+        >
+          {buttonContent}
+        </Button>
+        {clearButton}
+      </div>
+    );
+  }
 
   if (isMobile) {
     return (

@@ -3,6 +3,9 @@
 import { useRef, useState } from "react";
 import { addDays, isSameDay, parseISO } from "date-fns";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
+import { useIsDrawer } from "@/components/ui/responsive-dialog";
+import { DateTimeWizardSubView } from "@/components/ui/date-time-wizard";
 import { buildDayCutUpdate, buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
@@ -106,6 +109,19 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
 
   const { trigger } = useHaptic();
   const startFocus = useStartTaskFocus();
+  const isDrawer = useIsDrawer();
+  const activeDrawerPicker = isDrawer
+    ? doDatePickerOpen
+      ? "do"
+      : datePickerOpen
+        ? "due"
+        : null
+    : null;
+  const closeDrawerPicker = () => {
+    setDoDatePickerOpen(false);
+    setDatePickerOpen(false);
+  };
+  useBackNavigation(activeDrawerPicker !== null, closeDrawerPicker);
   const createManyTasks = useCreateTasks();
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
@@ -280,6 +296,34 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     setIsEvening(is_evening);
   };
 
+  if (activeDrawerPicker !== null) {
+    const isDo = activeDrawerPicker === "do";
+    return (
+      <DateTimeWizardSubView
+        headerLabel={isDo ? "Do Date" : "Due Date"}
+        backAriaLabel="Back to task form"
+        onBack={closeDrawerPicker}
+        className={cn(
+          "w-full max-w-full overflow-hidden",
+          layout === "sheet" ? "flex-1 min-h-0" : "h-full",
+        )}
+        title={isDo ? "Set Do Date" : "Set Due Date"}
+        description={
+          isDo
+            ? "Operational schedule (when to work on it)"
+            : "Deadline (external commitment)"
+        }
+        date={isDo ? doDate : dueDate}
+        setDate={isDo ? setDoDate : setDueDate}
+        onClose={closeDrawerPicker}
+        showTime={true}
+        allowPastDates={false}
+        onEveningSelect={isDo ? () => setIsEvening(true) : undefined}
+        allowClear={true}
+      />
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -377,6 +421,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               error={!!errors?.do_date}
               onEveningSelect={() => setIsEvening(true)}
               isCompleted={initialTask?.is_completed}
+              inlineInDrawer
             />
 
             <TaskDatePicker
@@ -392,6 +437,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               {...createDatePickerPositioning}
               error={!!errors?.due_date}
               isCompleted={initialTask?.is_completed}
+              inlineInDrawer
             />
 
             {/* Notification / Reminder Days Chip */}
@@ -575,7 +621,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                 aria-pressed={isActive}
                 onClick={() => handleTemporalPreset(id)}
                 className={cn(
-                  "flex-1 inline-flex items-center justify-center gap-1.5 min-h-11 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer",
+                  "relative flex-1 inline-flex items-center justify-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-medium transition-colors cursor-pointer before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
                   isActive
                     ? "bg-accent border-border-strong text-brand-text font-semibold"
                     : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
