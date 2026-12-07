@@ -180,4 +180,70 @@ describe("RestSeasonDialog", () => {
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("updates range via quick duration chips", async () => {
+    render(
+      <RestSeasonDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        habits={mockHabits}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "3 days" }));
+    expect(
+      screen.getByText("3 days", { selector: "span" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "2 weeks" }));
+    expect(screen.getByText("14 days")).toBeInTheDocument();
+  });
+
+  it("allows setting start date and auto-advances to end date", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 6, 12, 0, 0));
+
+      render(
+        <RestSeasonDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          habits={mockHabits}
+        />,
+      );
+
+      const startBtn = screen.getByRole("button", {
+        name: /select start date/i,
+      });
+      fireEvent.click(startBtn);
+
+      // Sub-view opens with Start active
+      expect(
+        screen.getByRole("button", { name: /back to rest season form/i }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^start/i })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      // Pick Dec 10 as new start date -> auto-advances to End in sub-view
+      const day10 = screen.getByRole("button", { name: /december 10/i });
+      fireEvent.click(day10);
+
+      expect(screen.getByRole("button", { name: /^end/i })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      // Pick Dec 15 as new end date -> returns to form view
+      const day15 = screen.getByRole("button", { name: /december 15/i });
+      fireEvent.click(day15);
+      expect(
+        screen.queryByRole("button", { name: /back to rest season form/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("6 days")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

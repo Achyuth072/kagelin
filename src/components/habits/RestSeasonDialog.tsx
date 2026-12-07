@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
+  ArrowLeft,
   Calendar as CalendarIcon,
-  ChevronDown,
   Pause,
   Trash2,
 } from "lucide-react";
-import type { DateRange } from "react-day-picker";
 import { Calendar } from "@/components/ui/calendar";
 import {
   ResponsiveDialog,
@@ -33,6 +32,13 @@ interface RestSeasonDialogProps {
   habits: HabitWithEntries[];
 }
 
+const DURATION_PRESETS = [
+  { label: "3 days", days: 3 },
+  { label: "1 week", days: 7 },
+  { label: "2 weeks", days: 14 },
+  { label: "1 month", days: 30 },
+] as const;
+
 function getDefaultDateRange() {
   const today = new Date();
   return {
@@ -53,7 +59,7 @@ export function RestSeasonDialog({
     () => getDefaultDateRange().startDate,
   );
   const [endDate, setEndDate] = useState(() => getDefaultDateRange().endDate);
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [activeField, setActiveField] = useState<"start" | "end" | null>(null);
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const [customNote, setCustomNote] = useState("");
 
@@ -63,7 +69,7 @@ export function RestSeasonDialog({
       const defaults = getDefaultDateRange();
       setStartDate(defaults.startDate);
       setEndDate(defaults.endDate);
-      setCalendarOpen(false);
+      setActiveField(null);
     }
   }
 
@@ -91,24 +97,44 @@ export function RestSeasonDialog({
     targetHabitIds.length > 0 &&
     !applyRestSeason.isPending;
 
-  const selectedRange: DateRange | undefined = startDate
-    ? {
-        from: parseISO(startDate),
-        to: endDate ? parseISO(endDate) : undefined,
-      }
-    : undefined;
+  const activeDate =
+    activeField === "start"
+      ? startDate
+        ? parseISO(startDate)
+        : undefined
+      : endDate
+        ? parseISO(endDate)
+        : undefined;
 
-  const handleRangeSelect = (range: DateRange | undefined) => {
+  const handleDateSelect = (date: Date | undefined) => {
+    if (!date || !activeField) return;
     trigger("tick");
-    if (!range?.from) {
-      setStartDate("");
-      setEndDate("");
+    const picked = format(date, "yyyy-MM-dd");
+
+    if (activeField === "start") {
+      setStartDate(picked);
+      const currentSpan = endDate
+        ? differenceInCalendarDays(parseISO(endDate), date) + 1
+        : 0;
+      if (!endDate || picked > endDate || currentSpan > MAX_REST_SEASON_DAYS) {
+        setEndDate(picked);
+      }
+      setActiveField("end");
       return;
     }
-    const nextStart = format(range.from, "yyyy-MM-dd");
-    const nextEnd = range.to ? format(range.to, "yyyy-MM-dd") : nextStart;
-    setStartDate(nextStart);
-    setEndDate(nextEnd);
+
+    setEndDate(picked);
+    setActiveField(null);
+  };
+
+  const handleDurationSelect = (days: number) => {
+    trigger("tick");
+    const base = startDate ? parseISO(startDate) : new Date();
+    if (!startDate) {
+      setStartDate(format(base, "yyyy-MM-dd"));
+    }
+    setEndDate(format(addDays(base, days - 1), "yyyy-MM-dd"));
+    setActiveField(null);
   };
 
   const toggleHabitId = (id: string) => {
@@ -147,219 +173,410 @@ export function RestSeasonDialog({
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="sm:max-w-md bg-card border border-border rounded-xl p-0 overflow-hidden gap-0">
-        <div className="px-5 pt-5 pb-4 border-b border-border/80">
-          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand">
+        <div className="px-5 pt-4 pb-3 sm:pt-5 sm:pb-4 border-b border-border/80">
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand-text">
             <Pause className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
             <span>REST SEASON · ANTI-GUILT PAUSE</span>
           </div>
-          <ResponsiveDialogTitle className="mt-1.5 text-lg font-semibold tracking-tight text-foreground">
+          <ResponsiveDialogTitle className="mt-1 text-base sm:text-lg font-semibold tracking-tight text-foreground">
             Pause without breaking cadence.
           </ResponsiveDialogTitle>
         </div>
 
-        <div className="px-5 py-4 space-y-4 overflow-y-auto max-h-[65dvh]">
-          {/* Scope Selector */}
-          <div className="space-y-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Applies to
-            </span>
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-secondary border border-border">
-              <button
-                type="button"
-                onClick={() => {
-                  trigger("toggle");
-                  setScope("all");
-                }}
-                className={cn(
-                  "h-8 rounded-md text-xs font-medium transition-seijaku-fast",
-                  scope === "all"
-                    ? "bg-card text-foreground font-semibold shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:text-foreground border border-transparent",
-                )}
-              >
-                All habits ({habits.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  trigger("toggle");
-                  setScope("selected");
-                }}
-                className={cn(
-                  "h-8 rounded-md text-xs font-medium transition-seijaku-fast",
-                  scope === "selected"
-                    ? "bg-card text-foreground font-semibold shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:text-foreground border border-transparent",
-                )}
-              >
-                Selected habits
-              </button>
-            </div>
-
-            {scope === "selected" && (
-              <div className="flex flex-wrap gap-1.5 pt-1 max-h-28 overflow-y-auto">
-                {habits.map((habit) => {
-                  const active = selectedIds.includes(habit.id);
-                  return (
-                    <button
-                      key={habit.id}
-                      type="button"
-                      onClick={() => toggleHabitId(habit.id)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-seijaku-fast",
-                        active
-                          ? "bg-accent border-border-strong text-foreground"
-                          : "bg-secondary border-border text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: habit.color }}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate max-w-[140px]">
-                        {habit.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Date Range */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
-                Date range
-              </span>
-              <span
-                className={cn(
-                  "text-[11px] font-mono px-2 py-0.5 rounded-md border",
-                  isRangeInvalid || isRangeTooLong
-                    ? "bg-destructive-surface border-destructive-surface-border text-destructive-surface-foreground"
-                    : "bg-secondary border-border text-muted-foreground",
-                )}
-              >
-                {isRangeTooLong
-                  ? `Max ${MAX_REST_SEASON_DAYS} days`
-                  : `${dayCount} ${dayCount === 1 ? "day" : "days"}`}
-              </span>
-            </div>
-            <button
-              type="button"
-              aria-expanded={calendarOpen}
-              aria-label="Select rest season date range"
-              onClick={() => {
-                trigger("toggle");
-                setCalendarOpen((prev) => !prev);
-              }}
-              className="w-full flex items-center justify-between gap-2 bg-secondary border border-border hover:border-border-strong rounded-lg h-10 px-3 text-sm font-mono tabular-nums text-foreground transition-seijaku-fast focus:outline-none focus:border-border-strong"
-            >
-              <span className="inline-flex items-center gap-2 min-w-0 truncate">
-                <CalendarIcon
-                  className="h-4 w-4 text-muted-foreground shrink-0"
-                  strokeWidth={2.25}
-                  aria-hidden="true"
-                />
-                <span className="truncate">
-                  {startDate && endDate
-                    ? `${format(parseISO(startDate), "MMM d, yyyy")} – ${format(parseISO(endDate), "MMM d, yyyy")}`
-                    : "Select dates"}
+        {activeField !== null ? (
+          <>
+            <div className="px-4 py-2.5 sm:px-5 sm:py-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    trigger("toggle");
+                    setActiveField(null);
+                  }}
+                  aria-label="Back to rest season form"
+                  className="inline-flex items-center gap-1.5 min-h-9 sm:min-h-7 px-1 -ml-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  <span>Back</span>
+                </button>
+                <span
+                  className={cn(
+                    "text-[11px] font-mono px-2 py-0.5 rounded-md border",
+                    isRangeInvalid || isRangeTooLong
+                      ? "bg-destructive-surface border-destructive-surface-border text-destructive-surface-foreground"
+                      : "bg-secondary border-border text-muted-foreground",
+                  )}
+                >
+                  {isRangeTooLong
+                    ? `Max ${MAX_REST_SEASON_DAYS} days`
+                    : `${dayCount} ${dayCount === 1 ? "day" : "days"}`}
                 </span>
-              </span>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 text-muted-foreground shrink-0 transition-transform duration-150",
-                  calendarOpen && "rotate-180",
-                )}
-                strokeWidth={2.25}
-                aria-hidden="true"
-              />
-            </button>
+              </div>
 
-            {calendarOpen && (
-              <div className="bg-card border border-border rounded-lg p-1.5 flex justify-center">
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-secondary border border-border">
+                <button
+                  type="button"
+                  aria-pressed={activeField === "start"}
+                  onClick={() => {
+                    trigger("toggle");
+                    setActiveField("start");
+                  }}
+                  className={cn(
+                    "flex flex-col items-start px-2.5 py-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                    activeField === "start"
+                      ? "bg-card text-foreground shadow-xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground border border-transparent",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "text-[10px] font-medium",
+                      activeField === "start"
+                        ? "text-brand-text"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    Start
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-foreground">
+                    {startDate
+                      ? format(parseISO(startDate), "MMM d, yyyy")
+                      : "Pick date"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={activeField === "end"}
+                  onClick={() => {
+                    trigger("toggle");
+                    setActiveField("end");
+                  }}
+                  className={cn(
+                    "flex flex-col items-start px-2.5 py-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                    activeField === "end"
+                      ? "bg-card text-foreground shadow-xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground border border-transparent",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "text-[10px] font-medium",
+                      activeField === "end"
+                        ? "text-brand-text"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    End
+                  </span>
+                  <span className="text-xs font-mono tabular-nums text-foreground">
+                    {endDate
+                      ? format(parseISO(endDate), "MMM d, yyyy")
+                      : "Pick date"}
+                  </span>
+                </button>
+              </div>
+
+              <div className="bg-background border border-border rounded-lg p-2">
                 <Calendar
-                  mode="range"
-                  selected={selectedRange}
-                  onSelect={handleRangeSelect}
-                  defaultMonth={selectedRange?.from}
+                  key={activeField}
+                  mode="single"
+                  required
+                  selected={activeDate}
+                  onSelect={handleDateSelect}
+                  defaultMonth={activeDate}
+                  disabled={
+                    activeField === "end" && startDate
+                      ? {
+                          before: parseISO(startDate),
+                          after: addDays(
+                            parseISO(startDate),
+                            MAX_REST_SEASON_DAYS - 1,
+                          ),
+                        }
+                      : undefined
+                  }
                   captionLayout="label"
-                  className="w-full flex justify-center p-0"
+                  className="w-full p-0 bg-transparent [--cell-size:2.25rem]"
                   classNames={{
-                    month: "space-y-2 w-full",
-                    month_grid: "w-full border-collapse",
-                    weekdays: "flex w-full justify-between",
-                    week: "flex w-full justify-between mt-1",
-                    day: "p-0 font-normal",
+                    root: "w-full",
+                    months: "relative flex flex-col gap-2 w-full",
+                    month: "flex w-full flex-col gap-2",
+                    week: "mt-1 flex w-full",
+                    day: "aspect-auto flex-1 flex items-center justify-center p-0 select-none",
                     weekday:
-                      "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem] text-center",
+                      "text-muted-foreground flex-1 select-none rounded-md text-[0.8rem] font-normal text-center",
                   }}
                 />
               </div>
-            )}
-          </div>
+            </div>
 
-          {/* Reason Presets */}
-          <div className="space-y-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Reason (optional)
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {REST_SEASON_PRESETS.map((preset) => {
-                const active = selectedPreset === preset;
-                return (
+            <div className="px-4 py-2.5 sm:px-5 sm:py-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-between gap-2">
+              <span className="text-[11px] text-muted-foreground">
+                {activeField === "start"
+                  ? "Select start date"
+                  : `Max ${MAX_REST_SEASON_DAYS} days`}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setActiveField(null)}
+                className="h-10 sm:h-9 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 font-semibold"
+              >
+                Done
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="px-5 py-4 space-y-4 overflow-y-auto max-h-[65dvh]">
+              {/* Scope Selector */}
+              <div className="space-y-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Applies to
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-secondary border border-border">
                   <button
-                    key={preset}
                     type="button"
-                    onClick={() => setSelectedPreset(active ? null : preset)}
+                    aria-pressed={scope === "all"}
+                    onClick={() => {
+                      trigger("toggle");
+                      setScope("all");
+                    }}
                     className={cn(
-                      "px-2.5 py-1 rounded-md text-xs font-medium border transition-seijaku-fast",
-                      active
-                        ? "bg-accent border-border-strong text-foreground"
-                        : "bg-secondary border-border text-muted-foreground hover:text-foreground",
+                      "h-10 sm:h-8 rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                      scope === "all"
+                        ? "bg-card text-foreground font-semibold shadow-xs border border-border/80"
+                        : "text-muted-foreground hover:text-foreground border border-transparent",
                     )}
                   >
-                    {preset}
+                    All habits ({habits.length})
                   </button>
-                );
-              })}
-            </div>
-            <input
-              type="text"
-              value={customNote}
-              onChange={(e) => setCustomNote(e.target.value)}
-              placeholder="Optional note (e.g. travel, recovery week)"
-              maxLength={80}
-              className="w-full bg-transparent border-b border-border/60 focus:border-border-strong pb-1.5 pt-1 text-base sm:text-sm text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors"
-            />
-          </div>
-        </div>
+                  <button
+                    type="button"
+                    aria-pressed={scope === "selected"}
+                    onClick={() => {
+                      trigger("toggle");
+                      setScope("selected");
+                    }}
+                    className={cn(
+                      "h-10 sm:h-8 rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                      scope === "selected"
+                        ? "bg-card text-foreground font-semibold shadow-xs border border-border/80"
+                        : "text-muted-foreground hover:text-foreground border border-transparent",
+                    )}
+                  >
+                    Selected habits
+                  </button>
+                </div>
 
-        {/* Footer */}
-        <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={!canSubmit}
-            onClick={() => handleAction("clear")}
-            className="h-9 px-3 rounded-lg shadow-sm shadow-destructive/10 inline-flex items-center gap-1.5 font-medium"
-          >
-            <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
-            <span>Clear range</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!canSubmit}
-            onClick={() => handleAction("apply")}
-            className="h-9 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 font-semibold"
-          >
-            Apply rest
-          </Button>
-        </div>
+                {scope === "selected" && (
+                  <div
+                    role="group"
+                    aria-label="Select habits"
+                    className="flex flex-wrap gap-1.5 pt-1 max-h-28 overflow-y-auto"
+                  >
+                    {habits.map((habit) => {
+                      const active = selectedIds.includes(habit.id);
+                      return (
+                        <button
+                          key={habit.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => toggleHabitId(habit.id)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 min-h-9 sm:min-h-7 px-2.5 py-1 rounded-md text-xs font-medium border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                            active
+                              ? "bg-accent border-border-strong text-foreground"
+                              : "bg-secondary border-border text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full shrink-0"
+                            style={{ backgroundColor: habit.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate max-w-[140px]">
+                            {habit.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Date Range */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Date range
+                  </span>
+                  <span
+                    className={cn(
+                      "text-[11px] font-mono px-2 py-0.5 rounded-md border",
+                      isRangeInvalid || isRangeTooLong
+                        ? "bg-destructive-surface border-destructive-surface-border text-destructive-surface-foreground"
+                        : "bg-secondary border-border text-muted-foreground",
+                    )}
+                  >
+                    {isRangeTooLong
+                      ? `Max ${MAX_REST_SEASON_DAYS} days`
+                      : `${dayCount} ${dayCount === 1 ? "day" : "days"}`}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-label="Select start date"
+                    onClick={() => {
+                      trigger("toggle");
+                      setActiveField("start");
+                    }}
+                    className="flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary border-border hover:border-border-strong"
+                  >
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      Start
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
+                      <CalendarIcon
+                        className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                        strokeWidth={2.25}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {startDate
+                          ? format(parseISO(startDate), "MMM d, yyyy")
+                          : "Pick date"}
+                      </span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Select end date"
+                    onClick={() => {
+                      trigger("toggle");
+                      setActiveField("end");
+                    }}
+                    className="flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary border-border hover:border-border-strong"
+                  >
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      End
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
+                      <CalendarIcon
+                        className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                        strokeWidth={2.25}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {endDate
+                          ? format(parseISO(endDate), "MMM d, yyyy")
+                          : "Pick date"}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Quick duration presets"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {DURATION_PRESETS.map((preset) => {
+                    const active =
+                      !isRangeInvalid &&
+                      !isRangeTooLong &&
+                      dayCount === preset.days;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleDurationSelect(preset.days)}
+                        className={cn(
+                          "min-h-9 sm:min-h-7 px-2.5 py-1 rounded-md text-xs font-medium border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                          active
+                            ? "bg-accent border-border-strong text-foreground"
+                            : "bg-secondary border-border text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Reason Presets */}
+              <div className="space-y-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Reason (optional)
+                </span>
+                <div
+                  role="group"
+                  aria-label="Reason presets"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {REST_SEASON_PRESETS.map((preset) => {
+                    const active = selectedPreset === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setSelectedPreset(active ? null : preset)
+                        }
+                        className={cn(
+                          "min-h-9 sm:min-h-7 px-2.5 py-1 rounded-md text-xs font-medium border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
+                          active
+                            ? "bg-accent border-border-strong text-foreground"
+                            : "bg-secondary border-border text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  aria-label="Optional rest season note"
+                  value={customNote}
+                  onChange={(e) => setCustomNote(e.target.value)}
+                  placeholder="Optional note (e.g. travel, recovery week)"
+                  maxLength={80}
+                  className="w-full bg-transparent border-b border-border/60 focus:border-border-strong pb-1.5 pt-1 text-base sm:text-sm text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={!canSubmit}
+                onClick={() => handleAction("clear")}
+                className="h-11 sm:h-9 px-3 rounded-lg shadow-sm shadow-destructive/10 inline-flex items-center gap-1.5 font-medium"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                <span>Clear range</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!canSubmit}
+                onClick={() => handleAction("apply")}
+                className="h-11 sm:h-9 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 font-semibold"
+              >
+                Apply rest
+              </Button>
+            </div>
+          </>
+        )}
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );

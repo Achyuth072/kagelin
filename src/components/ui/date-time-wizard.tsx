@@ -166,15 +166,12 @@ export function DateTimeWizard({
                 startMonth={new Date(new Date().getFullYear() - 1, 0)}
                 endMonth={new Date(new Date().getFullYear() + 5, 11)}
                 autoFocus
-                className="w-full flex justify-center p-0"
+                className="w-full p-0 bg-transparent"
                 classNames={{
-                  month: "space-y-2 w-full",
-                  month_grid: "w-full border-collapse",
-                  weekdays: "flex w-full justify-between",
-                  week: "flex w-full justify-between mt-1",
-                  day: "p-0 font-normal",
+                  root: "w-full",
+                  months: "relative flex flex-col gap-3 w-full",
                   weekday:
-                    "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem] text-center",
+                    "text-muted-foreground flex-1 select-none rounded-md text-[0.8rem] font-normal text-center",
                 }}
               />
             </div>
