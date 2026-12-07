@@ -3,9 +3,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { RestSeasonDialog } from "@/components/habits/RestSeasonDialog";
 import type { HabitWithEntries } from "@/lib/hooks/useHabits";
 import * as useHabitMutationsModule from "@/lib/hooks/useHabitMutations";
+import * as useMediaQueryModule from "@/lib/hooks/useMediaQuery";
 import { notify } from "@/lib/notify";
 
 vi.mock("@/lib/hooks/useHabitMutations");
+vi.mock("@/lib/hooks/useMediaQuery", () => ({
+  useMediaQuery: vi.fn(() => false),
+}));
 vi.mock("@/lib/notify", () => ({
   notify: {
     success: vi.fn(),
@@ -50,6 +54,7 @@ describe("RestSeasonDialog", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useMediaQueryModule.useMediaQuery).mockReturnValue(false);
     mutateAsync.mockResolvedValue({});
     vi.mocked(useHabitMutationsModule.useApplyRestSeason).mockReturnValue({
       mutateAsync,
@@ -203,7 +208,47 @@ describe("RestSeasonDialog", () => {
     expect(screen.getByText("14 days")).toBeInTheDocument();
   });
 
-  it("allows setting start date and auto-advances to end date", async () => {
+  it("uses popover overlays on desktop and auto-advances from start to end", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 6, 12, 0, 0));
+
+      render(
+        <RestSeasonDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          habits={mockHabits}
+        />,
+      );
+
+      const startBtn = screen.getByRole("button", {
+        name: /select start date/i,
+      });
+      fireEvent.click(startBtn);
+
+      // Popover opens without replacing the form with an inline sub-view
+      expect(
+        screen.queryByRole("button", { name: /back to rest season form/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /apply rest/i }),
+      ).toBeInTheDocument();
+
+      // Pick Dec 10 as new start date -> auto-advances to End popover
+      const day10 = screen.getByRole("button", { name: /december 10/i });
+      fireEvent.click(day10);
+
+      // End popover is open so Dec 15 is selectable
+      const day15 = screen.getByRole("button", { name: /december 15/i });
+      fireEvent.click(day15);
+      expect(screen.getByText("6 days")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses inline sub-view on mobile and auto-advances from start to end", async () => {
+    vi.mocked(useMediaQueryModule.useMediaQuery).mockReturnValue(true);
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date(2026, 11, 6, 12, 0, 0));

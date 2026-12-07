@@ -10,6 +10,11 @@ import {
 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   ResponsiveDialog,
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
@@ -18,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApplyRestSeason } from "@/lib/hooks/useHabitMutations";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import type { HabitWithEntries } from "@/lib/hooks/useHabits";
 import {
   MAX_REST_SEASON_DAYS,
@@ -76,6 +82,7 @@ export function RestSeasonDialog({
 
   const applyRestSeason = useApplyRestSeason();
   const { trigger } = useHaptic();
+  const isMobile = useMediaQuery("(max-width: 640px)");
 
   const expandedDates = expandRestSeasonDates(startDate, endDate);
   const dayCount = expandedDates.length;
@@ -184,7 +191,7 @@ export function RestSeasonDialog({
           </ResponsiveDialogTitle>
         </div>
 
-        {activeField !== null ? (
+        {isMobile && activeField !== null ? (
           <>
             <div className="px-4 py-2.5 sm:px-5 sm:py-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -417,57 +424,196 @@ export function RestSeasonDialog({
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    aria-label="Select start date"
-                    onClick={() => {
-                      trigger("toggle");
-                      setActiveField("start");
-                    }}
-                    className="flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary border-border hover:border-border-strong"
-                  >
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      Start
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
-                      <CalendarIcon
-                        className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                        strokeWidth={2.25}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {startDate
-                          ? format(parseISO(startDate), "MMM d, yyyy")
-                          : "Pick date"}
-                      </span>
-                    </span>
-                  </button>
+                  {isMobile ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Select start date"
+                        onClick={() => {
+                          trigger("toggle");
+                          setActiveField("start");
+                        }}
+                        className="flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary border-border hover:border-border-strong"
+                      >
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          Start
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
+                          <CalendarIcon
+                            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {startDate
+                              ? format(parseISO(startDate), "MMM d, yyyy")
+                              : "Pick date"}
+                          </span>
+                        </span>
+                      </button>
 
-                  <button
-                    type="button"
-                    aria-label="Select end date"
-                    onClick={() => {
-                      trigger("toggle");
-                      setActiveField("end");
-                    }}
-                    className="flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary border-border hover:border-border-strong"
-                  >
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      End
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
-                      <CalendarIcon
-                        className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                        strokeWidth={2.25}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {endDate
-                          ? format(parseISO(endDate), "MMM d, yyyy")
-                          : "Pick date"}
-                      </span>
-                    </span>
-                  </button>
+                      <button
+                        type="button"
+                        aria-label="Select end date"
+                        onClick={() => {
+                          trigger("toggle");
+                          setActiveField("end");
+                        }}
+                        className="flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary border-border hover:border-border-strong"
+                      >
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          End
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
+                          <CalendarIcon
+                            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {endDate
+                              ? format(parseISO(endDate), "MMM d, yyyy")
+                              : "Pick date"}
+                          </span>
+                        </span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Popover
+                        open={activeField === "start"}
+                        onOpenChange={(nextOpen) => {
+                          if (nextOpen) {
+                            trigger("toggle");
+                            setActiveField("start");
+                          } else {
+                            setActiveField((prev) =>
+                              prev === "start" ? null : prev,
+                            );
+                          }
+                        }}
+                      >
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="Select start date"
+                            className={cn(
+                              "flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary hover:border-border-strong",
+                              activeField === "start"
+                                ? "border-border-strong"
+                                : "border-border",
+                            )}
+                          >
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Start
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
+                              <CalendarIcon
+                                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                                strokeWidth={2.25}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {startDate
+                                  ? format(parseISO(startDate), "MMM d, yyyy")
+                                  : "Pick date"}
+                              </span>
+                            </span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          className="w-auto p-2 bg-card border border-border rounded-xl"
+                          align="start"
+                          collisionPadding={16}
+                        >
+                          <Calendar
+                            mode="single"
+                            required
+                            selected={
+                              startDate ? parseISO(startDate) : undefined
+                            }
+                            onSelect={handleDateSelect}
+                            defaultMonth={
+                              startDate ? parseISO(startDate) : undefined
+                            }
+                            captionLayout="label"
+                            className="p-0 bg-transparent"
+                          />
+                        </PopoverContent>
+                      </Popover>
+
+                      <Popover
+                        open={activeField === "end"}
+                        onOpenChange={(nextOpen) => {
+                          if (nextOpen) {
+                            trigger("toggle");
+                            setActiveField("end");
+                          } else {
+                            setActiveField((prev) =>
+                              prev === "end" ? null : prev,
+                            );
+                          }
+                        }}
+                      >
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="Select end date"
+                            className={cn(
+                              "flex flex-col items-start gap-0.5 min-h-11 rounded-lg border px-3 py-2 text-left transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-secondary hover:border-border-strong",
+                              activeField === "end"
+                                ? "border-border-strong"
+                                : "border-border",
+                            )}
+                          >
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              End
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-sm font-mono tabular-nums text-foreground">
+                              <CalendarIcon
+                                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                                strokeWidth={2.25}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {endDate
+                                  ? format(parseISO(endDate), "MMM d, yyyy")
+                                  : "Pick date"}
+                              </span>
+                            </span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          className="w-auto p-2 bg-card border border-border rounded-xl"
+                          align="end"
+                          collisionPadding={16}
+                        >
+                          <Calendar
+                            mode="single"
+                            required
+                            selected={endDate ? parseISO(endDate) : undefined}
+                            onSelect={handleDateSelect}
+                            defaultMonth={
+                              endDate ? parseISO(endDate) : undefined
+                            }
+                            disabled={
+                              startDate
+                                ? {
+                                    before: parseISO(startDate),
+                                    after: addDays(
+                                      parseISO(startDate),
+                                      MAX_REST_SEASON_DAYS - 1,
+                                    ),
+                                  }
+                                : undefined
+                            }
+                            captionLayout="label"
+                            className="p-0 bg-transparent"
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </>
+                  )}
                 </div>
 
                 <div

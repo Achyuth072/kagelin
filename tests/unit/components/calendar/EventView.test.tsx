@@ -157,37 +157,35 @@ describe("EventView standalone component", () => {
   });
 
   it("auto-shifts endDate to preserve duration when startDate changes", async () => {
-    render(<EventView event={sampleEvent} onClose={vi.fn()} />);
+    const futureEvent = {
+      ...sampleEvent,
+      start: new Date(2027, 10, 10, 10, 0, 0),
+      end: new Date(2027, 10, 10, 11, 0, 0),
+    };
+    render(<EventView event={futureEvent} onClose={vi.fn()} />);
     await flushResetTimer();
 
     const startBtn = screen.getByRole("button", {
       name: "Start date and time",
     });
     const endBtn = screen.getByRole("button", { name: "End date and time" });
-    expect(endBtn).toHaveTextContent(/November 10th, 2026/i);
+    expect(endBtn).toHaveTextContent(/November 10th, 2027/i);
 
     fireEvent.click(startBtn);
 
-    const tomorrowBtn = await screen.findByRole("button", {
-      name: "Tomorrow",
+    const nov12Btn = await screen.findByRole("button", {
+      name: /november 12/i,
     });
-    fireEvent.click(tomorrowBtn);
+    fireEvent.click(nov12Btn);
 
-    // Quick preset commits and closes in 1 tap; tomorrow preserves 10:00 AM and 1h duration -> 11:00 AM
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowMonthDay = tomorrow.toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-    });
-
+    // Desktop popover commits live without Done; Nov 12 preserves 10:00 AM and 1h duration -> 11:00 AM
     await waitFor(() => {
       expect(
         screen.getByRole("button", { name: "Start date and time" }),
-      ).toHaveTextContent(new RegExp(`${tomorrowMonthDay}.*10:00 AM`, "i"));
+      ).toHaveTextContent(/November 12th, 2027.*10:00 AM/i);
       expect(
         screen.getByRole("button", { name: "End date and time" }),
-      ).toHaveTextContent(new RegExp(`${tomorrowMonthDay}.*11:00 AM`, "i"));
+      ).toHaveTextContent(/November 12th, 2027.*11:00 AM/i);
     });
   });
 });

@@ -329,7 +329,6 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
       className={cn(
         "flex flex-col w-full max-w-full overflow-hidden bg-card text-card-foreground",
         layout === "sheet" ? "flex-1 min-h-0" : "h-full",
-        mode === "edit" && "transition-all",
       )}
     >
       {/* Title Input — unboxed native input, border-b (FORM_PATTERNS.md lines 35-39) */}

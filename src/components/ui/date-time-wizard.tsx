@@ -18,6 +18,8 @@ interface DateTimeWizardProps {
   setDate: (date: Date | undefined) => void;
   onClose: () => void;
   showTime?: boolean;
+  showQuickDates?: boolean;
+  showFooter?: boolean;
   allowPastDates?: boolean;
   compact?: boolean;
   embedded?: boolean;
@@ -40,6 +42,8 @@ export function DateTimeWizard({
   setDate,
   onClose,
   showTime = true,
+  showQuickDates = true,
+  showFooter = true,
   allowPastDates = false,
   compact = false,
   embedded = false,
@@ -98,6 +102,13 @@ export function DateTimeWizard({
       trigger("thud");
       setDate(updatedDate);
       onClose();
+      return;
+    }
+
+    // Footerless desktop popovers commit live so clicking outside or pressing Esc preserves the edit
+    if (!showFooter && !embedded) {
+      trigger("tick");
+      setDate(updatedDate);
     }
   };
 
@@ -114,6 +125,9 @@ export function DateTimeWizard({
 
   const handleTimeChange = (newTime: Date) => {
     updateDraft(newTime);
+    if (!showFooter && !embedded) {
+      setDate(newTime);
+    }
   };
 
   const onSave = () => {
@@ -180,7 +194,7 @@ export function DateTimeWizard({
           : "w-[320px] max-w-[calc(100vw-2rem)] bg-popover rounded-md",
       )}
     >
-      {!embedded && (title || description) && (
+      {!embedded && showFooter && (title || description) && (
         <div className="flex flex-col px-3 pt-2.5 pb-2 border-b border-border gap-0.5">
           {title && (
             <div className="text-xs font-semibold text-foreground tracking-wide">
@@ -199,48 +213,52 @@ export function DateTimeWizard({
         ref={scrollRef}
         className={cn(
           "overflow-y-auto overscroll-contain flex flex-col",
-          embedded ? "p-0 gap-2" : "p-2.5 gap-2.5",
+          embedded ? "p-0 gap-2" : compact ? "p-2 gap-2" : "p-2.5 gap-2.5",
         )}
         style={
           compact && !embedded
             ? {
-                maxHeight:
-                  "calc(min(440px, var(--radix-popover-content-available-height, 80dvh)) - 52px)",
+                maxHeight: showFooter
+                  ? "calc(min(440px, var(--radix-popover-content-available-height, 80dvh)) - 52px)"
+                  : "min(480px, var(--radix-popover-content-available-height, 80dvh))",
               }
             : undefined
         }
       >
-        <div
-          className="grid gap-1.5"
-          style={{
-            gridTemplateColumns: `repeat(${quickDates.length}, minmax(0, 1fr))`,
-          }}
-        >
-          {quickDates.map(({ label, onClick }) => (
-            <button
-              key={label}
-              type="button"
-              aria-label={label}
-              onClick={onClick}
-              className={cn(
-                "relative px-1.5 rounded-md bg-secondary/50 hover:bg-accent border border-border font-medium text-foreground transition-seijaku-fast whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 sm:before:hidden",
-                embedded ? "h-8 text-xs" : "h-8 text-[11px]",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {showQuickDates && (
+          <div
+            className="grid gap-1.5"
+            style={{
+              gridTemplateColumns: `repeat(${quickDates.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {quickDates.map(({ label, onClick }) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={label}
+                onClick={onClick}
+                className={cn(
+                  "relative px-1.5 rounded-md bg-secondary/50 hover:bg-accent border border-border font-medium text-foreground transition-seijaku-fast whitespace-nowrap before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 sm:before:hidden",
+                  embedded ? "h-8 text-xs" : "h-8 text-[11px]",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div
           className={cn(
             "bg-card border border-border rounded-lg flex justify-center",
-            embedded ? "p-1.5" : "p-2",
+            embedded || compact ? "p-1.5" : "p-2",
           )}
         >
           <Calendar
             mode="single"
             selected={tempDate}
+            defaultMonth={tempDate}
             onSelect={handleDateSelect}
             disabled={
               allowPastDates
@@ -251,7 +269,7 @@ export function DateTimeWizard({
             startMonth={new Date(new Date().getFullYear() - 1, 0)}
             endMonth={new Date(new Date().getFullYear() + 5, 11)}
             autoFocus
-            compact={embedded}
+            compact={embedded || compact}
             className="w-full p-0 bg-transparent [--cell-size:2.25rem]"
             classNames={{
               root: "w-full",
@@ -291,7 +309,7 @@ export function DateTimeWizard({
         )}
       </div>
 
-      {!embedded && (
+      {!embedded && showFooter && (
         <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-t border-border bg-background">
           {showClear ? (
             <Button

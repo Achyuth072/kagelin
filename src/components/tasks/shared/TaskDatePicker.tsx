@@ -330,15 +330,15 @@ export function TaskDatePicker({
           collisionPadding={16}
         >
           <DateTimeWizard
-            title={`Set ${title}`}
-            description={effectiveDescription}
             date={date}
             setDate={setDate}
             onClose={() => onOpenChange(false)}
             showTime={showTime}
+            showFooter={false}
             allowPastDates={allowPastDates}
             onEveningSelect={onEveningSelect}
-            allowClear={allowClear}
+            allowClear={false}
+            compact
           />
         </PopoverContent>
       </Popover>

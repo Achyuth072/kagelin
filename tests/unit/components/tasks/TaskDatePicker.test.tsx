@@ -163,14 +163,15 @@ describe("TaskDatePicker", () => {
     expect(setDate).toHaveBeenCalledWith(undefined);
   });
 
-  it("should pass contextual title to DateTimeWizard", () => {
+  it("should render compact footerless DateTimeWizard on desktop popover", () => {
     mockDateTimeWizard.mockClear();
     render(<TaskDatePicker {...defaultProps} title="Start Date" />);
 
     expect(mockDateTimeWizard).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Set Start Date",
-        allowClear: true,
+        compact: true,
+        showFooter: false,
+        allowClear: false,
       }),
     );
   });
@@ -290,10 +291,15 @@ describe("TaskDatePicker", () => {
     expect(pastDoChip).toHaveClass("border-dashed");
   });
 
-  it("distinguishes operational schedule from external deadline in wizard descriptions", () => {
+  it("distinguishes operational schedule from external deadline in mobile wizard descriptions", () => {
     mockDateTimeWizard.mockClear();
     const { unmount } = render(
-      <TaskDatePicker {...defaultProps} title="Do Date" open={true} />,
+      <TaskDatePicker
+        {...defaultProps}
+        title="Do Date"
+        open={true}
+        isMobile={true}
+      />,
     );
     expect(mockDateTimeWizard).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -304,7 +310,14 @@ describe("TaskDatePicker", () => {
     unmount();
 
     mockDateTimeWizard.mockClear();
-    render(<TaskDatePicker {...defaultProps} title="Due Date" open={true} />);
+    render(
+      <TaskDatePicker
+        {...defaultProps}
+        title="Due Date"
+        open={true}
+        isMobile={true}
+      />,
+    );
     expect(mockDateTimeWizard).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Set Due Date",

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { DateTimeWizard } from "@/components/ui/date-time-wizard";
 import React from "react";
@@ -110,5 +110,40 @@ describe("DateTimeWizard", () => {
     expect(
       screen.queryByRole("spinbutton", { name: "Adjust Hours" }),
     ).toBeNull();
+  });
+
+  it("hides quick date presets when showQuickDates is false", () => {
+    render(
+      <DateTimeWizard
+        date={new Date(2026, 5, 10, 12, 0)}
+        setDate={vi.fn()}
+        onClose={vi.fn()}
+        showQuickDates={false}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tomorrow" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+1 Week" })).toBeNull();
+  });
+
+  it("hides Done footer and commits date/time changes live when showFooter is false", () => {
+    const setDate = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <DateTimeWizard
+        date={new Date(2027, 5, 10, 12, 0)}
+        setDate={setDate}
+        onClose={onClose}
+        showFooter={false}
+        compact
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /done/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /june 12/i }));
+    expect(setDate).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

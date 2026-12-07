@@ -465,8 +465,10 @@ export function EventView({
         onSubmit={handleSubmit(onFormSubmit)}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex flex-col h-auto",
-          layout === "sheet" ? "max-h-[85dvh]" : "h-full",
+          "flex flex-col",
+          layout === "sheet"
+            ? "h-auto max-h-[85dvh] sm:max-h-[78dvh]"
+            : "h-full",
         )}
       >
         <div className="px-4 pt-4 pb-2 shrink-0">
@@ -722,6 +724,8 @@ export function EventView({
                     setDate={handleStartDateChange}
                     onClose={() => setShowStartPicker(false)}
                     showTime={!allDay}
+                    showQuickDates={false}
+                    showFooter={false}
                     compact
                   />
                 </PopoverContent>
@@ -814,6 +818,8 @@ export function EventView({
                     setDate={handleEndDateChange}
                     onClose={() => setShowEndPicker(false)}
                     showTime={!allDay}
+                    showQuickDates={false}
+                    showFooter={false}
                     compact
                   />
                 </PopoverContent>

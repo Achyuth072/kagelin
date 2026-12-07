@@ -62,10 +62,10 @@ export default function TaskSheet({
     <ResponsiveDialog open={open} onOpenChange={onClose}>
       <ResponsiveDialogContent
         className={cn(
-          "w-full gap-0 rounded-lg p-0 overflow-hidden outline-none sm:grid-cols-[minmax(0,1fr)] sm:max-w-lg border-border/80 shadow-none",
+          "sm:top-[18dvh] sm:translate-y-0 sm:max-h-[78dvh] w-full gap-0 rounded-lg p-0 overflow-hidden outline-none sm:grid-cols-[minmax(0,1fr)] sm:max-w-lg border-border/80 shadow-none",
         )}
       >
-        <div className="flex flex-col max-h-[90dvh] min-w-0">
+        <div className="flex flex-col max-h-[85dvh] sm:max-h-[78dvh] min-w-0">
           <ResponsiveDialogHeader className="sr-only">
             <ResponsiveDialogTitle>
               {effectiveTask ? "Edit Task" : "New Task"}
