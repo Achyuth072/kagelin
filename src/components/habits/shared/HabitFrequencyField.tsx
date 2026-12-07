@@ -113,7 +113,11 @@ export function HabitFrequencyField({
           }}
           className="w-full"
         >
-          <TabsList size="sm" className="grid grid-cols-4 w-full">
+          <TabsList
+            size="sm"
+            pillLayoutId="habit-frequency-mode-pill"
+            className="grid grid-cols-4 w-full"
+          >
             {MODES.map((m) => (
               <TabsTrigger key={m} value={m}>
                 {MODE_LABELS[m]}

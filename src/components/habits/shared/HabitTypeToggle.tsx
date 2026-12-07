@@ -35,7 +35,7 @@ export function HabitTypeToggle({ value, onChange }: HabitTypeToggleProps) {
         }}
         className="shrink-0"
       >
-        <TabsList size="sm">
+        <TabsList size="sm" pillLayoutId="habit-type-toggle-pill">
           {OPTIONS.map((option) => (
             <TabsTrigger key={option.value} value={option.value}>
               {option.label}

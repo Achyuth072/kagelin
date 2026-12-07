@@ -164,7 +164,11 @@ export default function RecurrencePicker({
                   }}
                   className="w-full"
                 >
-                  <TabsList size="xs" className="grid grid-cols-2 w-full">
+                  <TabsList
+                    size="xs"
+                    pillLayoutId="recurrence-mode-pill"
+                    className="grid grid-cols-2 w-full"
+                  >
                     <TabsTrigger value="strict">Strict</TabsTrigger>
                     <TabsTrigger value="flexible">Flexible</TabsTrigger>
                   </TabsList>
@@ -285,7 +289,11 @@ export default function RecurrencePicker({
                   }}
                   className="w-full"
                 >
-                  <TabsList size="xs" className="grid grid-cols-2 w-full">
+                  <TabsList
+                    size="xs"
+                    pillLayoutId="recurrence-mode-inline-pill"
+                    className="grid grid-cols-2 w-full"
+                  >
                     <TabsTrigger value="strict">Strict</TabsTrigger>
                     <TabsTrigger value="flexible">Flexible</TabsTrigger>
                   </TabsList>

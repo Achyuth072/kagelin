@@ -21,7 +21,7 @@ export function SheetTabToggle({
       value={value}
       onValueChange={(next) => onValueChange(next as SheetTab)}
     >
-      <TabsList size="lg">
+      <TabsList size="lg" pillLayoutId="sheet-tab-pill">
         <TabsTrigger value="edit" aria-label="Edit">
           <Pencil strokeWidth={2.25} aria-hidden="true" />
           <span className="hidden sm:inline">Edit</span>

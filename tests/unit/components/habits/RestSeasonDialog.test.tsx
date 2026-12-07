@@ -100,16 +100,20 @@ describe("RestSeasonDialog", () => {
       />,
     );
 
-    const allBtn = screen.getByRole("button", { name: /all habits \(2\)/i });
-    const selectedBtn = screen.getByRole("button", {
+    const allTab = screen.getByRole("tab", { name: /all habits \(2\)/i });
+    const selectedTab = screen.getByRole("tab", {
       name: /selected habits/i,
     });
 
-    expect(allBtn).toBeInTheDocument();
-    expect(selectedBtn).toBeInTheDocument();
+    expect(allTab).toHaveAttribute("aria-selected", "true");
+    expect(selectedTab).toHaveAttribute("aria-selected", "false");
+    expect(allTab.querySelector("[data-tab-pill]")).toBeNull();
+    expect(selectedTab.querySelector("[data-tab-pill]")).toBeNull();
 
     // Toggle to selected habits
-    fireEvent.click(selectedBtn);
+    fireEvent.mouseDown(selectedTab);
+    expect(allTab).toHaveAttribute("aria-selected", "false");
+    expect(selectedTab).toHaveAttribute("aria-selected", "true");
     expect(
       screen.getByRole("button", { name: "Meditation" }),
     ).toBeInTheDocument();

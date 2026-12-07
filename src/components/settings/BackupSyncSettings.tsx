@@ -652,7 +652,11 @@ export function BackupSyncSettings() {
       />
 
       <Tabs defaultValue="local" className="space-y-4">
-        <TabsList size="lg" className="grid grid-cols-2 w-full">
+        <TabsList
+          size="lg"
+          pillLayoutId="backup-sync-tab-pill"
+          className="grid grid-cols-2 w-full"
+        >
           <TabsTrigger
             value="local"
             onClick={() => trigger("toggle")}

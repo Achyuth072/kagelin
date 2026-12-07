@@ -506,7 +506,11 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                   }}
                   className="w-fit shrink-0"
                 >
-                  <TabsList size="xs" data-testid="priority-segmented-toggle">
+                  <TabsList
+                    size="xs"
+                    pillLayoutId="task-priority-pill"
+                    data-testid="priority-segmented-toggle"
+                  >
                     {([1, 2, 3, 4] as const).map((p) => (
                       <TabsTrigger
                         key={p}

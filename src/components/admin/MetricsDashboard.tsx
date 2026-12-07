@@ -290,7 +290,7 @@ export function MetricsDashboard({
             value={timeRange}
             onValueChange={(val) => setTimeRange(val as TimeRange)}
           >
-            <TabsList>
+            <TabsList pillLayoutId="metrics-range-pill">
               <TabsTrigger value="7d">7 Days</TabsTrigger>
               <TabsTrigger value="30d">30 Days</TabsTrigger>
               <TabsTrigger value="all">All History</TabsTrigger>

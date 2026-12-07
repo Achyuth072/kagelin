@@ -840,7 +840,11 @@ export function AppMigrationDialog({
             onValueChange={handleTabChange}
             className="w-full"
           >
-            <TabsList size="lg" className="grid w-full grid-cols-2 mb-4">
+            <TabsList
+              size="lg"
+              pillLayoutId="app-migration-tab-pill"
+              className="grid w-full grid-cols-2 mb-4"
+            >
               <TabsTrigger
                 value="import"
                 className="h-full px-2"

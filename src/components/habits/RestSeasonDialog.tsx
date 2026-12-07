@@ -15,6 +15,7 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApplyRestSeason } from "@/lib/hooks/useHabitMutations";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import type { HabitWithEntries } from "@/lib/hooks/useHabits";
@@ -334,40 +335,31 @@ export function RestSeasonDialog({
                 <span className="text-xs font-medium text-muted-foreground">
                   Applies to
                 </span>
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-secondary border border-border">
-                  <button
-                    type="button"
-                    aria-pressed={scope === "all"}
-                    onClick={() => {
+                <Tabs
+                  value={scope}
+                  onValueChange={(val) => {
+                    if (val === "all" || val === "selected") {
                       trigger("toggle");
-                      setScope("all");
-                    }}
-                    className={cn(
-                      "h-10 sm:h-8 rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
-                      scope === "all"
-                        ? "bg-card text-foreground font-semibold shadow-xs border border-border/80"
-                        : "text-muted-foreground hover:text-foreground border border-transparent",
-                    )}
-                  >
-                    All habits ({habits.length})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={scope === "selected"}
-                    onClick={() => {
-                      trigger("toggle");
-                      setScope("selected");
-                    }}
-                    className={cn(
-                      "h-10 sm:h-8 rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-seijaku-fast",
-                      scope === "selected"
-                        ? "bg-card text-foreground font-semibold shadow-xs border border-border/80"
-                        : "text-muted-foreground hover:text-foreground border border-transparent",
-                    )}
-                  >
-                    Selected habits
-                  </button>
-                </div>
+                      setScope(val);
+                    }
+                  }}
+                  className="w-full"
+                >
+                  <TabsList className="grid grid-cols-2 w-full h-auto gap-1.5">
+                    <TabsTrigger
+                      value="all"
+                      className="h-10 sm:h-8 text-xs data-[state=active]:font-semibold"
+                    >
+                      All habits ({habits.length})
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="selected"
+                      className="h-10 sm:h-8 text-xs data-[state=active]:font-semibold"
+                    >
+                      Selected habits
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
 
                 {scope === "selected" && (
                   <div

@@ -1,10 +1,41 @@
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cva, type VariantProps } from "class-variance-authority";
+import { LayoutGroup } from "motion/react";
+import * as m from "motion/react-m";
 
+import { SEIJAKU_SPRING_FAST } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const Tabs = TabsPrimitive.Root;
+const TabsValueContext = React.createContext<string | undefined>(undefined);
+
+const Tabs = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
+>(({ value, defaultValue, onValueChange, ...props }, ref) => {
+  const [internalValue, setInternalValue] = React.useState(defaultValue);
+  const activeValue = value !== undefined ? value : internalValue;
+
+  const handleValueChange = (next: string) => {
+    if (value === undefined) {
+      setInternalValue(next);
+    }
+    onValueChange?.(next);
+  };
+
+  return (
+    <TabsValueContext.Provider value={activeValue}>
+      <TabsPrimitive.Root
+        ref={ref}
+        value={value}
+        defaultValue={defaultValue}
+        onValueChange={handleValueChange}
+        {...props}
+      />
+    </TabsValueContext.Provider>
+  );
+});
+Tabs.displayName = TabsPrimitive.Root.displayName;
 
 const tabsListVariants = cva(
   "inline-flex items-center justify-center rounded-lg p-1 transition-colors",
@@ -51,6 +82,21 @@ const tabsTriggerVariants = cva(
   },
 );
 
+const tabsPillVariants = cva(
+  "pointer-events-none absolute inset-0 -z-10 rounded-md border",
+  {
+    variants: {
+      variant: {
+        brand: "bg-brand border-brand/20 shadow-none",
+        card: "bg-card border-border shadow-xs",
+      },
+    },
+    defaultVariants: {
+      variant: "card",
+    },
+  },
+);
+
 type TabsVariant = NonNullable<
   VariantProps<typeof tabsListVariants>["variant"]
 >;
@@ -59,6 +105,7 @@ type TabsSize = NonNullable<VariantProps<typeof tabsListVariants>["size"]>;
 interface TabsListContextValue {
   variant: TabsVariant;
   size: TabsSize;
+  pillLayoutId?: string;
 }
 
 const TabsListContext = React.createContext<TabsListContextValue>({
@@ -69,14 +116,24 @@ const TabsListContext = React.createContext<TabsListContextValue>({
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> &
-    VariantProps<typeof tabsListVariants>
->(({ className, variant, size, children, ...props }, ref) => {
+    VariantProps<typeof tabsListVariants> & {
+      pillLayoutId?: string;
+    }
+>(({ className, variant, size, pillLayoutId, children, ...props }, ref) => {
   const resolvedVariant = variant ?? "card";
   const resolvedSize = size ?? "default";
+  const instanceId = React.useId();
+  const scopedPillLayoutId = pillLayoutId
+    ? `${pillLayoutId}-${instanceId}`
+    : undefined;
 
   return (
     <TabsListContext.Provider
-      value={{ variant: resolvedVariant, size: resolvedSize }}
+      value={{
+        variant: resolvedVariant,
+        size: resolvedSize,
+        pillLayoutId: scopedPillLayoutId,
+      }}
     >
       <TabsPrimitive.List
         ref={ref}
@@ -86,7 +143,11 @@ const TabsList = React.forwardRef<
         )}
         {...props}
       >
-        {children}
+        {scopedPillLayoutId ? (
+          <LayoutGroup id={scopedPillLayoutId}>{children}</LayoutGroup>
+        ) : (
+          children
+        )}
       </TabsPrimitive.List>
     </TabsListContext.Provider>
   );
@@ -97,10 +158,13 @@ const TabsTrigger = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> &
     VariantProps<typeof tabsTriggerVariants>
->(({ className, variant, size, ...props }, ref) => {
+>(({ className, variant, size, children, ...props }, ref) => {
   const context = React.useContext(TabsListContext);
+  const activeValue = React.useContext(TabsValueContext);
   const resolvedVariant = variant ?? context.variant;
   const resolvedSize = size ?? context.size;
+  const hasPill = Boolean(context.pillLayoutId);
+  const isActive = hasPill && activeValue === props.value;
 
   return (
     <TabsPrimitive.Trigger
@@ -110,10 +174,23 @@ const TabsTrigger = React.forwardRef<
           variant: resolvedVariant,
           size: resolvedSize,
         }),
+        hasPill &&
+          "relative z-0 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {isActive && context.pillLayoutId && (
+        <m.span
+          layoutId={context.pillLayoutId}
+          transition={SEIJAKU_SPRING_FAST}
+          aria-hidden="true"
+          data-tab-pill=""
+          className={tabsPillVariants({ variant: resolvedVariant })}
+        />
+      )}
+    </TabsPrimitive.Trigger>
   );
 });
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;

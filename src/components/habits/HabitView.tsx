@@ -299,7 +299,7 @@ export function HabitView(props: HabitViewProps) {
             }}
             className="shrink-0"
           >
-            <TabsList size="xs">
+            <TabsList size="xs" pillLayoutId="habit-view-type-pill">
               <TabsTrigger value="boolean">Yes or No</TabsTrigger>
               <TabsTrigger value="measurable">Measurable</TabsTrigger>
             </TabsList>
@@ -378,7 +378,7 @@ export function HabitView(props: HabitViewProps) {
                 }}
                 className="shrink-0"
               >
-                <TabsList size="xs">
+                <TabsList size="xs" pillLayoutId="habit-view-target-type-pill">
                   <TabsTrigger
                     value="at_least"
                     aria-label="At least"

@@ -116,7 +116,11 @@ export function HabitScoreChart({ habit, entries }: HabitScoreChartProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 min-h-7">
         <Tabs value={period} onValueChange={handlePeriodChange}>
-          <TabsList variant="card" size="xs">
+          <TabsList
+            variant="card"
+            size="xs"
+            pillLayoutId="habit-score-period-pill"
+          >
             <TabsTrigger value="week">Week</TabsTrigger>
             <TabsTrigger value="month">Month</TabsTrigger>
             <TabsTrigger value="year">Year</TabsTrigger>
