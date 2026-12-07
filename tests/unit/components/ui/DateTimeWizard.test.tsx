@@ -78,8 +78,7 @@ describe("DateTimeWizard", () => {
     expect(screen.queryByRole("button", { name: /clear/i })).toBeNull();
   });
 
-  it("allows clicking Time tab when date is undefined and auto-selects Today", async () => {
-    const { fireEvent } = await import("@testing-library/react");
+  it("renders inline time picker immediately when showTime is true even when date is undefined", () => {
     render(
       <DateTimeWizard
         title="Set Due Date"
@@ -89,15 +88,27 @@ describe("DateTimeWizard", () => {
       />,
     );
 
-    const timeTab = screen.getByRole("tab", { name: /time/i });
-    expect(timeTab).not.toBeDisabled();
-
-    // Radix Tabs activates on mouseDown / click / pointerDown
-    fireEvent.mouseDown(timeTab);
-    fireEvent.click(timeTab);
-
     expect(
       screen.getByRole("spinbutton", { name: "Adjust Hours" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("spinbutton", { name: "Adjust Minutes" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides inline time picker when showTime is false", () => {
+    render(
+      <DateTimeWizard
+        title="Set Due Date"
+        date={undefined}
+        setDate={vi.fn()}
+        onClose={vi.fn()}
+        showTime={false}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("spinbutton", { name: "Adjust Hours" }),
+    ).toBeNull();
   });
 });

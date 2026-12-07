@@ -27,11 +27,13 @@ function Calendar({
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
+  compact = false,
   formatters,
   components,
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"];
+  compact?: boolean;
 }) {
   const defaultClassNames = getDefaultClassNames();
 
@@ -56,23 +58,33 @@ function Calendar({
           "relative flex flex-col gap-4 md:flex-row",
           defaultClassNames.months,
         ),
-        month: cn("flex w-full flex-col gap-4", defaultClassNames.month),
+        month: cn(
+          "flex w-full flex-col",
+          compact ? "gap-2" : "gap-4",
+          defaultClassNames.month,
+        ),
         nav: cn(
-          "absolute inset-x-0 top-0 flex h-(--cell-size) w-full items-center justify-between gap-1",
+          "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1",
+          compact ? "h-8" : "h-(--cell-size)",
           defaultClassNames.nav,
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant, size: "icon" }),
-          "size-11 sm:size-8 select-none p-0 aria-disabled:opacity-50",
+          compact
+            ? "size-8 select-none p-0 aria-disabled:opacity-50"
+            : "size-11 sm:size-8 select-none p-0 aria-disabled:opacity-50",
           defaultClassNames.button_previous,
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant, size: "icon" }),
-          "size-11 sm:size-8 select-none p-0 aria-disabled:opacity-50",
+          compact
+            ? "size-8 select-none p-0 aria-disabled:opacity-50"
+            : "size-11 sm:size-8 select-none p-0 aria-disabled:opacity-50",
           defaultClassNames.button_next,
         ),
         month_caption: cn(
-          "flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)",
+          "flex w-full items-center justify-center",
+          compact ? "h-8 px-8" : "h-(--cell-size) px-(--cell-size)",
           defaultClassNames.month_caption,
         ),
         dropdowns: cn(
@@ -100,7 +112,11 @@ function Calendar({
           "text-muted-foreground flex-1 select-none rounded-md text-[0.8rem] font-normal",
           defaultClassNames.weekday,
         ),
-        week: cn("mt-2 flex w-full", defaultClassNames.week),
+        week: cn(
+          "flex w-full",
+          compact ? "mt-1" : "mt-2",
+          defaultClassNames.week,
+        ),
         week_number_header: cn(
           "w-(--cell-size) select-none",
           defaultClassNames.week_number_header,
@@ -110,7 +126,10 @@ function Calendar({
           defaultClassNames.week_number,
         ),
         day: cn(
-          "group/day relative aspect-square h-full w-full select-none p-0 text-center [&:first-child[data-selected=true]_button]:rounded-l-md [&:last-child[data-selected=true]_button]:rounded-r-md",
+          "group/day relative w-full select-none p-0 text-center [&:first-child[data-selected=true]_button]:rounded-l-md [&:last-child[data-selected=true]_button]:rounded-r-md",
+          compact
+            ? "h-9 flex items-center justify-center"
+            : "aspect-square h-full",
           defaultClassNames.day,
         ),
         range_start: cn(
@@ -249,7 +268,7 @@ function CalendarDayButton({
       data-range-end={modifiers.range_end}
       data-range-middle={modifiers.range_middle}
       className={cn(
-        "relative size-10 sm:size-9 p-0 flex aspect-square flex-col items-center justify-center gap-0.5 font-normal leading-none focus-visible:ring-2 focus-visible:ring-ring data-[selected-single=true]:bg-brand data-[selected-single=true]:text-brand-foreground data-[selected-single=true]:font-semibold data-[selected-single=true]:rounded-md data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-middle=true]:rounded-none data-[range-start=true]:bg-brand data-[range-start=true]:text-brand-foreground data-[range-start=true]:rounded-md data-[range-end=true]:bg-brand data-[range-end=true]:text-brand-foreground data-[range-end=true]:rounded-md group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-2",
+        "relative size-10 sm:size-9 p-0 flex aspect-square items-center justify-center font-normal leading-none focus-visible:ring-2 focus-visible:ring-ring data-[selected-single=true]:bg-brand data-[selected-single=true]:text-brand-foreground data-[selected-single=true]:font-semibold data-[selected-single=true]:rounded-md data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-middle=true]:rounded-none data-[range-start=true]:bg-brand data-[range-start=true]:text-brand-foreground data-[range-start=true]:rounded-md data-[range-end=true]:bg-brand data-[range-end=true]:text-brand-foreground data-[range-end=true]:rounded-md group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-2",
         isTodayUnselected && "font-semibold text-brand-text",
         defaultClassNames.day,
         className,
@@ -260,7 +279,7 @@ function CalendarDayButton({
       {isTodayUnselected && (
         <span
           aria-hidden="true"
-          className="h-1 w-1 rounded-full bg-brand-text"
+          className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-brand-text"
         />
       )}
     </Button>

@@ -22,6 +22,7 @@ interface SegmentedTimePickerProps {
   onConfirm?: () => void;
   className?: string;
   compact?: boolean;
+  size?: "default" | "sm";
   timeFormat?: "12h" | "24h" | "system";
 }
 
@@ -31,8 +32,10 @@ export function SegmentedTimePicker({
   onConfirm,
   className,
   compact = false,
+  size = "default",
   timeFormat: timeFormatProp,
 }: SegmentedTimePickerProps) {
+  const isSm = size === "sm";
   const { trigger } = useHaptic();
   const prefersReducedMotion = usePrefersReducedMotion();
   const { timeFormat: defaultTimeFormat } = useTimeFormat();
@@ -390,6 +393,13 @@ export function SegmentedTimePicker({
   const formattedHours = displayHours.toString().padStart(2, "0");
   const formattedMinutes = minutes.toString().padStart(2, "0");
 
+  const segmentBoxClass = isSm
+    ? "w-11 h-11 sm:h-9"
+    : "w-[72px] h-14 sm:w-16 sm:h-12";
+  const segmentBorderClass = isSm ? "border" : "border-2";
+  const segmentTextClass = isSm ? "text-base" : "text-2xl";
+  const activeRingClass = isSm ? "" : "ring-2 ring-ring/20";
+
   return (
     <div
       className={cn(
@@ -399,22 +409,31 @@ export function SegmentedTimePicker({
       )}
       data-base-ui-swipe-ignore
     >
-      <div className="flex items-center justify-center gap-2 bg-card border border-border rounded-lg p-1.5">
+      <div
+        className={cn(
+          "flex items-center justify-center",
+          isSm
+            ? "gap-1.5"
+            : "gap-2 bg-card border border-border rounded-lg p-1.5",
+        )}
+      >
         <div className="flex items-center gap-1">
           <div className="flex flex-col items-center">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Increment Hours"
-              onClick={(e) => {
-                e.stopPropagation();
-                adjustValue("h", 1);
-              }}
-              className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
-            >
-              <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
-            </button>
-            <div className="relative group w-[72px] h-14 sm:w-16 sm:h-12">
+            {!isSm && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Increment Hours"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  adjustValue("h", 1);
+                }}
+                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+              >
+                <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
+              </button>
+            )}
+            <div className={cn("relative group", segmentBoxClass)}>
               <m.div
                 animate={
                   invalidSegment === "h" && !prefersReducedMotion
@@ -423,9 +442,13 @@ export function SegmentedTimePicker({
                 }
                 transition={{ duration: 0.12 }}
                 className={cn(
-                  "relative flex items-center justify-center w-full h-full rounded-md transition-colors duration-150 border-2 touch-none pointer-events-none select-none",
+                  "relative flex items-center justify-center w-full h-full rounded-md transition-colors duration-150 touch-none pointer-events-none select-none",
+                  segmentBorderClass,
                   activeSegment === "h"
-                    ? "text-foreground bg-accent border-brand-text ring-2 ring-ring/20"
+                    ? cn(
+                        "text-foreground bg-accent border-brand-text",
+                        activeRingClass,
+                      )
                     : "text-foreground bg-secondary border-border hover:bg-accent",
                   invalidSegment === "h" && "border-destructive",
                 )}
@@ -437,7 +460,10 @@ export function SegmentedTimePicker({
                   transition={
                     prefersReducedMotion ? { duration: 0 } : SEIJAKU_SPRING
                   }
-                  className="leading-none block font-mono font-semibold text-2xl tabular-nums tracking-tight"
+                  className={cn(
+                    "leading-none block font-mono font-semibold tabular-nums tracking-tight",
+                    segmentTextClass,
+                  )}
                 >
                   {formattedHours}
                 </m.span>
@@ -469,41 +495,48 @@ export function SegmentedTimePicker({
                 }}
               />
             </div>
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Decrement Hours"
-              onClick={(e) => {
-                e.stopPropagation();
-                adjustValue("h", -1);
-              }}
-              className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
-            >
-              <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
-            </button>
+            {!isSm && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Decrement Hours"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  adjustValue("h", -1);
+                }}
+                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+              >
+                <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
+              </button>
+            )}
           </div>
 
           <span
             aria-hidden="true"
-            className="text-xl font-mono font-semibold text-muted-foreground select-none px-0.5 self-center"
+            className={cn(
+              "font-mono font-semibold text-muted-foreground select-none px-0.5 self-center",
+              isSm ? "text-base" : "text-xl",
+            )}
           >
             :
           </span>
 
           <div className="flex flex-col items-center">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Increment Minutes"
-              onClick={(e) => {
-                e.stopPropagation();
-                adjustValue("m", 1);
-              }}
-              className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
-            >
-              <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
-            </button>
-            <div className="relative group w-[72px] h-14 sm:w-16 sm:h-12">
+            {!isSm && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Increment Minutes"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  adjustValue("m", 1);
+                }}
+                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+              >
+                <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
+              </button>
+            )}
+            <div className={cn("relative group", segmentBoxClass)}>
               <m.div
                 animate={
                   invalidSegment === "m" && !prefersReducedMotion
@@ -512,9 +545,13 @@ export function SegmentedTimePicker({
                 }
                 transition={{ duration: 0.12 }}
                 className={cn(
-                  "relative flex items-center justify-center w-full h-full rounded-md transition-colors duration-150 border-2 touch-none pointer-events-none select-none",
+                  "relative flex items-center justify-center w-full h-full rounded-md transition-colors duration-150 touch-none pointer-events-none select-none",
+                  segmentBorderClass,
                   activeSegment === "m"
-                    ? "text-foreground bg-accent border-brand-text ring-2 ring-ring/20"
+                    ? cn(
+                        "text-foreground bg-accent border-brand-text",
+                        activeRingClass,
+                      )
                     : "text-foreground bg-secondary border-border hover:bg-accent",
                   invalidSegment === "m" && "border-destructive",
                 )}
@@ -526,7 +563,10 @@ export function SegmentedTimePicker({
                   transition={
                     prefersReducedMotion ? { duration: 0 } : SEIJAKU_SPRING
                   }
-                  className="leading-none block font-mono font-semibold text-2xl tabular-nums tracking-tight"
+                  className={cn(
+                    "leading-none block font-mono font-semibold tabular-nums tracking-tight",
+                    segmentTextClass,
+                  )}
                 >
                   {formattedMinutes}
                 </m.span>
@@ -557,18 +597,20 @@ export function SegmentedTimePicker({
                 }}
               />
             </div>
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Decrement Minutes"
-              onClick={(e) => {
-                e.stopPropagation();
-                adjustValue("m", -1);
-              }}
-              className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
-            >
-              <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
-            </button>
+            {!isSm && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Decrement Minutes"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  adjustValue("m", -1);
+                }}
+                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+              >
+                <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -588,9 +630,12 @@ export function SegmentedTimePicker({
             data-base-ui-swipe-ignore
             aria-label="Toggle AM PM"
             className={cn(
-              "relative flex items-center justify-center rounded-md transition-colors duration-150 outline-none uppercase font-semibold tracking-wider text-xs self-center border touch-none bg-secondary hover:bg-accent border-border text-foreground focus-visible:ring-2 focus-visible:ring-ring min-w-[56px] px-3 h-14 sm:h-12",
+              "relative flex items-center justify-center rounded-md transition-colors duration-150 outline-none uppercase font-semibold tracking-wider text-xs self-center border touch-none bg-secondary hover:bg-accent border-border text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              isSm
+                ? "min-w-11 sm:min-w-[42px] px-2 h-11 sm:h-9"
+                : "min-w-[56px] px-3 h-14 sm:h-12",
               activeSegment === "p" &&
-                "bg-accent border-brand-text ring-2 ring-ring/20",
+                cn("bg-accent border-brand-text", activeRingClass),
             )}
           >
             <AnimatePresence mode="wait">
