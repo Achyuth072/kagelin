@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.56.3",
+    "date": "2026-12-07",
+    "channel": "stable",
+    "sections": {
+      "Improved": [
+        "Compact single-view date and time picker with inline time",
+        "Inline date-time sub-views inside mobile task and event drawers",
+        "Smooth sliding pill animation across all segmented tab controls",
+        "Compact footerless date-time popovers on desktop"
+      ],
+      "Fixed": [
+        "Larger mobile picker touch targets and refined iOS nav-bar UX",
+        "Stop desktop editor modal headers from jumping when resizing"
+      ]
+    }
+  },
+  {
     "version": "1.56.2",
     "date": "2026-12-07",
     "channel": "stable",
@@ -898,19 +915,6 @@
         "Report created projects and identify Todoist previews by kind",
         "Keep the subtasks of an already-imported Todoist task",
         "Keep a bad project file from failing the whole Todoist backup import"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.1",
-    "date": "2026-10-20",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Import Todoist multi-project ZIP backups with merge and dedupe"
-      ],
-      "Improved": [
-        "Simplify Todoist multi-project ZIP import and deduplication logic"
       ]
     }
   }
