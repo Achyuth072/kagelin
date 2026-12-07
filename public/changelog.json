@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.56.2",
+    "date": "2026-12-07",
+    "channel": "stable",
+    "sections": {
+      "Improved": [
+        "Eliminate intermittent mobile tab-switching lag",
+        "Eliminate NumberFlow mobile jitter in stats and focus timer"
+      ],
+      "Fixed": [
+        "Improve RestSeasonDialog mobile date picker sub-view and calendar alignment",
+        "Replace native date inputs with range Calendar in RestSeasonDialog",
+        "Prevent Android predictive back swipe-away on open modals",
+        "Gate task inspector highlight to desktop and preserve mobile drag handle"
+      ]
+    }
+  },
+  {
     "version": "1.56.1",
     "date": "2026-12-05",
     "channel": "stable",
@@ -894,22 +911,6 @@
       ],
       "Improved": [
         "Simplify Todoist multi-project ZIP import and deduplication logic"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.0",
-    "date": "2026-10-17",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Refine import dialog icons, ordering, and mobile button affordance",
-        "Support drag-and-drop and refine recurrence date splitting",
-        "Add Todoist single-project CSV import engine",
-        "Auto-create GitHub discussions for major and minor releases"
-      ],
-      "Improved": [
-        "Optimize validate pipeline and memory usage for WSL2"
       ]
     }
   }
