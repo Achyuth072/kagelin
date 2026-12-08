@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { parseISO } from "date-fns";
-import { createClient } from "@/lib/supabase/client";
-import { fetchAllRows } from "@/lib/supabase/paginate";
+import { getDataAdapter } from "@/lib/data";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useEffect, useMemo } from "react";
 import type { CalendarEventUI } from "@/lib/calendar/types";
@@ -84,28 +83,7 @@ export function useCalendarEvents() {
           }));
       }
 
-      const supabase = createClient();
-      return fetchAllRows<CalendarTaskRow>((from, to) =>
-        supabase
-          .from("tasks")
-          .select(
-            `
-          id,
-          content,
-          do_date,
-          due_date,
-          project_id,
-          projects (
-            color
-          )
-        `,
-          )
-          .or("do_date.not.is.null,due_date.not.is.null")
-          .order("do_date", { ascending: true, nullsFirst: false })
-          .order("due_date", { ascending: true, nullsFirst: false })
-          .order("id", { ascending: true })
-          .range(from, to),
-      );
+      return getDataAdapter().calendar.listCalendarTasks();
     },
   });
 

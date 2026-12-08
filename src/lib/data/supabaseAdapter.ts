@@ -8,6 +8,7 @@ import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
 import type {
   AuthSession,
+  CalendarTaskRow,
   DataAdapter,
   DeploymentCapabilities,
   LabelRecord,
@@ -28,22 +29,27 @@ const CLOUD_CAPABILITIES: DeploymentCapabilities = {
   requestIsHttps: true,
 };
 
-function toAdapterError(err: { message: string; hint?: string }): Error {
-  return err.hint
-    ? Object.assign(new Error(err.message), { hint: err.hint })
-    : new Error(err.message);
+function toAdapterError(err: {
+  message: string;
+  hint?: string;
+  code?: string;
+}): Error {
+  return Object.assign(new Error(err.message), {
+    ...(err.hint ? { hint: err.hint } : {}),
+    ...(err.code ? { code: err.code } : {}),
+  });
 }
 
 function unwrap<T>(result: {
   data: T | null;
-  error: { message: string; hint?: string } | null;
+  error: { message: string; hint?: string; code?: string } | null;
 }): T {
   if (result.error) throw toAdapterError(result.error);
   return result.data as T;
 }
 
 function unwrapVoid(result: {
-  error: { message: string; hint?: string } | null;
+  error: { message: string; hint?: string; code?: string } | null;
 }): void {
   if (result.error) throw toAdapterError(result.error);
 }
@@ -511,10 +517,52 @@ export const supabaseAdapter: DataAdapter = {
     listEvents: (options) =>
       fetchAllRows<CalendarEvent>((from, to) => {
         let query = createClient().from("calendar_events").select("*");
+        if (options?.isArchived !== undefined) {
+          query = query.eq("is_archived", options.isArchived);
+        }
         if (options?.startIso) query = query.gte("end_time", options.startIso);
         if (options?.endIso) query = query.lte("start_time", options.endIso);
-        return query.order("start_time", { ascending: true }).range(from, to);
+        return query
+          .order("start_time", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
       }),
+
+    listCalendarTasks: () =>
+      fetchAllRows<CalendarTaskRow>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("id, content, do_date, due_date, project_id, projects(color)")
+          .or("do_date.not.is.null,due_date.not.is.null")
+          .order("do_date", { ascending: true, nullsFirst: false })
+          .order("due_date", { ascending: true, nullsFirst: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async listIcsUids(userId) {
+      const rows = await fetchAllRows<{ ics_uid: string | null }>((from, to) =>
+        createClient()
+          .from("calendar_events")
+          .select("ics_uid")
+          .eq("user_id", userId)
+          .not("ics_uid", "is", null)
+          .order("ics_uid", { ascending: true })
+          .range(from, to),
+      );
+      return rows
+        .map((r) => r.ics_uid)
+        .filter((uid): uid is string => typeof uid === "string");
+    },
+
+    async getEvent(id) {
+      const { data } = await createClient()
+        .from("calendar_events")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return (data as CalendarEvent | null) ?? null;
+    },
 
     async createEvent(input) {
       const res = await createClient()
@@ -529,8 +577,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("calendar_events")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<CalendarEvent>(res);
     },
 
     async deleteEvent(id) {
@@ -539,6 +589,18 @@ export const supabaseAdapter: DataAdapter = {
         .delete()
         .eq("id", id);
       unwrapVoid(res);
+    },
+
+    async findFirstBidirectionalCalendarId(userId) {
+      const { data } = await createClient()
+        .from("external_calendars")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("sync_direction", "bidirectional")
+        .eq("sync_enabled", true)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      return (data as Array<{ id: string }> | null)?.[0]?.id ?? null;
     },
 
     listExternalCalendars: () =>

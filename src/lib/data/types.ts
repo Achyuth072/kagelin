@@ -143,14 +143,31 @@ export interface HabitsRepository {
   createHabitImport(input: Record<string, unknown>): Promise<void>;
 }
 
+export interface CalendarTaskRow {
+  id: string;
+  content: string | null;
+  do_date: string | null;
+  due_date: string | null;
+  project_id: string | null;
+  projects: { color: string } | { color: string }[] | null;
+}
+
 export interface CalendarRepository {
   listEvents(options?: {
     startIso?: string;
     endIso?: string;
+    isArchived?: boolean;
   }): Promise<CalendarEvent[]>;
+  listCalendarTasks(): Promise<CalendarTaskRow[]>;
+  listIcsUids(userId: string): Promise<string[]>;
+  getEvent(id: string): Promise<CalendarEvent | null>;
   createEvent(input: Record<string, unknown>): Promise<CalendarEvent>;
-  updateEvent(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateEvent(
+    id: string,
+    updates: Record<string, unknown>,
+  ): Promise<CalendarEvent>;
   deleteEvent(id: string): Promise<void>;
+  findFirstBidirectionalCalendarId(userId: string): Promise<string | null>;
   listExternalCalendars(): Promise<ExternalCalendar[]>;
   upsertExternalCalendar(input: Record<string, unknown>): Promise<void>;
   deleteExternalCalendar(id: string): Promise<void>;
