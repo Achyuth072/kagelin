@@ -119,14 +119,27 @@ export interface TasksRepository {
 export interface HabitsRepository {
   listHabits(options?: { includeArchived?: boolean }): Promise<Habit[]>;
   listHabitEntries(habitIds: string[]): Promise<HabitEntry[]>;
+  getMaxSortOrder(userId: string): Promise<number>;
   createHabit(input: Record<string, unknown>): Promise<Habit>;
-  updateHabit(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateHabit(id: string, updates: Record<string, unknown>): Promise<Habit>;
   deleteHabit(id: string): Promise<void>;
   reorderHabits(
     updates: Array<{ id: string; sort_order: number }>,
   ): Promise<void>;
+  findHabitEntryId(habitId: string, date: string): Promise<string | null>;
+  findHabitEntryIds(
+    habitIds: string[],
+    dates: string[],
+  ): Promise<Array<{ id: string; habit_id: string; date: string }>>;
   upsertHabitEntry(input: Record<string, unknown>): Promise<HabitEntry>;
+  insertHabitEntries(inputs: Record<string, unknown>[]): Promise<void>;
+  upsertHabitEntries(inputs: Record<string, unknown>[]): Promise<void>;
   deleteHabitEntry(habitId: string, date: string): Promise<void>;
+  deleteRestHabitEntries(
+    habitIds: string[],
+    dates: string[],
+    restValue: number,
+  ): Promise<void>;
   createHabitImport(input: Record<string, unknown>): Promise<void>;
 }
 

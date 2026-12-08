@@ -1,29 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
-import { fetchAllRows } from "@/lib/supabase/paginate";
 import type { Habit, HabitEntry, HabitWithEntries } from "@/lib/types/habit";
 
 export type { HabitEntry, HabitWithEntries };
-
-function fetchAllHabitEntries(
-  supabase: ReturnType<typeof createClient>,
-  habitIds: string[],
-): Promise<HabitEntry[]> {
-  if (habitIds.length === 0) return Promise.resolve([]);
-  return fetchAllRows<HabitEntry>((from, to) =>
-    supabase
-      .from("habit_entries")
-      .select("*")
-      .in("habit_id", habitIds)
-      .order("date", { ascending: true })
-      .order("id", { ascending: true })
-      .range(from, to),
-  );
-}
 
 function groupEntriesByHabit(entries: HabitEntry[]): Map<string, HabitEntry[]> {
   const map = new Map<string, HabitEntry[]>();
@@ -63,23 +46,12 @@ export function useHabits(options: UseHabitsOptions = {}) {
         }));
       }
 
-      const supabase = createClient();
-      // eslint-disable-next-line local/no-unbounded-supabase-select -- habit definitions, not entries
-      let habitsQuery = supabase
-        .from("habits")
-        .select("*")
-        .order("sort_order", { ascending: true });
-
-      if (!includeArchived) {
-        habitsQuery = habitsQuery.is("archived_at", null);
-      }
-
-      const { data: habits, error: habitsError } = await habitsQuery;
-      if (habitsError) throw new Error(habitsError.message);
-      if (!habits || habits.length === 0) return [];
+      const adapter = getDataAdapter();
+      const habits = await adapter.habits.listHabits({ includeArchived });
+      if (habits.length === 0) return [];
 
       const habitIds = habits.map((h) => h.id);
-      const entries = await fetchAllHabitEntries(supabase, habitIds);
+      const entries = await adapter.habits.listHabitEntries(habitIds);
       const entriesByHabit = groupEntriesByHabit(entries);
 
       return habits.map((habit) => ({

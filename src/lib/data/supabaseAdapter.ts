@@ -28,16 +28,24 @@ const CLOUD_CAPABILITIES: DeploymentCapabilities = {
   requestIsHttps: true,
 };
 
+function toAdapterError(err: { message: string; hint?: string }): Error {
+  return err.hint
+    ? Object.assign(new Error(err.message), { hint: err.hint })
+    : new Error(err.message);
+}
+
 function unwrap<T>(result: {
   data: T | null;
-  error: { message: string } | null;
+  error: { message: string; hint?: string } | null;
 }): T {
-  if (result.error) throw new Error(result.error.message);
+  if (result.error) throw toAdapterError(result.error);
   return result.data as T;
 }
 
-function unwrapVoid(result: { error: { message: string } | null }): void {
-  if (result.error) throw new Error(result.error.message);
+function unwrapVoid(result: {
+  error: { message: string; hint?: string } | null;
+}): void {
+  if (result.error) throw toAdapterError(result.error);
 }
 
 export const supabaseAdapter: DataAdapter = {
@@ -362,17 +370,18 @@ export const supabaseAdapter: DataAdapter = {
   },
 
   habits: {
-    listHabits: (options) =>
-      fetchAllRows<Habit>((from, to) => {
-        let query = createClient()
-          .from("habits")
-          .select("*")
-          .order("sort_order", { ascending: true });
-        if (!options?.includeArchived) {
-          query = query.is("archived_at", null);
-        }
-        return query.range(from, to);
-      }),
+    async listHabits(options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- habit definitions, not entries
+      let query = createClient()
+        .from("habits")
+        .select("*")
+        .order("sort_order", { ascending: true });
+      if (!options?.includeArchived) {
+        query = query.is("archived_at", null);
+      }
+      const res = await query;
+      return unwrap<Habit[]>(res);
+    },
 
     listHabitEntries: (habitIds) => {
       if (habitIds.length === 0) return Promise.resolve([]);
@@ -385,6 +394,17 @@ export const supabaseAdapter: DataAdapter = {
           .order("id", { ascending: true })
           .range(from, to),
       );
+    },
+
+    async getMaxSortOrder(userId) {
+      const { data } = await createClient()
+        .from("habits")
+        .select("sort_order")
+        .eq("user_id", userId)
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data as { sort_order?: number } | null)?.sort_order ?? -1;
     },
 
     async createHabit(input) {
@@ -400,8 +420,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("habits")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Habit>(res);
     },
 
     async deleteHabit(id) {
@@ -414,6 +436,28 @@ export const supabaseAdapter: DataAdapter = {
       unwrapVoid(res);
     },
 
+    async findHabitEntryId(habitId, date) {
+      const res = await createClient()
+        .from("habit_entries")
+        .select("id")
+        .eq("habit_id", habitId)
+        .eq("date", date)
+        .maybeSingle();
+      const row = unwrap<{ id: string } | null>(res);
+      return row?.id ?? null;
+    },
+
+    async findHabitEntryIds(habitIds, dates) {
+      if (habitIds.length === 0 || dates.length === 0) return [];
+      const res = await createClient()
+        .from("habit_entries")
+        .select("id, habit_id, date")
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .limit(habitIds.length * dates.length);
+      return unwrap<Array<{ id: string; habit_id: string; date: string }>>(res);
+    },
+
     async upsertHabitEntry(input) {
       const res = await createClient()
         .from("habit_entries")
@@ -423,12 +467,37 @@ export const supabaseAdapter: DataAdapter = {
       return unwrap<HabitEntry>(res);
     },
 
+    async insertHabitEntries(inputs) {
+      if (inputs.length === 0) return;
+      const res = await createClient().from("habit_entries").insert(inputs);
+      unwrapVoid(res);
+    },
+
+    async upsertHabitEntries(inputs) {
+      if (inputs.length === 0) return;
+      const res = await createClient()
+        .from("habit_entries")
+        .upsert(inputs, { onConflict: "habit_id,date" });
+      unwrapVoid(res);
+    },
+
     async deleteHabitEntry(habitId, date) {
       const res = await createClient()
         .from("habit_entries")
         .delete()
         .eq("habit_id", habitId)
         .eq("date", date);
+      unwrapVoid(res);
+    },
+
+    async deleteRestHabitEntries(habitIds, dates, restValue) {
+      if (habitIds.length === 0 || dates.length === 0) return;
+      const res = await createClient()
+        .from("habit_entries")
+        .delete()
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .eq("value", restValue);
       unwrapVoid(res);
     },
 

@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 import {
   REMINDER_EVERY_DAY,
@@ -114,39 +114,22 @@ export const habitMutations = {
       return mockStore.addHabit(habitData);
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
     // Bulk callers (e.g. import) pass sort_order to skip this lookup.
     let nextSortOrder = input.sort_order;
     if (nextSortOrder === undefined) {
-      const { data: lastHabit } = await supabase
-        .from("habits")
-        .select("sort_order")
-        .eq("user_id", user.id)
-        .order("sort_order", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      nextSortOrder = (lastHabit?.sort_order ?? -1) + 1;
+      nextSortOrder = (await adapter.habits.getMaxSortOrder(userId)) + 1;
     }
 
-    const { data, error } = await supabase
-      .from("habits")
-      .insert({
-        id: input._clientId || crypto.randomUUID(),
-        user_id: user.id,
-        ...habitData,
-        sort_order: nextSortOrder,
-      })
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Habit;
+    return adapter.habits.createHabit({
+      id: input._clientId || crypto.randomUUID(),
+      user_id: userId,
+      ...habitData,
+      sort_order: nextSortOrder,
+    });
   },
 
   update: async (input: UpdateHabitInput): Promise<Habit> => {
@@ -201,16 +184,7 @@ export const habitMutations = {
       return result;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("habits")
-      .update(updates)
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Habit;
+    return getDataAdapter().habits.updateHabit(id, updates);
   },
 
   delete: async (habitId: string): Promise<void> => {
@@ -224,9 +198,7 @@ export const habitMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase.from("habits").delete().eq("id", habitId);
-    if (error) throw new Error(error.message);
+    await getDataAdapter().habits.deleteHabit(habitId);
   },
 
   // Accepts pre-computed {id, sort_order} pairs from computeReorderPairs in
@@ -246,12 +218,9 @@ export const habitMutations = {
       return;
     }
 
-    const supabase = createClient();
-
     // Single transactional RPC so the multi-row update commits atomically — a
     // partial failure can't leave the DB in a half-reordered state.
-    const { error } = await supabase.rpc("reorder_habits", { updates: pairs });
-    if (error) throw new Error(error.message);
+    await getDataAdapter().habits.reorderHabits(pairs);
   },
 
   markComplete: async (
@@ -271,26 +240,15 @@ export const habitMutations = {
       return mockStore.setHabitEntry(habitId, date, value, notes);
     }
 
-    const supabase = createClient();
+    const adapter = getDataAdapter();
     if (value === null) {
-      const { error } = await supabase
-        .from("habit_entries")
-        .delete()
-        .eq("habit_id", habitId)
-        .eq("date", date);
-      if (error) throw new Error(error.message);
+      await adapter.habits.deleteHabitEntry(habitId, date);
       return null;
     }
 
     // Notes are sealed for the row id; the server rejects moving it on conflict.
     for (let attempt = 0; ; attempt++) {
-      const { data: existing, error: lookupError } = await supabase
-        .from("habit_entries")
-        .select("id")
-        .eq("habit_id", habitId)
-        .eq("date", date)
-        .maybeSingle();
-      if (lookupError) throw new Error(lookupError.message);
+      const existingId = await adapter.habits.findHabitEntryId(habitId, date);
 
       const payload: {
         id: string;
@@ -299,7 +257,7 @@ export const habitMutations = {
         value: number;
         notes?: string | null;
       } = {
-        id: existing?.id ?? crypto.randomUUID(),
+        id: existingId ?? crypto.randomUUID(),
         habit_id: habitId,
         date,
         value,
@@ -308,15 +266,16 @@ export const habitMutations = {
         payload.notes = notes;
       }
 
-      const { data, error } = await supabase
-        .from("habit_entries")
-        .upsert(payload, { onConflict: "habit_id,date" })
-        .select()
-        .single();
-
-      if (error?.hint === "habit_entry_id_changed" && attempt === 0) continue;
-      if (error) throw new Error(error.message);
-      return data as HabitEntry;
+      try {
+        return await adapter.habits.upsertHabitEntry(payload);
+      } catch (err) {
+        const hint =
+          typeof err === "object" && err !== null
+            ? (err as { hint?: string }).hint
+            : undefined;
+        if (hint === "habit_entry_id_changed" && attempt === 0) continue;
+        throw err;
+      }
     }
   },
 
@@ -352,31 +311,26 @@ export const habitMutations = {
       return;
     }
 
-    const supabase = createClient();
+    const adapter = getDataAdapter();
 
     if (mode === "clear") {
-      const { error } = await supabase
-        .from("habit_entries")
-        .delete()
-        .in("habit_id", habitIds)
-        .in("date", dates)
-        .eq("value", ENTRY_VALUE_REST);
-      if (error) throw new Error(error.message);
+      await adapter.habits.deleteRestHabitEntries(
+        habitIds,
+        dates,
+        ENTRY_VALUE_REST,
+      );
       return;
     }
 
     // mode === "apply"
     // Fetch existing entries to reuse row IDs so the row-preserving trigger doesn't reject updates
-    const { data: existingEntries, error: fetchError } = await supabase
-      .from("habit_entries")
-      .select("id, habit_id, date")
-      .in("habit_id", habitIds)
-      .in("date", dates)
-      .limit(habitIds.length * dates.length);
-    if (fetchError) throw new Error(fetchError.message);
+    const existingEntries = await adapter.habits.findHabitEntryIds(
+      habitIds,
+      dates,
+    );
 
     const existingMap = new Map<string, string>();
-    for (const entry of existingEntries ?? []) {
+    for (const entry of existingEntries) {
       existingMap.set(`${entry.habit_id}:${entry.date}`, entry.id);
     }
 
@@ -396,10 +350,7 @@ export const habitMutations = {
     }
 
     if (payloads.length > 0) {
-      const { error: upsertError } = await supabase
-        .from("habit_entries")
-        .upsert(payloads, { onConflict: "habit_id,date" });
-      if (upsertError) throw new Error(upsertError.message);
+      await adapter.habits.upsertHabitEntries(payloads);
     }
   },
 };
