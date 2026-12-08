@@ -10,7 +10,13 @@ import {
 } from "@/lib/types/habit";
 import type { FocusLog } from "@/lib/types/focus";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
-import type { BackupData } from "@/lib/backup/types";
+import {
+  pickBackupProfile,
+  type BackupData,
+  type BackupProfile,
+  type Label,
+  type TaskLabel,
+} from "@/lib/backup/types";
 import { MEET_KAGELIN_PROJECT, meetKagelinSteps } from "@/lib/meet-kagelin";
 import { periodForFrequencyDays } from "@/lib/utils/habit-frequency";
 
@@ -24,6 +30,9 @@ export interface GuestData {
   habit_entries: HabitEntry[];
   focus_logs: FocusLog[];
   events: CalendarEvent[];
+  labels?: Label[];
+  task_labels?: TaskLabel[];
+  profiles?: BackupProfile[];
   lastUpdated: string;
   // Optional so guest sessions persisted before this field existed still deserialize.
   seed_ids?: string[];
@@ -184,8 +193,7 @@ class MockStore {
         completionRate?: number;
         description?: string;
         hour?: number;
-        // Finished demo work is undated so the Calendar shows only the
-        // tutorial and events; Stats reads completed_at instead.
+        // Finished demo work is undated so the Calendar shows only the tutorial; Stats reads completed_at.
         dateField?: "due_date" | "do_date" | null;
       } = {},
     ): string | null => {
@@ -463,9 +471,9 @@ class MockStore {
       weekend: number;
       value?: () => number;
       target?: number;
-      /** Chance an unmarked day is a rest day. */
+      // Chance an unmarked day is a rest day.
       skip?: number;
-      /** Days before today that are all done, so a streak shows. */
+      // Days before today that are all done, so a streak shows.
       streak?: number;
     }[] = [
       {
@@ -1094,6 +1102,18 @@ class MockStore {
     this.saveToStorage();
   }
 
+  getLabels(): Label[] {
+    return this.data.labels ?? [];
+  }
+
+  getTaskLabels(): TaskLabel[] {
+    return this.data.task_labels ?? [];
+  }
+
+  getProfiles(): BackupProfile[] {
+    return this.data.profiles ?? [];
+  }
+
   restoreBackup(data: BackupPayload): void {
     this.data = {
       tasks: [...(data.tasks || [])],
@@ -1102,6 +1122,9 @@ class MockStore {
       habit_entries: [...(data.habit_entries || [])],
       focus_logs: [...(data.focus_logs || [])],
       events: [...(data.events || [])],
+      labels: [...(data.labels || [])],
+      task_labels: [...(data.task_labels || [])],
+      profiles: (data.profiles || []).map(pickBackupProfile),
       lastUpdated: new Date().toISOString(),
     };
 
@@ -1112,7 +1135,7 @@ class MockStore {
     this.addHabitEntries([entry]);
   }
 
-  /** Bulk insert with a single write — imports add thousands of entries. */
+  // Bulk insert with a single write; imports add thousands of entries.
   addHabitEntries(entries: HabitEntry[]): void {
     if (entries.length === 0) return;
     if (!this.data.habit_entries) this.data.habit_entries = [];
@@ -1147,6 +1170,9 @@ class MockStore {
       habit_entries: [],
       focus_logs: [],
       events: [],
+      labels: [],
+      task_labels: [],
+      profiles: [],
       lastUpdated: new Date().toISOString(),
     };
     this.saveToStorage();
