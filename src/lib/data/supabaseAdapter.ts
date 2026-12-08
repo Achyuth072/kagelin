@@ -631,9 +631,11 @@ export const supabaseAdapter: DataAdapter = {
       fetchAllRows<FocusLog>((from, to) => {
         let query = createClient().from("focus_logs").select("*");
         if (options?.startIso)
-          query = query.gte("started_at", options.startIso);
-        if (options?.endIso) query = query.lte("started_at", options.endIso);
-        query = query.order("started_at", { ascending: false });
+          query = query.gte("start_time", options.startIso);
+        if (options?.endIso) query = query.lte("start_time", options.endIso);
+        query = query
+          .order("start_time", { ascending: options?.ascending ?? false })
+          .order("id", { ascending: true });
         if (options?.limit) {
           return query.range(from, Math.min(to, options.limit - 1));
         }
@@ -645,6 +647,75 @@ export const supabaseAdapter: DataAdapter = {
       const data = unwrap<Array<{ id: string }>>(res);
       return data.length > 0;
     },
+
+    async countFocusLogsSince(startIso) {
+      const { count, error } = await createClient()
+        .from("focus_logs")
+        .select("id", { count: "exact", head: true })
+        .gte("start_time", startIso);
+      if (error) throw toAdapterError(error);
+      return count ?? 0;
+    },
+
+    async getFocusTotalSecondsSince(startIso) {
+      const res = await createClient()
+        .from("focus_logs")
+        .select("duration_seconds")
+        .gte("start_time", startIso)
+        .limit(500);
+      const data = unwrap<Array<{ duration_seconds: number | null }>>(res);
+      return (data ?? []).reduce(
+        (sum, row) => sum + (row.duration_seconds ?? 0),
+        0,
+      );
+    },
+
+    listCompletedTaskTimestamps: ({ startIso, userId }) =>
+      fetchAllRows<{ completed_at: string | null }>((from, to) => {
+        let query = createClient()
+          .from("tasks")
+          .select("completed_at")
+          .eq("is_completed", true)
+          .gte("completed_at", startIso);
+        if (userId) {
+          query = query.eq("user_id", userId);
+        } else {
+          query = query.order("completed_at", { ascending: true });
+        }
+        return query.order("id", { ascending: true }).range(from, to);
+      }),
+
+    listStatsTasks: (userId) =>
+      fetchAllRows((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("is_completed, completed_at, project_id, priority")
+          .eq("user_id", userId)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    listStatsHabitEntries: (startDate) =>
+      fetchAllRows((from, to) => {
+        let q = createClient()
+          .from("habit_entries")
+          .select("habit_id, date, value")
+          .order("date", { ascending: true })
+          .order("id", { ascending: true });
+        if (startDate) {
+          q = q.gte("date", startDate);
+        }
+        return q.range(from, to);
+      }),
+
+    listStatsHabits: () =>
+      fetchAllRows((from, to) =>
+        createClient()
+          .from("habits")
+          .select("id, habit_type, target_type, target_value")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
 
     async createFocusLog(input) {
       const res = await createClient().from("focus_logs").insert(input);
@@ -682,29 +753,33 @@ export const supabaseAdapter: DataAdapter = {
       return Number.isFinite(ms) ? ms : null;
     },
 
-    async claimTimerCompletion(userId, expectedEndsAt) {
+    async claimTimerCompletion(userId, expectedEndsAt, nextState) {
       const res = await createClient()
         .from("user_timer_state")
-        .update({ is_running: false, updated_at: new Date().toISOString() })
+        .update(
+          nextState ?? {
+            is_running: false,
+            updated_at: new Date().toISOString(),
+          },
+        )
         .eq("user_id", userId)
         .eq("is_running", true)
         .eq("ends_at", expectedEndsAt)
-        .select("user_id");
-      const rows = unwrap<Array<{ user_id: string }>>(res);
+        .select("id");
+      const rows = unwrap<Array<{ id: string }>>(res);
       return rows.length > 0;
     },
 
-    subscribeTimerUpdates(userId, onRemoteRow) {
+    subscribeTimerUpdates(userId, onRemoteRow, onSubscribed) {
       const supabase = createClient();
       const channel = supabase
         .channel(`timer-sync:${userId}`)
         .on(
           "postgres_changes",
           {
-            event: "*",
+            event: "UPDATE",
             schema: "public",
             table: "user_timer_state",
-            filter: `user_id=eq.${userId}`,
           },
           (payload) => {
             if (payload.new && typeof payload.new === "object") {
@@ -712,7 +787,11 @@ export const supabaseAdapter: DataAdapter = {
             }
           },
         )
-        .subscribe();
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            onSubscribed?.();
+          }
+        });
       return () => {
         void supabase.removeChannel(channel);
       };

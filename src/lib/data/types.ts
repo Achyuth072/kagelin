@@ -178,8 +178,34 @@ export interface FocusRepository {
     startIso?: string;
     endIso?: string;
     limit?: number;
+    ascending?: boolean;
   }): Promise<FocusLog[]>;
   hasFocusLog(): Promise<boolean>;
+  countFocusLogsSince(startIso: string): Promise<number>;
+  getFocusTotalSecondsSince(startIso: string): Promise<number>;
+  listCompletedTaskTimestamps(options: {
+    startIso: string;
+    userId?: string;
+  }): Promise<Array<{ completed_at: string | null }>>;
+  listStatsTasks(userId: string): Promise<
+    Array<{
+      is_completed: boolean;
+      completed_at: string | null;
+      project_id: string | null;
+      priority: 1 | 2 | 3 | 4;
+    }>
+  >;
+  listStatsHabitEntries(
+    startDate?: string,
+  ): Promise<Array<{ habit_id: string; date: string; value: number }>>;
+  listStatsHabits(): Promise<
+    Array<{
+      id: string;
+      habit_type: Habit["habit_type"];
+      target_type: Habit["target_type"];
+      target_value: number | null;
+    }>
+  >;
   createFocusLog(input: Record<string, unknown>): Promise<void>;
   getTimerState(userId: string): Promise<UserTimerStateRow | null>;
   upsertTimerState(row: Record<string, unknown>): Promise<void>;
@@ -191,10 +217,12 @@ export interface FocusRepository {
   claimTimerCompletion(
     userId: string,
     expectedEndsAt: string,
+    nextState?: Record<string, unknown>,
   ): Promise<boolean>;
   subscribeTimerUpdates(
     userId: string,
     onRemoteRow: (row: Record<string, unknown>) => void,
+    onSubscribed?: () => void,
   ): () => void;
 }
 
