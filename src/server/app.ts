@@ -6,6 +6,7 @@ import webPush from "web-push";
 import { z } from "zod";
 import { handleWebDavProxy } from "@/lib/api/handlers/webdav";
 import { getClientIp } from "@/lib/rate-limit";
+import { contentSecurityPolicyHeader } from "@/lib/security/csp";
 import { getSchemaVersion } from "./db/connection";
 import { createTasksRepo } from "./db/repositories/tasks";
 import { createHabitsRepo } from "./db/repositories/habits";
@@ -167,12 +168,15 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
 
   const app = new Hono();
 
+  const selfHostedCsp = contentSecurityPolicyHeader({ selfHosted: true });
+
   // Security headers + HSTS (only under trusted HTTPS)
   app.use("*", async (c, next) => {
     await next();
     c.res.headers.set("X-Frame-Options", "DENY");
     c.res.headers.set("X-Content-Type-Options", "nosniff");
     c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    c.res.headers.set(selfHostedCsp.key, selfHostedCsp.value);
     if (trustProxy && isRequestHttps(c.req.raw, true)) {
       c.res.headers.set(
         "Strict-Transport-Security",

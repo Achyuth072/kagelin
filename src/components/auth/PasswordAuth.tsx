@@ -13,6 +13,7 @@ import { AuthConfirmationCard } from "@/components/auth/AuthConfirmationCard";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { useTurnstileCaptcha } from "@/lib/hooks/useTurnstileCaptcha";
 import { usePasswordBreachCheck } from "@/lib/hooks/usePasswordBreachCheck";
+import { isSelfHostedMode } from "@/lib/data";
 import { isPasswordTooShort } from "@/lib/auth/password-policy";
 import {
   SIGNUP_DISABLED_MESSAGE,
@@ -73,9 +74,11 @@ export function PasswordAuth({
     checkOnBlur(password, mode !== "sign-up" || passwordTooShort);
   };
 
+  const isSelfHosted = isSelfHostedMode();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password || passwordTooShort || !captchaToken) return;
+    if (!email || !password || passwordTooShort || captchaMissing) return;
 
     setLoading(true);
     setError(null);
@@ -83,15 +86,15 @@ export function PasswordAuth({
     try {
       const { error: authError } =
         mode === "sign-up"
-          ? await signUpWithPassword(email, password, captchaToken)
-          : await signInWithPassword(email, password, captchaToken);
+          ? await signUpWithPassword(email, password, captchaToken ?? "")
+          : await signInWithPassword(email, password, captchaToken ?? "");
 
       if (authError) {
         const message = authError.message || "Authentication failed";
         setError(
           isSignupDisabledError(message) ? SIGNUP_DISABLED_MESSAGE : message,
         );
-      } else if (mode === "sign-up") {
+      } else if (mode === "sign-up" && !isSelfHosted) {
         setSignedUp(true);
         setResendCooldown(RESEND_COOLDOWN_SECONDS);
       }
@@ -263,10 +266,18 @@ export function PasswordAuth({
         {loading ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={2.25} />
-            {mode === "sign-up" ? "Signing up..." : "Signing in..."}
+            {mode === "sign-up"
+              ? isSelfHosted
+                ? "Creating account..."
+                : "Signing up..."
+              : "Signing in..."}
           </>
         ) : mode === "sign-up" ? (
-          "Sign up"
+          isSelfHosted ? (
+            "Create owner account"
+          ) : (
+            "Sign up"
+          )
         ) : (
           "Sign in"
         )}
