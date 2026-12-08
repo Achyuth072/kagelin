@@ -29,7 +29,16 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
 
 ## Use it
 
-**[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline with no account required.
+- **Kagelin Cloud (Free & Premium):** **[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline in Guest Mode with no account required, or sign in for cloud sync with zero-knowledge encryption.
+- **Self-Host (Single Container, 256 MB RAM):** Run Kagelin on your own server, NAS, or PikaPods with zero required environment variables:
+
+```bash
+docker run -d --name kagelin --restart unless-stopped \
+  -p 3000:3000 -v kagelin-data:/data \
+  ghcr.io/achyuth072/kagelin:stable
+```
+
+See the [Self-Hosting Guide](docs/self-hosting/README.md) (including [Docker Compose](docker-compose.selfhosted.yml), PikaPods 256 MB deployment, reverse proxy setup, and password recovery) or [![Run on PikaPods](https://www.pikapods.com/static/run-button.svg)](https://www.pikapods.com/pods?run=kagelin).
 
 Switching from another app? Client-side migration is built in (**Settings → Import & Export**) for **Todoist** (CSV/ZIP + export), **TickTick** (CSV), **[Microsoft To Do](https://kagelin.app/switch/microsoft-to-do)** (OAuth / Graph JSON / Outlook CSV), **Google Tasks** (OAuth / Takeout), **Loop Habit Tracker** (`.db` round-trip), and **`.ics`** calendars.
 
@@ -98,7 +107,11 @@ A few essentials — see the [full shortcut list](docs/shortcuts.md) for everyth
 
 ## Setup
 
-**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`. _(Single-container Docker self-hosting is on the roadmap.)_
+For single-container Docker self-hosting, see [docs/self-hosting/README.md](docs/self-hosting/README.md).
+
+For local development against Supabase:
+
+**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`.
 
 ```bash
 git clone https://github.com/Achyuth072/kagelin.git
