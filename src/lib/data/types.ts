@@ -4,7 +4,14 @@ import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
-import type { SendPushParams } from "@/lib/push-api";
+import type { BackupData } from "@/lib/backup/types";
+
+export interface SendPushParams {
+  endpoint?: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+}
 
 export interface LabelRecord {
   id: string;
@@ -239,6 +246,15 @@ export interface ProfileRepository {
     userId: string,
     updates: Record<string, unknown>,
   ): Promise<void>;
+  collectBackup(): Promise<BackupData>;
+  replaceBackup(userId: string, data: BackupData): Promise<number>;
+  upsertBackupProfile(profile: Record<string, unknown>): Promise<void>;
+  insertBackupRows(
+    table: string,
+    rows: Record<string, unknown>[],
+    options?: { ignoreDuplicateConflict?: boolean },
+  ): Promise<void>;
+  clearAccountData(userId: string): Promise<void>;
   syncPushSubscription(subscription: PushSubscription): Promise<unknown>;
   removePushSubscription(endpoint: string): Promise<unknown>;
   sendPushNotification(params: SendPushParams): Promise<SendPushResult>;
@@ -261,7 +277,9 @@ export interface AuthRepository {
     password: string,
     options?: { emailRedirectTo?: string; captchaToken?: string },
   ): Promise<{ error: AuthErrorLike | null }>;
-  signOut(): Promise<{ error: AuthErrorLike | null }>;
+  signOut(options?: {
+    scope?: "local" | "global";
+  }): Promise<{ error: AuthErrorLike | null }>;
   updatePassword(
     password: string,
     nonce?: string,

@@ -6,6 +6,10 @@ import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
+import {
+  collectCloudBackup,
+  replaceCloudBackup,
+} from "@/lib/backup/cloud-data";
 import type {
   AuthSession,
   CalendarTaskRow,
@@ -816,6 +820,53 @@ export const supabaseAdapter: DataAdapter = {
       unwrapVoid(res);
     },
 
+    collectBackup: () => collectCloudBackup(createClient()),
+
+    replaceBackup: (userId, data) =>
+      replaceCloudBackup(createClient(), userId, data),
+
+    async upsertBackupProfile(profile) {
+      const res = await createClient().from("profiles").upsert([profile]);
+      unwrapVoid(res);
+    },
+
+    async insertBackupRows(table, rows, options) {
+      if (rows.length === 0) return;
+      const supabase = createClient();
+      const { error } = await supabase.from(table).insert(rows);
+      if (error) {
+        if (options?.ignoreDuplicateConflict && error.code === "23505") {
+          for (const row of rows) {
+            const { error: rowError } = await supabase.from(table).insert(row);
+            if (rowError && rowError.code !== "23505") {
+              throw toAdapterError(rowError);
+            }
+          }
+          return;
+        }
+        throw toAdapterError(error);
+      }
+    },
+
+    async clearAccountData(userId) {
+      const supabase = createClient();
+      const tables = [
+        "tasks",
+        "projects",
+        "labels",
+        "habits",
+        "focus_logs",
+        "calendar_events",
+      ];
+      for (const table of tables) {
+        const { error } = await supabase
+          .from(table)
+          .delete()
+          .eq("user_id", userId);
+        if (error) throw toAdapterError(error);
+      }
+    },
+
     async syncPushSubscription(subscription) {
       const response = await fetch("/api/push/subscribe", {
         method: "POST",
@@ -902,8 +953,8 @@ export const supabaseAdapter: DataAdapter = {
       });
     },
 
-    async signOut() {
-      return createClient().auth.signOut();
+    async signOut(options) {
+      return createClient().auth.signOut(options);
     },
 
     async updatePassword(password, nonce) {

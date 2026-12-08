@@ -58,11 +58,7 @@ import type { BackupData } from "@/lib/backup/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/components/AuthProvider";
 import { useAccountData } from "@/lib/hooks/useAccountData";
-import { createClient } from "@/lib/supabase/client";
-import {
-  collectCloudBackup,
-  replaceCloudBackup,
-} from "@/lib/backup/cloud-data";
+import { getDataAdapter } from "@/lib/data";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { AppMigrationDialog } from "./AppMigrationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
@@ -353,7 +349,6 @@ export function BackupSyncSettings() {
   const { trigger } = useHaptic();
   const { isGuestMode, user } = useAuth();
   const { exportData, importData } = useAccountData();
-  const supabase = createClient();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -540,7 +535,7 @@ export function BackupSyncSettings() {
     try {
       const backupData: BackupData = isGuestMode
         ? buildGuestBackupData()
-        : await collectCloudBackup(supabase);
+        : await getDataAdapter().profile.collectBackup();
 
       const blob = await createBackupZip(backupData);
       const result = await uploadWebDavBackup(webdavCredentials, blob);
@@ -603,7 +598,7 @@ export function BackupSyncSettings() {
         mockStore.restoreBackup(data);
       } else {
         if (!user) return;
-        skipped = await replaceCloudBackup(supabase, user.id, data);
+        skipped = await getDataAdapter().profile.replaceBackup(user.id, data);
       }
       useLocationHistoryStore.setState({
         locations: data.location_history ?? [],

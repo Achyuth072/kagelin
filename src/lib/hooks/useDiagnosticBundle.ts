@@ -5,9 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/AuthProvider";
 import { useUiStore } from "@/lib/store/uiStore";
 import { getTelemetryConsent } from "@/lib/telemetry/store";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
-import { collectCloudBackup } from "@/lib/backup/cloud-data";
 import {
   exportDiagnosticReport,
   getDiagnosticErrors,
@@ -92,7 +91,7 @@ export function useDiagnosticBundle() {
             habit_entries: mockStore.getHabitEntries(),
             events: mockStore.getEvents(),
           }
-        : collectCloudBackup(createClient());
+        : getDataAdapter().profile.collectBackup();
 
     const [sysInfo, logs, backupData] = await Promise.all([
       getExtendedSystemInfo({
