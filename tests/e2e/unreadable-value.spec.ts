@@ -88,8 +88,16 @@ test("a moved task title reads as unreadable in place and can be retyped", async
   await createTask(page, "Keep this one");
   await createTask(page, "Move into this one");
 
-  const rows = await storedTasks();
-  expect(rows).toHaveLength(2);
+  let rows: Awaited<ReturnType<typeof storedTasks>> = [];
+  await expect
+    .poll(
+      async () => {
+        rows = await storedTasks();
+        return rows.length;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(2);
   // Copy one row's sealed title into the other, as someone with database access could.
   const [source, target] = rows;
   const { error } = await admin

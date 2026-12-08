@@ -30,7 +30,7 @@ test.describe("Login page on a short mobile viewport", () => {
     );
   });
 
-  test("Guest button is reachable by scrolling when it doesn't fit", async ({
+  test("Bottom OAuth buttons are reachable by scrolling when they don't fit", async ({
     page,
     browserName,
   }) => {
@@ -44,12 +44,15 @@ test.describe("Login page on a short mobile viewport", () => {
     const guestBtn = page.getByRole("button", { name: "Continue as guest" });
     await expect(guestBtn).toBeVisible();
 
+    const githubBtn = page.getByRole("button", { name: "GitHub" });
+    await expect(githubBtn).toBeVisible();
+
     // Real wheel event, not scrollIntoViewIfNeeded() — that bypasses overflow:hidden.
     const viewport = page.viewportSize()!;
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
     await page.mouse.wheel(0, 400);
     await page.waitForTimeout(200);
 
-    await expect(guestBtn).toBeInViewport({ ratio: 1 });
+    await expect(githubBtn).toBeInViewport({ ratio: 1 });
   });
 });

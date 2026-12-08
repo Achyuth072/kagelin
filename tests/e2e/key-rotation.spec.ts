@@ -71,6 +71,12 @@ async function inboxName(): Promise<string> {
 async function rotate(page: Page) {
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
   await page.getByRole("tab", { name: "Account" }).click();
+  const securitySection = page.getByRole("button", {
+    name: /Security & Encryption/,
+  });
+  if ((await securitySection.getAttribute("aria-expanded")) !== "true") {
+    await securitySection.click();
+  }
   await page.getByRole("button", { name: "Rotate content key" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Continue" }).click();
