@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import type { Project, Task } from "@/lib/types/task";
+import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
@@ -44,14 +44,32 @@ export const supabaseAdapter: DataAdapter = {
   getCapabilities: async () => CLOUD_CAPABILITIES,
 
   tasks: {
-    listProjects: () =>
-      fetchAllRows<Project>((from, to) =>
-        createClient()
-          .from("projects")
-          .select("*")
-          .order("sort_order", { ascending: true })
-          .range(from, to),
-      ),
+    listProjects: (options) =>
+      fetchAllRows<Project>((from, to) => {
+        let query = createClient().from("projects").select("*");
+        if (options?.isArchived !== undefined) {
+          query = query.eq("is_archived", options.isArchived);
+        }
+        return query.order("sort_order", { ascending: true }).range(from, to);
+      }),
+
+    async getProject(id) {
+      const res = await createClient()
+        .from("projects")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return unwrap<Project | null>(res);
+    },
+
+    async getInboxProject() {
+      const res = await createClient()
+        .from("projects")
+        .select("*")
+        .eq("is_inbox", true)
+        .single();
+      return unwrap<Project | null>(res);
+    },
 
     async createProject(input) {
       const res = await createClient()
@@ -66,8 +84,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("projects")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Project>(res);
     },
 
     async deleteProject(id) {
@@ -82,22 +102,88 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     listTasks: (options) =>
-      fetchAllRows<Task>((from, to) => {
-        let query = createClient().from("tasks").select("*");
-        if (options?.projectId !== undefined) {
-          query =
-            options.projectId === null
-              ? query.is("project_id", null)
-              : query.eq("project_id", options.projectId);
-        }
-        if (options?.completed !== undefined) {
-          query = query.eq("completed", options.completed);
-        }
-        if (options?.includeSubtasks === false) {
-          query = query.is("parent_id", null);
-        }
-        return query.order("created_at", { ascending: true }).range(from, to);
-      }),
+      fetchAllRows<Task & { projects?: { is_archived: boolean } | null }>(
+        (from, to) => {
+          if (options?.seriesId) {
+            return createClient()
+              .from("tasks")
+              .select("*")
+              .eq("recurring_series_id", options.seriesId)
+              .order("id", { ascending: true })
+              .range(from, to);
+          }
+
+          if (options?.focusPicker) {
+            const { startISO, endISO } = options.focusPicker;
+            return createClient()
+              .from("tasks")
+              .select("*")
+              .is("parent_id", null)
+              .or(
+                `and(is_completed.eq.false,or(do_date.lte.${endISO},due_date.lte.${endISO})),and(is_completed.eq.true,or(and(do_date.gte.${startISO},do_date.lte.${endISO}),and(due_date.gte.${startISO},due_date.lte.${endISO})))`,
+              )
+              .order("day_order", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to);
+          }
+
+          const todayEnd = new Date();
+          todayEnd.setHours(23, 59, 59, 999);
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+
+          let query =
+            options?.includeSubtasks === false
+              ? // eslint-disable-next-line local/no-unbounded-supabase-select -- paginated via .range(from, to) below
+                createClient()
+                  .from("tasks")
+                  .select("*, projects!left(is_archived)")
+              : // eslint-disable-next-line local/no-unbounded-supabase-select -- paginated via .range(from, to) below
+                createClient().from("tasks").select("*");
+
+          if (options?.includeSubtasks === false) {
+            query = query
+              .is("parent_id", null)
+              .order("day_order", { ascending: true })
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: true });
+          } else {
+            query = query.order("created_at", { ascending: true });
+          }
+
+          if (options?.filter === "today") {
+            query = query.or(
+              `do_date.lte.${todayEnd.toISOString()},due_date.lte.${todayEnd.toISOString()}`,
+            );
+          } else if (options?.filter === "p1") {
+            query = query.eq("priority", 1);
+          }
+
+          if (options?.projectId === "inbox") {
+            query = query.is("project_id", null);
+          } else if (options?.projectId && options.projectId !== "all") {
+            query = query.eq("project_id", options.projectId);
+          }
+
+          if (options?.showCompleted === false) {
+            query = query.or(
+              `is_completed.eq.false,completed_at.gte.${todayStart.toISOString()}`,
+            );
+          }
+
+          return query.range(from, to);
+        },
+      ),
+
+    listSubtaskSummaries: () =>
+      fetchAllRows<SubtaskSummary & { parent_id: string }>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("id, parent_id, is_completed")
+          .not("parent_id", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
 
     async getTask(id) {
       const res = await createClient()
@@ -108,17 +194,54 @@ export const supabaseAdapter: DataAdapter = {
       return unwrap<Task | null>(res);
     },
 
-    listSubtasks: (parentId) =>
-      fetchAllRows<Task>((from, to) =>
-        createClient()
-          .from("tasks")
-          .select("*")
-          .eq("parent_id", parentId)
-          .order("sort_order", { ascending: true })
-          .range(from, to),
-      ),
+    async listSubtasks(parentId, options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- subtasks of one parent
+      const base = createClient()
+        .from("tasks")
+        .select("*")
+        .eq("parent_id", parentId);
+      if (options?.ordered) {
+        const res = await base
+          .order("day_order", { ascending: true })
+          .order("created_at", { ascending: true });
+        return unwrap<Task[]>(res);
+      }
+      const res = await base;
+      return unwrap<Task[]>(res);
+    },
 
-    async createTask(input) {
+    async getMaxDayOrder(userId) {
+      const { data } = await createClient()
+        .from("tasks")
+        .select("day_order")
+        .eq("user_id", userId)
+        .order("day_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data as { day_order?: number } | null)?.day_order ?? -1;
+    },
+
+    async findOpenRecurringDuplicates({ userId, projectId, dueDateIso }) {
+      let query = createClient()
+        .from("tasks")
+        .select("id, content")
+        .eq("user_id", userId)
+        .eq("due_date", dueDateIso)
+        .eq("is_completed", false);
+      query =
+        projectId === null
+          ? query.is("project_id", null)
+          : query.eq("project_id", projectId);
+      const res = await query.limit(500);
+      return unwrap<Array<{ id: string; content: string | null }>>(res);
+    },
+
+    async createTask(input, options) {
+      if (options?.returning === false) {
+        const res = await createClient().from("tasks").insert(input);
+        unwrapVoid(res);
+        return input as unknown as Task;
+      }
       const res = await createClient()
         .from("tasks")
         .insert(input)
@@ -127,8 +250,13 @@ export const supabaseAdapter: DataAdapter = {
       return unwrap<Task>(res);
     },
 
-    async createTasks(inputs) {
+    async createTasks(inputs, options) {
       if (inputs.length === 0) return [];
+      if (options?.returning === false) {
+        const res = await createClient().from("tasks").insert(inputs);
+        unwrapVoid(res);
+        return inputs as unknown as Task[];
+      }
       const res = await createClient().from("tasks").insert(inputs).select();
       return unwrap<Task[]>(res);
     },
@@ -137,8 +265,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("tasks")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Task>(res);
     },
 
     async updateTasks(ids, updates) {
@@ -147,6 +277,31 @@ export const supabaseAdapter: DataAdapter = {
         .from("tasks")
         .update(updates)
         .in("id", ids);
+      unwrapVoid(res);
+    },
+
+    async moveTasksToInbox(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .update({ project_id: null })
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
+
+    async deleteTasksForProject(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .delete()
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
+
+    async deleteCompletedTasks(userId) {
+      const res = await createClient()
+        .from("tasks")
+        .delete()
+        .eq("user_id", userId)
+        .eq("is_completed", true);
       unwrapVoid(res);
     },
 

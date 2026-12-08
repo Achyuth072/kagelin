@@ -1,4 +1,4 @@
-import type { Project, Task } from "@/lib/types/task";
+import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
@@ -63,23 +63,49 @@ export interface TaskLabelLink {
 }
 
 export interface TasksRepository {
-  listProjects(): Promise<Project[]>;
+  listProjects(options?: { isArchived?: boolean }): Promise<Project[]>;
+  getProject(id: string): Promise<Project | null>;
+  getInboxProject(): Promise<Project | null>;
   createProject(input: Record<string, unknown>): Promise<Project>;
-  updateProject(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateProject(id: string, updates: Record<string, unknown>): Promise<Project>;
   deleteProject(id: string): Promise<void>;
   deleteProjects(ids: string[]): Promise<void>;
 
   listTasks(options?: {
     projectId?: string | null;
-    completed?: boolean;
+    filter?: string;
+    showCompleted?: boolean;
     includeSubtasks?: boolean;
-  }): Promise<Task[]>;
+    seriesId?: string;
+    focusPicker?: { startISO: string; endISO: string };
+  }): Promise<Array<Task & { projects?: { is_archived: boolean } | null }>>;
+  listSubtaskSummaries(): Promise<
+    Array<SubtaskSummary & { parent_id: string }>
+  >;
   getTask(id: string): Promise<Task | null>;
-  listSubtasks(parentId: string): Promise<Task[]>;
-  createTask(input: Record<string, unknown>): Promise<Task>;
-  createTasks(inputs: Record<string, unknown>[]): Promise<Task[]>;
-  updateTask(id: string, updates: Record<string, unknown>): Promise<void>;
+  listSubtasks(
+    parentId: string,
+    options?: { ordered?: boolean },
+  ): Promise<Task[]>;
+  getMaxDayOrder(userId: string): Promise<number>;
+  findOpenRecurringDuplicates(params: {
+    userId: string;
+    projectId: string | null;
+    dueDateIso: string;
+  }): Promise<Array<{ id: string; content: string | null }>>;
+  createTask(
+    input: Record<string, unknown>,
+    options?: { returning?: boolean },
+  ): Promise<Task>;
+  createTasks(
+    inputs: Record<string, unknown>[],
+    options?: { returning?: boolean },
+  ): Promise<Task[]>;
+  updateTask(id: string, updates: Record<string, unknown>): Promise<Task>;
   updateTasks(ids: string[], updates: Record<string, unknown>): Promise<void>;
+  moveTasksToInbox(projectId: string): Promise<void>;
+  deleteTasksForProject(projectId: string): Promise<void>;
+  deleteCompletedTasks(userId: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   deleteTasks(ids: string[]): Promise<void>;
 
