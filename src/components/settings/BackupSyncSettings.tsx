@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { buildGuestBackupData } from "@/lib/backup/guest-data";
 import { format } from "date-fns";
 import {
   Download,
@@ -66,8 +67,7 @@ import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDial
 import { AppMigrationDialog } from "./AppMigrationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
 
-// Every registered account is required to set a content passphrase
-// (see EncryptionGate), so this only needs to skip guests, who have none.
+// Every registered account has a content passphrase (EncryptionGate), so only guests skip it.
 function EnvelopeWarning() {
   return (
     <div
@@ -343,22 +343,7 @@ function BackupRemindersCard() {
   );
 }
 
-export function buildGuestBackupData(): BackupData {
-  return {
-    metadata: {
-      version: 1,
-      appVersion: process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0",
-      exportedAt: new Date().toISOString(),
-    },
-    tasks: mockStore.getTasks(),
-    projects: mockStore.getProjects(),
-    habits: mockStore.getHabits(),
-    habit_entries: mockStore.getHabitEntries(),
-    focus_logs: mockStore.getFocusLogs(),
-    events: mockStore.getEvents(),
-    location_history: useLocationHistoryStore.getState().locations,
-  };
-}
+export { buildGuestBackupData } from "@/lib/backup/guest-data";
 
 function formatBackupDate(exportedAt: string): string {
   return format(new Date(exportedAt), "MMM d, yyyy 'at' h:mm a");

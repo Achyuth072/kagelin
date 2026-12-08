@@ -33,6 +33,9 @@ const mockStoreSpy = vi.hoisted(() => ({
   getHabitEntries: vi.fn(() => []),
   getFocusLogs: vi.fn(() => []),
   getEvents: vi.fn(() => []),
+  getLabels: vi.fn(() => []),
+  getTaskLabels: vi.fn(() => []),
+  getProfiles: vi.fn(() => []),
   restoreBackup: vi.fn(),
 }));
 
