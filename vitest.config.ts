@@ -20,6 +20,10 @@ export default defineConfig({
         "./node_modules/server-only/empty.js",
       ),
     },
-    include: ["./tests/unit/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
+    include: [
+      "./tests/unit/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
+      "./tests/contract/**/*.test.ts",
+      "./tests/integration/**/*.test.ts",
+    ],
   },
 });
