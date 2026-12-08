@@ -1,5 +1,6 @@
 import type { DataAdapter } from "./types";
 import { supabaseAdapter } from "./supabaseAdapter";
+import { restApiAdapter } from "./restApiAdapter";
 
 export type {
   AuthErrorLike,
@@ -24,9 +25,7 @@ export function isSelfHostedMode(): boolean {
 
 export function getDataAdapter(): DataAdapter {
   if (isSelfHostedMode()) {
-    throw new Error(
-      "RestApiAdapter is not implemented yet for self-hosted mode.",
-    );
+    return restApiAdapter;
   }
   return supabaseAdapter;
 }
