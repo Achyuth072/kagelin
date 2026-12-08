@@ -62,14 +62,15 @@ export const supabaseAdapter: DataAdapter = {
   getCapabilities: async () => CLOUD_CAPABILITIES,
 
   tasks: {
-    listProjects: (options) =>
-      fetchAllRows<Project>((from, to) => {
-        let query = createClient().from("projects").select("*");
-        if (options?.isArchived !== undefined) {
-          query = query.eq("is_archived", options.isArchived);
-        }
-        return query.order("sort_order", { ascending: true }).range(from, to);
-      }),
+    async listProjects(options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- project definitions, not tasks
+      const base = createClient().from("projects").select("*");
+      const res =
+        options?.isArchived !== undefined
+          ? await base.eq("is_archived", options.isArchived)
+          : await base.order("sort_order", { ascending: true });
+      return unwrap<Project[]>(res);
+    },
 
     async getProject(id) {
       const res = await createClient()
@@ -208,7 +209,7 @@ export const supabaseAdapter: DataAdapter = {
         .from("tasks")
         .select("*")
         .eq("id", id)
-        .maybeSingle();
+        .single();
       return unwrap<Task | null>(res);
     },
 
@@ -382,10 +383,10 @@ export const supabaseAdapter: DataAdapter = {
   habits: {
     async listHabits(options) {
       // eslint-disable-next-line local/no-unbounded-supabase-select -- habit definitions, not entries
-      let query = createClient()
-        .from("habits")
-        .select("*")
-        .order("sort_order", { ascending: true });
+      let query = createClient().from("habits").select("*");
+      if (options?.ordered !== false) {
+        query = query.order("sort_order", { ascending: true });
+      }
       if (!options?.includeArchived) {
         query = query.is("archived_at", null);
       }

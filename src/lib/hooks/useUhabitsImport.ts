@@ -75,6 +75,7 @@ export function useUhabitsImport() {
       if (!isGuest) {
         const existing = await getDataAdapter().habits.listHabits({
           includeArchived: true,
+          ordered: false,
         });
         if (existing.length > 0) {
           ({ toImport: habitsToImport, skippedNames } =

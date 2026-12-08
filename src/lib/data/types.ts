@@ -124,7 +124,10 @@ export interface TasksRepository {
 }
 
 export interface HabitsRepository {
-  listHabits(options?: { includeArchived?: boolean }): Promise<Habit[]>;
+  listHabits(options?: {
+    includeArchived?: boolean;
+    ordered?: boolean;
+  }): Promise<Habit[]>;
   listHabitEntries(habitIds: string[]): Promise<HabitEntry[]>;
   getMaxSortOrder(userId: string): Promise<number>;
   createHabit(input: Record<string, unknown>): Promise<Habit>;
