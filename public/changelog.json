@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.57.0-preview.0",
+    "date": "2026-12-09",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add DataAdapter seam, SupabaseAdapter, and self-hosted E2EE short-circuits",
+        "Migrate Profile, Auth, Push, WebDAV, and Backup to DataAdapter",
+        "Migrate Focus and Timer aggregate to DataAdapter",
+        "Migrate Calendar aggregate to DataAdapter",
+        "Migrate Habits aggregate to DataAdapter",
+        "Migrate Tasks aggregate to DataAdapter",
+        "Add BackupData v2 portability across Cloud and Guest Mode"
+      ],
+      "Fixed": [
+        "Align SupabaseAdapter query shapes with existing unit mocks",
+        "Extend habit_reminder push TTL to 12h so Doze-deferred pushes survive"
+      ]
+    }
+  },
+  {
     "version": "1.56.3",
     "date": "2026-12-07",
     "channel": "stable",
@@ -900,21 +920,6 @@
         "Consolidated app migration dialog with import and export tabs",
         "Add third-party migration export tab cards and summary counts",
         "Add client-side Todoist export engine and hook"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.2",
-    "date": "2026-10-22",
-    "channel": "preview",
-    "sections": {
-      "Improved": [
-        "Batch Todoist import writes and scope the duplicate index"
-      ],
-      "Fixed": [
-        "Report created projects and identify Todoist previews by kind",
-        "Keep the subtasks of an already-imported Todoist task",
-        "Keep a bad project file from failing the whole Todoist backup import"
       ]
     }
   }
