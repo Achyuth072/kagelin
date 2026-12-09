@@ -1,0 +1,221 @@
+import type { Project, Task } from "@/lib/types/task";
+import type { Habit, HabitEntry } from "@/lib/types/habit";
+import type { CalendarEvent } from "@/lib/types/calendar-event";
+import type { ExternalCalendar } from "@/lib/types/external-calendar";
+import type { FocusLog } from "@/lib/types/focus";
+import type { Profile } from "@/lib/types/profile";
+import type { SendPushParams } from "@/lib/push-api";
+
+export interface LabelRecord {
+  id: string;
+  user_id?: string;
+  name: string;
+  color?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type UserTimerStateRow = Record<string, unknown>;
+
+export type DeploymentMode = "cloud" | "self-hosted";
+
+export interface DeploymentCapabilities {
+  mode: DeploymentMode;
+  version: string;
+  setupComplete: boolean;
+  registrationOpen: boolean;
+  e2eeEnabled: boolean;
+  vapidPublicKey: string | null;
+  resetPasswordEnvActive: boolean;
+  requestIsHttps: boolean;
+  diagnostics?: {
+    schemaVersion: number;
+    walMode: string;
+    pushSubscriptions: number;
+    lastPushTickAt: string | null;
+  };
+}
+
+export interface AuthErrorLike {
+  message: string;
+  code?: string;
+  status?: number;
+}
+
+export interface AuthSession {
+  access_token?: string;
+  user: {
+    id: string;
+    email?: string;
+    identities?: Array<{
+      id: string;
+      provider: string;
+      [key: string]: unknown;
+    }>;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+export interface TaskLabelLink {
+  task_id: string;
+  label_id: string;
+}
+
+export interface TasksRepository {
+  listProjects(): Promise<Project[]>;
+  createProject(input: Record<string, unknown>): Promise<Project>;
+  updateProject(id: string, updates: Record<string, unknown>): Promise<void>;
+  deleteProject(id: string): Promise<void>;
+  deleteProjects(ids: string[]): Promise<void>;
+
+  listTasks(options?: {
+    projectId?: string | null;
+    completed?: boolean;
+    includeSubtasks?: boolean;
+  }): Promise<Task[]>;
+  getTask(id: string): Promise<Task | null>;
+  listSubtasks(parentId: string): Promise<Task[]>;
+  createTask(input: Record<string, unknown>): Promise<Task>;
+  createTasks(inputs: Record<string, unknown>[]): Promise<Task[]>;
+  updateTask(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateTasks(ids: string[], updates: Record<string, unknown>): Promise<void>;
+  deleteTask(id: string): Promise<void>;
+  deleteTasks(ids: string[]): Promise<void>;
+
+  listLabels(): Promise<LabelRecord[]>;
+  createLabel(input: Record<string, unknown>): Promise<LabelRecord>;
+  listTaskLabels(): Promise<TaskLabelLink[]>;
+  upsertTaskLabels(rows: TaskLabelLink[]): Promise<void>;
+  deleteTaskLabelsForTask(taskId: string): Promise<void>;
+}
+
+export interface HabitsRepository {
+  listHabits(options?: { includeArchived?: boolean }): Promise<Habit[]>;
+  listHabitEntries(habitIds: string[]): Promise<HabitEntry[]>;
+  createHabit(input: Record<string, unknown>): Promise<Habit>;
+  updateHabit(id: string, updates: Record<string, unknown>): Promise<void>;
+  deleteHabit(id: string): Promise<void>;
+  reorderHabits(
+    updates: Array<{ id: string; sort_order: number }>,
+  ): Promise<void>;
+  upsertHabitEntry(input: Record<string, unknown>): Promise<HabitEntry>;
+  deleteHabitEntry(habitId: string, date: string): Promise<void>;
+  createHabitImport(input: Record<string, unknown>): Promise<void>;
+}
+
+export interface CalendarRepository {
+  listEvents(options?: {
+    startIso?: string;
+    endIso?: string;
+  }): Promise<CalendarEvent[]>;
+  createEvent(input: Record<string, unknown>): Promise<CalendarEvent>;
+  updateEvent(id: string, updates: Record<string, unknown>): Promise<void>;
+  deleteEvent(id: string): Promise<void>;
+  listExternalCalendars(): Promise<ExternalCalendar[]>;
+  upsertExternalCalendar(input: Record<string, unknown>): Promise<void>;
+  deleteExternalCalendar(id: string): Promise<void>;
+}
+
+export interface FocusRepository {
+  listFocusLogs(options?: {
+    startIso?: string;
+    endIso?: string;
+    limit?: number;
+  }): Promise<FocusLog[]>;
+  hasFocusLog(): Promise<boolean>;
+  createFocusLog(input: Record<string, unknown>): Promise<void>;
+  getTimerState(userId: string): Promise<UserTimerStateRow | null>;
+  upsertTimerState(row: Record<string, unknown>): Promise<void>;
+  updateTimerState(
+    userId: string,
+    updates: Record<string, unknown>,
+  ): Promise<void>;
+  getServerNowMs(): Promise<number | null>;
+  claimTimerCompletion(
+    userId: string,
+    expectedEndsAt: string,
+  ): Promise<boolean>;
+  subscribeTimerUpdates(
+    userId: string,
+    onRemoteRow: (row: Record<string, unknown>) => void,
+  ): () => void;
+}
+
+export interface SendPushResult {
+  success: boolean;
+  sentCount: number;
+  failedCount: number;
+  endpointMatched?: boolean;
+}
+
+export interface ProfileRepository {
+  getProfile(userId: string): Promise<Profile | null>;
+  updateProfile(
+    userId: string,
+    updates: Record<string, unknown>,
+  ): Promise<void>;
+  syncPushSubscription(subscription: PushSubscription): Promise<unknown>;
+  removePushSubscription(endpoint: string): Promise<unknown>;
+  sendPushNotification(params: SendPushParams): Promise<SendPushResult>;
+  getWebDavProxyPath(path?: string): string;
+}
+
+export interface AuthRepository {
+  getSession(): Promise<AuthSession | null>;
+  getUserId(): Promise<string | null>;
+  onAuthStateChange(
+    cb: (event: string, session: AuthSession | null) => void,
+  ): () => void;
+  signInWithPassword(
+    email: string,
+    password: string,
+    captchaToken?: string,
+  ): Promise<{ error: AuthErrorLike | null }>;
+  signUpWithPassword(
+    email: string,
+    password: string,
+    options?: { emailRedirectTo?: string; captchaToken?: string },
+  ): Promise<{ error: AuthErrorLike | null }>;
+  signOut(): Promise<{ error: AuthErrorLike | null }>;
+  updatePassword(
+    password: string,
+    nonce?: string,
+  ): Promise<{ error: AuthErrorLike | null }>;
+  hasPassword(): Promise<boolean>;
+  setupOwner?(
+    email: string,
+    password: string,
+  ): Promise<{ error: AuthErrorLike | null }>;
+  signInWithOAuth?(provider: string, redirectTo: string): Promise<void>;
+  signInWithMagicLink?(
+    email: string,
+    options: { emailRedirectTo: string; captchaToken: string },
+  ): Promise<{ error: AuthErrorLike | null }>;
+  resendSignupConfirmation?(
+    email: string,
+    options: { emailRedirectTo: string; captchaToken?: string },
+  ): Promise<{ error: AuthErrorLike | null }>;
+  resetPasswordForEmail?(
+    email: string,
+    options: { redirectTo: string; captchaToken: string },
+  ): Promise<{ error: AuthErrorLike | null }>;
+  reauthenticate?(): Promise<{ error: AuthErrorLike | null }>;
+  linkIdentity?(options: {
+    provider: string;
+    redirectTo: string;
+    queryParams?: Record<string, string>;
+  }): Promise<{ error: AuthErrorLike | null }>;
+  unlinkIdentity?(identity: unknown): Promise<{ error: AuthErrorLike | null }>;
+  refreshSession?(): Promise<AuthSession | null>;
+}
+
+export interface DataAdapter {
+  tasks: TasksRepository;
+  habits: HabitsRepository;
+  calendar: CalendarRepository;
+  focus: FocusRepository;
+  profile: ProfileRepository;
+  auth: AuthRepository;
+  getCapabilities(): Promise<DeploymentCapabilities>;
+}
