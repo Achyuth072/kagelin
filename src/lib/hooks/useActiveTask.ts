@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Task } from "@/lib/types/task";
@@ -16,7 +16,6 @@ export function useActiveTask(taskId: string | null): {
   isLoading: boolean;
 } {
   const { isGuestMode } = useAuth();
-  const supabase = createClient();
 
   const guestActiveTask: Task | null = useMemo(() => {
     if (!isGuestMode || !taskId) return null;
@@ -28,12 +27,7 @@ export function useActiveTask(taskId: string | null): {
     queryKey: ["task", taskId, isGuestMode],
     queryFn: async () => {
       if (!taskId) return null;
-      const { data } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("id", taskId)
-        .single();
-      return data as Task | null;
+      return getDataAdapter().tasks.getTask(taskId);
     },
     enabled: !!taskId && !isGuestMode,
   });

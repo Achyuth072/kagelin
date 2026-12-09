@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
 import { subDays, eachDayOfInterval, format } from "date-fns";
-import { fetchAllRows } from "@/lib/supabase/paginate";
 
 export type MetricType = "combined" | "focus" | "tasks";
 
@@ -52,29 +51,15 @@ export function useHeatmapData(): UseHeatmapDataReturn {
         };
       }
 
-      const supabase = createClient();
+      const adapter = getDataAdapter();
       const [focusLogs, tasks] = await Promise.all([
-        // Page full year to prevent silent 1000-row cap, tiebreaking on id for deterministic paging.
-        fetchAllRows<{ start_time: string; duration_seconds: number | null }>(
-          (from, to) =>
-            supabase
-              .from("focus_logs")
-              .select("start_time, duration_seconds")
-              .gte("start_time", yearAgoIso)
-              .order("start_time", { ascending: true })
-              .order("id", { ascending: true })
-              .range(from, to),
-        ),
-        fetchAllRows<{ completed_at: string | null }>((from, to) =>
-          supabase
-            .from("tasks")
-            .select("completed_at")
-            .eq("is_completed", true)
-            .gte("completed_at", yearAgoIso)
-            .order("completed_at", { ascending: true })
-            .order("id", { ascending: true })
-            .range(from, to),
-        ),
+        adapter.focus.listFocusLogs({
+          startIso: yearAgoIso,
+          ascending: true,
+        }),
+        adapter.focus.listCompletedTaskTimestamps({
+          startIso: yearAgoIso,
+        }),
       ]);
 
       return { focusLogs, tasks };

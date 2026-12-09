@@ -1,13 +1,18 @@
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import type { Project, Task } from "@/lib/types/task";
+import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
+import {
+  collectCloudBackup,
+  replaceCloudBackup,
+} from "@/lib/backup/cloud-data";
 import type {
   AuthSession,
+  CalendarTaskRow,
   DataAdapter,
   DeploymentCapabilities,
   LabelRecord,
@@ -28,30 +33,62 @@ const CLOUD_CAPABILITIES: DeploymentCapabilities = {
   requestIsHttps: true,
 };
 
+function toAdapterError(err: {
+  message: string;
+  hint?: string;
+  code?: string;
+}): Error {
+  return Object.assign(new Error(err.message), {
+    ...(err.hint ? { hint: err.hint } : {}),
+    ...(err.code ? { code: err.code } : {}),
+  });
+}
+
 function unwrap<T>(result: {
   data: T | null;
-  error: { message: string } | null;
+  error: { message: string; hint?: string; code?: string } | null;
 }): T {
-  if (result.error) throw new Error(result.error.message);
+  if (result.error) throw toAdapterError(result.error);
   return result.data as T;
 }
 
-function unwrapVoid(result: { error: { message: string } | null }): void {
-  if (result.error) throw new Error(result.error.message);
+function unwrapVoid(result: {
+  error: { message: string; hint?: string; code?: string } | null;
+}): void {
+  if (result.error) throw toAdapterError(result.error);
 }
 
 export const supabaseAdapter: DataAdapter = {
   getCapabilities: async () => CLOUD_CAPABILITIES,
 
   tasks: {
-    listProjects: () =>
-      fetchAllRows<Project>((from, to) =>
-        createClient()
-          .from("projects")
-          .select("*")
-          .order("sort_order", { ascending: true })
-          .range(from, to),
-      ),
+    async listProjects(options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- project definitions, not tasks
+      const base = createClient().from("projects").select("*");
+      const res =
+        options?.isArchived !== undefined
+          ? await base.eq("is_archived", options.isArchived)
+          : await base.order("sort_order", { ascending: true });
+      return unwrap<Project[]>(res);
+    },
+
+    async getProject(id) {
+      const res = await createClient()
+        .from("projects")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return unwrap<Project | null>(res);
+    },
+
+    async getInboxProject() {
+      const res = await createClient()
+        .from("projects")
+        .select("*")
+        .eq("is_inbox", true)
+        .single();
+      return unwrap<Project | null>(res);
+    },
 
     async createProject(input) {
       const res = await createClient()
@@ -66,8 +103,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("projects")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Project>(res);
     },
 
     async deleteProject(id) {
@@ -82,43 +121,146 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     listTasks: (options) =>
-      fetchAllRows<Task>((from, to) => {
-        let query = createClient().from("tasks").select("*");
-        if (options?.projectId !== undefined) {
-          query =
-            options.projectId === null
-              ? query.is("project_id", null)
-              : query.eq("project_id", options.projectId);
-        }
-        if (options?.completed !== undefined) {
-          query = query.eq("completed", options.completed);
-        }
-        if (options?.includeSubtasks === false) {
-          query = query.is("parent_id", null);
-        }
-        return query.order("created_at", { ascending: true }).range(from, to);
-      }),
+      fetchAllRows<Task & { projects?: { is_archived: boolean } | null }>(
+        (from, to) => {
+          if (options?.seriesId) {
+            return createClient()
+              .from("tasks")
+              .select("*")
+              .eq("recurring_series_id", options.seriesId)
+              .order("id", { ascending: true })
+              .range(from, to);
+          }
+
+          if (options?.focusPicker) {
+            const { startISO, endISO } = options.focusPicker;
+            return createClient()
+              .from("tasks")
+              .select("*")
+              .is("parent_id", null)
+              .or(
+                `and(is_completed.eq.false,or(do_date.lte.${endISO},due_date.lte.${endISO})),and(is_completed.eq.true,or(and(do_date.gte.${startISO},do_date.lte.${endISO}),and(due_date.gte.${startISO},due_date.lte.${endISO})))`,
+              )
+              .order("day_order", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to);
+          }
+
+          const todayEnd = new Date();
+          todayEnd.setHours(23, 59, 59, 999);
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+
+          let query =
+            options?.includeSubtasks === false
+              ? // eslint-disable-next-line local/no-unbounded-supabase-select -- paginated via .range(from, to) below
+                createClient()
+                  .from("tasks")
+                  .select("*, projects!left(is_archived)")
+              : // eslint-disable-next-line local/no-unbounded-supabase-select -- paginated via .range(from, to) below
+                createClient().from("tasks").select("*");
+
+          if (options?.includeSubtasks === false) {
+            query = query
+              .is("parent_id", null)
+              .order("day_order", { ascending: true })
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: true });
+          } else {
+            query = query.order("created_at", { ascending: true });
+          }
+
+          if (options?.filter === "today") {
+            query = query.or(
+              `do_date.lte.${todayEnd.toISOString()},due_date.lte.${todayEnd.toISOString()}`,
+            );
+          } else if (options?.filter === "p1") {
+            query = query.eq("priority", 1);
+          }
+
+          if (options?.projectId === "inbox") {
+            query = query.is("project_id", null);
+          } else if (options?.projectId && options.projectId !== "all") {
+            query = query.eq("project_id", options.projectId);
+          }
+
+          if (options?.showCompleted === false) {
+            query = query.or(
+              `is_completed.eq.false,completed_at.gte.${todayStart.toISOString()}`,
+            );
+          }
+
+          return query.range(from, to);
+        },
+      ),
+
+    listSubtaskSummaries: () =>
+      fetchAllRows<SubtaskSummary & { parent_id: string }>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("id, parent_id, is_completed")
+          .not("parent_id", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
 
     async getTask(id) {
       const res = await createClient()
         .from("tasks")
         .select("*")
         .eq("id", id)
-        .maybeSingle();
+        .single();
       return unwrap<Task | null>(res);
     },
 
-    listSubtasks: (parentId) =>
-      fetchAllRows<Task>((from, to) =>
-        createClient()
-          .from("tasks")
-          .select("*")
-          .eq("parent_id", parentId)
-          .order("sort_order", { ascending: true })
-          .range(from, to),
-      ),
+    async listSubtasks(parentId, options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- subtasks of one parent
+      const base = createClient()
+        .from("tasks")
+        .select("*")
+        .eq("parent_id", parentId);
+      if (options?.ordered) {
+        const res = await base
+          .order("day_order", { ascending: true })
+          .order("created_at", { ascending: true });
+        return unwrap<Task[]>(res);
+      }
+      const res = await base;
+      return unwrap<Task[]>(res);
+    },
 
-    async createTask(input) {
+    async getMaxDayOrder(userId) {
+      const { data } = await createClient()
+        .from("tasks")
+        .select("day_order")
+        .eq("user_id", userId)
+        .order("day_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data as { day_order?: number } | null)?.day_order ?? -1;
+    },
+
+    async findOpenRecurringDuplicates({ userId, projectId, dueDateIso }) {
+      let query = createClient()
+        .from("tasks")
+        .select("id, content")
+        .eq("user_id", userId)
+        .eq("due_date", dueDateIso)
+        .eq("is_completed", false);
+      query =
+        projectId === null
+          ? query.is("project_id", null)
+          : query.eq("project_id", projectId);
+      const res = await query.limit(500);
+      return unwrap<Array<{ id: string; content: string | null }>>(res);
+    },
+
+    async createTask(input, options) {
+      if (options?.returning === false) {
+        const res = await createClient().from("tasks").insert(input);
+        unwrapVoid(res);
+        return input as unknown as Task;
+      }
       const res = await createClient()
         .from("tasks")
         .insert(input)
@@ -127,8 +269,13 @@ export const supabaseAdapter: DataAdapter = {
       return unwrap<Task>(res);
     },
 
-    async createTasks(inputs) {
+    async createTasks(inputs, options) {
       if (inputs.length === 0) return [];
+      if (options?.returning === false) {
+        const res = await createClient().from("tasks").insert(inputs);
+        unwrapVoid(res);
+        return inputs as unknown as Task[];
+      }
       const res = await createClient().from("tasks").insert(inputs).select();
       return unwrap<Task[]>(res);
     },
@@ -137,8 +284,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("tasks")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Task>(res);
     },
 
     async updateTasks(ids, updates) {
@@ -147,6 +296,31 @@ export const supabaseAdapter: DataAdapter = {
         .from("tasks")
         .update(updates)
         .in("id", ids);
+      unwrapVoid(res);
+    },
+
+    async moveTasksToInbox(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .update({ project_id: null })
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
+
+    async deleteTasksForProject(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .delete()
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
+
+    async deleteCompletedTasks(userId) {
+      const res = await createClient()
+        .from("tasks")
+        .delete()
+        .eq("user_id", userId)
+        .eq("is_completed", true);
       unwrapVoid(res);
     },
 
@@ -207,17 +381,18 @@ export const supabaseAdapter: DataAdapter = {
   },
 
   habits: {
-    listHabits: (options) =>
-      fetchAllRows<Habit>((from, to) => {
-        let query = createClient()
-          .from("habits")
-          .select("*")
-          .order("sort_order", { ascending: true });
-        if (!options?.includeArchived) {
-          query = query.is("archived_at", null);
-        }
-        return query.range(from, to);
-      }),
+    async listHabits(options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- habit definitions, not entries
+      let query = createClient().from("habits").select("*");
+      if (options?.ordered !== false) {
+        query = query.order("sort_order", { ascending: true });
+      }
+      if (!options?.includeArchived) {
+        query = query.is("archived_at", null);
+      }
+      const res = await query;
+      return unwrap<Habit[]>(res);
+    },
 
     listHabitEntries: (habitIds) => {
       if (habitIds.length === 0) return Promise.resolve([]);
@@ -230,6 +405,17 @@ export const supabaseAdapter: DataAdapter = {
           .order("id", { ascending: true })
           .range(from, to),
       );
+    },
+
+    async getMaxSortOrder(userId) {
+      const { data } = await createClient()
+        .from("habits")
+        .select("sort_order")
+        .eq("user_id", userId)
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data as { sort_order?: number } | null)?.sort_order ?? -1;
     },
 
     async createHabit(input) {
@@ -245,8 +431,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("habits")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Habit>(res);
     },
 
     async deleteHabit(id) {
@@ -259,6 +447,28 @@ export const supabaseAdapter: DataAdapter = {
       unwrapVoid(res);
     },
 
+    async findHabitEntryId(habitId, date) {
+      const res = await createClient()
+        .from("habit_entries")
+        .select("id")
+        .eq("habit_id", habitId)
+        .eq("date", date)
+        .maybeSingle();
+      const row = unwrap<{ id: string } | null>(res);
+      return row?.id ?? null;
+    },
+
+    async findHabitEntryIds(habitIds, dates) {
+      if (habitIds.length === 0 || dates.length === 0) return [];
+      const res = await createClient()
+        .from("habit_entries")
+        .select("id, habit_id, date")
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .limit(habitIds.length * dates.length);
+      return unwrap<Array<{ id: string; habit_id: string; date: string }>>(res);
+    },
+
     async upsertHabitEntry(input) {
       const res = await createClient()
         .from("habit_entries")
@@ -268,12 +478,37 @@ export const supabaseAdapter: DataAdapter = {
       return unwrap<HabitEntry>(res);
     },
 
+    async insertHabitEntries(inputs) {
+      if (inputs.length === 0) return;
+      const res = await createClient().from("habit_entries").insert(inputs);
+      unwrapVoid(res);
+    },
+
+    async upsertHabitEntries(inputs) {
+      if (inputs.length === 0) return;
+      const res = await createClient()
+        .from("habit_entries")
+        .upsert(inputs, { onConflict: "habit_id,date" });
+      unwrapVoid(res);
+    },
+
     async deleteHabitEntry(habitId, date) {
       const res = await createClient()
         .from("habit_entries")
         .delete()
         .eq("habit_id", habitId)
         .eq("date", date);
+      unwrapVoid(res);
+    },
+
+    async deleteRestHabitEntries(habitIds, dates, restValue) {
+      if (habitIds.length === 0 || dates.length === 0) return;
+      const res = await createClient()
+        .from("habit_entries")
+        .delete()
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .eq("value", restValue);
       unwrapVoid(res);
     },
 
@@ -287,10 +522,52 @@ export const supabaseAdapter: DataAdapter = {
     listEvents: (options) =>
       fetchAllRows<CalendarEvent>((from, to) => {
         let query = createClient().from("calendar_events").select("*");
+        if (options?.isArchived !== undefined) {
+          query = query.eq("is_archived", options.isArchived);
+        }
         if (options?.startIso) query = query.gte("end_time", options.startIso);
         if (options?.endIso) query = query.lte("start_time", options.endIso);
-        return query.order("start_time", { ascending: true }).range(from, to);
+        return query
+          .order("start_time", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
       }),
+
+    listCalendarTasks: () =>
+      fetchAllRows<CalendarTaskRow>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("id, content, do_date, due_date, project_id, projects(color)")
+          .or("do_date.not.is.null,due_date.not.is.null")
+          .order("do_date", { ascending: true, nullsFirst: false })
+          .order("due_date", { ascending: true, nullsFirst: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async listIcsUids(userId) {
+      const rows = await fetchAllRows<{ ics_uid: string | null }>((from, to) =>
+        createClient()
+          .from("calendar_events")
+          .select("ics_uid")
+          .eq("user_id", userId)
+          .not("ics_uid", "is", null)
+          .order("ics_uid", { ascending: true })
+          .range(from, to),
+      );
+      return rows
+        .map((r) => r.ics_uid)
+        .filter((uid): uid is string => typeof uid === "string");
+    },
+
+    async getEvent(id) {
+      const { data } = await createClient()
+        .from("calendar_events")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return (data as CalendarEvent | null) ?? null;
+    },
 
     async createEvent(input) {
       const res = await createClient()
@@ -305,8 +582,10 @@ export const supabaseAdapter: DataAdapter = {
       const res = await createClient()
         .from("calendar_events")
         .update(updates)
-        .eq("id", id);
-      unwrapVoid(res);
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<CalendarEvent>(res);
     },
 
     async deleteEvent(id) {
@@ -315,6 +594,18 @@ export const supabaseAdapter: DataAdapter = {
         .delete()
         .eq("id", id);
       unwrapVoid(res);
+    },
+
+    async findFirstBidirectionalCalendarId(userId) {
+      const { data } = await createClient()
+        .from("external_calendars")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("sync_direction", "bidirectional")
+        .eq("sync_enabled", true)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      return (data as Array<{ id: string }> | null)?.[0]?.id ?? null;
     },
 
     listExternalCalendars: () =>
@@ -345,9 +636,11 @@ export const supabaseAdapter: DataAdapter = {
       fetchAllRows<FocusLog>((from, to) => {
         let query = createClient().from("focus_logs").select("*");
         if (options?.startIso)
-          query = query.gte("started_at", options.startIso);
-        if (options?.endIso) query = query.lte("started_at", options.endIso);
-        query = query.order("started_at", { ascending: false });
+          query = query.gte("start_time", options.startIso);
+        if (options?.endIso) query = query.lte("start_time", options.endIso);
+        query = query
+          .order("start_time", { ascending: options?.ascending ?? false })
+          .order("id", { ascending: true });
         if (options?.limit) {
           return query.range(from, Math.min(to, options.limit - 1));
         }
@@ -359,6 +652,75 @@ export const supabaseAdapter: DataAdapter = {
       const data = unwrap<Array<{ id: string }>>(res);
       return data.length > 0;
     },
+
+    async countFocusLogsSince(startIso) {
+      const { count, error } = await createClient()
+        .from("focus_logs")
+        .select("id", { count: "exact", head: true })
+        .gte("start_time", startIso);
+      if (error) throw toAdapterError(error);
+      return count ?? 0;
+    },
+
+    async getFocusTotalSecondsSince(startIso) {
+      const res = await createClient()
+        .from("focus_logs")
+        .select("duration_seconds")
+        .gte("start_time", startIso)
+        .limit(500);
+      const data = unwrap<Array<{ duration_seconds: number | null }>>(res);
+      return (data ?? []).reduce(
+        (sum, row) => sum + (row.duration_seconds ?? 0),
+        0,
+      );
+    },
+
+    listCompletedTaskTimestamps: ({ startIso, userId }) =>
+      fetchAllRows<{ completed_at: string | null }>((from, to) => {
+        let query = createClient()
+          .from("tasks")
+          .select("completed_at")
+          .eq("is_completed", true)
+          .gte("completed_at", startIso);
+        if (userId) {
+          query = query.eq("user_id", userId);
+        } else {
+          query = query.order("completed_at", { ascending: true });
+        }
+        return query.order("id", { ascending: true }).range(from, to);
+      }),
+
+    listStatsTasks: (userId) =>
+      fetchAllRows((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("is_completed, completed_at, project_id, priority")
+          .eq("user_id", userId)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    listStatsHabitEntries: (startDate) =>
+      fetchAllRows((from, to) => {
+        let q = createClient()
+          .from("habit_entries")
+          .select("habit_id, date, value")
+          .order("date", { ascending: true })
+          .order("id", { ascending: true });
+        if (startDate) {
+          q = q.gte("date", startDate);
+        }
+        return q.range(from, to);
+      }),
+
+    listStatsHabits: () =>
+      fetchAllRows((from, to) =>
+        createClient()
+          .from("habits")
+          .select("id, habit_type, target_type, target_value")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
 
     async createFocusLog(input) {
       const res = await createClient().from("focus_logs").insert(input);
@@ -396,29 +758,33 @@ export const supabaseAdapter: DataAdapter = {
       return Number.isFinite(ms) ? ms : null;
     },
 
-    async claimTimerCompletion(userId, expectedEndsAt) {
+    async claimTimerCompletion(userId, expectedEndsAt, nextState) {
       const res = await createClient()
         .from("user_timer_state")
-        .update({ is_running: false, updated_at: new Date().toISOString() })
+        .update(
+          nextState ?? {
+            is_running: false,
+            updated_at: new Date().toISOString(),
+          },
+        )
         .eq("user_id", userId)
         .eq("is_running", true)
         .eq("ends_at", expectedEndsAt)
-        .select("user_id");
-      const rows = unwrap<Array<{ user_id: string }>>(res);
+        .select("id");
+      const rows = unwrap<Array<{ id: string }>>(res);
       return rows.length > 0;
     },
 
-    subscribeTimerUpdates(userId, onRemoteRow) {
+    subscribeTimerUpdates(userId, onRemoteRow, onSubscribed) {
       const supabase = createClient();
       const channel = supabase
         .channel(`timer-sync:${userId}`)
         .on(
           "postgres_changes",
           {
-            event: "*",
+            event: "UPDATE",
             schema: "public",
             table: "user_timer_state",
-            filter: `user_id=eq.${userId}`,
           },
           (payload) => {
             if (payload.new && typeof payload.new === "object") {
@@ -426,7 +792,11 @@ export const supabaseAdapter: DataAdapter = {
             }
           },
         )
-        .subscribe();
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            onSubscribed?.();
+          }
+        });
       return () => {
         void supabase.removeChannel(channel);
       };
@@ -449,6 +819,53 @@ export const supabaseAdapter: DataAdapter = {
         .update(updates)
         .eq("id", userId);
       unwrapVoid(res);
+    },
+
+    collectBackup: () => collectCloudBackup(createClient()),
+
+    replaceBackup: (userId, data) =>
+      replaceCloudBackup(createClient(), userId, data),
+
+    async upsertBackupProfile(profile) {
+      const res = await createClient().from("profiles").upsert([profile]);
+      unwrapVoid(res);
+    },
+
+    async insertBackupRows(table, rows, options) {
+      if (rows.length === 0) return;
+      const supabase = createClient();
+      const { error } = await supabase.from(table).insert(rows);
+      if (error) {
+        if (options?.ignoreDuplicateConflict && error.code === "23505") {
+          for (const row of rows) {
+            const { error: rowError } = await supabase.from(table).insert(row);
+            if (rowError && rowError.code !== "23505") {
+              throw toAdapterError(rowError);
+            }
+          }
+          return;
+        }
+        throw toAdapterError(error);
+      }
+    },
+
+    async clearAccountData(userId) {
+      const supabase = createClient();
+      const tables = [
+        "tasks",
+        "projects",
+        "labels",
+        "habits",
+        "focus_logs",
+        "calendar_events",
+      ];
+      for (const table of tables) {
+        const { error } = await supabase
+          .from(table)
+          .delete()
+          .eq("user_id", userId);
+        if (error) throw toAdapterError(error);
+      }
     },
 
     async syncPushSubscription(subscription) {
@@ -537,8 +954,8 @@ export const supabaseAdapter: DataAdapter = {
       });
     },
 
-    async signOut() {
-      return createClient().auth.signOut();
+    async signOut(options) {
+      return createClient().auth.signOut(options);
     },
 
     async updatePassword(password, nonce) {

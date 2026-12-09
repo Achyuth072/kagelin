@@ -11,7 +11,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { setMutationNetworkMode } from "@/components/QueryProvider";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
 import { purgeDeviceContent } from "@/lib/crypto/purge";
@@ -112,7 +112,6 @@ export function AuthProvider({
   );
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isGuestMode);
-  const supabase = createClient();
   const queryClient = useQueryClient();
   const lastRealUserIdRef = useRef<string | null>(null);
 
@@ -167,25 +166,27 @@ export function AuthProvider({
       }
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) applyRealSession(session);
+    const auth = getDataAdapter().auth;
+
+    auth.getSession().then((currentSession) => {
+      if (currentSession)
+        applyRealSession(currentSession as unknown as Session);
       else applyNoRealSession(true);
       setLoading(false);
     });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    const unsubscribe = auth.onAuthStateChange((event, currentSession) => {
       // getSession() above already resolved this snapshot.
       if (event === "INITIAL_SESSION") return;
 
-      if (session) applyRealSession(session);
+      if (currentSession)
+        applyRealSession(currentSession as unknown as Session);
       else applyNoRealSession();
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
-  }, [supabase.auth, queryClient, initialIsGuest]);
+    return () => unsubscribe();
+  }, [queryClient, initialIsGuest]);
 
   const getCallbackUrl = () => {
     if (typeof window === "undefined") return "/auth/callback";
@@ -197,90 +198,83 @@ export function AuthProvider({
       : `${window.location.origin}/auth/callback`;
   };
 
-  const signInWithOAuth = useCallback(
-    async (provider: OAuthProviderId) => {
-      await supabase.auth.signInWithOAuth({
-        provider,
-        options: { redirectTo: getCallbackUrl() },
-      });
-    },
-    [supabase.auth],
-  );
+  const signInWithOAuth = useCallback(async (provider: OAuthProviderId) => {
+    await getDataAdapter().auth.signInWithOAuth?.(provider, getCallbackUrl());
+  }, []);
 
   const signInWithMagicLink = useCallback(
     async (email: string, captchaToken: string) => {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: getCallbackUrl(),
-          captchaToken,
-        },
+      const res = await getDataAdapter().auth.signInWithMagicLink?.(email, {
+        emailRedirectTo: getCallbackUrl(),
+        captchaToken,
       });
-      return { error };
+      return { error: (res?.error as AuthError | null) ?? null };
     },
-    [supabase.auth],
+    [],
   );
 
   const signUpWithPassword = useCallback(
     async (email: string, password: string, captchaToken: string) => {
-      const { error } = await supabase.auth.signUp({
+      const { error } = await getDataAdapter().auth.signUpWithPassword(
         email,
         password,
-        options: {
+        {
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(EMAIL_CONFIRMED_PATH)}`,
           captchaToken,
         },
-      });
-      return { error };
+      );
+      return { error: error as AuthError | null };
     },
-    [supabase.auth],
+    [],
   );
 
   const resendSignupConfirmation = useCallback(
     async (email: string, captchaToken?: string) => {
-      const { error } = await supabase.auth.resend({
-        type: "signup",
+      const res = await getDataAdapter().auth.resendSignupConfirmation?.(
         email,
-        options: {
+        {
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(EMAIL_CONFIRMED_PATH)}`,
           ...(captchaToken ? { captchaToken } : {}),
         },
-      });
-      return { error };
+      );
+      return { error: (res?.error as AuthError | null) ?? null };
     },
-    [supabase.auth],
+    [],
   );
 
   const signInWithPassword = useCallback(
     async (email: string, password: string, captchaToken: string) => {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { error } = await getDataAdapter().auth.signInWithPassword(
         email,
         password,
-        options: { captchaToken },
-      });
-      return { error };
+        captchaToken,
+      );
+      return { error: error as AuthError | null };
     },
-    [supabase.auth],
+    [],
   );
 
   const resetPasswordForEmail = useCallback(
     async (email: string, captchaToken: string) => {
       // Routes through the callback's existing `next` handling — no separate recovery-detection logic needed there.
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      const res = await getDataAdapter().auth.resetPasswordForEmail?.(email, {
         redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/update-password")}`,
         captchaToken,
       });
-      return { error };
+      return { error: (res?.error as AuthError | null) ?? null };
     },
-    [supabase.auth],
+    [],
   );
 
   const updatePassword = useCallback(
     async (password: string, nonce?: string) => {
-      const { error } = await supabase.auth.updateUser({ password, nonce });
-      return { error };
+      const { error } = await getDataAdapter().auth.updatePassword(
+        password,
+        nonce,
+      );
+      return { error: error as AuthError | null };
     },
-    [supabase.auth],
+    [],
   );
 
   // Only relevant when Secure Password Change is on and the session is
@@ -288,46 +282,39 @@ export function AuthProvider({
   // "reauthentication_needed" until this has been called and its nonce
   // passed back into updatePassword().
   const reauthenticate = useCallback(async () => {
-    const { error } = await supabase.auth.reauthenticate();
-    return { error };
-  }, [supabase.auth]);
+    const res = await getDataAdapter().auth.reauthenticate?.();
+    return { error: (res?.error as AuthError | null) ?? null };
+  }, []);
 
-  const linkIdentity = useCallback(
-    async (provider: OAuthProviderId) => {
-      // `connecting` lets AccountSection name the provider on a linking failure — see docs/adr/0012-identity-linking.md.
-      const next = `/settings?tab=account&connecting=${provider}`;
-      const { error } = await supabase.auth.linkIdentity({
-        provider,
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-          // Forces the account picker; otherwise linking silently reuses whichever account is already signed in.
-          ...((provider === "google" || provider === "github") && {
-            queryParams: { prompt: "select_account" },
-          }),
-        },
-      });
-      return { error };
-    },
-    [supabase.auth],
-  );
+  const linkIdentity = useCallback(async (provider: OAuthProviderId) => {
+    // `connecting` lets AccountSection name the provider on a linking failure — see docs/adr/0012-identity-linking.md.
+    const next = `/settings?tab=account&connecting=${provider}`;
+    const res = await getDataAdapter().auth.linkIdentity?.({
+      provider,
+      redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      // Forces the account picker; otherwise linking silently reuses whichever account is already signed in.
+      ...((provider === "google" || provider === "github") && {
+        queryParams: { prompt: "select_account" },
+      }),
+    });
+    return { error: (res?.error as AuthError | null) ?? null };
+  }, []);
 
-  const unlinkIdentity = useCallback(
-    async (identity: UserIdentity) => {
-      const { error } = await supabase.auth.unlinkIdentity(identity);
-      if (!error) {
-        // getSession() would return the stale cached `identities`, still showing the disconnected provider as connected.
-        const {
-          data: { session },
-        } = await supabase.auth.refreshSession();
-        if (session) {
-          setSession(session);
-          setUser(session.user);
-        }
+  const unlinkIdentity = useCallback(async (identity: UserIdentity) => {
+    const auth = getDataAdapter().auth;
+    const res = await auth.unlinkIdentity?.(identity);
+    const error = (res?.error as AuthError | null) ?? null;
+    if (!error) {
+      // getSession() would return the stale cached `identities`, still showing the disconnected provider as connected.
+      const refreshed = await auth.refreshSession?.();
+      if (refreshed) {
+        const refreshedSession = refreshed as unknown as Session;
+        setSession(refreshedSession);
+        setUser(refreshedSession.user);
       }
-      return { error };
-    },
-    [supabase.auth],
-  );
+    }
+    return { error };
+  }, []);
 
   const signInAsGuest = useCallback(() => {
     setGuestFlag();
@@ -353,22 +340,22 @@ export function AuthProvider({
       setUser(null);
       setIsGuestMode(false);
     } else {
-      await supabase.auth.signOut({ scope: "local" });
+      await getDataAdapter().auth.signOut({ scope: "local" });
       await purgeDeviceContentSafely();
       resetTelemetryConsent();
       clearTelemetryQueue();
     }
-  }, [supabase.auth, isGuestMode, purgeDeviceContentSafely]);
+  }, [isGuestMode, purgeDeviceContentSafely]);
 
   const signOutAllDevices = useCallback(async () => {
-    const { error } = await supabase.auth.signOut({ scope: "global" });
+    const { error } = await getDataAdapter().auth.signOut({ scope: "global" });
     if (!error) {
       await purgeDeviceContentSafely();
       resetTelemetryConsent();
       clearTelemetryQueue();
     }
-    return { error };
-  }, [supabase.auth, purgeDeviceContentSafely]);
+    return { error: error as AuthError | null };
+  }, [purgeDeviceContentSafely]);
 
   return (
     <AuthContext.Provider

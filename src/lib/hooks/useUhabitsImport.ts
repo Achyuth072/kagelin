@@ -19,7 +19,7 @@ import { notify } from "@/lib/notify";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { habitMutations } from "@/lib/mutations/habit";
 import { useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 
 const ENTRY_CHUNK_SIZE = 500;
@@ -73,12 +73,11 @@ export function useUhabitsImport() {
       let skippedNames: string[] = [];
       let nextSortOrder = 0;
       if (!isGuest) {
-        const supabase = createClient();
-        // eslint-disable-next-line local/no-unbounded-supabase-select -- habit definitions, not entries
-        const { data: existing } = await supabase
-          .from("habits")
-          .select("id, name, sort_order, source_uuid");
-        if (existing && existing.length > 0) {
+        const existing = await getDataAdapter().habits.listHabits({
+          includeArchived: true,
+          ordered: false,
+        });
+        if (existing.length > 0) {
           ({ toImport: habitsToImport, skippedNames } =
             partitionAgainstExisting(habits, existing));
           nextSortOrder = Math.max(...existing.map((h) => h.sort_order)) + 1;
@@ -132,12 +131,11 @@ export function useUhabitsImport() {
         if (isGuest) {
           mockStore.addHabitEntries(remapped);
         } else {
-          const supabase = createClient();
+          const adapter = getDataAdapter();
           for (let i = 0; i < remapped.length; i += ENTRY_CHUNK_SIZE) {
-            const { error } = await supabase
-              .from("habit_entries")
-              .insert(remapped.slice(i, i + ENTRY_CHUNK_SIZE));
-            if (error) throw error;
+            await adapter.habits.insertHabitEntries(
+              remapped.slice(i, i + ENTRY_CHUNK_SIZE),
+            );
           }
         }
       }

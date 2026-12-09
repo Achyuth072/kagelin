@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Task } from "@/lib/types/task";
@@ -49,20 +49,7 @@ export function useSubtasks<TData = Task[]>(
           );
       }
 
-      const supabase = createClient();
-      // eslint-disable-next-line local/no-unbounded-supabase-select -- subtasks of one parent
-      const { data, error } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("parent_id", parentId)
-        .order("day_order", { ascending: true })
-        .order("created_at", { ascending: true });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      return data as Task[];
+      return getDataAdapter().tasks.listSubtasks(parentId, { ordered: true });
     },
     enabled: !!parentId,
   });

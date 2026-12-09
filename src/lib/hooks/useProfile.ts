@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import {
   Profile,
@@ -20,20 +20,17 @@ export function useProfile(options?: { enabled?: boolean }) {
     queryFn: async (): Promise<Profile | null> => {
       if (!user || isGuestMode) return null;
 
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .single();
-
-      if (error) {
+      let data: Profile | null = null;
+      try {
+        data = await getDataAdapter().profile.getProfile(user.id);
+      } catch (error) {
         console.error("Error fetching profile:", error);
         return null;
       }
+      if (!data) return null;
 
       // Ensure settings has defaults (deep merge notifications)
-      const profile = data as Profile;
+      const profile = data;
       return {
         ...profile,
         settings: {
@@ -53,13 +50,7 @@ export function useProfile(options?: { enabled?: boolean }) {
     mutationFn: async (updates: Partial<EditableProfileFields>) => {
       if (!user || isGuestMode) return;
 
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("profiles")
-        .update(updates)
-        .eq("id", user.id);
-
-      if (error) throw error;
+      await getDataAdapter().profile.updateProfile(user.id, updates);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile", user?.id] });
@@ -84,13 +75,9 @@ export function useProfile(options?: { enabled?: boolean }) {
         },
       };
 
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("profiles")
-        .update({ settings: mergedSettings })
-        .eq("id", user.id);
-
-      if (error) throw error;
+      await getDataAdapter().profile.updateProfile(user.id, {
+        settings: mergedSettings,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile", user?.id] });

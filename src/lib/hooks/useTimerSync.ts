@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { format } from "date-fns";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useUiStore } from "@/lib/store/uiStore";
@@ -99,7 +99,6 @@ function remoteRowToSettings(
 
 export function useTimerSync() {
   const { user, isGuestMode, loading } = useAuth();
-  const supabase = createClient();
 
   const lastKnownUpdatedAt = useRef<string | null>(null);
   const resyncPromiseRef = useRef<Promise<void> | null>(null);
@@ -141,14 +140,12 @@ export function useTimerSync() {
             PROBE_ATTEMPT_TIMEOUT_MS,
           );
         });
-        const { data, error } = await Promise.race([
-          supabase.rpc("server_now_ms"),
+        const serverMs = await Promise.race([
+          getDataAdapter().focus.getServerNowMs(),
           timeoutPromise,
         ]);
         const t1 = Date.now();
-        // PostgREST may serialize BIGINT as a string.
-        const serverMs = Number(data);
-        if (!error && Number.isFinite(serverMs)) {
+        if (serverMs !== null && Number.isFinite(serverMs)) {
           setServerOffset(computeOffset(serverMs, t0, t1));
           return;
         }
@@ -162,16 +159,12 @@ export function useTimerSync() {
       }
     }
     setServerOffset(0);
-  }, [supabase]);
+  }, []);
 
   // Fetch initial state on connect since postgres_changes only delivers future events.
   const hydrate = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from("user_timer_state")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const data = await getDataAdapter().focus.getTimerState(user.id);
     if (!data) return;
 
     if (typeof data.updated_at === "string") {
@@ -184,7 +177,7 @@ export function useTimerSync() {
       settings: remoteRowToSettings(data, currentSettings),
     });
     useTimerStore.getState().reconcile();
-  }, [user, supabase]);
+  }, [user]);
 
   // Refresh clock and state when foregrounded or connecting to recover dropped realtime connections.
   const resync = useCallback(async () => {
@@ -224,67 +217,55 @@ export function useTimerSync() {
     // which never arrives when offline or when WebSocket connection fails/delays.
     void resync();
 
-    const channel = supabase
-      .channel(`timer-sync:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "user_timer_state",
-          // Do not filter on non-PK user_id: Postgres only writes PK columns to WAL for filters. RLS scopes delivery.
-        },
-        (payload) => {
-          const remote = payload.new as Record<string, unknown>;
+    const unsubscribe = getDataAdapter().focus.subscribeTimerUpdates(
+      user.id,
+      (remote) => {
+        if (remote.source_device_id === getDeviceId()) return;
 
-          if (remote.source_device_id === getDeviceId()) return;
+        if (
+          lastKnownUpdatedAt.current &&
+          typeof remote.updated_at === "string" &&
+          remote.updated_at <= lastKnownUpdatedAt.current
+        )
+          return;
 
-          if (
-            lastKnownUpdatedAt.current &&
-            typeof remote.updated_at === "string" &&
-            remote.updated_at <= lastKnownUpdatedAt.current
-          )
-            return;
+        lastKnownUpdatedAt.current =
+          typeof remote.updated_at === "string"
+            ? remote.updated_at
+            : new Date().toISOString();
 
-          lastKnownUpdatedAt.current =
-            typeof remote.updated_at === "string"
-              ? remote.updated_at
-              : new Date().toISOString();
+        const { state: current, settings: currentSettings } =
+          useTimerStore.getState();
+        const wasRunning = current.isRunning;
 
-          const { state: current, settings: currentSettings } =
-            useTimerStore.getState();
-          const wasRunning = current.isRunning;
+        useTimerStore.setState({
+          state: remoteRowToState(remote, current),
+          settings: remoteRowToSettings(remote, currentSettings),
+        });
 
-          useTimerStore.setState({
-            state: remoteRowToState(remote, current),
-            settings: remoteRowToSettings(remote, currentSettings),
-          });
-
-          if (wasRunning && remote.is_running === false) {
-            const message =
-              (remote.remaining_seconds as number) === 0
-                ? "Timer stopped from another device"
-                : "Timer paused from another device";
-            notify(message, { duration: 3000 });
-          }
-
-          useUiStore.getState().setIsSynced(true);
-        },
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          useUiStore.getState().setIsSynced(true);
-          void resync();
+        if (wasRunning && remote.is_running === false) {
+          const message =
+            (remote.remaining_seconds as number) === 0
+              ? "Timer stopped from another device"
+              : "Timer paused from another device";
+          notify(message, { duration: 3000 });
         }
-      });
+
+        useUiStore.getState().setIsSynced(true);
+      },
+      () => {
+        useUiStore.getState().setIsSynced(true);
+        void resync();
+      },
+    );
 
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("online", handleOnline);
-      supabase.removeChannel(channel);
+      unsubscribe();
       useUiStore.getState().setIsSynced(false);
     };
-  }, [loading, isGuestMode, user, supabase, resync]);
+  }, [loading, isGuestMode, user, resync]);
 
   return { upsertTimerState, claimTimerCompletion, hydrate };
 }

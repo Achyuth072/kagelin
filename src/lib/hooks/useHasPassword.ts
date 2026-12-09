@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 
 // identities can't answer this: both password sign-up and magic-link/OTP
@@ -12,10 +12,7 @@ export function useHasPassword() {
   const query = useQuery({
     queryKey: ["has-password", user?.id],
     queryFn: async (): Promise<boolean> => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("has_password");
-      if (error) throw error;
-      return data ?? false;
+      return getDataAdapter().auth.hasPassword();
     },
     enabled: !!user && !isGuestMode,
     // Only changes via an explicit refetchHasPassword() call after setting a

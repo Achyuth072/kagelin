@@ -1,5 +1,5 @@
 import { get, set } from "idb-keyval";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 
 // Guests persist to their own IndexedDB key rather than the localStorage hot
 // blob (mock-store), so a multi-hundred-KB raw parse doesn't get re-serialized
@@ -33,19 +33,15 @@ export async function persistImportSource(
     return;
   }
 
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const user = session?.user;
-  if (!user) throw new Error("Not authenticated");
+  const adapter = getDataAdapter();
+  const userId = await adapter.auth.getUserId();
+  if (!userId) throw new Error("Not authenticated");
 
-  const { error } = await supabase.from("habit_imports").insert({
+  await adapter.habits.createHabitImport({
     id: crypto.randomUUID(),
-    user_id: user.id,
+    user_id: userId,
     source_app: payload.source_app,
     file_name: payload.file_name,
     raw: payload.raw,
   });
-  if (error) throw error;
 }
