@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
+import { isSelfHostedMode } from "@/lib/data";
 import { notify } from "@/lib/notify";
 import { trackSignupCompleted } from "@/lib/telemetry/client";
 import { deriveMigrationId } from "@/lib/migration/deterministicId";
@@ -59,11 +60,14 @@ export function useMigrationStrategy() {
     () => getFailureCount() >= STUCK_AFTER_FAILURES,
   );
   const migrationInProgress = useRef(false);
+  const selfHosted = isSelfHostedMode();
   // Stable identity across renders so the migrate() effect below doesn't re-run.
-  const [supabase] = useState(() => createClient());
+  const [supabase] = useState(() => (selfHosted ? null : createClient()));
 
   const migrate = useCallback(async () => {
     if (
+      selfHosted ||
+      !supabase ||
       !user ||
       user.id === "guest" ||
       isGuestMode ||
@@ -375,7 +379,7 @@ export function useMigrationStrategy() {
       setIsMigrating(false);
       migrationInProgress.current = false;
     }
-  }, [user, isGuestMode, supabase]);
+  }, [selfHosted, user, isGuestMode, supabase]);
 
   const exportSnapshot = useCallback(async () => {
     if (!user) return;
@@ -407,11 +411,12 @@ export function useMigrationStrategy() {
   }, [user]);
 
   useEffect(() => {
+    if (selfHosted) return;
     const hasGuestData = localStorage.getItem(GUEST_DATA_STORAGE_KEY) !== null;
     if (user && user.id !== "guest" && !isGuestMode && hasGuestData) {
       migrate();
     }
-  }, [user, isGuestMode, migrate]);
+  }, [selfHosted, user, isGuestMode, migrate]);
 
   return { isMigrating, migrationStuck, exportSnapshot };
 }
