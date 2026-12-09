@@ -471,24 +471,24 @@ export function createHabitsRepo(db: DatabaseSync) {
       userId: string,
       habitId: string,
       date: string,
-      state: "done" | "skip",
-    ): HabitEntry | null {
+      state: "done" | "skipped" | "skip",
+    ):
+      | { outcome: "not_found" }
+      | { outcome: "measurable" }
+      | { outcome: "ok"; entry: HabitEntry } {
       const habit = this.getHabit(userId, habitId);
-      if (!habit) return null;
-      const value =
-        state === "skip"
-          ? -2
-          : habit.habit_type === "measurable" &&
-              habit.target_value !== null &&
-              habit.target_value !== undefined &&
-              habit.target_value > 0
-            ? habit.target_value
-            : 1;
-      return this.upsertHabitEntry(userId, {
+      if (!habit) return { outcome: "not_found" };
+      const isSkip = state === "skipped" || state === "skip";
+      if (!isSkip && habit.habit_type === "measurable") {
+        return { outcome: "measurable" };
+      }
+      const value = isSkip ? -2 : 1;
+      const entry = this.upsertHabitEntry(userId, {
         habit_id: habitId,
         date,
         value,
       });
+      return { outcome: "ok", entry };
     },
 
     listHabitImports(

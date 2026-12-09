@@ -1,6 +1,9 @@
 import type { DataAdapter } from "./types";
 import { supabaseAdapter } from "./supabaseAdapter";
 import { restApiAdapter } from "./restApiAdapter";
+import { getDeploymentPolicy, type DeploymentPolicy } from "./policy";
+
+export { getDeploymentPolicy, type DeploymentPolicy };
 
 export type {
   AuthErrorLike,
@@ -16,11 +19,13 @@ export type {
   SendPushParams,
   SendPushResult,
   TaskLabelLink,
+  TaskListFilter,
   TasksRepository,
+  UserTimerStateRow,
 } from "./types";
 
 export function isSelfHostedMode(): boolean {
-  return process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === "self-hosted";
+  return getDeploymentPolicy().isSelfHosted;
 }
 
 export function getDataAdapter(): DataAdapter {

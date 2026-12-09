@@ -29,7 +29,7 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
 
 ## Use it
 
-- **Kagelin Cloud (Free & Premium):** **[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline in Guest Mode with no account required, or sign in for cloud sync with zero-knowledge encryption.
+- **Kagelin Cloud (Free & Premium):** **[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline in Guest Mode with no account required, or sign in for encrypted cloud storage with zero-knowledge encryption.
 - **Self-Host (Single Container, 256 MB RAM):** Run Kagelin on your own server, NAS, or PikaPods with zero required environment variables:
 
 ```bash

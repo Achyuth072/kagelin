@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getDataAdapter } from "@/lib/data";
+import { getDataAdapter, type TaskListFilter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Task, SubtaskSummary } from "@/lib/types/task";
@@ -9,7 +9,7 @@ import type { Task, SubtaskSummary } from "@/lib/types/task";
 interface UseTasksOptions {
   projectId?: string | null;
   showCompleted?: boolean;
-  filter?: string;
+  filter?: TaskListFilter;
 }
 
 export function useTasks(options: UseTasksOptions = {}) {

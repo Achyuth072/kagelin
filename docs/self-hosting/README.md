@@ -15,7 +15,7 @@ docker run -d \
 
 Open `http://localhost:3000` (or `http://<your-lan-ip>:3000`) and complete the first-run owner setup.
 
-- **Image tags:** `stable` / `latest` / `vX.Y.Z` (from `main`) and `preview` (from `dev`).
+- **Image tags:** `stable` / `vX.Y.Z` (from `main` and stable release tags) and `preview` (from `dev` and prerelease tags).
 - **Health check:** `GET /healthz` returns `200 { "ok": true }`.
 - **Zero unsolicited egress:** Telemetry, Cloudflare Turnstile, and HIBP breach checks are disabled. Outbound network calls only happen if you configure Web Push notifications or WebDAV backups.
 

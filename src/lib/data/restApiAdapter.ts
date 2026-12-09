@@ -32,6 +32,24 @@ interface PaginatedResponse<T> {
 const DEFAULT_PAGE_SIZE = 500;
 const TIMER_POLL_MS = 5000;
 
+async function runAuthAction(
+  fn: () => Promise<void>,
+): Promise<{ error: AuthErrorLike | null }> {
+  try {
+    await fn();
+    return { error: null };
+  } catch (err) {
+    const error = err as AuthErrorLike & { status?: number };
+    return {
+      error: {
+        message: error.message,
+        code: error.code,
+        status: error.status,
+      },
+    };
+  }
+}
+
 export function createRestApiAdapter(
   options: RestApiAdapterOptions = {},
 ): DataAdapter {
@@ -879,42 +897,48 @@ export function createRestApiAdapter(
             id: userId,
           });
         }
-        for (const proj of data.projects) {
-          await adapter.tasks.createProject({ ...proj, user_id: userId });
-          restored++;
-        }
-        for (const label of data.labels ?? []) {
-          await adapter.tasks.createLabel({ ...label, user_id: userId });
-          restored++;
-        }
-        const taskRows = mapUser(
-          data.tasks as unknown as Record<string, unknown>[],
-        );
-        for (let i = 0; i < taskRows.length; i += 500) {
-          await adapter.tasks.createTasks(taskRows.slice(i, i + 500));
-          restored += Math.min(500, taskRows.length - i);
-        }
-        if (data.task_labels?.length) {
-          await adapter.tasks.upsertTaskLabels(data.task_labels);
-          restored += data.task_labels.length;
-        }
-        for (const habit of data.habits) {
-          await adapter.habits.createHabit({ ...habit, user_id: userId });
-          restored++;
-        }
-        if (data.habit_entries.length) {
-          await adapter.habits.upsertHabitEntries(
+
+        const tables: Array<[string, Record<string, unknown>[]]> = [
+          [
+            "projects",
+            mapUser(data.projects as unknown as Record<string, unknown>[]),
+          ],
+          [
+            "labels",
+            mapUser(
+              (data.labels ?? []) as unknown as Record<string, unknown>[],
+            ),
+          ],
+          [
+            "tasks",
+            mapUser(data.tasks as unknown as Record<string, unknown>[]),
+          ],
+          [
+            "task_labels",
+            (data.task_labels ?? []) as unknown as Record<string, unknown>[],
+          ],
+          [
+            "habits",
+            mapUser(data.habits as unknown as Record<string, unknown>[]),
+          ],
+          [
+            "habit_entries",
             data.habit_entries as unknown as Record<string, unknown>[],
-          );
-          restored += data.habit_entries.length;
-        }
-        for (const log of data.focus_logs) {
-          await adapter.focus.createFocusLog({ ...log, user_id: userId });
-          restored++;
-        }
-        for (const event of data.events) {
-          await adapter.calendar.createEvent({ ...event, user_id: userId });
-          restored++;
+          ],
+          [
+            "focus_logs",
+            mapUser(data.focus_logs as unknown as Record<string, unknown>[]),
+          ],
+          [
+            "calendar_events",
+            mapUser(data.events as unknown as Record<string, unknown>[]),
+          ],
+        ];
+
+        for (const [table, rows] of tables) {
+          if (rows.length === 0) continue;
+          await adapter.profile.insertBackupRows(table, rows);
+          restored += rows.length;
         }
         return restored;
       },
@@ -1012,24 +1036,14 @@ export function createRestApiAdapter(
       },
 
       async signInWithPassword(email, password) {
-        try {
+        return runAuthAction(async () => {
           await requestJson("/api/v1/auth/login", {
             method: "POST",
             body: JSON.stringify({ email, password }),
           });
           const session = await adapter.auth.getSession();
           notifyAuthListeners("SIGNED_IN", session);
-          return { error: null };
-        } catch (err) {
-          const error = err as AuthErrorLike & { status?: number };
-          return {
-            error: {
-              message: error.message,
-              code: error.code,
-              status: error.status,
-            },
-          };
-        }
+        });
       },
 
       async signUpWithPassword(email, password) {
@@ -1037,60 +1051,30 @@ export function createRestApiAdapter(
       },
 
       async setupOwner(email, password) {
-        try {
+        return runAuthAction(async () => {
           await requestJson("/api/v1/auth/setup", {
             method: "POST",
             body: JSON.stringify({ email, password }),
           });
           const session = await adapter.auth.getSession();
           notifyAuthListeners("SIGNED_IN", session);
-          return { error: null };
-        } catch (err) {
-          const error = err as AuthErrorLike & { status?: number };
-          return {
-            error: {
-              message: error.message,
-              code: error.code,
-              status: error.status,
-            },
-          };
-        }
+        });
       },
 
       async signOut() {
-        try {
+        return runAuthAction(async () => {
           await requestJson("/api/v1/auth/logout", { method: "POST" });
           notifyAuthListeners("SIGNED_OUT", null);
-          return { error: null };
-        } catch (err) {
-          const error = err as AuthErrorLike & { status?: number };
-          return {
-            error: {
-              message: error.message,
-              code: error.code,
-              status: error.status,
-            },
-          };
-        }
+        });
       },
 
       async updatePassword(password) {
-        try {
+        return runAuthAction(async () => {
           await requestJson("/api/v1/auth/change-password", {
             method: "POST",
             body: JSON.stringify({ password }),
           });
-          return { error: null };
-        } catch (err) {
-          const error = err as AuthErrorLike & { status?: number };
-          return {
-            error: {
-              message: error.message,
-              code: error.code,
-              status: error.status,
-            },
-          };
-        }
+        });
       },
 
       async hasPassword() {

@@ -46,6 +46,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
 import { connectCalendars } from "@/lib/mutations/external-calendar";
+import { getDeploymentPolicy } from "@/lib/data";
 import { handleMutationError } from "@/lib/utils/mutation-error";
 
 interface ConnectCalendarDialogProps {
@@ -184,6 +185,10 @@ export function ConnectCalendarDialog({
 
   const isMobile = useMediaQuery("(max-width: 640px)");
   const Trigger = isMobile ? DrawerTrigger : DialogTrigger;
+
+  if (!getDeploymentPolicy().oauthCalendarEnabled) {
+    return null;
+  }
 
   return (
     <ResponsiveDialog

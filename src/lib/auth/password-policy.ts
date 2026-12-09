@@ -1,7 +1,13 @@
-// Mirrors the minimum length enforced in Supabase project config. Shared so
-// the sign-up and update-password forms can't drift apart on this number.
-export const MIN_PASSWORD_LENGTH = 8;
+import { getDeploymentPolicy } from "@/lib/data/policy";
+
+// Mirrors the minimum length enforced by the active backend (8 on Cloud/Supabase,
+// 10 on Self-Hosted). Shared so sign-up/setup and update-password forms stay aligned.
+export function getMinPasswordLength(): number {
+  return getDeploymentPolicy().minPasswordLength;
+}
+
+export const MIN_PASSWORD_LENGTH = getDeploymentPolicy().minPasswordLength;
 
 export function isPasswordTooShort(password: string): boolean {
-  return password.length > 0 && password.length < MIN_PASSWORD_LENGTH;
+  return password.length > 0 && password.length < getMinPasswordLength();
 }

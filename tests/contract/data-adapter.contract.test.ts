@@ -284,6 +284,15 @@ function createCookieJarFetch(
     if (cookieHeader) {
       headers.set("cookie", cookieHeader);
     }
+    const method = (init?.method ?? "GET").toUpperCase();
+    if (
+      method !== "GET" &&
+      method !== "HEAD" &&
+      !headers.has("origin") &&
+      !headers.has("referer")
+    ) {
+      headers.set("origin", new URL(url).origin);
+    }
     const res = await app.request(url, {
       ...init,
       headers,

@@ -42,9 +42,37 @@ const RETURNED_RESPONSE_HEADERS = new Set([
   "lock-token",
 ]);
 
+export interface WebDavProxyOptions {
+  trustProxy?: boolean;
+  clientIp?: string;
+}
+
+function resolveExpectedOrigin(request: Request, trustProxy: boolean): string {
+  const reqUrl = new URL(request.url);
+  if (!trustProxy) {
+    return reqUrl.origin;
+  }
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const scheme =
+    forwardedProto === "https" || forwardedProto === "http"
+      ? forwardedProto
+      : reqUrl.protocol.replace(/:$/, "");
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const host = forwardedHost || request.headers.get("host") || reqUrl.host;
+  return `${scheme}://${host}`;
+}
+
 export async function handleWebDavProxy(
   request: Request,
   pathSegments: string[],
+  options?: WebDavProxyOptions,
 ): Promise<Response> {
   const method = request.method;
   if (!ALLOWED_METHODS.includes(method)) {
@@ -52,7 +80,8 @@ export async function handleWebDavProxy(
   }
 
   // Restrict to same-origin requests to prevent open proxy abuse.
-  const requestOrigin = new URL(request.url).origin;
+  const trustProxy = options?.trustProxy ?? false;
+  const requestOrigin = resolveExpectedOrigin(request, trustProxy);
   const origin = request.headers.get("origin");
   if (origin && origin !== requestOrigin) {
     return Response.json(
@@ -68,7 +97,11 @@ export async function handleWebDavProxy(
     );
   }
 
-  const limited = await enforceRateLimit("webdav", getClientIp(request));
+  const clientIp = getClientIp(request, {
+    trustProxy: options?.trustProxy,
+    fallbackIp: options?.clientIp,
+  });
+  const limited = await enforceRateLimit("webdav", clientIp);
   if (limited) return limited;
 
   const webdavBaseUrl = request.headers.get("X-WebDAV-URL");

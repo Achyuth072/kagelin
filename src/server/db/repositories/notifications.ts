@@ -51,8 +51,7 @@ export function syncTaskNotifications(
       JSON.stringify({
         title: "Task due",
         body: task.content,
-        taskId: task.id,
-        url: "/",
+        data: { taskId: task.id, reminderType: "due_date", url: "/" },
       }),
       task.id,
       now,
@@ -68,8 +67,7 @@ export function syncTaskNotifications(
       JSON.stringify({
         title: "Scheduled task",
         body: task.content,
-        taskId: task.id,
-        url: "/",
+        data: { taskId: task.id, reminderType: "do_date", url: "/" },
       }),
       task.id,
       now,
@@ -135,8 +133,11 @@ export function syncEventNotifications(
     JSON.stringify({
       title: "Upcoming event",
       body: event.title,
-      eventId: event.id,
-      url: "/calendar",
+      data: {
+        eventId: event.id,
+        reminderType: "event_reminder",
+        url: "/calendar",
+      },
     }),
     event.id,
     nowIso(),
@@ -194,6 +195,140 @@ export function syncTimerNotifications(
     }),
     nowIso(),
   );
+}
+
+export type SnoozeReminderType = "due_date" | "do_date" | "event_reminder";
+
+export function snoozeReminder(
+  db: DatabaseSync,
+  userId: string,
+  type: SnoozeReminderType,
+  referenceId: string,
+  minutes = 10,
+): "not_found" | "dropped" | "snoozed" {
+  const sentRow = db
+    .prepare(
+      `SELECT id, user_id, type, payload, scheduled_at, reference_id
+       FROM notification_queue
+       WHERE user_id = ? AND type = ? AND reference_id = ? AND status = 'sent'
+       ORDER BY scheduled_at DESC
+       LIMIT 1`,
+    )
+    .get(userId, type, referenceId) as
+    | {
+        id: string;
+        user_id: string;
+        type: string;
+        payload: string;
+        scheduled_at: string;
+        reference_id: string | null;
+      }
+    | undefined;
+
+  if (!sentRow) return "not_found";
+
+  const settings = getUserNotificationSettings(db, userId);
+  const enabled =
+    type === "due_date"
+      ? settings.due_date_alerts
+      : type === "do_date"
+        ? settings.do_date_alerts
+        : settings.event_reminders;
+  if (enabled === false) return "dropped";
+
+  const safeMinutes = Math.min(Math.max(minutes, 1), 1440);
+  const nowMs = Date.now();
+  const nowStr = new Date(nowMs).toISOString();
+  const snoozeUntilMs = nowMs + safeMinutes * 60_000;
+  const snoozeUntil = new Date(snoozeUntilMs).toISOString();
+
+  const payload = parseJson<Record<string, unknown>>(sentRow.payload, {});
+
+  if (type === "event_reminder") {
+    const ev = db
+      .prepare(
+        `SELECT id, title, start_time, all_day, reminder_minutes, is_archived, sync_state
+         FROM calendar_events
+         WHERE id = ? AND user_id = ?`,
+      )
+      .get(referenceId, userId) as
+      | {
+          id: string;
+          title: string;
+          start_time: string;
+          all_day: number;
+          reminder_minutes: number | null;
+          is_archived: number;
+          sync_state: string | null;
+        }
+      | undefined;
+
+    if (!ev || ev.is_archived || ev.sync_state === "pending_delete") {
+      return "dropped";
+    }
+
+    if (!ev.all_day) {
+      const startMs = Date.parse(ev.start_time);
+      if (!Number.isFinite(startMs) || startMs <= snoozeUntilMs) {
+        return "dropped";
+      }
+      const mins = Math.ceil((startMs - snoozeUntilMs) / 60_000);
+      const hours = Math.round(mins / 60);
+      payload.body =
+        mins === 1
+          ? `"${ev.title}" starts in 1 minute`
+          : mins < 60
+            ? `"${ev.title}" starts in ${mins} minutes`
+            : hours === 1
+              ? `"${ev.title}" starts in 1 hour`
+              : `"${ev.title}" starts in ${hours} hours`;
+    } else {
+      const sentDay = sentRow.scheduled_at.slice(0, 10);
+      const snoozeDay = snoozeUntil.slice(0, 10);
+      if (sentDay !== snoozeDay) return "dropped";
+      payload.body =
+        (ev.reminder_minutes ?? 0) >= 1440
+          ? `"${ev.title}" is tomorrow`
+          : `"${ev.title}" is today`;
+    }
+  } else {
+    const task = db
+      .prepare(
+        `SELECT id, content, is_completed FROM tasks WHERE id = ? AND user_id = ?`,
+      )
+      .get(referenceId, userId) as
+      { id: string; content: string; is_completed: number } | undefined;
+    if (!task || task.is_completed) return "dropped";
+    payload.body =
+      type === "due_date"
+        ? `Your task "${task.content}" is due now.`
+        : `Scheduled: ${task.content}`;
+  }
+
+  // Dedupe double-taps / second device snoozes.
+  const existingPending = db
+    .prepare(
+      `SELECT 1 FROM notification_queue
+       WHERE user_id = ? AND type = ? AND reference_id = ? AND status = 'pending' AND scheduled_at > ?
+       LIMIT 1`,
+    )
+    .get(userId, type, referenceId, nowStr);
+  if (existingPending) return "snoozed";
+
+  db.prepare(
+    `INSERT INTO notification_queue (id, user_id, scheduled_at, type, payload, status, reference_id, created_at)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
+  ).run(
+    newId(),
+    userId,
+    snoozeUntil,
+    type,
+    JSON.stringify(payload),
+    referenceId,
+    nowStr,
+  );
+
+  return "snoozed";
 }
 
 export function snoozeNotification(

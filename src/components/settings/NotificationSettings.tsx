@@ -238,8 +238,8 @@ export function NotificationSettings() {
         </div>
         <p className="text-xs text-muted-foreground">
           This self-hosted instance is being accessed over plain HTTP on your
-          LAN. Login and data sync work normally, but browsers require HTTPS for
-          Web Push notifications and Service Worker offline caching.
+          LAN. Login and saving your data work normally, but browsers require
+          HTTPS for Web Push notifications and Service Worker offline caching.
         </p>
       </div>
     );

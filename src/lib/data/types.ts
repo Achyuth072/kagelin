@@ -5,6 +5,7 @@ import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
 import type { BackupData } from "@/lib/backup/types";
+import type { OAuthProviderId } from "@/lib/auth/providers";
 
 export interface SendPushParams {
   endpoint?: string;
@@ -22,7 +23,22 @@ export interface LabelRecord {
   updated_at?: string;
 }
 
-export type UserTimerStateRow = Record<string, unknown>;
+export interface UserTimerStateRow {
+  id?: string;
+  user_id?: string;
+  mode?: string;
+  remaining_seconds?: number;
+  is_running?: boolean;
+  active_task_id?: string | null;
+  ends_at?: string | null;
+  source_device_id?: string | null;
+  completed_sessions?: number;
+  settings?: unknown;
+  updated_at?: string;
+  [key: string]: unknown;
+}
+
+export type TaskListFilter = "today" | "p1";
 
 export type DeploymentMode = "cloud" | "self-hosted";
 
@@ -80,7 +96,7 @@ export interface TasksRepository {
 
   listTasks(options?: {
     projectId?: string | null;
-    filter?: string;
+    filter?: TaskListFilter;
     showCompleted?: boolean;
     includeSubtasks?: boolean;
     seriesId?: string;
@@ -292,7 +308,10 @@ export interface AuthRepository {
     email: string,
     password: string,
   ): Promise<{ error: AuthErrorLike | null }>;
-  signInWithOAuth?(provider: string, redirectTo: string): Promise<void>;
+  signInWithOAuth?(
+    provider: OAuthProviderId,
+    redirectTo: string,
+  ): Promise<void>;
   signInWithMagicLink?(
     email: string,
     options: { emailRedirectTo: string; captchaToken: string },
@@ -307,7 +326,7 @@ export interface AuthRepository {
   ): Promise<{ error: AuthErrorLike | null }>;
   reauthenticate?(): Promise<{ error: AuthErrorLike | null }>;
   linkIdentity?(options: {
-    provider: string;
+    provider: OAuthProviderId;
     redirectTo: string;
     queryParams?: Record<string, string>;
   }): Promise<{ error: AuthErrorLike | null }>;

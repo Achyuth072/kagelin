@@ -3,14 +3,16 @@
 import { RefreshCw } from "lucide-react";
 import { DestructiveAlertBanner } from "@/components/ui/destructive-alert-banner";
 import { useConnectedCalendarProviders } from "@/lib/hooks/useConnectedCalendarProviders";
+import { getDeploymentPolicy } from "@/lib/data";
 import { capitalize } from "@/lib/utils";
 
 // Auto-sync silently swallows token revocation, requiring a persistent banner rather than a toast.
 export function CalendarReconnectBanner() {
+  const oauthCalendarEnabled = getDeploymentPolicy().oauthCalendarEnabled;
   const { data } = useConnectedCalendarProviders();
   const needsReconnect = data?.needsReconnect ?? [];
 
-  if (needsReconnect.length === 0) return null;
+  if (!oauthCalendarEnabled || needsReconnect.length === 0) return null;
 
   return (
     <>

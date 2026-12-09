@@ -970,9 +970,7 @@ export const supabaseAdapter: DataAdapter = {
 
     async signInWithOAuth(provider, redirectTo) {
       await createClient().auth.signInWithOAuth({
-        provider: provider as Parameters<
-          ReturnType<typeof createClient>["auth"]["signInWithOAuth"]
-        >[0]["provider"],
+        provider,
         options: { redirectTo },
       });
     },
@@ -999,7 +997,7 @@ export const supabaseAdapter: DataAdapter = {
 
     async linkIdentity(options) {
       return createClient().auth.linkIdentity({
-        provider: options.provider as never,
+        provider: options.provider,
         options: {
           redirectTo: options.redirectTo,
           queryParams: options.queryParams,

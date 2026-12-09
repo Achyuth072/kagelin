@@ -442,7 +442,27 @@ export function createTasksRepo(db: DatabaseSync) {
              due_date, do_date, is_evening, is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
              google_event_id, google_etag, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             project_id = excluded.project_id,
+             parent_id = excluded.parent_id,
+             content = excluded.content,
+             description = excluded.description,
+             priority = excluded.priority,
+             due_date = excluded.due_date,
+             do_date = excluded.do_date,
+             is_evening = excluded.is_evening,
+             is_completed = excluded.is_completed,
+             completed_at = excluded.completed_at,
+             day_order = excluded.day_order,
+             recurrence = excluded.recurrence,
+             recurrence_settings = excluded.recurrence_settings,
+             recurring_series_id = excluded.recurring_series_id,
+             reminder_days = excluded.reminder_days,
+             google_event_id = excluded.google_event_id,
+             google_etag = excluded.google_etag,
+             updated_at = excluded.updated_at
+           WHERE tasks.user_id = excluded.user_id`,
         );
 
         for (const input of inputs) {
@@ -812,6 +832,17 @@ export function createTasksRepo(db: DatabaseSync) {
          WHERE task_id = ?
            AND EXISTS (SELECT 1 FROM tasks WHERE id = ? AND user_id = ?)`,
       ).run(taskId, taskId, userId);
+    },
+
+    deleteTaskLabel(userId: string, taskId: string, labelId: string): boolean {
+      const res = db
+        .prepare(
+          `DELETE FROM task_labels
+           WHERE task_id = ? AND label_id = ?
+             AND EXISTS (SELECT 1 FROM tasks WHERE id = ? AND user_id = ?)`,
+        )
+        .run(taskId, labelId, taskId, userId);
+      return Number(res.changes) > 0;
     },
   };
 }

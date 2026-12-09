@@ -167,10 +167,6 @@ export function validateCsrfOrigin(
     }
   }
 
-  const secFetchSite = request.headers.get("sec-fetch-site");
-  if (secFetchSite && secFetchSite !== "same-origin") {
-    return false;
-  }
-
-  return true;
+  // Cookie-authenticated mutating requests must present Origin or Referer.
+  return false;
 }

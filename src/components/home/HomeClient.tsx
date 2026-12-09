@@ -13,6 +13,7 @@ import { useHaptic } from "@/lib/hooks/useHaptic";
 import { PwaInstallHint } from "@/components/home/PwaInstallHint";
 import { StartHereCard } from "@/components/home/StartHereCard";
 import { DailyBriefStrip } from "@/components/home/DailyBriefStrip";
+import type { TaskListFilter } from "@/lib/data";
 import type {
   SortOption,
   GroupOption,
@@ -62,7 +63,9 @@ export function HomeClient() {
   };
 
   const currentProjectId = searchParams.get("project") || "all";
-  const filter = searchParams.get("filter") || undefined;
+  const rawFilter = searchParams.get("filter");
+  const filter: TaskListFilter | undefined =
+    rawFilter === "today" || rawFilter === "p1" ? rawFilter : undefined;
 
   useEffect(() => {
     if (!loading && !user) {

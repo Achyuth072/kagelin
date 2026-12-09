@@ -215,6 +215,52 @@ export function createFocusRepo(db: DatabaseSync) {
       return mapFocusLog(row);
     },
 
+    getFocusLog(userId: string, id: string): FocusLog | null {
+      const row = db
+        .prepare("SELECT * FROM focus_logs WHERE id = ? AND user_id = ?")
+        .get(id, userId) as Record<string, unknown> | undefined;
+      return row ? mapFocusLog(row) : null;
+    },
+
+    updateFocusLog(
+      userId: string,
+      id: string,
+      updates: Record<string, unknown>,
+    ): FocusLog | null {
+      const existing = this.getFocusLog(userId, id);
+      if (!existing) return null;
+
+      const fields: string[] = [];
+      const values: SQLInputValue[] = [];
+      const allowed = [
+        "task_id",
+        "start_time",
+        "end_time",
+        "duration_seconds",
+      ] as const;
+
+      for (const key of allowed) {
+        if (key in updates && updates[key] !== undefined) {
+          fields.push(`${key} = ?`);
+          values.push(updates[key] as SQLInputValue);
+        }
+      }
+
+      if (fields.length === 0) return existing;
+      values.push(id, userId);
+      db.prepare(
+        `UPDATE focus_logs SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`,
+      ).run(...values);
+      return this.getFocusLog(userId, id);
+    },
+
+    deleteFocusLog(userId: string, id: string): boolean {
+      const res = db
+        .prepare("DELETE FROM focus_logs WHERE id = ? AND user_id = ?")
+        .run(id, userId);
+      return Number(res.changes) > 0;
+    },
+
     getTimerState(userId: string): UserTimerStateRow | null {
       const row = db
         .prepare("SELECT * FROM user_timer_state WHERE user_id = ?")
