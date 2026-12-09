@@ -31,8 +31,8 @@ describe("buildSendOptions", () => {
     expect(buildSendOptions("briefing").TTL).toBe(3600);
   });
 
-  it("gives a habit reminder the same one-hour TTL as a due date", () => {
-    expect(buildSendOptions("habit_reminder").TTL).toBe(3600);
+  it("gives a habit reminder a 12-hour TTL so Doze-deferred pushes survive", () => {
+    expect(buildSendOptions("habit_reminder").TTL).toBe(43200);
   });
 
   it("gives an event reminder the same one-hour TTL as a due date", () => {
@@ -125,6 +125,13 @@ describe("isExpired", () => {
 
   it("does not expire a row scheduled for the future", () => {
     expect(isExpired("timer_end", minutesAgo(-5), now)).toBe(false);
+  });
+
+  it("keeps a habit reminder deliverable past one hour but expires it after 12 hours", () => {
+    expect(isExpired("habit_reminder", minutesAgo(120), now)).toBe(false);
+    expect(isExpired("habit_reminder", minutesAgo(12 * 60 + 1), now)).toBe(
+      true,
+    );
   });
 });
 
