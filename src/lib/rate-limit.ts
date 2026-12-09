@@ -1,5 +1,3 @@
-import { NextResponse } from "next/server";
-
 // In-memory sliding window, scoped to this server instance.
 
 const LIMITS = {
@@ -90,11 +88,11 @@ export async function checkRateLimit(
 export async function enforceRateLimit(
   name: RateLimitName,
   identifier: string,
-): Promise<NextResponse | null> {
+): Promise<Response | null> {
   const result = await checkRateLimit(name, identifier);
   if (result.allowed) return null;
 
-  return NextResponse.json(
+  return Response.json(
     { error: "Too many requests" },
     {
       status: 429,
