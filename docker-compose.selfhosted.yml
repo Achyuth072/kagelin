@@ -1,0 +1,30 @@
+# Single-container self-hosted Kagelin (SQLite + static UI)
+# Docs: docs/self-hosting/README.md
+#
+# Important: Always update with a Recreate strategy (stop old container before
+# starting the new one). Never run two containers against the same /data volume.
+
+services:
+  kagelin:
+    image: ghcr.io/achyuth072/kagelin:stable
+    container_name: kagelin
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - kagelin-data:/data
+    environment:
+      # Set to true when running behind an HTTPS reverse proxy (Caddy, Nginx,
+      # Traefik, Cloudflare Tunnel, PikaPods) so Secure cookies and HSTS work.
+      # KAGELIN_TRUST_PROXY: "true"
+
+      # Set to true only if you back up to a WebDAV server on your local LAN
+      # (e.g. Synology, Nextcloud on 192.168.x.x). Blocked by default (SSRF).
+      # KAGELIN_WEBDAV_ALLOW_PRIVATE_IPS: "true"
+
+      # One-shot headless owner password reset. Set a new password (min 10 chars),
+      # restart the container, log in, then REMOVE this variable.
+      # KAGELIN_RESET_OWNER_PASSWORD: ""
+
+volumes:
+  kagelin-data:
