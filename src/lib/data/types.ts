@@ -1,10 +1,17 @@
-import type { Project, Task } from "@/lib/types/task";
+import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
-import type { SendPushParams } from "@/lib/push-api";
+import type { BackupData } from "@/lib/backup/types";
+
+export interface SendPushParams {
+  endpoint?: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+}
 
 export interface LabelRecord {
   id: string;
@@ -63,23 +70,49 @@ export interface TaskLabelLink {
 }
 
 export interface TasksRepository {
-  listProjects(): Promise<Project[]>;
+  listProjects(options?: { isArchived?: boolean }): Promise<Project[]>;
+  getProject(id: string): Promise<Project | null>;
+  getInboxProject(): Promise<Project | null>;
   createProject(input: Record<string, unknown>): Promise<Project>;
-  updateProject(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateProject(id: string, updates: Record<string, unknown>): Promise<Project>;
   deleteProject(id: string): Promise<void>;
   deleteProjects(ids: string[]): Promise<void>;
 
   listTasks(options?: {
     projectId?: string | null;
-    completed?: boolean;
+    filter?: string;
+    showCompleted?: boolean;
     includeSubtasks?: boolean;
-  }): Promise<Task[]>;
+    seriesId?: string;
+    focusPicker?: { startISO: string; endISO: string };
+  }): Promise<Array<Task & { projects?: { is_archived: boolean } | null }>>;
+  listSubtaskSummaries(): Promise<
+    Array<SubtaskSummary & { parent_id: string }>
+  >;
   getTask(id: string): Promise<Task | null>;
-  listSubtasks(parentId: string): Promise<Task[]>;
-  createTask(input: Record<string, unknown>): Promise<Task>;
-  createTasks(inputs: Record<string, unknown>[]): Promise<Task[]>;
-  updateTask(id: string, updates: Record<string, unknown>): Promise<void>;
+  listSubtasks(
+    parentId: string,
+    options?: { ordered?: boolean },
+  ): Promise<Task[]>;
+  getMaxDayOrder(userId: string): Promise<number>;
+  findOpenRecurringDuplicates(params: {
+    userId: string;
+    projectId: string | null;
+    dueDateIso: string;
+  }): Promise<Array<{ id: string; content: string | null }>>;
+  createTask(
+    input: Record<string, unknown>,
+    options?: { returning?: boolean },
+  ): Promise<Task>;
+  createTasks(
+    inputs: Record<string, unknown>[],
+    options?: { returning?: boolean },
+  ): Promise<Task[]>;
+  updateTask(id: string, updates: Record<string, unknown>): Promise<Task>;
   updateTasks(ids: string[], updates: Record<string, unknown>): Promise<void>;
+  moveTasksToInbox(projectId: string): Promise<void>;
+  deleteTasksForProject(projectId: string): Promise<void>;
+  deleteCompletedTasks(userId: string): Promise<void>;
   deleteTask(id: string): Promise<void>;
   deleteTasks(ids: string[]): Promise<void>;
 
@@ -91,27 +124,60 @@ export interface TasksRepository {
 }
 
 export interface HabitsRepository {
-  listHabits(options?: { includeArchived?: boolean }): Promise<Habit[]>;
+  listHabits(options?: {
+    includeArchived?: boolean;
+    ordered?: boolean;
+  }): Promise<Habit[]>;
   listHabitEntries(habitIds: string[]): Promise<HabitEntry[]>;
+  getMaxSortOrder(userId: string): Promise<number>;
   createHabit(input: Record<string, unknown>): Promise<Habit>;
-  updateHabit(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateHabit(id: string, updates: Record<string, unknown>): Promise<Habit>;
   deleteHabit(id: string): Promise<void>;
   reorderHabits(
     updates: Array<{ id: string; sort_order: number }>,
   ): Promise<void>;
+  findHabitEntryId(habitId: string, date: string): Promise<string | null>;
+  findHabitEntryIds(
+    habitIds: string[],
+    dates: string[],
+  ): Promise<Array<{ id: string; habit_id: string; date: string }>>;
   upsertHabitEntry(input: Record<string, unknown>): Promise<HabitEntry>;
+  insertHabitEntries(inputs: Record<string, unknown>[]): Promise<void>;
+  upsertHabitEntries(inputs: Record<string, unknown>[]): Promise<void>;
   deleteHabitEntry(habitId: string, date: string): Promise<void>;
+  deleteRestHabitEntries(
+    habitIds: string[],
+    dates: string[],
+    restValue: number,
+  ): Promise<void>;
   createHabitImport(input: Record<string, unknown>): Promise<void>;
+}
+
+export interface CalendarTaskRow {
+  id: string;
+  content: string | null;
+  do_date: string | null;
+  due_date: string | null;
+  project_id: string | null;
+  projects: { color: string } | { color: string }[] | null;
 }
 
 export interface CalendarRepository {
   listEvents(options?: {
     startIso?: string;
     endIso?: string;
+    isArchived?: boolean;
   }): Promise<CalendarEvent[]>;
+  listCalendarTasks(): Promise<CalendarTaskRow[]>;
+  listIcsUids(userId: string): Promise<string[]>;
+  getEvent(id: string): Promise<CalendarEvent | null>;
   createEvent(input: Record<string, unknown>): Promise<CalendarEvent>;
-  updateEvent(id: string, updates: Record<string, unknown>): Promise<void>;
+  updateEvent(
+    id: string,
+    updates: Record<string, unknown>,
+  ): Promise<CalendarEvent>;
   deleteEvent(id: string): Promise<void>;
+  findFirstBidirectionalCalendarId(userId: string): Promise<string | null>;
   listExternalCalendars(): Promise<ExternalCalendar[]>;
   upsertExternalCalendar(input: Record<string, unknown>): Promise<void>;
   deleteExternalCalendar(id: string): Promise<void>;
@@ -122,8 +188,34 @@ export interface FocusRepository {
     startIso?: string;
     endIso?: string;
     limit?: number;
+    ascending?: boolean;
   }): Promise<FocusLog[]>;
   hasFocusLog(): Promise<boolean>;
+  countFocusLogsSince(startIso: string): Promise<number>;
+  getFocusTotalSecondsSince(startIso: string): Promise<number>;
+  listCompletedTaskTimestamps(options: {
+    startIso: string;
+    userId?: string;
+  }): Promise<Array<{ completed_at: string | null }>>;
+  listStatsTasks(userId: string): Promise<
+    Array<{
+      is_completed: boolean;
+      completed_at: string | null;
+      project_id: string | null;
+      priority: 1 | 2 | 3 | 4;
+    }>
+  >;
+  listStatsHabitEntries(
+    startDate?: string,
+  ): Promise<Array<{ habit_id: string; date: string; value: number }>>;
+  listStatsHabits(): Promise<
+    Array<{
+      id: string;
+      habit_type: Habit["habit_type"];
+      target_type: Habit["target_type"];
+      target_value: number | null;
+    }>
+  >;
   createFocusLog(input: Record<string, unknown>): Promise<void>;
   getTimerState(userId: string): Promise<UserTimerStateRow | null>;
   upsertTimerState(row: Record<string, unknown>): Promise<void>;
@@ -135,10 +227,12 @@ export interface FocusRepository {
   claimTimerCompletion(
     userId: string,
     expectedEndsAt: string,
+    nextState?: Record<string, unknown>,
   ): Promise<boolean>;
   subscribeTimerUpdates(
     userId: string,
     onRemoteRow: (row: Record<string, unknown>) => void,
+    onSubscribed?: () => void,
   ): () => void;
 }
 
@@ -155,6 +249,15 @@ export interface ProfileRepository {
     userId: string,
     updates: Record<string, unknown>,
   ): Promise<void>;
+  collectBackup(): Promise<BackupData>;
+  replaceBackup(userId: string, data: BackupData): Promise<number>;
+  upsertBackupProfile(profile: Record<string, unknown>): Promise<void>;
+  insertBackupRows(
+    table: string,
+    rows: Record<string, unknown>[],
+    options?: { ignoreDuplicateConflict?: boolean },
+  ): Promise<void>;
+  clearAccountData(userId: string): Promise<void>;
   syncPushSubscription(subscription: PushSubscription): Promise<unknown>;
   removePushSubscription(endpoint: string): Promise<unknown>;
   sendPushNotification(params: SendPushParams): Promise<SendPushResult>;
@@ -177,7 +280,9 @@ export interface AuthRepository {
     password: string,
     options?: { emailRedirectTo?: string; captchaToken?: string },
   ): Promise<{ error: AuthErrorLike | null }>;
-  signOut(): Promise<{ error: AuthErrorLike | null }>;
+  signOut(options?: {
+    scope?: "local" | "global";
+  }): Promise<{ error: AuthErrorLike | null }>;
   updatePassword(
     password: string,
     nonce?: string,

@@ -14,8 +14,7 @@ import { useActiveTask } from "@/lib/hooks/useActiveTask";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useTimerActions } from "@/components/TimerProvider";
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
-import { fetchAllRows } from "@/lib/supabase/paginate";
+import { getDataAdapter } from "@/lib/data";
 import { notify } from "@/lib/notify";
 import type { Task } from "@/lib/types/task";
 import { cn } from "@/lib/utils";
@@ -39,7 +38,6 @@ export function FocusTaskPicker() {
   const [open, setOpen] = useState(false);
   const { trigger } = useHaptic();
   const { isGuestMode } = useAuth();
-  const supabase = createClient();
   const { data: projectsData } = useProjects();
   const { openAddTask } = useTaskActions();
 
@@ -91,18 +89,9 @@ export function FocusTaskPicker() {
       }
 
       // Overdue backlog has no lower bound; page to prevent silent 1000-row cap.
-      return fetchAllRows<Task>((from, to) =>
-        supabase
-          .from("tasks")
-          .select("*")
-          .is("parent_id", null)
-          .or(
-            `and(is_completed.eq.false,or(do_date.lte.${endISO},due_date.lte.${endISO})),and(is_completed.eq.true,or(and(do_date.gte.${startISO},do_date.lte.${endISO}),and(due_date.gte.${startISO},due_date.lte.${endISO})))`,
-          )
-          .order("day_order", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to),
-      );
+      return getDataAdapter().tasks.listTasks({
+        focusPicker: { startISO, endISO },
+      });
     },
     enabled: open,
   });

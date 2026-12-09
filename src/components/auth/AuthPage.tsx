@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { MagicLinkAuth } from "@/components/auth/MagicLinkAuth";
 import { PasswordAuth } from "@/components/auth/PasswordAuth";
@@ -101,12 +101,9 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
       // Only admins can ever land on /admin/metrics, and only they have a
       // reason to set this — a plain fetch here (not useProfile) keeps this
       // one-time redirect decision independent of the query cache.
-      const supabase = createClient();
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin, settings")
-        .eq("id", user.id)
-        .single();
+      const profile = await getDataAdapter()
+        .profile.getProfile(user.id)
+        .catch(() => null);
 
       if (cancelled) return;
 

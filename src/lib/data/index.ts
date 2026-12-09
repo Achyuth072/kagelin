@@ -12,6 +12,7 @@ export type {
   FocusRepository,
   HabitsRepository,
   ProfileRepository,
+  SendPushParams,
   SendPushResult,
   TaskLabelLink,
   TasksRepository,

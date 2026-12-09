@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import {
   subDays,
   startOfDay,
@@ -9,7 +9,6 @@ import {
 } from "date-fns";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
-import { fetchAllRows } from "@/lib/supabase/paginate";
 import { PERIOD_DAY_COUNT, type StatsPeriod } from "@/lib/types/stats";
 import type { Habit } from "@/lib/types/habit";
 import { dayValue } from "@/lib/utils/habit-score";
@@ -367,52 +366,23 @@ export function useStats(period: StatsPeriod = "30d") {
               .filter((entry) => entry.date >= format(lowerBound, "yyyy-MM-dd"))
           : mockStore.getHabitEntries();
       } else {
-        const supabase = createClient();
+        const adapter = getDataAdapter();
+        const lowerIso = lowerBound?.toISOString();
+        const lowerDate = lowerBound
+          ? format(lowerBound, "yyyy-MM-dd")
+          : undefined;
 
         const [logs, tasks, habitEntries, habits] = await Promise.all([
-          fetchAllRows<StatsLog>((from, to) => {
-            let q = supabase
-              .from("focus_logs")
-              .select("start_time, duration_seconds")
-              .order("start_time", { ascending: true })
-              .order("id", { ascending: true });
-            if (lowerBound) {
-              q = q.gte("start_time", lowerBound.toISOString());
-            }
-            return q.range(from, to);
+          adapter.focus.listFocusLogs({
+            startIso: lowerIso,
+            ascending: true,
           }),
-          supabase.auth.getSession().then(({ data: { session } }) => {
-            const userId = session?.user?.id;
+          adapter.auth.getUserId().then((userId) => {
             if (!userId) throw new Error("Not authenticated");
-            return fetchAllRows<StatsTask>((from, to) =>
-              supabase
-                .from("tasks")
-                .select("is_completed, completed_at, project_id, priority")
-                .eq("user_id", userId)
-                .order("id", { ascending: true })
-                .range(from, to),
-            );
+            return adapter.focus.listStatsTasks(userId);
           }),
-          fetchAllRows<RawHabitEntry>((from, to) => {
-            // date alone isn't unique across habits (schema only guarantees
-            // UNIQUE(habit_id, date)) — order by id too so .range() pages deterministically
-            let q = supabase
-              .from("habit_entries")
-              .select("habit_id, date, value")
-              .order("date", { ascending: true })
-              .order("id", { ascending: true });
-            if (lowerBound) {
-              q = q.gte("date", format(lowerBound, "yyyy-MM-dd"));
-            }
-            return q.range(from, to);
-          }),
-          fetchAllRows<StatsHabit>((from, to) =>
-            supabase
-              .from("habits")
-              .select("id, habit_type, target_type, target_value")
-              .order("id", { ascending: true })
-              .range(from, to),
-          ),
+          adapter.focus.listStatsHabitEntries(lowerDate),
+          adapter.focus.listStatsHabits(),
         ]);
 
         rawLogs = logs;
