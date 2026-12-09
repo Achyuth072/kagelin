@@ -62,6 +62,15 @@ export interface DiagnosticSettingsSnapshot {
   telemetryConsent: string;
 }
 
+export interface DiagnosticServerHealthInfo {
+  mode: string;
+  version: string;
+  schemaVersion?: number;
+  walMode?: string;
+  pushSubscriptions?: number;
+  lastPushTickAt?: string | null;
+}
+
 export interface DiagnosticBundleInput {
   tier: DiagnosticAccountTier;
   appVersion: string;
@@ -70,6 +79,7 @@ export interface DiagnosticBundleInput {
   storage?: DiagnosticStorageInfo;
   serviceWorker?: DiagnosticServiceWorkerInfo;
   syncHealth?: DiagnosticSyncHealthInfo;
+  serverHealth?: DiagnosticServerHealthInfo;
   settings: DiagnosticSettingsSnapshot;
   tasks: Task[];
   projects: Project[];
@@ -87,6 +97,7 @@ export interface DiagnosticBundle {
   storage?: DiagnosticStorageInfo;
   serviceWorker?: DiagnosticServiceWorkerInfo;
   syncHealth?: DiagnosticSyncHealthInfo;
+  serverHealth?: DiagnosticServerHealthInfo;
   settings: DiagnosticSettingsSnapshot;
   data: {
     counts: {
@@ -115,6 +126,7 @@ export function collectDiagnosticBundle(
     ...(input.storage ? { storage: input.storage } : {}),
     ...(input.serviceWorker ? { serviceWorker: input.serviceWorker } : {}),
     ...(input.syncHealth ? { syncHealth: input.syncHealth } : {}),
+    ...(input.serverHealth ? { serverHealth: input.serverHealth } : {}),
     settings: input.settings,
     data: {
       counts: {

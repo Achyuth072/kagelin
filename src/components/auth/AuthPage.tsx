@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDataAdapter } from "@/lib/data";
+import { useCapabilities } from "@/lib/hooks/useCapabilities";
 import { Button } from "@/components/ui/button";
 import { MagicLinkAuth } from "@/components/auth/MagicLinkAuth";
 import { PasswordAuth } from "@/components/auth/PasswordAuth";
@@ -81,6 +82,11 @@ function GuestContinueButton({
 
 function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
   const { user, loading, isGuestMode, signInAsGuest } = useAuth();
+  const {
+    capabilities,
+    isLoading: capabilitiesLoading,
+    isSelfHosted,
+  } = useCapabilities();
   const router = useRouter();
   const searchParams = useSearchParams();
   const error = searchParams?.get("error");
@@ -126,7 +132,7 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
 
   // user && !isGuestMode means the redirect effect above is either about to
   // fire or already awaiting the profile lookup — never flash the form.
-  if (loading || (user && !isGuestMode)) {
+  if (loading || capabilitiesLoading || (user && !isGuestMode)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2
@@ -145,26 +151,48 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
     router.push(destination);
   };
 
-  const copy = MODE_COPY[mode];
+  const effectiveMode: AuthMode = isSelfHosted
+    ? capabilities && !capabilities.setupComplete
+      ? "sign-up"
+      : "sign-in"
+    : mode;
+
+  const copy = isSelfHosted
+    ? effectiveMode === "sign-up"
+      ? {
+          heading: "Set up your Kagelin server",
+          subtitle: "Create the owner account for this self-hosted instance.",
+          toggleLabel: "",
+          toggleTarget: "sign-in" as AuthMode,
+        }
+      : {
+          heading: "Welcome to Kagelin",
+          subtitle: "Sign in to your self-hosted server.",
+          toggleLabel: "",
+          toggleTarget: "sign-in" as AuthMode,
+        }
+    : MODE_COPY[effectiveMode];
 
   return (
     <AuthShell
       footer={
-        <div className="px-4">
-          <p className="text-[11px] leading-relaxed text-muted-foreground text-center">
-            By continuing, you agree to our{" "}
-            <a
-              href={TERMS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              Terms of Service
-            </a>{" "}
-            and <PrivacyPolicyLink />. Guest data stays on this device. Export a
-            ZIP or back it up to your own WebDAV server anytime.
-          </p>
-        </div>
+        isSelfHosted ? undefined : (
+          <div className="px-4">
+            <p className="text-[11px] leading-relaxed text-muted-foreground text-center">
+              By continuing, you agree to our{" "}
+              <a
+                href={TERMS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                Terms of Service
+              </a>{" "}
+              and <PrivacyPolicyLink />. Guest data stays on this device. Export
+              a ZIP or back it up to your own WebDAV server anytime.
+            </p>
+          </div>
+        )
       }
     >
       <div className="text-center space-y-1.5">
@@ -173,23 +201,25 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
         </h1>
         <p
           className={
-            mode === "sign-in"
+            effectiveMode === "sign-in"
               ? "text-[13px] font-medium text-muted-foreground/80 lowercase tracking-wide"
               : "text-sm text-muted-foreground leading-relaxed"
           }
         >
           {copy.subtitle}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setView((v) => (v === "reset" ? "password" : v));
-            setMode(copy.toggleTarget);
-          }}
-          className="text-sm font-medium text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors pt-1"
-        >
-          {copy.toggleLabel}
-        </button>
+        {!isSelfHosted && (
+          <button
+            type="button"
+            onClick={() => {
+              setView((v) => (v === "reset" ? "password" : v));
+              setMode(copy.toggleTarget);
+            }}
+            className="text-sm font-medium text-muted-foreground hover:text-foreground underline-offset-4 hover:underline transition-colors pt-1"
+          >
+            {copy.toggleLabel}
+          </button>
+        )}
       </div>
 
       {error && (
@@ -203,36 +233,45 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
         </p>
       )}
 
-      {mode === "sign-in" && (
+      {!isSelfHosted && effectiveMode === "sign-in" && (
         <>
           <GuestContinueButton variant="default" onClick={handleGuestSignIn} />
           <SectionDivider label="Or sign in to your account" />
         </>
       )}
 
-      {view === "reset" ? (
+      {!isSelfHosted && view === "reset" ? (
         <ResetPasswordAuth onBackToSignIn={() => setView("password")} />
-      ) : view === "password" ? (
+      ) : isSelfHosted || view === "password" ? (
         <PasswordAuth
-          key={mode}
-          mode={mode}
+          key={effectiveMode}
+          mode={effectiveMode}
           onSwitchToSignIn={() => setMode("sign-in")}
-          onForgotPassword={() => setView("reset")}
-          onSwitchToMagicLink={() => setView("magic-link")}
+          onForgotPassword={isSelfHosted ? undefined : () => setView("reset")}
+          onSwitchToMagicLink={
+            isSelfHosted ? undefined : () => setView("magic-link")
+          }
         />
       ) : (
         <MagicLinkAuth
-          key={mode}
+          key={effectiveMode}
           onSwitchToPassword={() => setView("password")}
         />
       )}
 
-      <SectionDivider label="Or continue with" />
+      {!isSelfHosted && (
+        <>
+          <SectionDivider label="Or continue with" />
 
-      <OAuthProviderRow />
+          <OAuthProviderRow />
 
-      {mode === "sign-up" && (
-        <GuestContinueButton variant="outline" onClick={handleGuestSignIn} />
+          {effectiveMode === "sign-up" && (
+            <GuestContinueButton
+              variant="outline"
+              onClick={handleGuestSignIn}
+            />
+          )}
+        </>
       )}
     </AuthShell>
   );

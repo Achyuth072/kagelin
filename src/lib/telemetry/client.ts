@@ -1,4 +1,5 @@
 import type { TelemetryEvent } from "@/lib/schemas/telemetry";
+import { isSelfHostedMode } from "@/lib/data";
 import { getOrCreateDeviceId } from "@/lib/telemetry/store";
 import {
   getTelemetryDisplayMode,
@@ -31,7 +32,7 @@ function onVisibilityChange(): void {
 }
 
 export function initTelemetry(): void {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || isSelfHostedMode()) {
     return;
   }
 
@@ -62,7 +63,7 @@ export function destroyTelemetry(): void {
 }
 
 export async function flushTelemetry(): Promise<void> {
-  if (eventQueue.length === 0) {
+  if (isSelfHostedMode() || eventQueue.length === 0) {
     return;
   }
 
@@ -112,6 +113,10 @@ export function trackTelemetry<T extends TelemetryEventName>(
   name: T,
   properties?: TelemetryEventProperties<T>,
 ): void {
+  if (isSelfHostedMode()) {
+    return;
+  }
+
   const deviceId = getOrCreateDeviceId();
   if (!deviceId) {
     return;

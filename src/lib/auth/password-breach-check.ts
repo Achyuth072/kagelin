@@ -1,3 +1,5 @@
+import { isSelfHostedMode } from "@/lib/data";
+
 const HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/";
 
 /** Returns null where `crypto.subtle` is unavailable (non-secure contexts). */
@@ -33,6 +35,7 @@ export function suffixInResponse(
 
 /** Fails open (resolves false, never rejects) on any error. */
 export async function isPasswordBreached(password: string): Promise<boolean> {
+  if (isSelfHostedMode()) return false;
   const hash = await sha1Hex(password);
   if (!hash) return false;
 

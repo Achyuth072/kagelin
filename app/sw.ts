@@ -3,6 +3,7 @@ import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import {
   Serwist,
   NetworkFirst,
+  NetworkOnly,
   ExpirationPlugin,
   type RuntimeCaching,
   type SerwistPlugin,
@@ -92,7 +93,13 @@ const wasmRoute: RuntimeCaching = {
   }),
 };
 
+const apiV1Route: RuntimeCaching = {
+  matcher: ({ url }) => url.pathname.startsWith("/api/v1/"),
+  handler: new NetworkOnly(),
+};
+
 const finalCache: RuntimeCaching[] = [
+  apiV1Route,
   navigationRoute,
   wasmRoute,
   ...patchedCache.filter((e) => {
@@ -103,7 +110,7 @@ const finalCache: RuntimeCaching[] = [
     return !isCatchAll;
   }),
   {
-    matcher: /.*/i,
+    matcher: ({ url }) => !url.pathname.startsWith("/api/v1/"),
     method: "GET",
     handler: new NetworkFirst({
       cacheName: "others",
@@ -257,12 +264,26 @@ self.addEventListener("pushsubscriptionchange", (event) => {
           await existingSubscription.unsubscribe();
         }
 
-        // NEXT_PUBLIC_ vars are replaced at build time, so process.env is a literal here.
-        const vapidKey =
+        const isSelfHosted =
+          typeof process !== "undefined" &&
+          process.env?.NEXT_PUBLIC_DEPLOYMENT_MODE === "self-hosted";
+
+        let vapidKey = "";
+        if (isSelfHosted) {
+          const capRes = await fetch("/api/v1/capabilities");
+          if (capRes.ok) {
+            const cap = (await capRes.json()) as {
+              vapidPublicKey?: string | null;
+            };
+            vapidKey = cap.vapidPublicKey ?? "";
+          }
+        } else if (
           typeof process !== "undefined" &&
           process.env?.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-            ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-            : "";
+        ) {
+          vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+        }
+
         if (!vapidKey) {
           console.warn(
             "[SW] VAPID public key not available, cannot re-subscribe to push",
@@ -275,7 +296,10 @@ self.addEventListener("pushsubscriptionchange", (event) => {
           applicationServerKey: urlBase64ToUint8Array(vapidKey) as BufferSource,
         });
 
-        const response = await fetch("/api/push/subscribe", {
+        const subscribeUrl = isSelfHosted
+          ? "/api/v1/push/subscribe"
+          : "/api/push/subscribe";
+        const response = await fetch(subscribeUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ subscription: newSubscription }),

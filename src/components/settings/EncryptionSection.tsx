@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useUiStore } from "@/lib/store/uiStore";
+import { isSelfHostedMode } from "@/lib/data";
 
 const AUTO_LOCK_MINUTES_OPTIONS = [
   { value: "30", label: "30 minutes" },
@@ -398,7 +399,7 @@ export function EncryptionSection() {
   const { lock, beginReseal, holdForRecoveryCode } = useEncryptionGateActions();
   const [rotateOpen, setRotateOpen] = useState(false);
 
-  if (isGuestMode || !user) return null;
+  if (isSelfHostedMode() || isGuestMode || !user) return null;
 
   return (
     <div className="space-y-6">
