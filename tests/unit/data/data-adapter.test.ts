@@ -115,10 +115,11 @@ describe("DataAdapter seam & mode routing", () => {
     fetchSpy.mockRestore();
   });
 
-  it("throws a clear error for self-hosted mode until RestApiAdapter is implemented", () => {
+  it("routes to restApiAdapter in self-hosted mode", async () => {
     process.env.NEXT_PUBLIC_DEPLOYMENT_MODE = "self-hosted";
     expect(isSelfHostedMode()).toBe(true);
-    expect(() => getDataAdapter()).toThrow(/RestApiAdapter/i);
+    const { restApiAdapter } = await import("@/lib/data/restApiAdapter");
+    expect(getDataAdapter()).toBe(restApiAdapter);
   });
 
   it("short-circuits useEncryptionGate to not-applicable in self-hosted mode", () => {
