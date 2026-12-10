@@ -51,6 +51,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
 import { useIsOnline } from "@/lib/hooks/useIsOnline";
 import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
+import { isSelfHostedMode } from "@/lib/data";
 import { formatModChord } from "@/lib/utils/platform";
 import { KeyHint } from "@/components/ui/key-hint";
 import { useCompletedTasks } from "@/components/CompletedTasksProvider";
@@ -197,19 +198,26 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
           ? `${pendingMutationCount} queued`
           : "Local",
       }
-    : isGuestMode || encryptionStatus === "not-applicable"
+    : isSelfHostedMode() && !isGuestMode
       ? {
           icon: HardDrive,
           iconClass: "text-muted-foreground",
-          label: "Local data",
-          status: "On device",
+          label: "Self-hosted",
+          status: "Server-persisted",
         }
-      : {
-          icon: ShieldCheck,
-          iconClass: "text-muted-foreground",
-          label: "Encrypted",
-          status: "Cloud-persisted",
-        };
+      : isGuestMode || encryptionStatus === "not-applicable"
+        ? {
+            icon: HardDrive,
+            iconClass: "text-muted-foreground",
+            label: "Local data",
+            status: "On device",
+          }
+        : {
+            icon: ShieldCheck,
+            iconClass: "text-muted-foreground",
+            label: "Encrypted",
+            status: "Cloud-persisted",
+          };
 
   const OwnershipIcon = ownershipMeta.icon;
 

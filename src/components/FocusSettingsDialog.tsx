@@ -45,6 +45,7 @@ import {
   useForm,
   FormProvider,
   useFormContext,
+  useFormState,
   useWatch,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -476,15 +477,15 @@ function SettingsForm() {
 }
 
 function FocusSettingsBody({
-  isValid,
   onReset,
   onFormSubmit,
 }: {
-  isValid: boolean;
   onReset: () => void;
   onFormSubmit: () => void;
 }) {
   const isDrawer = useIsDrawer();
+  const { control } = useFormContext<TimerSettings>();
+  const { isValid } = useFormState({ control });
 
   if (isDrawer) {
     return (
@@ -580,19 +581,7 @@ export function FocusSettingsDialog({
     },
   });
 
-  const {
-    handleSubmit,
-    reset,
-    watch,
-    formState: { isValid },
-  } = methods;
-
-  // Ref keeps this stable across TimerProvider's per-tick context recreation,
-  // which would otherwise resubscribe the effect below every second.
-  const updateSettingsRef = useRef(updateSettings);
-  useEffect(() => {
-    updateSettingsRef.current = updateSettings;
-  }, [updateSettings]);
+  const { handleSubmit, reset } = methods;
 
   // defaultValues snapshots settings at mount, but hydration can land after
   // that — resync now, and again once hydration finishes, unless the user
@@ -606,24 +595,18 @@ export function FocusSettingsDialog({
     return useTimerStore.persist.onFinishHydration(resync);
   }, [methods, reset]);
 
-  // Persist on every form change so edits apply even while the dialog is open.
+  // Clear any unsubmitted edits from a previous open when the dialog opens.
+  const prevOpenRef = useRef(open);
   useEffect(() => {
-    // eslint-disable-next-line
-    const subscription = watch((value) => {
-      // setValue() (sliders/switches) fires with type: undefined, so we can't
-      // gate on type === "change" — safeParse is the safety net instead.
-      if (value) {
-        const parsed = FocusSettingsSchema.safeParse(value);
-        if (parsed.success) {
-          updateSettingsRef.current(parsed.data);
-        }
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [watch]);
+    if (open && !prevOpenRef.current) {
+      reset(settings);
+    }
+    prevOpenRef.current = open;
+  }, [open, reset, settings]);
 
-  const onFormSubmit = () => {
+  const onFormSubmit = (data: TimerSettings) => {
     trigger("thud");
+    updateSettings(data);
     setOpen(false);
   };
 
@@ -664,7 +647,6 @@ export function FocusSettingsDialog({
         </ResponsiveDialogHeader>
         <FormProvider {...methods}>
           <FocusSettingsBody
-            isValid={isValid}
             onReset={handleReset}
             onFormSubmit={handleSubmit(onFormSubmit)}
           />

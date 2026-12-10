@@ -24,7 +24,7 @@ const COPY_ITEMS = [
   "package.json",
   "next.config.ts",
   "tsconfig.json",
-  "postcss.config.mjs",
+  "postcss.config.js",
   "components.json",
 ];
 

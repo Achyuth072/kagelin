@@ -9,6 +9,7 @@ import {
   type TelemetryConsent,
 } from "@/lib/telemetry/store";
 import { clearTelemetryQueue, trackAppOpened } from "@/lib/telemetry/client";
+import { isSelfHostedMode } from "@/lib/data";
 
 function subscribe(callback: () => void): () => void {
   if (typeof window === "undefined") {
@@ -52,9 +53,11 @@ export function useTelemetryConsent() {
     }
   };
 
+  const isSelfHosted = isSelfHostedMode();
+
   return {
     consent,
-    shouldPrompt: consent === "unprompted" && firstActionTaken,
+    shouldPrompt: !isSelfHosted && consent === "unprompted" && firstActionTaken,
     setConsent,
   };
 }
