@@ -115,7 +115,7 @@ function CloudSyncCard({
             <Cloud className="h-4 w-4 text-brand" strokeWidth={2.25} />
             WebDAV Backup
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground lowercase">
+          <CardDescription className="text-xs text-muted-foreground">
             Keep a copy on a WebDAV server you control.
           </CardDescription>
         </CardHeader>
@@ -138,7 +138,7 @@ function CloudSyncCard({
                     serverUrl: e.target.value,
                   }))
                 }
-                className="h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all"
+                className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -159,7 +159,7 @@ function CloudSyncCard({
                       username: e.target.value,
                     }))
                   }
-                  className="h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all"
+                  className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
                 />
               </div>
               <div className="space-y-1.5">
@@ -180,7 +180,7 @@ function CloudSyncCard({
                       password: e.target.value,
                     }))
                   }
-                  className="h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all"
+                  className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
                 />
               </div>
             </div>
@@ -632,11 +632,7 @@ export function BackupSyncSettings() {
       />
 
       <Tabs defaultValue="local" className="space-y-4">
-        <TabsList
-          size="lg"
-          pillLayoutId="backup-sync-tab-pill"
-          className="grid grid-cols-2 w-full"
-        >
+        <TabsList size="lg" className="grid grid-cols-2 w-full">
           <TabsTrigger
             value="local"
             onClick={() => trigger("toggle")}
@@ -670,7 +666,7 @@ export function BackupSyncSettings() {
                   />
                   Local Backup
                 </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground lowercase">
+                <CardDescription className="text-xs text-muted-foreground">
                   Export your {isGuestMode ? "local" : "cloud"} data to a ZIP
                   file or restore from a backup.
                 </CardDescription>

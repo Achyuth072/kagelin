@@ -254,7 +254,10 @@ export function AccountSection() {
                   className={cn(ICON_LED_ROW_CLASS, "justify-between")}
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className="h-5 w-5 text-foreground/70" />
+                    <Icon
+                      className="h-5 w-5 text-foreground/70"
+                      strokeWidth={2.25}
+                    />
                     <div>
                       <p className="text-sm font-medium">{provider.label}</p>
                       <p className="text-xs text-muted-foreground">
