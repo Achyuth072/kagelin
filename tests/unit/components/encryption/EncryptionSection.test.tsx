@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { EncryptionSection } from "@/components/settings/EncryptionSection";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGateActions } from "@/components/encryption/EncryptionGate";
+import { isSelfHostedMode } from "@/lib/data";
 import {
   changePassphrase,
   reissueRecoveryCode,
@@ -21,6 +22,10 @@ vi.mock("@/components/AuthProvider", () => ({
 
 vi.mock("@/components/encryption/EncryptionGate", () => ({
   useEncryptionGateActions: vi.fn(),
+}));
+
+vi.mock("@/lib/data", () => ({
+  isSelfHostedMode: vi.fn(() => false),
 }));
 
 vi.mock("@/lib/crypto/keyManager", () => ({
@@ -36,6 +41,7 @@ vi.mock("@/lib/notify", () => ({
 describe("EncryptionSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(isSelfHostedMode).mockReturnValue(false);
     vi.mocked(useAuth).mockReturnValue({
       user: { id: "user-1" },
       isGuestMode: false,
@@ -52,6 +58,22 @@ describe("EncryptionSection", () => {
       user: { id: "guest" },
       isGuestMode: true,
     } as unknown as ReturnType<typeof useAuth>);
+    vi.mocked(useEncryptionGateActions).mockImplementation(() => {
+      throw new Error(
+        "useEncryptionGateActions must be used within an unlocked EncryptionGate",
+      );
+    });
+    const { container } = render(<EncryptionSection />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing in self-hosted mode without requiring EncryptionGate", () => {
+    vi.mocked(isSelfHostedMode).mockReturnValue(true);
+    vi.mocked(useEncryptionGateActions).mockImplementation(() => {
+      throw new Error(
+        "useEncryptionGateActions must be used within an unlocked EncryptionGate",
+      );
+    });
     const { container } = render(<EncryptionSection />);
     expect(container).toBeEmptyDOMElement();
   });

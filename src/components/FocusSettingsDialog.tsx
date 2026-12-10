@@ -83,8 +83,7 @@ function SettingsForm() {
     formState: { errors },
   } = useFormContext<TimerSettings>();
 
-  // useWatch (not watch()) so React Compiler can track re-renders — watch()'s
-  // pub/sub isn't compiler-visible and leaves sliders/switches stuck.
+  // Use useWatch instead of watch() so React Compiler tracks re-renders for sliders/switches.
   const focusDuration = useWatch({ control, name: "focusDuration" });
   const shortBreak = useWatch({ control, name: "shortBreakDuration" });
   const longBreak = useWatch({ control, name: "longBreakDuration" });
@@ -583,9 +582,7 @@ export function FocusSettingsDialog({
 
   const { handleSubmit, reset } = methods;
 
-  // defaultValues snapshots settings at mount, but hydration can land after
-  // that — resync now, and again once hydration finishes, unless the user
-  // has already started editing.
+  // Resync after store hydration unless the user has already started editing.
   useEffect(() => {
     const resync = () => {
       if (!methods.formState.isDirty) reset(useTimerStore.getState().settings);
@@ -612,9 +609,7 @@ export function FocusSettingsDialog({
 
   const handleReset = () => {
     trigger("tick");
-    // Bare reset() reverts to the defaultValues snapshot captured once at
-    // mount, which goes stale (or is zeroed pre-hydration) — pass the live
-    // saved settings explicitly so this always restores the true saved state.
+    // Pass live saved settings explicitly because bare reset() reverts to stale mount defaultValues.
     reset(settings);
   };
 

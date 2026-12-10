@@ -58,8 +58,7 @@ export function usePushNotifications(
   const setNotificationsEnabled = useUiStore(
     (state) => state.setNotificationsEnabled,
   );
-  // iOS Safari/Chrome tabs lack `Notification` (only present when installed
-  // as a home-screen PWA) — reading `.permission` there throws.
+  // iOS Safari/Chrome tabs lack Notification outside installed PWAs; reading .permission throws.
   const supportsNotificationApi =
     typeof window !== "undefined" &&
     "Notification" in window &&
@@ -153,9 +152,7 @@ export function usePushNotifications(
             try {
               const capabilities = await getDataAdapter().getCapabilities();
               vapidPublicKey = capabilities.vapidPublicKey || "";
-            } catch {
-              // Fall through to the missing-key check below
-            }
+            } catch {}
           }
 
           if (!vapidPublicKey) {
