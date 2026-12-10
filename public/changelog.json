@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.57.0-preview.2",
+    "date": "2026-12-10",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Move interface density to appearance and extend across views"
+      ],
+      "Fixed": [
+        "Batch NumberFlowGroup updates, reuse cached stats period windows, and sync stats invalidations",
+        "Polish settings animations, accessibility, and tab pills",
+        "Use honest visible mobile touch targets in compact habit list",
+        "Guard EncryptionSection hook in self-hosted mode and tidy comments",
+        "Avoid bundling window-dependent data adapters into service worker",
+        "Resolve self-hosted push VAPID lookup and focus settings save/reset",
+        "Harden self-hosted API, push scheduler, and deployment guards"
+      ]
+    }
+  },
+  {
     "version": "1.57.0-preview.1",
     "date": "2026-12-09",
     "channel": "preview",
@@ -908,19 +927,6 @@
       "Fixed": [
         "Remove redundant cancel button from app migration dialog",
         "Resolve Todoist export dates in local time and remove dead export cache path"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.4",
-    "date": "2026-10-24",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Align migration export tab layout and segmented controls with design system"
-      ],
-      "Fixed": [
-        "Match mobile drawer export layout to desktop dialog"
       ]
     }
   }
