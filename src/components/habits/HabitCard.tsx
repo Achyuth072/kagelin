@@ -28,6 +28,8 @@ import { CircularProgress } from "@/components/ui/circular-progress";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { isUnreadable } from "@/lib/crypto/unreadable";
 import { AnimatedNumber } from "@/components/ui/animated-number";
+import { useUiStore } from "@/lib/store/uiStore";
+import { cn } from "@/lib/utils";
 
 interface HabitCardProps {
   habit: HabitWithEntries;
@@ -45,6 +47,7 @@ export const HabitCard = React.memo(function HabitCard({
   onViewInsights,
 }: HabitCardProps) {
   const isMobile = useIsMobile();
+  const density = useUiStore((s) => s.density);
   const {
     onToggle: toggleDate,
     onLogValue,
@@ -155,10 +158,23 @@ export const HabitCard = React.memo(function HabitCard({
   return (
     <Card
       onClick={onEdit}
-      className="bg-card border border-border p-4 sm:p-5 rounded-xl overflow-hidden shadow-none transition-seijaku-fast hover:border-border-strong hover:shadow-sm cursor-pointer active:scale-[0.995] min-w-0"
+      className={cn(
+        "bg-card border border-border rounded-xl overflow-hidden shadow-none transition-seijaku-fast hover:border-border-strong hover:shadow-sm cursor-pointer active:scale-[0.995] min-w-0",
+        density === "compact" ? "p-3 sm:p-3.5" : "p-4 sm:p-5",
+      )}
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3">
+      <div
+        className={cn(
+          "flex flex-col",
+          density === "compact" ? "gap-2.5" : "gap-4",
+        )}
+      >
+        <div
+          className={cn(
+            "flex flex-col",
+            density === "compact" ? "gap-2" : "gap-3",
+          )}
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-[15px] font-semibold tracking-tight text-foreground flex items-center gap-2.5 min-w-0">

@@ -178,6 +178,7 @@ function CollapsibleSection({
   const sectionId = useId();
   const headerId = `accordion-header-${sectionId}`;
   const panelId = `accordion-panel-${sectionId}`;
+  const density = useUiStore((state) => state.density);
 
   return (
     <div
@@ -199,7 +200,12 @@ function CollapsibleSection({
           onClick={onToggle}
           aria-expanded={isOpen}
           aria-controls={panelId}
-          className="w-full flex items-center justify-between p-3.5 md:py-2.5 md:px-3.5 min-h-[44px] md:min-h-[40px] text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "w-full flex items-center justify-between min-h-[44px] md:min-h-[40px] text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            density === "compact"
+              ? "p-2.5 md:py-2 md:px-3"
+              : "p-3.5 md:py-2.5 md:px-3.5",
+          )}
         >
           <div className="flex items-center gap-3 min-w-0">
             <div
@@ -246,7 +252,12 @@ function CollapsibleSection({
         role="region"
         aria-labelledby={headerId}
       >
-        <div className="p-3.5 md:p-4 pt-2 border-t border-border">
+        <div
+          className={cn(
+            "pt-2 border-t border-border",
+            density === "compact" ? "p-3 md:p-3.5" : "p-3.5 md:p-4",
+          )}
+        >
           {children}
         </div>
       </CollapsibleReveal>
@@ -263,8 +274,17 @@ function AccountInfoRow({
   label: string;
   value: string;
 }) {
+  const density = useUiStore((state) => state.density);
+
   return (
-    <div className="flex items-center p-3 md:py-2.5 md:px-3 min-h-[44px] md:min-h-[38px] rounded-lg border border-border bg-background">
+    <div
+      className={cn(
+        "flex items-center min-h-[44px] md:min-h-[38px] rounded-lg border border-border bg-background",
+        density === "compact"
+          ? "p-2.5 md:py-2 md:px-3"
+          : "p-3 md:py-2.5 md:px-3",
+      )}
+    >
       <div className="flex items-center gap-3">
         <div className="p-1.5 rounded-full bg-secondary/50">
           <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={2.25} />
@@ -644,7 +664,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
           <div>
             <h2 className="type-h3">Appearance</h2>
             <p className="type-ui text-muted-foreground mt-0.5">
-              Select your preferred interface color theme
+              Customize interface theme and layout density
             </p>
           </div>
           <div
@@ -691,6 +711,53 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 </button>
               );
             })}
+          </div>
+
+          <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-card">
+            <div className="flex items-center gap-3">
+              <Sliders
+                className="h-4 w-4 text-muted-foreground"
+                strokeWidth={2.25}
+              />
+              <div>
+                <p className="text-sm font-medium">Interface Density</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Adjust spacing across task lists, boards, and habit views
+                </p>
+              </div>
+            </div>
+            <div
+              className="grid grid-cols-2 gap-2 pt-0.5"
+              role="radiogroup"
+              aria-label="Interface Density"
+            >
+              {DENSITY_OPTIONS.map((opt, idx) => {
+                const isActive = density === opt;
+                return (
+                  <button
+                    key={opt}
+                    id={`density-option-${opt}`}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    onKeyDown={(e) => handleDensityKeyDown(e, idx)}
+                    onClick={() => {
+                      trigger("toggle");
+                      setDensity(opt);
+                    }}
+                    className={cn(
+                      "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive
+                        ? "bg-brand text-brand-foreground border-brand"
+                        : "border-border text-foreground/80 hover:text-foreground bg-background",
+                    )}
+                  >
+                    {opt === "comfortable" ? "Comfortable" : "Compact"}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}
@@ -809,53 +876,6 @@ export function SettingsClient({ version }: SettingsClientProps) {
                         )}
                       >
                         {fmt === "system" ? "System" : fmt.toUpperCase()}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-background">
-                <div className="flex items-center gap-3">
-                  <Sliders
-                    className="h-4 w-4 text-muted-foreground"
-                    strokeWidth={2.25}
-                  />
-                  <div>
-                    <p className="text-sm font-medium">Interface Density</p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Adjust row spacing in task lists and compact habits
-                    </p>
-                  </div>
-                </div>
-                <div
-                  className="grid grid-cols-2 gap-2 pt-0.5"
-                  role="radiogroup"
-                  aria-label="Interface Density"
-                >
-                  {DENSITY_OPTIONS.map((opt, idx) => {
-                    const isActive = density === opt;
-                    return (
-                      <button
-                        key={opt}
-                        id={`density-option-${opt}`}
-                        type="button"
-                        role="radio"
-                        aria-checked={isActive}
-                        tabIndex={isActive ? 0 : -1}
-                        onKeyDown={(e) => handleDensityKeyDown(e, idx)}
-                        onClick={() => {
-                          trigger("toggle");
-                          setDensity(opt);
-                        }}
-                        className={cn(
-                          "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          isActive
-                            ? "bg-brand text-brand-foreground border-brand"
-                            : "border-border text-foreground/80 hover:text-foreground bg-card",
-                        )}
-                      >
-                        {opt === "comfortable" ? "Comfortable" : "Compact"}
                       </button>
                     );
                   })}

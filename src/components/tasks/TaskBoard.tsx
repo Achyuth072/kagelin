@@ -12,6 +12,7 @@ import type { Task, Project } from "@/lib/types/task";
 import type { GroupOption } from "@/lib/types/sorting";
 import type { TaskPresentation } from "@/lib/types/task-view";
 import { cn } from "@/lib/utils";
+import { useUiStore } from "@/lib/store/uiStore";
 import { taskDomId } from "./task-utils";
 import { SortableBoardTaskCard } from "./SortableBoardTaskCard";
 
@@ -235,15 +236,20 @@ const KanbanColumn = memo(function KanbanColumn({
   onAddTask?: () => void;
 }) {
   const { setNodeRef } = useDroppable({ id: group.title });
+  const density = useUiStore((s) => s.density);
 
-  // Without shrink-0 the flex columns compress to fit, so the board never
-  // overflows and neither snap nor drag auto-scroll has anything to scroll.
+  // Without shrink-0 flex columns compress to fit, preventing overflow and snap/auto-scroll.
   return (
     <section
       ref={setNodeRef}
       className="w-[85vw] md:w-[320px] shrink-0 snap-center bg-sidebar border border-border rounded-xl flex flex-col p-0.5 max-h-[calc(100dvh-200px)] md:max-h-full"
     >
-      <div className="px-3 py-2.5 flex items-baseline gap-2">
+      <div
+        className={cn(
+          "px-3 flex items-baseline gap-2",
+          density === "compact" ? "py-2" : "py-2.5",
+        )}
+      >
         <h3 className="type-h3 tracking-tight text-foreground/70">
           {group.title}
         </h3>
@@ -259,7 +265,10 @@ const KanbanColumn = memo(function KanbanColumn({
         <div
           role="row"
           data-task-list-scroll-container="true"
-          className="px-3 pt-1.5 pb-4 scroll-py-1.5 space-y-3 flex-1 overflow-y-auto scrollbar-hide"
+          className={cn(
+            "px-3 pt-1.5 pb-4 scroll-py-1.5 flex-1 overflow-y-auto scrollbar-hide",
+            density === "compact" ? "space-y-2" : "space-y-3",
+          )}
         >
           {group.tasks.map((task) => {
             const project = projectsMap.get(task.project_id || "inbox");

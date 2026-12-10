@@ -140,10 +140,10 @@ export function HabitCompactRow({
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}
       className={cn(
-        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 sm:gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
+        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 sm:gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
         density === "compact"
-          ? "py-1.5 sm:min-h-[42px]"
-          : "py-2 sm:py-2.5 sm:min-h-[52px]",
+          ? "py-1.5 gap-y-1.5 sm:min-h-[42px]"
+          : "py-2.5 gap-y-2 sm:min-h-[52px]",
         isSelected && "ring-1 ring-inset ring-brand-text bg-accent z-10",
       )}
     >
@@ -230,6 +230,7 @@ export function HabitCompactRow({
               key={day.date}
               day={day}
               habit={habit}
+              density={density}
               onToggle={onToggle}
               onLogValue={onLogValue}
               onClearValue={onClearValue}
@@ -262,6 +263,7 @@ export function HabitCompactRow({
 interface CompactMatrixCellProps {
   day: RollingDay;
   habit: HabitWithEntries;
+  density: "comfortable" | "compact";
   onToggle: (date: string) => void;
   onLogValue?: (date: string, value: number) => void;
   onClearValue?: (date: string) => void;
@@ -271,6 +273,7 @@ interface CompactMatrixCellProps {
 function CompactMatrixCell({
   day,
   habit,
+  density,
   onToggle,
   onLogValue,
   onClearValue,
@@ -301,7 +304,10 @@ function CompactMatrixCell({
     return (
       <div
         aria-hidden
-        className="h-10 w-full sm:h-7 sm:w-7 rounded-lg sm:rounded-[7px] bg-transparent opacity-15"
+        className={cn(
+          "w-full sm:h-7 sm:w-7 rounded-lg sm:rounded-[7px] bg-transparent opacity-15",
+          density === "compact" ? "h-9" : "h-10",
+        )}
       />
     );
   }
@@ -366,7 +372,10 @@ function CompactMatrixCell({
       }}
       aria-label={cellLabel}
       title={cellTitle}
-      className="relative flex h-10 w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0"
+      className={cn(
+        "relative flex w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0",
+        density === "compact" ? "h-9" : "h-10",
+      )}
     >
       {buttonContent}
     </button>
