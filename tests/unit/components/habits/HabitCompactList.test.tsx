@@ -311,6 +311,8 @@ describe("HabitCompactList", () => {
       const pendingBtn = screen.getByRole("button", { name: /^Pending\s*1$/i });
       expect(allBtn).toHaveAttribute("aria-pressed", "true");
       expect(pendingBtn).toHaveAttribute("aria-pressed", "false");
+      expect(allBtn.className).not.toContain("before:-inset-");
+      expect(pendingBtn.className).not.toContain("before:-inset-");
     });
 
     it("filters rows strictly to pendingHabits when Pending is active (excluding Done, Not done, Skipped, Rest, and satisfied Frequency)", () => {

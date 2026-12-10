@@ -420,7 +420,7 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
     expect(openEditHabitMock).not.toHaveBeenCalled();
   });
 
-  it("on mobile (<640px), tapping a day cell toggles the entry without opening HabitSheet and uses vertical-primary coarse hit-slop", () => {
+  it("on mobile (<640px), tapping a day cell toggles the entry without opening HabitSheet and uses visible h-10 touch targets without negative-inset bleed", () => {
     isDockedWideMock = false;
     isSmUpMock = false;
     isCoarsePointerMock = true;
@@ -435,9 +435,8 @@ describe("HabitsPage Dual-Sheet Habit Inspector", () => {
       'button[data-today="true"]',
     );
     expect(todayCell).not.toBeNull();
-    expect(todayCell!.className).toContain("before:-inset-y-1.5");
-    expect(todayCell!.className).toContain("before:-inset-x-0.5");
-    expect(todayCell!.className).not.toContain("before:-inset-1.5");
+    expect(todayCell).toHaveClass("h-10");
+    expect(todayCell!.className).not.toContain("before:-inset-");
 
     fireEvent.click(todayCell!);
 

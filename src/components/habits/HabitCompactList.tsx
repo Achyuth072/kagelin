@@ -42,8 +42,7 @@ import { HabitCompactRow, HORIZON_STRIP_CLASSES } from "./HabitCompactRow";
 import { SortableHabitCompactRow } from "./SortableHabitCompactRow";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 
-// Suppress dnd-kit's built-in per-onDragOver a11y announcement (fires at
-// drag-over frequency by default) — keep start/end/cancel. See TaskList.tsx.
+// Suppress dnd-kit per-onDragOver a11y spam; keep start/end/cancel.
 const dndAnnouncements = {
   ...defaultAnnouncements,
   onDragOver: () => undefined,
@@ -58,7 +57,7 @@ interface HabitCompactListProps {
 }
 
 const FILTER_BUTTON_BASE_CLASS =
-  "relative px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none before:absolute before:-inset-y-2 before:-inset-x-0.5 before:content-['']";
+  "relative px-2.5 py-1.5 min-h-[32px] rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none";
 
 function horizonForWidth(width: number): RollingHorizon {
   if (width >= 1160) return 21;
@@ -66,13 +65,6 @@ function horizonForWidth(width: number): RollingHorizon {
   return 7;
 }
 
-/**
- * Timeline Matrix compact view (Ink & Matte ledger):
- * - Folio-continuous container with synchronized adaptive timeline header (7d / 14d / 21d) on desktop.
- * - Desktop: 28px × 28px squircle cells (w-[236px] / w-[470px] / w-[708px]) with 6px (gap-1.5) tactile gaps.
- * - Mobile: Full-width synchronized 7-day column strip with 32px tap tiles.
- * - Drag-to-reorder via dnd-kit hybrid (desktop left-edge handle, mobile long-press).
- */
 function CompactHeaderDayCells({ days }: { days: RollingDay[] }) {
   return (
     <>
@@ -116,11 +108,9 @@ export function HabitCompactList({
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "pending">("all");
-  // Holds local order across the reorder mutation's async cache update, until
-  // onSettled fires — prevents the list snapping back to server order.
+  // Prevents snapping back to server order before the reorder mutation settles.
   const [lockLocal, setLockLocal] = useState(false);
-  // Only read while dragging/locked; seeded on drag start. Outside that window
-  // displayHabits falls through to the source `habits`, so no effect sync.
+  // Seeded on drag start; outside drag/lock displayHabits falls through to habits.
   const [localHabits, setLocalHabits] = useState<HabitWithEntries[]>(habits);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -186,7 +176,6 @@ export function HabitCompactList({
   const isDndDisabled = isModalOpen || isFiltered;
   const sensors = useSensors(mouseSensor, touchSensor, keyboardSensor);
 
-  // Cancel any in-flight habit reorder immediately if a modal opens mid-interaction.
   useEffect(() => {
     if (isModalOpen && activeId) {
       setActiveId(null);
@@ -222,8 +211,7 @@ export function HabitCompactList({
     const reordered = arrayMove(localHabits, oldIndex, newIndex);
     setLocalHabits(reordered);
 
-    // CRITICAL ORDERING: lockLocal BEFORE activeId — keeps displayHabits on the
-    // local order until the optimistic cache update lands (see TaskList).
+    // Set lockLocal before clearing activeId so displayHabits keeps local order until cache updates.
     setLockLocal(true);
     setActiveId(null);
 
@@ -248,9 +236,7 @@ export function HabitCompactList({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       accessibility={{ announcements: dndAnnouncements }}
-      // WhileDragging measures the same as Always during a drag; Always
-      // additionally re-measures on every droppable registry mutation while
-      // idle, which is pure overhead for this flat single-list case.
+      // WhileDragging avoids idle re-measurement overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
     >
       <div
@@ -258,9 +244,7 @@ export function HabitCompactList({
         data-testid="compact-ledger-container"
         className="w-full max-w-7xl flex flex-col rounded-xl border border-border bg-card overflow-x-clip"
       >
-        {/* Synchronized Timeline Header */}
         <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border rounded-t-xl select-none">
-          {/* Mobile (<640px) Today Summary Strip & All | Pending Filter */}
           <div
             data-testid="mobile-summary-strip"
             className="flex sm:hidden items-center justify-between gap-2 w-full min-w-0"
@@ -278,7 +262,7 @@ export function HabitCompactList({
             <div
               role="group"
               aria-label="Filter habits"
-              className="inline-flex items-center rounded-lg bg-card border border-border p-0.5 shrink-0"
+              className="inline-flex items-center gap-0.5 rounded-lg bg-card border border-border p-0.5 shrink-0"
             >
               <button
                 type="button"
@@ -315,7 +299,6 @@ export function HabitCompactList({
             </div>
           </div>
 
-          {/* Desktop (sm+) Header */}
           <div className="hidden sm:flex items-center gap-2.5 min-w-0">
             <span className="text-xs font-semibold tracking-tight uppercase text-foreground">
               Habits
@@ -335,7 +318,6 @@ export function HabitCompactList({
             >
               <CompactHeaderDayCells days={headerDays} />
             </div>
-            {/* Spacer matching row's onViewInsights button (w-7) for column alignment */}
             {onViewInsights && <div className="w-7 shrink-0" />}
           </div>
         </div>
