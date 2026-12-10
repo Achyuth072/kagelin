@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDataAdapter } from "@/lib/data";
 import {
   subDays,
@@ -340,16 +340,61 @@ export function calculateStats(
   };
 }
 
+const STATS_STALE_TIME = 5 * 60 * 1000;
+const PERIOD_ORDER: StatsPeriod[] = ["7d", "30d", "90d", "1y", "all"];
+
+interface RawStatsPayload {
+  rawLogs: StatsLog[];
+  rawTasks: StatsTask[];
+  rawHabitEntries: RawHabitEntry[];
+  rawHabits: StatsHabit[];
+}
+
 export function useStats(period: StatsPeriod = "30d") {
   const { isGuestMode } = useAuth();
+  const queryClient = useQueryClient();
 
   return useQuery({
     queryKey: ["stats-dashboard", isGuestMode, period],
-    staleTime: 5 * 60 * 1000,
+    staleTime: STATS_STALE_TIME,
     placeholderData: (previousData) => previousData,
     queryFn: async (): Promise<StatsData> => {
-      let rawLogs, rawTasks, rawHabitEntries, rawHabits;
       const now = new Date();
+
+      if (!isGuestMode) {
+        const minIdx = PERIOD_ORDER.indexOf(period);
+        for (let i = minIdx; i < PERIOD_ORDER.length; i++) {
+          const candidateKey = [
+            "stats-dashboard",
+            "raw",
+            isGuestMode,
+            PERIOD_ORDER[i],
+          ];
+          const state =
+            queryClient.getQueryState<RawStatsPayload>(candidateKey);
+          if (
+            state?.data &&
+            !state.isInvalidated &&
+            Date.now() - state.dataUpdatedAt < STATS_STALE_TIME
+          ) {
+            return calculateStats(
+              state.data.rawLogs,
+              state.data.rawTasks,
+              selectCompletedHabitEntries(
+                state.data.rawHabitEntries,
+                state.data.rawHabits,
+              ),
+              period,
+              now,
+            );
+          }
+        }
+      }
+
+      let rawLogs: StatsLog[];
+      let rawTasks: StatsTask[];
+      let rawHabitEntries: RawHabitEntry[];
+      let rawHabits: StatsHabit[];
       const lowerBound = fetchLowerBound(period, now);
 
       if (isGuestMode) {
@@ -389,6 +434,11 @@ export function useStats(period: StatsPeriod = "30d") {
         rawTasks = tasks;
         rawHabitEntries = habitEntries;
         rawHabits = habits;
+
+        queryClient.setQueryData<RawStatsPayload>(
+          ["stats-dashboard", "raw", isGuestMode, period],
+          { rawLogs, rawTasks, rawHabitEntries, rawHabits },
+        );
       }
 
       return calculateStats(

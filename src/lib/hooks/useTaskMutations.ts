@@ -30,6 +30,8 @@ function invalidateTaskCaches(queryClient: QueryClient): void {
     queryClient.invalidateQueries({ queryKey: ["subtasks"] }),
     queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
     queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] }),
+    queryClient.invalidateQueries({ queryKey: ["goal-progress"] }),
+    queryClient.invalidateQueries({ queryKey: ["heatmap-data"] }),
     queryClient.invalidateQueries({ queryKey: ["focus-tasks"] }),
     // Task Insights panel reads occurrences via ["task-series", …].
     queryClient.invalidateQueries({ queryKey: ["task-series"] }),
@@ -666,6 +668,8 @@ export function useReorderTasks() {
       queryClient.invalidateQueries({ queryKey: ["subtasks"] });
       queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
       queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
     },
   });
 }
@@ -695,6 +699,8 @@ export function useClearCompletedTasks() {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
       queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
     },
   });
 }

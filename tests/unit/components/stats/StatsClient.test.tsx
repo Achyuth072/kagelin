@@ -140,4 +140,13 @@ describe("StatsClient", () => {
       screen.queryByText(/start a focus session/i),
     ).not.toBeInTheDocument();
   });
+
+  it("batches all MetricCard NumberFlow elements inside NumberFlowGroup", () => {
+    const { container } = render(<StatsClient />);
+    const flows = Array.from(
+      container.querySelectorAll("number-flow-react"),
+    ) as Array<HTMLElement & { batched?: boolean }>;
+    expect(flows.length).toBeGreaterThanOrEqual(6);
+    expect(flows.every((el) => el.batched === true)).toBe(true);
+  });
 });

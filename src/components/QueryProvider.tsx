@@ -143,8 +143,12 @@ export default function QueryProvider({
       const type = (event.data as { type?: string } | null)?.type;
       if (type === HABIT_ENTRY_UPDATED) {
         queryClient.invalidateQueries({ queryKey: ["habits"] });
+        queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
       } else if (type === TASKS_UPDATED) {
         queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
+        queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
       }
     };
     navigator.serviceWorker.addEventListener("message", handler);

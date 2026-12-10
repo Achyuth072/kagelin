@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
+import { NumberFlowGroup } from "@number-flow/react";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 
 function getRenderedText(container: HTMLElement): string {
@@ -159,5 +160,16 @@ describe("AnimatedNumber", () => {
         });
       }
     }
+  });
+
+  it("batches updates with NumberFlowGroup when isolate={false}", () => {
+    const { container } = render(
+      <NumberFlowGroup>
+        <AnimatedNumber value={10} isolate={false} />
+      </NumberFlowGroup>,
+    );
+    const el = container.querySelector("number-flow-react") as
+      (HTMLElement & { batched?: boolean }) | null;
+    expect(el?.batched).toBe(true);
   });
 });

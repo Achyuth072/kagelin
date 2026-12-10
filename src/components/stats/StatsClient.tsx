@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useDeferredValue, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { NumberFlowGroup } from "@number-flow/react";
 import {
@@ -53,7 +53,14 @@ export function StatsClient() {
     });
   };
 
-  const { data: stats, isLoading, isFetching } = useStats(statsPeriod);
+  const {
+    data: stats,
+    isLoading,
+    isFetching,
+    isPlaceholderData,
+  } = useStats(statsPeriod);
+  const deferredStats = useDeferredValue(stats);
+  const deferredPeriod = useDeferredValue(statsPeriod);
   const { data: projects } = useProjects();
   const router = useRouter();
   const { data: openTasks, isLoading: tasksLoading } = useTasks();
@@ -109,7 +116,7 @@ export function StatsClient() {
   }
 
   const hasComparison = statsPeriod !== "all";
-  const focusTrendData = stats?.dailyTrend || [];
+  const focusTrendData = deferredStats?.dailyTrend || [];
 
   return (
     <div className="px-4 md:px-6 py-6 pb-12 md:pb-6 scrollbar-hide">
@@ -128,6 +135,7 @@ export function StatsClient() {
           value={statsPeriod}
           onValueChange={handlePeriodChange}
           isAllLoading={statsPeriod === "all" && isFetching}
+          isPeriodLoading={Boolean(isFetching && isPlaceholderData)}
         />
 
         <NumberFlowGroup>
@@ -137,34 +145,40 @@ export function StatsClient() {
               value={`${stats?.totalFocusHours || 0}h`}
               icon={Clock}
               trend={hasComparison ? stats?.trends?.focus : undefined}
+              isolate={false}
             />
             <MetricCard
               title="Sessions"
               value={stats?.totalSessions?.toString() || "0"}
               icon={Zap}
+              isolate={false}
             />
             <MetricCard
               title="Tasks"
               value={stats?.tasksCompleted?.toString() || "0"}
               icon={CheckCircle2}
               trend={hasComparison ? stats?.trends?.tasks : undefined}
+              isolate={false}
             />
             <MetricCard
               title="Streak"
               value={`${stats?.currentStreak || 0}d`}
               icon={Flame}
+              isolate={false}
             />
             <MetricCard
               title="Rate"
               value={`${stats?.completionRate || 0}%`}
               icon={Target}
               trend={hasComparison ? stats?.trends?.rate : undefined}
+              isolate={false}
             />
             <MetricCard
               title="Habits"
               value={stats?.habitReps?.toString() || "0"}
               icon={Repeat}
               trend={hasComparison ? stats?.trends?.habitReps : undefined}
+              isolate={false}
             />
           </div>
         </NumberFlowGroup>
@@ -176,21 +190,21 @@ export function StatsClient() {
         <div>
           <FocusTrendChart
             data={focusTrendData}
-            periodLabel={PERIOD_LABELS[statsPeriod]}
-            period={statsPeriod}
+            periodLabel={PERIOD_LABELS[deferredPeriod]}
+            period={deferredPeriod}
           />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ProjectBreakdownCard
-            data={stats?.byProject || []}
+            data={deferredStats?.byProject || []}
             projects={projects || []}
           />
-          <PriorityBreakdownCard data={stats?.byPriority || []} />
+          <PriorityBreakdownCard data={deferredStats?.byPriority || []} />
         </div>
 
         <div>
-          <TimeOfDayHeatmap matrix={stats?.timeOfDay || []} />
+          <TimeOfDayHeatmap matrix={deferredStats?.timeOfDay || []} />
         </div>
 
         <div>

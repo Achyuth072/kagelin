@@ -14,6 +14,7 @@ interface PeriodSelectorProps {
   value: StatsPeriod;
   onValueChange: (period: StatsPeriod) => void;
   isAllLoading?: boolean;
+  isPeriodLoading?: boolean;
   className?: string;
 }
 
@@ -21,6 +22,7 @@ export function PeriodSelector({
   value,
   onValueChange,
   isAllLoading = false,
+  isPeriodLoading = false,
   className,
 }: PeriodSelectorProps) {
   const [activePeriod, setActivePeriod] = useState(value);
@@ -66,10 +68,15 @@ export function PeriodSelector({
               )}
               <span className="relative z-10 inline-flex items-center gap-1.5">
                 {opt.label}
-                {opt.value === "all" && isAllLoading && (
+                {((opt.value === "all" && isAllLoading) ||
+                  (isActive && isPeriodLoading)) && (
                   <Loader2
                     className={cn("h-3 w-3", !reduced && "animate-spin")}
-                    aria-label="Loading all-time data"
+                    aria-label={
+                      opt.value === "all"
+                        ? "Loading all-time data"
+                        : `Loading ${opt.label} data`
+                    }
                     strokeWidth={2.25}
                   />
                 )}
