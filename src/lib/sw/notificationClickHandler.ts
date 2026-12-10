@@ -2,12 +2,12 @@ import type { NotificationDisplayOptions } from "@/lib/notifications";
 import type { HabitType } from "@/lib/types/habit";
 import type { ReminderType } from "@/lib/types/notification";
 import { HABIT_ENTRY_UPDATED, habitPath } from "@/lib/habit-links";
-import { isSelfHostedMode } from "@/lib/data";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 
 export const TASKS_UPDATED = "TASKS_UPDATED";
 
 function apiPrefix(): string {
-  return isSelfHostedMode() ? "/api/v1" : "/api";
+  return getDeploymentPolicy().apiPrefix;
 }
 
 export interface NotificationData {
