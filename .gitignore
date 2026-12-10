@@ -73,8 +73,9 @@ node_modules/
 # Test logs
 tests/unit/*.txt
 
-# Docker data
+# Docker dev
 /docker_data/
+/docker-compose.dev.yml
 
 .vercel/
 
