@@ -15,11 +15,14 @@ export function PwaInstallRow() {
   const label = isIOS ? "Add to Home Screen" : "Install app";
 
   return (
-    <div className="p-4 rounded-lg border border-border/50 bg-background">
+    <div className="p-4 rounded-lg border border-border bg-background">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-full bg-secondary/30">
-            <Icon className="h-4 w-4 text-muted-foreground" />
+          <div className="p-2 rounded-full bg-secondary/50">
+            <Icon
+              className="h-4 w-4 text-muted-foreground"
+              strokeWidth={2.25}
+            />
           </div>
           <p className="text-sm font-medium">{label}</p>
         </div>

@@ -2,7 +2,7 @@
 
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
 import { PasswordBreachWarning } from "@/components/auth/PasswordBreachWarning";
-import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
+import { getMinPasswordLength } from "@/lib/auth/password-policy";
 
 export function PasswordField({
   id,
@@ -31,6 +31,8 @@ export function PasswordField({
   breached: boolean;
   children?: React.ReactNode;
 }) {
+  const minLength = getMinPasswordLength();
+
   return (
     <AuthPasswordField
       id={id}
@@ -41,12 +43,12 @@ export function PasswordField({
       onBlur={onBlur}
       disabled={disabled}
       autoComplete={autoComplete}
-      minLength={MIN_PASSWORD_LENGTH}
+      minLength={minLength}
       toggleLabel={toggleLabel}
     >
       {passwordTooShort && (
         <p className="text-xs text-muted-foreground">
-          Password must be at least {MIN_PASSWORD_LENGTH} characters.
+          Password must be at least {minLength} characters.
         </p>
       )}
       <PasswordBreachWarning breached={breached} />

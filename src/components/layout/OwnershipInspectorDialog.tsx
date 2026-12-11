@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/AuthProvider";
+import { isSelfHostedMode } from "@/lib/data";
 import type { EncryptionGateStatus } from "@/lib/hooks/useEncryptionGate";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Task } from "@/lib/types/task";
@@ -80,8 +81,16 @@ function formatCacheSize(bytes: number | null): string {
 
 function getCryptoMeta(
   isGuestMode: boolean,
+  isSelfHosted: boolean,
   encryptionStatus: EncryptionGateStatus,
 ): { label: string; status: string; statusClass: string } {
+  if (isSelfHosted && !isGuestMode) {
+    return {
+      label: "Self-hosted SQLite storage",
+      status: "Plaintext (v1)",
+      statusClass: "font-mono text-xs text-muted-foreground shrink-0",
+    };
+  }
   if (isGuestMode || encryptionStatus === "not-applicable") {
     return {
       label: "Local device storage",
@@ -208,11 +217,15 @@ export function OwnershipInspectorDialog({
     notify.success("Exported calendar events (.ics)");
   };
 
-  const isLocalOnly = isGuestMode || encryptionStatus === "not-applicable";
-  const cryptoMeta = getCryptoMeta(isGuestMode, encryptionStatus);
+  const isSelfHosted = isSelfHostedMode() && !isGuestMode;
+  const isLocalOnly =
+    isGuestMode || (!isSelfHosted && encryptionStatus === "not-applicable");
+  const cryptoMeta = getCryptoMeta(isGuestMode, isSelfHosted, encryptionStatus);
   const modeLabel = isGuestMode
     ? "Guest · Local IndexedDB only"
-    : "Registered · Zero-Knowledge Cloud";
+    : isSelfHosted
+      ? "Self-Hosted · SQLite"
+      : "Registered · Zero-Knowledge Cloud";
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -310,9 +323,11 @@ export function OwnershipInspectorDialog({
                   </span>
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
-                  {isLocalOnly
-                    ? "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud persistence."
-                    : "Task titles, notes, steps, habit names, event titles & descriptions"}
+                  {isSelfHosted
+                    ? "Tasks, habits, and events are stored in plaintext in your self-hosted SQLite database (/data/kagelin.db)."
+                    : isLocalOnly
+                      ? "Tasks, habits, and events stay in this browser's local storage. Client-side libsodium encryption activates when you sign in for cloud persistence."
+                      : "Task titles, notes, steps, habit names, event titles & descriptions"}
                 </p>
               </div>
 
@@ -326,9 +341,11 @@ export function OwnershipInspectorDialog({
                   </span>
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
-                  {isLocalOnly
-                    ? "Dates, priorities, completion flags (stored on this device)"
-                    : "Dates, priorities, completion flags (kept legible on device and server so local & background reminders work reliably)"}
+                  {isSelfHosted
+                    ? "Dates, priorities, completion flags (stored on your self-hosted server so reminders work reliably)"
+                    : isLocalOnly
+                      ? "Dates, priorities, completion flags (stored on this device)"
+                      : "Dates, priorities, completion flags (kept legible on device and server so local & background reminders work reliably)"}
                 </p>
               </div>
             </div>

@@ -1,22 +1,13 @@
+# Single-writer SQLite: always stop the old container before starting a new one.
 services:
-  webdav:
-    image: bytemark/webdav
+  kagelin:
+    image: ghcr.io/achyuth072/kagelin:stable
+    container_name: kagelin
+    restart: unless-stopped
     ports:
-      - "8080:80"
+      - "3000:3000"
     volumes:
-      - ./docker_data/webdav:/var/lib/dav/data:rw
-    environment:
-      - USERNAME=kanso
-      - PASSWORD=zen123
-    restart: always
+      - kagelin-data:/data
 
-  caldav:
-    image: tomsquest/docker-radicale
-    ports:
-      - "5232:5232"
-    volumes:
-      - ./docker_data/radicale:/data:rw
-      - ./tests/sync:/config:ro
-    environment:
-      - TAKE_FILE_OWNERSHIP=true
-    restart: always
+volumes:
+  kagelin-data:

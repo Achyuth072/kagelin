@@ -29,6 +29,7 @@ import { ImportExportMenu } from "./ImportExportMenu";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
 import { runCalendarSync, formatSyncSummary } from "@/lib/sync/run-sync";
 import { markAutoSync } from "@/lib/sync/sync-scheduler";
+import { getDeploymentPolicy } from "@/lib/data";
 import { notify } from "@/lib/notify";
 
 interface CalendarToolbarProps {
@@ -56,6 +57,7 @@ export function CalendarToolbar({
   const { recordMouseAction } = useShortcutTips();
   const queryClient = useQueryClient();
   const [isSyncing, setIsSyncing] = useState(false);
+  const oauthCalendarEnabled = getDeploymentPolicy().oauthCalendarEnabled;
 
   const handleSync = async () => {
     trigger("toggle");
@@ -281,19 +283,21 @@ export function CalendarToolbar({
 
         {/* Desktop Right Menu Items */}
         <div className="hidden md:flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleSync}
-            disabled={isSyncing}
-            title="Sync calendars"
-            className="h-9 w-9 p-0 items-center justify-center bg-secondary hover:bg-accent border border-border shadow-none rounded-lg"
-          >
-            <RefreshCw
-              className={cn("h-4 w-4", isSyncing && "animate-spin")}
-              strokeWidth={2.25}
-            />
-          </Button>
+          {oauthCalendarEnabled && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSync}
+              disabled={isSyncing}
+              title="Sync calendars"
+              className="h-9 w-9 p-0 items-center justify-center bg-secondary hover:bg-accent border border-border shadow-none rounded-lg"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", isSyncing && "animate-spin")}
+                strokeWidth={2.25}
+              />
+            </Button>
+          )}
 
           <Button
             size="sm"

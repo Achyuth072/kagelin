@@ -1,5 +1,58 @@
 [
   {
+    "version": "1.57.0-preview.2",
+    "date": "2026-12-10",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Move interface density to appearance and extend across views"
+      ],
+      "Fixed": [
+        "Batch NumberFlowGroup updates, reuse cached stats period windows, and sync stats invalidations",
+        "Polish settings animations, accessibility, and tab pills",
+        "Use honest visible mobile touch targets in compact habit list",
+        "Guard EncryptionSection hook in self-hosted mode and tidy comments",
+        "Avoid bundling window-dependent data adapters into service worker",
+        "Resolve self-hosted push VAPID lookup and focus settings save/reset",
+        "Harden self-hosted API, push scheduler, and deployment guards"
+      ]
+    }
+  },
+  {
+    "version": "1.57.0-preview.1",
+    "date": "2026-12-09",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add multi-stage Dockerfile, CI 256MB smoke gate, GHCR publish & self-hosting docs",
+        "Add self-hosted static export pipeline, SW/CSP zero-egress guards, and adaptive UI",
+        "Add RestApiAdapter and DataAdapter contract tests",
+        "Add Hono self-hosted API server, auth, and push scheduler",
+        "Add SQLite storage schema, connection, and repositories"
+      ]
+    }
+  },
+  {
+    "version": "1.57.0-preview.0",
+    "date": "2026-12-09",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add DataAdapter seam, SupabaseAdapter, and self-hosted E2EE short-circuits",
+        "Migrate Profile, Auth, Push, WebDAV, and Backup to DataAdapter",
+        "Migrate Focus and Timer aggregate to DataAdapter",
+        "Migrate Calendar aggregate to DataAdapter",
+        "Migrate Habits aggregate to DataAdapter",
+        "Migrate Tasks aggregate to DataAdapter",
+        "Add BackupData v2 portability across Cloud and Guest Mode"
+      ],
+      "Fixed": [
+        "Align SupabaseAdapter query shapes with existing unit mocks",
+        "Extend habit_reminder push TTL to 12h so Doze-deferred pushes survive"
+      ]
+    }
+  },
+  {
     "version": "1.56.3",
     "date": "2026-12-07",
     "channel": "stable",
@@ -874,47 +927,6 @@
       "Fixed": [
         "Remove redundant cancel button from app migration dialog",
         "Resolve Todoist export dates in local time and remove dead export cache path"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.4",
-    "date": "2026-10-24",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Align migration export tab layout and segmented controls with design system"
-      ],
-      "Fixed": [
-        "Match mobile drawer export layout to desktop dialog"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.3",
-    "date": "2026-10-23",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Clean up local backup card and add accessible migration trigger",
-        "Consolidated app migration dialog with import and export tabs",
-        "Add third-party migration export tab cards and summary counts",
-        "Add client-side Todoist export engine and hook"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.2",
-    "date": "2026-10-22",
-    "channel": "preview",
-    "sections": {
-      "Improved": [
-        "Batch Todoist import writes and scope the duplicate index"
-      ],
-      "Fixed": [
-        "Report created projects and identify Todoist previews by kind",
-        "Keep the subtasks of an already-imported Todoist task",
-        "Keep a bad project file from failing the whole Todoist backup import"
       ]
     }
   }

@@ -27,6 +27,7 @@ import { useCreateCalendarEvent } from "@/lib/hooks/useCalendarEventMutations";
 import { parseICSFile } from "@/lib/utils/ics-parser";
 import { downloadICS } from "@/lib/utils/ics-generator";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
+import { getDeploymentPolicy } from "@/lib/data";
 import { notify } from "@/lib/notify";
 
 interface ImportExportMenuProps {
@@ -41,6 +42,7 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
   const [isImporting, setIsImporting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const oauthCalendarEnabled = getDeploymentPolicy().oauthCalendarEnabled;
 
   const handleSync = async () => {
     trigger("toggle");
@@ -176,34 +178,41 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48 border-border/40">
-          {/* Calendar Management & Sync */}
-          <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Sync & Settings
-          </DropdownMenuLabel>
+          {oauthCalendarEnabled && (
+            <>
+              {/* Calendar Management & Sync */}
+              <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Sync & Settings
+              </DropdownMenuLabel>
 
-          <div className="md:hidden">
-            <DropdownMenuItem
-              onClick={handleSync}
-              disabled={isSyncing}
-              className="cursor-pointer gap-2 py-2"
-            >
-              <RefreshCw
-                className={`h-4 w-4 text-brand${isSyncing ? " animate-spin" : ""}`}
-                strokeWidth={2.25}
-              />
-              <span>{isSyncing ? "Syncing…" : "Sync Now"}</span>
-            </DropdownMenuItem>
-          </div>
+              <div className="md:hidden">
+                <DropdownMenuItem
+                  onClick={handleSync}
+                  disabled={isSyncing}
+                  className="cursor-pointer gap-2 py-2"
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 text-brand${isSyncing ? " animate-spin" : ""}`}
+                    strokeWidth={2.25}
+                  />
+                  <span>{isSyncing ? "Syncing…" : "Sync Now"}</span>
+                </DropdownMenuItem>
+              </div>
 
-          <DropdownMenuItem
-            onClick={() => setManageOpen(true)}
-            className="cursor-pointer gap-2 py-2"
-          >
-            <CalendarSync className="h-4 w-4 text-brand" strokeWidth={2.25} />
-            <span>Manage Calendars</span>
-          </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setManageOpen(true)}
+                className="cursor-pointer gap-2 py-2"
+              >
+                <CalendarSync
+                  className="h-4 w-4 text-brand"
+                  strokeWidth={2.25}
+                />
+                <span>Manage Calendars</span>
+              </DropdownMenuItem>
 
-          <DropdownMenuSeparator />
+              <DropdownMenuSeparator />
+            </>
+          )}
 
           <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             Calendar Data
@@ -228,7 +237,9 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <ConnectCalendarDialog open={manageOpen} onOpenChange={setManageOpen} />
+      {oauthCalendarEnabled && (
+        <ConnectCalendarDialog open={manageOpen} onOpenChange={setManageOpen} />
+      )}
     </>
   );
 }

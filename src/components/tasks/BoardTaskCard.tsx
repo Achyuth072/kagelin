@@ -12,6 +12,7 @@ import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
 import { ProjectChip } from "./shared/ProjectChip";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { useUiStore } from "@/lib/store/uiStore";
 
 interface BoardTaskCardProps {
   task: Task;
@@ -38,6 +39,7 @@ export function BoardTaskCard({
   isKeyboardSelected,
   isInspected = false,
 }: BoardTaskCardProps) {
+  const density = useUiStore((s) => s.density);
   const isSelected = Boolean(isKeyboardSelected || isInspected);
   const temporalProminence = getTaskTemporalProminence(task);
   const isDeferredInk =
@@ -59,7 +61,12 @@ export function BoardTaskCard({
       )}
       onClick={onClick}
     >
-      <div className="flex flex-col gap-2 w-full text-left p-3">
+      <div
+        className={cn(
+          "flex flex-col w-full text-left",
+          density === "compact" ? "gap-1.5 p-2.5" : "gap-2 p-3",
+        )}
+      >
         <div className="flex items-start gap-2">
           <div
             className="flex items-center justify-center shrink-0"

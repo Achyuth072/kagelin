@@ -14,6 +14,7 @@ import { purgeDeviceContent } from "@/lib/crypto/purge";
 import { recordActivity, shouldAutoLockNow } from "@/lib/crypto/autoLock";
 import { useAutoLockTimer } from "@/lib/hooks/useAutoLockTimer";
 import { useUiStore } from "@/lib/store/uiStore";
+import { isSelfHostedMode } from "@/lib/data";
 
 export type EncryptionGateStatus =
   | "loading"
@@ -112,7 +113,8 @@ export function useEncryptionGate(): {
     autoLockMinutesRef.current = autoLockMinutes;
   }, [autoLockEnabled, autoLockMinutes]);
 
-  const notApplicable = !authLoading && (!user || isGuestMode);
+  const selfHosted = isSelfHostedMode();
+  const notApplicable = selfHosted || (!authLoading && (!user || isGuestMode));
   // Key on user ID so auth token refreshes do not re-run the gate effect.
   const userId = user?.id;
 
@@ -186,7 +188,7 @@ export function useEncryptionGate(): {
   }, [userId, authLoading, notApplicable, version, queryClient]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (notApplicable || !userId) return;
     return onServerKeySignal(async (signal) => {
       if (
         signal !== "content_key_retired" ||
@@ -221,7 +223,7 @@ export function useEncryptionGate(): {
         lockingForKeyRef.current = false;
       }
     });
-  }, [userId, queryClient]);
+  }, [userId, notApplicable, queryClient]);
 
   const holdForRecoveryCode = useCallback((held: boolean) => {
     recoveryCodeHeldRef.current = held;
@@ -251,11 +253,13 @@ export function useEncryptionGate(): {
   );
   const beginReseal = useCallback(() => setResealRun((run) => run + 1), []);
 
-  const status: EncryptionGateStatus = authLoading
-    ? "loading"
-    : notApplicable
-      ? "not-applicable"
-      : asyncStatus;
+  const status: EncryptionGateStatus = selfHosted
+    ? "not-applicable"
+    : authLoading
+      ? "loading"
+      : notApplicable
+        ? "not-applicable"
+        : asyncStatus;
 
   return {
     status,

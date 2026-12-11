@@ -37,6 +37,7 @@ import { GlobalHotkeys } from "@/components/layout/GlobalHotkeys";
 import { useMigrationStrategy } from "@/lib/hooks/useMigrationStrategy";
 import { LoaderOverlay } from "@/components/ui/loader-overlay";
 import { MigrationStuckBanner } from "@/components/onboarding/MigrationStuckBanner";
+import { SelfHostedBanners } from "@/components/SelfHostedBanners";
 import { EncryptionGate } from "@/components/encryption/EncryptionGate";
 
 import { cn } from "@/lib/utils";
@@ -423,6 +424,7 @@ function AppShellContent({ children }: AppShellProps) {
       {migrationStuck && (
         <MigrationStuckBanner onExport={() => void exportSnapshot()} />
       )}
+      <SelfHostedBanners />
       <SidebarProvider defaultOpen={true}>
         <QuietChromeSync />
         <GlobalHotkeys

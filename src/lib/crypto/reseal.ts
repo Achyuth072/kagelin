@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createRawClient } from "@/lib/supabase/client";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 import { fetchAllRows } from "@/lib/supabase/paginate";
 import { FIELD_MAP } from "@/lib/supabase/fieldMap";
 import {
@@ -112,6 +113,7 @@ async function currentKeyId(userId: string): Promise<string> {
 
 // Raw client avoids decrypt-on-select to distinguish ciphertext from plaintext.
 export async function findPendingRows(userId: string): Promise<PendingRow[]> {
+  if (!getDeploymentPolicy().e2eeEnabled) return [];
   const raw = createRawClient();
   const pending: PendingRow[] = [];
   const keyId = await currentKeyId(userId);
@@ -258,6 +260,7 @@ export async function findPendingQueueRows(
   userId: string,
   keyId: string,
 ): Promise<QueueRow[]> {
+  if (!getDeploymentPolicy().e2eeEnabled) return [];
   const raw = createRawClient();
   const rows = await fetchAllRows<QueueRow>((from, to) =>
     (raw.from("notification_queue") as any)
@@ -351,6 +354,9 @@ export async function runReseal(
   onProgress?: (progress: ResealProgress) => void,
   signal?: AbortSignal,
 ): Promise<ResealResult> {
+  if (!getDeploymentPolicy().e2eeEnabled) {
+    return { unreadable: [], sealed: 0 };
+  }
   const ring = await keyStore.loadKeyring(userId);
   if (!ring) {
     throw new Error("Cannot re-seal: the content key is unavailable.");

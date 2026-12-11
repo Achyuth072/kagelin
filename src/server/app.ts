@@ -1,0 +1,240 @@
+import fs from "node:fs";
+import path from "node:path";
+import { Hono } from "hono";
+import type { DatabaseSync } from "node:sqlite";
+import { contentSecurityPolicyHeader } from "@/lib/security/csp";
+import { getSchemaVersion } from "./db/connection";
+import { createTasksRepo } from "./db/repositories/tasks";
+import { createHabitsRepo } from "./db/repositories/habits";
+import { createCalendarRepo } from "./db/repositories/calendar";
+import { createFocusRepo } from "./db/repositories/focus";
+import { createProfileRepo } from "./db/repositories/profile";
+import {
+  isRequestHttps,
+  parseCookieHeader,
+  SESSION_COOKIE_NAME,
+  validateCsrfOrigin,
+} from "./auth/sessions";
+import type { ServerSecrets } from "./auth/secrets";
+import type { PushDispatcher, PushScheduler } from "./scheduler/pushScheduler";
+import {
+  apiError,
+  createSessionHelpers,
+  InvalidJsonError,
+  type RouteDeps,
+} from "./routes/shared";
+import { createAuthRoutes } from "./routes/auth";
+import { createTaskRoutes } from "./routes/tasks";
+import { createHabitRoutes } from "./routes/habits";
+import { createCalendarRoutes } from "./routes/calendar";
+import { createFocusRoutes } from "./routes/focus";
+import { createProfileRoutes } from "./routes/profile";
+import pkg from "../../package.json";
+
+export interface SelfHostedAppOptions {
+  db: DatabaseSync;
+  secrets: ServerSecrets;
+  pushScheduler: PushScheduler;
+  walMode?: string;
+  version?: string;
+  staticDir?: string;
+  trustProxy?: boolean;
+  resetPasswordEnvActive?: boolean;
+  pushDispatcher?: PushDispatcher;
+}
+
+const MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+};
+
+function serveStaticFile(staticDir: string, reqPath: string): Response | null {
+  const safePath = path.posix
+    .normalize(reqPath)
+    .replace(/^(\.\.(\/|\\|$))+/, "");
+  const trimmed = safePath.replace(/^\/+/, "");
+
+  const candidates =
+    trimmed === ""
+      ? ["index.html"]
+      : [trimmed, `${trimmed}.html`, path.posix.join(trimmed, "index.html")];
+
+  const resolvedRoot = path.resolve(staticDir);
+
+  for (const candidate of candidates) {
+    const fullPath = path.resolve(resolvedRoot, candidate);
+    if (
+      !fullPath.startsWith(resolvedRoot + path.sep) &&
+      fullPath !== resolvedRoot
+    ) {
+      continue;
+    }
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      const ext = path.extname(fullPath).toLowerCase();
+      const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
+      const isImmutable = trimmed.startsWith("_next/static/");
+      const cacheControl = isImmutable
+        ? "public, max-age=31536000, immutable"
+        : "no-cache";
+      const body = fs.readFileSync(fullPath);
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "Content-Type": contentType,
+          "Cache-Control": cacheControl,
+        },
+      });
+    }
+  }
+
+  const notFound = path.resolve(resolvedRoot, "404.html");
+  if (fs.existsSync(notFound)) {
+    return new Response(fs.readFileSync(notFound), {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+      },
+    });
+  }
+
+  return null;
+}
+
+export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
+  const {
+    db,
+    secrets,
+    pushScheduler,
+    walMode = "wal",
+    version = pkg.version,
+    staticDir,
+    trustProxy = process.env.KAGELIN_TRUST_PROXY === "true",
+    resetPasswordEnvActive = Boolean(
+      process.env.KAGELIN_RESET_OWNER_PASSWORD?.trim(),
+    ),
+    pushDispatcher,
+  } = options;
+
+  const tasksRepo = createTasksRepo(db);
+  const habitsRepo = createHabitsRepo(db);
+  const calendarRepo = createCalendarRepo(db);
+  const focusRepo = createFocusRepo(db);
+  const profileRepo = createProfileRepo(db);
+  const { getSession, requireUser, getRequestClientIp } = createSessionHelpers(
+    db,
+    trustProxy,
+  );
+
+  const deps: RouteDeps = {
+    db,
+    secrets,
+    trustProxy,
+    pushDispatcher,
+    tasksRepo,
+    habitsRepo,
+    calendarRepo,
+    focusRepo,
+    profileRepo,
+    getSession,
+    requireUser,
+    getRequestClientIp,
+  };
+
+  const app = new Hono();
+  const selfHostedCsp = contentSecurityPolicyHeader({ selfHosted: true });
+
+  // Global error handler: malformed JSON -> 400 on every route
+  app.onError((err) => {
+    if (err instanceof InvalidJsonError) {
+      return apiError(400, "BAD_REQUEST", "Malformed JSON body");
+    }
+    console.error("[selfhosted] Unhandled route error:", err);
+    return apiError(500, "INTERNAL_ERROR", "Internal server error");
+  });
+
+  // Security headers + HSTS (only under trusted HTTPS)
+  app.use("*", async (c, next) => {
+    await next();
+    c.res.headers.set("X-Frame-Options", "DENY");
+    c.res.headers.set("X-Content-Type-Options", "nosniff");
+    c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    c.res.headers.set(selfHostedCsp.key, selfHostedCsp.value);
+    if (isRequestHttps(c.req.raw, trustProxy)) {
+      c.res.headers.set(
+        "Strict-Transport-Security",
+        "max-age=31536000; includeSubDomains",
+      );
+    }
+  });
+
+  // CSRF validation on cookie-authenticated mutating requests
+  app.use("/api/v1/*", async (c, next) => {
+    const cookies = parseCookieHeader(c.req.raw.headers.get("cookie"));
+    const hasSessionCookie = Boolean(cookies[SESSION_COOKIE_NAME]);
+    if (hasSessionCookie && !validateCsrfOrigin(c.req.raw, trustProxy)) {
+      return apiError(403, "FORBIDDEN", "CSRF origin mismatch");
+    }
+    await next();
+  });
+
+  // System routes
+  app.get("/healthz", (c) => c.json({ ok: true }));
+
+  app.get("/api/v1/capabilities", (c) => {
+    const userCountRow = db
+      .prepare("SELECT COUNT(*) AS cnt FROM users")
+      .get() as { cnt: number };
+    const setupComplete = userCountRow.cnt > 0;
+    const requestIsHttps = isRequestHttps(c.req.raw, trustProxy);
+
+    return c.json({
+      mode: "self-hosted",
+      version,
+      setupComplete,
+      registrationOpen: false,
+      e2eeEnabled: false,
+      vapidPublicKey: secrets.vapidPublicKey,
+      resetPasswordEnvActive,
+      requestIsHttps,
+      diagnostics: {
+        schemaVersion: getSchemaVersion(db),
+        walMode,
+        pushSubscriptions: profileRepo.countPushSubscriptions(),
+        lastPushTickAt: pushScheduler.getLastTickAt(),
+      },
+    });
+  });
+
+  // Domain API routers
+  app.route("/api/v1/auth", createAuthRoutes(deps));
+  app.route("/api/v1", createTaskRoutes(deps));
+  app.route("/api/v1", createHabitRoutes(deps));
+  app.route("/api/v1", createCalendarRoutes(deps));
+  app.route("/api/v1", createFocusRoutes(deps));
+  app.route("/api/v1", createProfileRoutes(deps));
+
+  // Static UI fallback (when staticDir is provided, e.g. out/ in Docker)
+  if (staticDir) {
+    app.get("*", (c) => {
+      const reqUrl = new URL(c.req.raw.url);
+      const res = serveStaticFile(staticDir, reqUrl.pathname);
+      return res ?? c.text("Not found", 404);
+    });
+  }
+
+  return app;
+}

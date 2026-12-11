@@ -24,6 +24,7 @@ import { useAndroidBatteryHint } from "@/lib/hooks/useAndroidBatteryHint";
 import { AndroidBatteryHint } from "@/components/settings/AndroidBatteryHint";
 import { ToggleRow } from "@/components/settings/ToggleRow";
 import { isIOS, isStandalone } from "@/lib/utils/platform";
+import { isSelfHostedMode } from "@/lib/data";
 import {
   DEFAULT_EVENT_REMINDER_MINUTES,
   type UserSettings,
@@ -217,6 +218,32 @@ export function NotificationSettings() {
     });
     notify.success("Local notification triggered");
   };
+
+  const isPlainHttpLan =
+    isSelfHostedMode() &&
+    typeof window !== "undefined" &&
+    !window.isSecureContext;
+
+  if (isPlainHttpLan) {
+    return (
+      <div className="p-4 rounded-lg border border-border/50 bg-muted/30 space-y-1.5">
+        <div className="flex items-center gap-3">
+          <BellOff
+            className="h-4 w-4 text-muted-foreground"
+            strokeWidth={2.25}
+          />
+          <p className="text-sm font-medium text-foreground">
+            HTTPS required for Web Push &amp; offline PWA caching
+          </p>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          This self-hosted instance is being accessed over plain HTTP on your
+          LAN. Login and saving your data work normally, but browsers require
+          HTTPS for Web Push notifications and Service Worker offline caching.
+        </p>
+      </div>
+    );
+  }
 
   if (!isSupported) {
     // iOS only exposes push APIs once installed to the Home Screen — "not

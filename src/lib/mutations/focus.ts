@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { TimerSettings } from "@/lib/types/timer";
 
@@ -45,22 +45,17 @@ export const focusMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
-    const { error } = await supabase.from("focus_logs").insert({
+    await adapter.focus.createFocusLog({
       task_id,
-      user_id: user.id,
+      user_id: userId,
       start_time: new Date(Date.now() - durationSeconds * 1000).toISOString(),
       end_time: new Date().toISOString(),
       duration_seconds: durationSeconds,
     });
-
-    if (error) throw new Error(error.message);
   },
 
   upsertTimerState: async (input: UpsertTimerStateInput): Promise<void> => {
@@ -83,30 +78,22 @@ export const focusMutations = {
       return; // No-op for guest users
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
-    const { error } = await supabase.from("user_timer_state").upsert(
-      {
-        user_id,
-        mode,
-        remaining_seconds,
-        is_running,
-        active_task_id,
-        ends_at,
-        source_device_id,
-        completed_sessions,
-        settings,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id" },
-    );
-
-    if (error) throw new Error(error.message);
+    await adapter.focus.upsertTimerState({
+      user_id,
+      mode,
+      remaining_seconds,
+      is_running,
+      active_task_id,
+      ends_at,
+      source_device_id,
+      completed_sessions,
+      settings,
+      updated_at: new Date().toISOString(),
+    });
   },
 
   /**
@@ -139,32 +126,20 @@ export const focusMutations = {
       claim_ends_at,
     } = input;
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
-    const { data, error } = await supabase
-      .from("user_timer_state")
-      .update({
-        mode,
-        remaining_seconds,
-        is_running,
-        active_task_id,
-        ends_at,
-        source_device_id,
-        completed_sessions,
-        settings,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("user_id", user_id)
-      .eq("is_running", true)
-      .eq("ends_at", claim_ends_at)
-      .select("id");
-
-    if (error) throw new Error(error.message);
-    return (data?.length ?? 0) > 0;
+    return adapter.focus.claimTimerCompletion(user_id, claim_ends_at, {
+      mode,
+      remaining_seconds,
+      is_running,
+      active_task_id,
+      ends_at,
+      source_device_id,
+      completed_sessions,
+      settings,
+      updated_at: new Date().toISOString(),
+    });
   },
 };

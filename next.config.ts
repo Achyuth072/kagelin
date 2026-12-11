@@ -20,6 +20,8 @@ const withSerwist = withSerwistInit({
 });
 
 const isMobile = process.env.NEXT_PUBLIC_IS_CAPACITOR === "true";
+const isSelfHosted = process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === "self-hosted";
+const isStaticExport = isMobile || isSelfHosted;
 
 const isTurbopack = process.env.TURBOPACK === "1";
 
@@ -30,9 +32,9 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.LAN_DEV_ORIGIN
     ? [process.env.LAN_DEV_ORIGIN]
     : [],
-  output: isMobile ? "export" : undefined,
+  output: isStaticExport ? "export" : undefined,
   images: {
-    unoptimized: isMobile,
+    unoptimized: isStaticExport,
   },
   turbopack: {},
   reactCompiler: true,
@@ -46,50 +48,54 @@ const nextConfig: NextConfig = {
       static: 1800,
     },
   },
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          ...(process.env.NODE_ENV === "production"
-            ? [
+  ...(isStaticExport
+    ? {}
+    : {
+        async headers() {
+          return [
+            {
+              source: "/:path*",
+              headers: [
+                { key: "X-Frame-Options", value: "DENY" },
+                { key: "X-Content-Type-Options", value: "nosniff" },
+                ...(process.env.NODE_ENV === "production"
+                  ? [
+                      {
+                        key: "Strict-Transport-Security",
+                        value: "max-age=63072000; includeSubDomains",
+                      },
+                    ]
+                  : []),
+                contentSecurityPolicyHeader({
+                  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+                  mode:
+                    process.env.CSP_MODE === "report-only"
+                      ? "report-only"
+                      : undefined,
+                }),
+              ],
+            },
+            {
+              source: "/changelog.json",
+              headers: [
                 {
-                  key: "Strict-Transport-Security",
-                  value: "max-age=63072000; includeSubDomains",
+                  key: "Cache-Control",
+                  value: "public, no-cache, must-revalidate",
                 },
-              ]
-            : []),
-          contentSecurityPolicyHeader({
-            supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-            mode:
-              process.env.CSP_MODE === "report-only"
-                ? "report-only"
-                : undefined,
-          }),
-        ],
-      },
-      {
-        source: "/changelog.json",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, no-cache, must-revalidate",
-          },
-        ],
-      },
-      {
-        source: "/changelog-version.json",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, no-cache, must-revalidate",
-          },
-        ],
-      },
-    ];
-  },
+              ],
+            },
+            {
+              source: "/changelog-version.json",
+              headers: [
+                {
+                  key: "Cache-Control",
+                  value: "public, no-cache, must-revalidate",
+                },
+              ],
+            },
+          ];
+        },
+      }),
 };
 
 const config = withBundleAnalyzer(

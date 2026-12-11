@@ -18,7 +18,6 @@ import type {
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
 import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
-import { useCoarsePointer } from "@/lib/hooks/useCoarsePointer";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { getCurrentStreak } from "@/lib/utils/habit-streak";
 import {
@@ -86,13 +85,6 @@ interface HabitCompactRowProps {
   dragActivatorRef?: (element: HTMLElement | null) => void;
 }
 
-/**
- * Compact habit row (Ink & Matte ledger):
- * - Desktop: Natural vertical breathing (min-h-[52px] py-2.5), icon + stacked title/cadence,
- *   right-aligned tabular metadata zone, 28px squircle 7-day matrix (w-[236px]), and hover insight button.
- * - Mobile: Top row with identity, frequency ring / active streak (> 0), and muted insight button;
- *   bottom row with full-width synchronized 7-day tap tiles.
- */
 export function HabitCompactRow({
   habit,
   icon: Icon,
@@ -107,7 +99,6 @@ export function HabitCompactRow({
   dragActivatorRef,
 }: HabitCompactRowProps) {
   const { onToggle, onLogValue, onClearValue } = useHabitCellActions(habit);
-  const coarse = useCoarsePointer();
   const { trigger: triggerHaptic } = useHaptic();
 
   const today = new Date();
@@ -149,14 +140,13 @@ export function HabitCompactRow({
       {...(!isDesktop ? dragAttributes : {})}
       {...(!isDesktop ? dragListeners : {})}
       className={cn(
-        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 sm:gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
+        "relative group flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 sm:gap-y-2.5 px-4 transition-seijaku-fast hover:bg-accent active:bg-secondary cursor-pointer select-none",
         density === "compact"
-          ? "py-1.5 sm:min-h-[42px]"
-          : "py-2 sm:py-2.5 sm:min-h-[52px]",
+          ? "py-1.5 gap-y-1.5 sm:min-h-[42px]"
+          : "py-2.5 gap-y-2 sm:min-h-[52px]",
         isSelected && "ring-1 ring-inset ring-brand-text bg-accent z-10",
       )}
     >
-      {/* Left: Desktop Drag Handle + Icon + Stacked Name & Cadence */}
       <div className="order-1 flex min-w-0 flex-1 items-center gap-2.5">
         {isDesktop && (
           <DragHandle
@@ -191,7 +181,6 @@ export function HabitCompactRow({
         </div>
       </div>
 
-      {/* Metadata Zone: Frequency Ring + Active Streak (> 0) */}
       {(frequencyProgress || streak > 0) && (
         <div className="order-2 flex shrink-0 items-center justify-end gap-2 font-mono tabular-nums text-xs text-muted-foreground sm:mr-1">
           {!lastDoneNext && frequencyProgress && (
@@ -223,7 +212,6 @@ export function HabitCompactRow({
         </div>
       )}
 
-      {/* Rolling Squircle Matrix (full width on mobile, 236/470/708px on sm+) */}
       <div
         className={cn(
           "order-4 w-full sm:order-3 shrink-0",
@@ -242,7 +230,7 @@ export function HabitCompactRow({
               key={day.date}
               day={day}
               habit={habit}
-              coarse={coarse}
+              density={density}
               onToggle={onToggle}
               onLogValue={onLogValue}
               onClearValue={onClearValue}
@@ -254,7 +242,6 @@ export function HabitCompactRow({
         </div>
       </div>
 
-      {/* View Insights Button (trailing on desktop) */}
       {onViewInsights && (
         <button
           type="button"
@@ -276,7 +263,7 @@ export function HabitCompactRow({
 interface CompactMatrixCellProps {
   day: RollingDay;
   habit: HabitWithEntries;
-  coarse: boolean;
+  density: "comfortable" | "compact";
   onToggle: (date: string) => void;
   onLogValue?: (date: string, value: number) => void;
   onClearValue?: (date: string) => void;
@@ -286,7 +273,7 @@ interface CompactMatrixCellProps {
 function CompactMatrixCell({
   day,
   habit,
-  coarse,
+  density,
   onToggle,
   onLogValue,
   onClearValue,
@@ -317,7 +304,10 @@ function CompactMatrixCell({
     return (
       <div
         aria-hidden
-        className="h-8 w-full sm:h-7 sm:w-7 rounded-lg sm:rounded-[7px] bg-transparent opacity-15"
+        className={cn(
+          "w-full sm:h-7 sm:w-7 rounded-lg sm:rounded-[7px] bg-transparent opacity-15",
+          density === "compact" ? "h-9" : "h-10",
+        )}
       />
     );
   }
@@ -383,9 +373,8 @@ function CompactMatrixCell({
       aria-label={cellLabel}
       title={cellTitle}
       className={cn(
-        "relative flex h-8 w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0",
-        coarse &&
-          "before:absolute before:-inset-y-1.5 before:-inset-x-0.5 before:content-['']",
+        "relative flex w-full sm:h-7 sm:w-7 items-center justify-center rounded-lg sm:rounded-[7px] transition-seijaku-fast shrink-0 p-0",
+        density === "compact" ? "h-9" : "h-10",
       )}
     >
       {buttonContent}

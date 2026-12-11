@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useUiStore } from "@/lib/store/uiStore";
+import { isSelfHostedMode } from "@/lib/data";
 
 const AUTO_LOCK_MINUTES_OPTIONS = [
   { value: "30", label: "30 minutes" },
@@ -393,25 +394,22 @@ function RotateKeyCard({ onRotate }: { onRotate: () => void }) {
   );
 }
 
-export function EncryptionSection() {
-  const { user, isGuestMode } = useAuth();
+function EncryptionSectionContent({ userId }: { userId: string }) {
   const { lock, beginReseal, holdForRecoveryCode } = useEncryptionGateActions();
   const [rotateOpen, setRotateOpen] = useState(false);
-
-  if (isGuestMode || !user) return null;
 
   return (
     <div className="space-y-6">
       <LockNowCard />
       <AutoLockCard />
       <ChangePassphraseCard
-        userId={user.id}
+        userId={userId}
         onRotateInstead={() => setRotateOpen(true)}
       />
-      <RecoveryCodeCard userId={user.id} />
+      <RecoveryCodeCard userId={userId} />
       <RotateKeyCard onRotate={() => setRotateOpen(true)} />
       <RotateContentKeyDialog
-        userId={user.id}
+        userId={userId}
         open={rotateOpen}
         onOpenChange={setRotateOpen}
         onCommitted={beginReseal}
@@ -420,4 +418,12 @@ export function EncryptionSection() {
       />
     </div>
   );
+}
+
+export function EncryptionSection() {
+  const { user, isGuestMode } = useAuth();
+
+  if (isSelfHostedMode() || isGuestMode || !user) return null;
+
+  return <EncryptionSectionContent userId={user.id} />;
 }

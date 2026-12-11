@@ -75,7 +75,7 @@ describe("collectCloudBackup", () => {
       supabase as unknown as Parameters<typeof collectCloudBackup>[0],
     );
 
-    expect(backup.metadata.version).toBe(1);
+    expect(backup.metadata.version).toBe(2);
     expect(backup.metadata.appVersion).toBeTruthy();
     expect(Date.parse(backup.metadata.exportedAt)).not.toBeNaN();
   });

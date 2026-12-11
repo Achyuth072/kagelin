@@ -2,7 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "app/**/{page,layout,template,not-found,error,loading,route}.{ts,tsx}",
-    "app/sw.ts"
+    "app/sw.ts",
+    "src/server/index.ts",
+    "scripts/build-selfhosted.mjs"
   ],
   "project": ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
   "ignore": ["src/components/ui/**"],

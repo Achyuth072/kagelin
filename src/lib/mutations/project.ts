@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Project } from "@/lib/types/task";
 
@@ -33,29 +33,19 @@ export const projectMutations = {
       });
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
-    const { data, error } = await supabase
-      .from("projects")
-      .insert({
-        id: crypto.randomUUID(),
-        user_id: user.id,
-        name: input.name,
-        color: input.color,
-        view_style: viewStyle,
-        is_inbox: false,
-        is_archived: false,
-      })
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Project;
+    return adapter.tasks.createProject({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      name: input.name,
+      color: input.color,
+      view_style: viewStyle,
+      is_inbox: false,
+      is_archived: false,
+    });
   },
 
   update: async (input: UpdateProjectInput): Promise<Project> => {
@@ -70,16 +60,7 @@ export const projectMutations = {
       return updatedProject;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("projects")
-      .update(updates)
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Project;
+    return getDataAdapter().tasks.updateProject(id, updates);
   },
 
   archive: async (id: string): Promise<Project> => {
@@ -93,16 +74,7 @@ export const projectMutations = {
       return project;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("projects")
-      .update({ is_archived: true })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Project;
+    return getDataAdapter().tasks.updateProject(id, { is_archived: true });
   },
 
   moveTasksToInbox: async (projectId: string): Promise<void> => {
@@ -116,13 +88,7 @@ export const projectMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("tasks")
-      .update({ project_id: null })
-      .eq("project_id", projectId);
-
-    if (error) throw new Error(error.message);
+    await getDataAdapter().tasks.moveTasksToInbox(projectId);
   },
 
   deleteProjectTasks: async (projectId: string): Promise<void> => {
@@ -135,13 +101,7 @@ export const projectMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("tasks")
-      .delete()
-      .eq("project_id", projectId);
-
-    if (error) throw new Error(error.message);
+    await getDataAdapter().tasks.deleteTasksForProject(projectId);
   },
 
   unarchive: async (id: string): Promise<Project> => {
@@ -155,16 +115,7 @@ export const projectMutations = {
       return project;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("projects")
-      .update({ is_archived: false })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Project;
+    return getDataAdapter().tasks.updateProject(id, { is_archived: false });
   },
 
   delete: async (id: string): Promise<void> => {
@@ -177,10 +128,7 @@ export const projectMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase.from("projects").delete().eq("id", id);
-
-    if (error) throw new Error(error.message);
+    await getDataAdapter().tasks.deleteProject(id);
   },
 
   deleteMany: async (ids: string[]): Promise<void> => {
@@ -195,9 +143,6 @@ export const projectMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase.from("projects").delete().in("id", ids);
-
-    if (error) throw new Error(error.message);
+    await getDataAdapter().tasks.deleteProjects(ids);
   },
 };

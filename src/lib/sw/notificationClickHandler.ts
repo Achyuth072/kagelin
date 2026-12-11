@@ -2,8 +2,13 @@ import type { NotificationDisplayOptions } from "@/lib/notifications";
 import type { HabitType } from "@/lib/types/habit";
 import type { ReminderType } from "@/lib/types/notification";
 import { HABIT_ENTRY_UPDATED, habitPath } from "@/lib/habit-links";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 
 export const TASKS_UPDATED = "TASKS_UPDATED";
+
+function apiPrefix(): string {
+  return getDeploymentPolicy().apiPrefix;
+}
 
 export interface NotificationData {
   habitId?: string;
@@ -37,7 +42,7 @@ export async function handleNotificationClick(
   if ((action === "done" || action === "skip") && data?.habitId && data?.date) {
     const state = action === "done" ? "done" : "skipped";
     await postAction(
-      "/api/habits/entry",
+      `${apiPrefix()}/habits/entry`,
       { habitId: data.habitId, date: data.date, state },
       { message: HABIT_ENTRY_UPDATED, failedItem: "habit" },
       data,
@@ -49,7 +54,7 @@ export async function handleNotificationClick(
 
   if (action === "done" && data?.taskId) {
     await postAction(
-      "/api/tasks/complete",
+      `${apiPrefix()}/tasks/complete`,
       { taskId: data.taskId },
       { message: TASKS_UPDATED, failedItem: "task" },
       data,
@@ -62,7 +67,7 @@ export async function handleNotificationClick(
   const referenceId = data?.taskId ?? data?.eventId;
   if (action === "snooze" && data?.reminderType && referenceId) {
     await postAction(
-      "/api/notifications/snooze",
+      `${apiPrefix()}/notifications/snooze`,
       { type: data.reminderType, referenceId },
       { failedItem: data.eventId ? "event" : "task" },
       data,

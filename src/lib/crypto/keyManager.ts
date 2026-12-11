@@ -1,4 +1,5 @@
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 import { createClient } from "@/lib/supabase/client";
 import {
   DEFAULT_ARGON2_PARAMS,
@@ -187,6 +188,7 @@ async function flagPassphraseReset(
 async function fetchEncryptionKeyRow(
   userId: string,
 ): Promise<EncryptionKeyRow | null> {
+  if (!getDeploymentPolicy().e2eeEnabled) return null;
   const supabase = createClient();
   try {
     const { data, error } = await supabase
@@ -220,6 +222,7 @@ export async function markMigrationComplete(
   userId: string,
   allSealed: boolean,
 ): Promise<void> {
+  if (!getDeploymentPolicy().e2eeEnabled) return;
   const now = new Date().toISOString();
   const ring = await keyStore.loadKeyring(userId);
   if (!ring) throw new UnlockError("Unlock before finishing encryption.");
@@ -236,6 +239,7 @@ export async function markResealComplete(
   userId: string,
   keyId: string,
 ): Promise<boolean> {
+  if (!getDeploymentPolicy().e2eeEnabled) return false;
   const ring = await keyStore.loadKeyring(userId);
   if (!ring) throw new UnlockError("Unlock before finishing the Re-seal.");
   if (ring.keyId !== keyId) return false;
@@ -258,6 +262,11 @@ export async function setupEncryption(
   userId: string,
   passphrase: string,
 ): Promise<SetupEncryptionResult> {
+  if (!getDeploymentPolicy().e2eeEnabled) {
+    throw new UnlockError(
+      "End-to-end encryption is not enabled in self-hosted mode.",
+    );
+  }
   const masterKey = await generateMasterKey();
 
   const [passphraseSalt, recoveryCode, recoverySalt] = await Promise.all([

@@ -22,7 +22,8 @@ const TTL_SECONDS: Record<NotificationType, number> = {
   do_date: 3600,
   evening: 3600,
   briefing: 3600,
-  habit_reminder: 3600,
+  // Habit reminders stay relevant after Doze/offline delays; Topic collapses duplicates.
+  habit_reminder: 43200,
   event_reminder: 3600,
 };
 

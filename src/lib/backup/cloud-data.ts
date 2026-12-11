@@ -1,14 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/supabase/paginate";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
-import type { BackupData, BackupMetadata } from "./types";
+import type { Profile } from "@/lib/types/profile";
+import {
+  pickBackupProfile,
+  type BackupData,
+  type BackupMetadata,
+  type TaskLabel,
+} from "./types";
 import pkg from "../../../package.json";
 
 // RLS scopes selects to the caller; no user_id filter needed.
 export async function collectCloudBackup(
   supabase: SupabaseClient,
 ): Promise<BackupData> {
-  // Order by id so .range() pages deterministically.
+  // Order by primary key so .range() pages deterministically.
   const fetchTable = <T>(table: string) =>
     fetchAllRows<T>((from, to) =>
       supabase
@@ -18,18 +24,40 @@ export async function collectCloudBackup(
         .range(from, to),
     );
 
-  const [tasks, projects, habits, habit_entries, focus_logs, events] =
-    await Promise.all([
-      fetchTable<BackupData["tasks"][number]>("tasks"),
-      fetchTable<BackupData["projects"][number]>("projects"),
-      fetchTable<BackupData["habits"][number]>("habits"),
-      fetchTable<BackupData["habit_entries"][number]>("habit_entries"),
-      fetchTable<BackupData["focus_logs"][number]>("focus_logs"),
-      fetchTable<BackupData["events"][number]>("calendar_events"),
-    ]);
+  const fetchTaskLabels = () =>
+    fetchAllRows<TaskLabel>((from, to) =>
+      supabase
+        .from("task_labels")
+        .select("*")
+        .order("task_id", { ascending: true })
+        .order("label_id", { ascending: true })
+        .range(from, to),
+    );
+
+  const [
+    tasks,
+    projects,
+    labels,
+    task_labels,
+    habits,
+    habit_entries,
+    focus_logs,
+    events,
+    rawProfiles,
+  ] = await Promise.all([
+    fetchTable<BackupData["tasks"][number]>("tasks"),
+    fetchTable<BackupData["projects"][number]>("projects"),
+    fetchTable<NonNullable<BackupData["labels"]>[number]>("labels"),
+    fetchTaskLabels(),
+    fetchTable<BackupData["habits"][number]>("habits"),
+    fetchTable<BackupData["habit_entries"][number]>("habit_entries"),
+    fetchTable<BackupData["focus_logs"][number]>("focus_logs"),
+    fetchTable<BackupData["events"][number]>("calendar_events"),
+    fetchTable<Partial<Profile> & { id: string }>("profiles"),
+  ]);
 
   const metadata: BackupMetadata = {
-    version: 1,
+    version: 2,
     appVersion: pkg.version,
     exportedAt: new Date().toISOString(),
   };
@@ -42,21 +70,31 @@ export async function collectCloudBackup(
     habit_entries,
     focus_logs,
     events,
+    labels,
+    task_labels,
+    profiles: rawProfiles.map(pickBackupProfile),
     location_history: useLocationHistoryStore.getState().locations,
   };
 }
 
 // Parents first to satisfy foreign key constraints.
 const RESTORE_ORDER = [
+  "profiles",
   "projects",
-  "habits",
+  "labels",
   "tasks",
+  "task_labels",
+  "habits",
   "habit_entries",
   "focus_logs",
   "calendar_events",
 ] as const;
 
 type RestoreTable = (typeof RESTORE_ORDER)[number];
+
+const PRUNE_ORDER = RESTORE_ORDER.filter(
+  (table): table is Exclude<RestoreTable, "profiles"> => table !== "profiles",
+);
 
 // Chunk writes to avoid PostgREST request body size limits.
 const WRITE_BATCH_SIZE = 500;
@@ -83,6 +121,19 @@ async function fetchExistingIds(
   return rows.map((row) => row.id);
 }
 
+async function fetchExistingTaskLabelKeys(
+  supabase: SupabaseClient,
+): Promise<Array<{ task_id: string; label_id: string }>> {
+  return fetchAllRows<{ task_id: string; label_id: string }>((from, to) =>
+    supabase
+      .from("task_labels")
+      .select("task_id, label_id")
+      .order("task_id", { ascending: true })
+      .order("label_id", { ascending: true })
+      .range(from, to),
+  );
+}
+
 export function unrestorableRowIds(data: BackupData): Set<string> {
   const ids = new Set<string>();
   const skip = (rows: { id: string }[] | undefined) =>
@@ -90,6 +141,7 @@ export function unrestorableRowIds(data: BackupData): Set<string> {
       if ("unreadable" in row) ids.add(row.id);
     });
   skip(data.projects);
+  skip(data.labels);
   skip(data.habits);
   skip(data.tasks);
   skip(data.habit_entries);
@@ -116,17 +168,50 @@ export function unrestorableRowIds(data: BackupData): Set<string> {
 }
 
 // Upsert before pruning so a partial failure leaves data recoverable rather than wiped.
-// Preserves row IDs so cross-device restores converge instead of duplicating.
 export async function replaceCloudBackup(
   supabase: SupabaseClient,
   userId: string,
   data: BackupData,
 ): Promise<number> {
-  const rowsFor = (table: RestoreTable) =>
+  const rowsFor = (table: Exclude<RestoreTable, "task_labels" | "profiles">) =>
     (table === "calendar_events" ? data.events : data[table]) ?? [];
   const unrestorable = unrestorableRowIds(data);
+  let skippedTaskLabels = 0;
 
   for (const table of RESTORE_ORDER) {
+    if (table === "profiles") {
+      const profileRows = (data.profiles ?? []).map((row) => ({
+        ...pickBackupProfile(row),
+        id: userId,
+      }));
+      if (profileRows.length === 0) continue;
+      // Keep only the last entry so a single batch never upserts duplicate PKs.
+      const deduped = [profileRows[profileRows.length - 1]];
+      const { error } = await supabase.from("profiles").upsert(deduped);
+      if (error) throw error;
+      continue;
+    }
+
+    if (table === "task_labels") {
+      const readableLinks = (data.task_labels ?? []).filter((link) => {
+        const skipLink =
+          unrestorable.has(link.task_id) || unrestorable.has(link.label_id);
+        if (skipLink) skippedTaskLabels++;
+        return !skipLink;
+      });
+      const results = await Promise.all(
+        batched(readableLinks).map((batch) =>
+          supabase
+            .from("task_labels")
+            .upsert(batch, { onConflict: "task_id,label_id" }),
+        ),
+      );
+      for (const { error } of results) {
+        if (error) throw error;
+      }
+      continue;
+    }
+
     const readable = rowsFor(table).filter((row) => !unrestorable.has(row.id));
     const rows = readable.map((row) =>
       // habit_entries is scoped through habit_id and has no user_id column.
@@ -141,19 +226,49 @@ export async function replaceCloudBackup(
     }
   }
 
-  const existingIds = Object.fromEntries(
+  const existingByTable = Object.fromEntries(
     await Promise.all(
-      RESTORE_ORDER.map(async (table) => [
+      PRUNE_ORDER.map(async (table) => [
         table,
-        await fetchExistingIds(supabase, table),
+        table === "task_labels"
+          ? await fetchExistingTaskLabelKeys(supabase)
+          : await fetchExistingIds(supabase, table),
       ]),
     ),
-  ) as Record<RestoreTable, string[]>;
+  ) as {
+    [K in (typeof PRUNE_ORDER)[number]]: K extends "task_labels"
+      ? Array<{ task_id: string; label_id: string }>
+      : string[];
+  };
 
   // Delete children first to prevent cascading deletes over newly written rows.
-  for (const table of [...RESTORE_ORDER].reverse()) {
+  for (const table of [...PRUNE_ORDER].reverse()) {
+    if (table === "task_labels") {
+      const keep = new Set(
+        (data.task_labels ?? []).map(
+          (link) => `${link.task_id}\0${link.label_id}`,
+        ),
+      );
+      const stale = existingByTable.task_labels.filter(
+        (link) => !keep.has(`${link.task_id}\0${link.label_id}`),
+      );
+      const results = await Promise.all(
+        stale.map((link) =>
+          supabase
+            .from("task_labels")
+            .delete()
+            .eq("task_id", link.task_id)
+            .eq("label_id", link.label_id),
+        ),
+      );
+      for (const { error } of results) {
+        if (error) throw error;
+      }
+      continue;
+    }
+
     const keep = new Set(rowsFor(table).map((row) => row.id));
-    const stale = existingIds[table].filter((id) => !keep.has(id));
+    const stale = existingByTable[table].filter((id) => !keep.has(id));
 
     const results = await Promise.all(
       batched(stale).map((batch) =>
@@ -164,5 +279,5 @@ export async function replaceCloudBackup(
       if (error) throw error;
     }
   }
-  return unrestorable.size;
+  return unrestorable.size + skippedTaskLabels;
 }

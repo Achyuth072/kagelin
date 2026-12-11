@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, useEffect } from "react";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { taskMutations } from "@/lib/mutations/task";
 import { habitMutations } from "@/lib/mutations/habit";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
@@ -143,8 +143,12 @@ export default function QueryProvider({
       const type = (event.data as { type?: string } | null)?.type;
       if (type === HABIT_ENTRY_UPDATED) {
         queryClient.invalidateQueries({ queryKey: ["habits"] });
+        queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
       } else if (type === TASKS_UPDATED) {
         queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
+        queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
+        queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
       }
     };
     navigator.serviceWorker.addEventListener("message", handler);
@@ -160,21 +164,22 @@ export default function QueryProvider({
         maxAge: 1000 * 60 * 60 * 24 * 7,
       }}
       onSuccess={() => {
-        const supabase = createClient();
         const isGuest =
           typeof window !== "undefined" &&
           localStorage.getItem("kanso_guest_mode") === "true";
 
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          const user = session?.user;
-          if (user || isGuest) {
-            queryClient.resumePausedMutations();
-          } else {
-            purgeDeviceContent(queryClient).catch((err) =>
-              recordDiagnosticError(err),
-            );
-          }
-        });
+        getDataAdapter()
+          .auth.getSession()
+          .then((session) => {
+            const user = session?.user;
+            if (user || isGuest) {
+              queryClient.resumePausedMutations();
+            } else {
+              purgeDeviceContent(queryClient).catch((err) =>
+                recordDiagnosticError(err),
+              );
+            }
+          });
       }}
     >
       {children}

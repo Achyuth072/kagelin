@@ -11,7 +11,15 @@ export class SsrfBlockedError extends Error {
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 
-function isPubliclyRoutable(ip: string): boolean {
+const PRIVATE_OPT_IN_RANGES = new Set([
+  "unicast",
+  "private",
+  "loopback",
+  "uniqueLocal",
+  "carrierGradeNat",
+]);
+
+function isAllowedIp(ip: string, allowPrivateIps: boolean): boolean {
   let addr = ipaddr.parse(ip);
 
   if (addr.kind() === "ipv6") {
@@ -21,7 +29,10 @@ function isPubliclyRoutable(ip: string): boolean {
     }
   }
 
-  return addr.range() === "unicast";
+  const range = addr.range();
+  return allowPrivateIps
+    ? PRIVATE_OPT_IN_RANGES.has(range)
+    : range === "unicast";
 }
 
 export interface SafeTarget {
@@ -30,7 +41,10 @@ export interface SafeTarget {
   family: 4 | 6;
 }
 
-export async function resolveSafeTarget(rawUrl: string): Promise<SafeTarget> {
+export async function resolveSafeTarget(
+  rawUrl: string,
+  options?: { allowPrivateIps?: boolean },
+): Promise<SafeTarget> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -52,7 +66,8 @@ export async function resolveSafeTarget(rawUrl: string): Promise<SafeTarget> {
     throw new SsrfBlockedError("Could not resolve WebDAV server host");
   }
 
-  if (!isPubliclyRoutable(resolved.address)) {
+  const allowPrivateIps = options?.allowPrivateIps ?? false;
+  if (!isAllowedIp(resolved.address, allowPrivateIps)) {
     throw new SsrfBlockedError(
       "WebDAV server resolves to a private, link-local, or otherwise disallowed address",
     );
@@ -112,8 +127,9 @@ function getPinnedAgent(target: SafeTarget): Agent {
 export async function ssrfSafeFetch(
   rawUrl: string,
   init: { method: string; headers: Headers; body?: ArrayBuffer },
+  options?: { allowPrivateIps?: boolean },
 ) {
-  const target = await resolveSafeTarget(rawUrl);
+  const target = await resolveSafeTarget(rawUrl, options);
   return undiciFetch(target.url, {
     method: init.method,
     headers: init.headers,

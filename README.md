@@ -29,26 +29,27 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
 
 ## Use it
 
-**[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline with no account required.
+- **Kagelin Cloud (Free & Premium):** **[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline in Guest Mode with no account required, or sign in for encrypted cloud storage with zero-knowledge encryption.
+- **Self-Host (Single Container, 256 MB RAM):** Run Kagelin on your own server or NAS with zero required environment variables:
 
-Switching from another app? Client-side migration is built in (**Settings → Import & Export**) for **Todoist** (CSV/ZIP + export), **TickTick** (CSV), **[Microsoft To Do](https://kagelin.app/switch/microsoft-to-do)** (OAuth / Graph JSON / Outlook CSV), **Google Tasks** (OAuth / Takeout), **Loop Habit Tracker** (`.db` round-trip), and **`.ics`** calendars.
+  ```bash
+  docker run -d --name kagelin --restart unless-stopped \
+    -p 3000:3000 -v kagelin-data:/data \
+    ghcr.io/achyuth072/kagelin:stable
+  ```
+
+  See the [Self-Hosting Guide](docs/self-hosting/README.md) or [Docker Compose](docker-compose.yml).
 
 ## Screenshots
 
 <p align="center">
-  <img src="public/screenshots/board-view-desktop.webp" alt="Board view" width="47%" />
-  &nbsp;
-  <img src="public/screenshots/habit-grid-desktop.webp" alt="Habit grid" width="47%" />
+  <img src="public/screenshots/tasks-side-by-side.webp" alt="Tasks on desktop and mobile" width="80%" />
 </p>
 <p align="center">
-  <img src="public/screenshots/timer-with-task.webp" alt="Focus timer" width="47%" />
-  &nbsp;
-  <img src="public/screenshots/calendar-monthly.webp" alt="Calendar monthly view" width="47%" />
+  <img src="public/screenshots/habits-side-by-side.webp" alt="Habits on desktop and mobile" width="80%" />
 </p>
-<p align="center">
-  <img src="public/screenshots/command-pallete-desktop.webp" alt="Command palette" width="70%" /><br />
-  <sub>Command palette (<code>Ctrl/Cmd+K</code>)</sub>
-</p>
+
+See [all screenshots](docs/screenshots.md) (Calendar, Focus Timer, and Command Palette).
 
 ## Why Kagelin
 
@@ -98,7 +99,11 @@ A few essentials — see the [full shortcut list](docs/shortcuts.md) for everyth
 
 ## Setup
 
-**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`. _(Single-container Docker self-hosting is on the roadmap.)_
+For single-container Docker self-hosting, see [docs/self-hosting/README.md](docs/self-hosting/README.md).
+
+For local development against Supabase:
+
+**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`.
 
 ```bash
 git clone https://github.com/Achyuth072/kagelin.git

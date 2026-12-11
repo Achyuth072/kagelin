@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { cookies } from "next/headers";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
 import QueryProvider from "@/components/QueryProvider";
@@ -46,14 +45,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const initialIsGuest = cookieStore.get("kanso_guest_mode")?.value === "true";
-
   return (
     <html
       lang="en"
@@ -90,7 +86,7 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <QueryProvider>
-            <AuthProvider initialIsGuest={initialIsGuest}>
+            <AuthProvider>
               <TimerProvider>
                 <MotionProvider>
                   <AppShell>{children}</AppShell>

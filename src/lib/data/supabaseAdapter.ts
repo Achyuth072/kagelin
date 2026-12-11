@@ -1,0 +1,1027 @@
+import { createClient } from "@/lib/supabase/client";
+import { fetchAllRows } from "@/lib/supabase/paginate";
+import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
+import type { Habit, HabitEntry } from "@/lib/types/habit";
+import type { CalendarEvent } from "@/lib/types/calendar-event";
+import type { ExternalCalendar } from "@/lib/types/external-calendar";
+import type { FocusLog } from "@/lib/types/focus";
+import type { Profile } from "@/lib/types/profile";
+import {
+  collectCloudBackup,
+  replaceCloudBackup,
+} from "@/lib/backup/cloud-data";
+import type {
+  AuthSession,
+  CalendarTaskRow,
+  DataAdapter,
+  DeploymentCapabilities,
+  LabelRecord,
+  SendPushResult,
+  TaskLabelLink,
+  UserTimerStateRow,
+} from "./types";
+import pkg from "../../../package.json";
+
+const CLOUD_CAPABILITIES: DeploymentCapabilities = {
+  mode: "cloud",
+  version: pkg.version,
+  setupComplete: true,
+  registrationOpen: true,
+  e2eeEnabled: true,
+  vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null,
+  resetPasswordEnvActive: false,
+  requestIsHttps: true,
+};
+
+function toAdapterError(err: {
+  message: string;
+  hint?: string;
+  code?: string;
+}): Error {
+  return Object.assign(new Error(err.message), {
+    ...(err.hint ? { hint: err.hint } : {}),
+    ...(err.code ? { code: err.code } : {}),
+  });
+}
+
+function unwrap<T>(result: {
+  data: T | null;
+  error: { message: string; hint?: string; code?: string } | null;
+}): T {
+  if (result.error) throw toAdapterError(result.error);
+  return result.data as T;
+}
+
+function unwrapVoid(result: {
+  error: { message: string; hint?: string; code?: string } | null;
+}): void {
+  if (result.error) throw toAdapterError(result.error);
+}
+
+export const supabaseAdapter: DataAdapter = {
+  getCapabilities: async () => CLOUD_CAPABILITIES,
+
+  tasks: {
+    async listProjects(options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- project definitions, not tasks
+      const base = createClient().from("projects").select("*");
+      const res =
+        options?.isArchived !== undefined
+          ? await base.eq("is_archived", options.isArchived)
+          : await base.order("sort_order", { ascending: true });
+      return unwrap<Project[]>(res);
+    },
+
+    async getProject(id) {
+      const res = await createClient()
+        .from("projects")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return unwrap<Project | null>(res);
+    },
+
+    async getInboxProject() {
+      const res = await createClient()
+        .from("projects")
+        .select("*")
+        .eq("is_inbox", true)
+        .single();
+      return unwrap<Project | null>(res);
+    },
+
+    async createProject(input) {
+      const res = await createClient()
+        .from("projects")
+        .insert(input)
+        .select()
+        .single();
+      return unwrap<Project>(res);
+    },
+
+    async updateProject(id, updates) {
+      const res = await createClient()
+        .from("projects")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Project>(res);
+    },
+
+    async deleteProject(id) {
+      const res = await createClient().from("projects").delete().eq("id", id);
+      unwrapVoid(res);
+    },
+
+    async deleteProjects(ids) {
+      if (ids.length === 0) return;
+      const res = await createClient().from("projects").delete().in("id", ids);
+      unwrapVoid(res);
+    },
+
+    listTasks: (options) =>
+      fetchAllRows<Task & { projects?: { is_archived: boolean } | null }>(
+        (from, to) => {
+          if (options?.seriesId) {
+            return createClient()
+              .from("tasks")
+              .select("*")
+              .eq("recurring_series_id", options.seriesId)
+              .order("id", { ascending: true })
+              .range(from, to);
+          }
+
+          if (options?.focusPicker) {
+            const { startISO, endISO } = options.focusPicker;
+            return createClient()
+              .from("tasks")
+              .select("*")
+              .is("parent_id", null)
+              .or(
+                `and(is_completed.eq.false,or(do_date.lte.${endISO},due_date.lte.${endISO})),and(is_completed.eq.true,or(and(do_date.gte.${startISO},do_date.lte.${endISO}),and(due_date.gte.${startISO},due_date.lte.${endISO})))`,
+              )
+              .order("day_order", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to);
+          }
+
+          const todayEnd = new Date();
+          todayEnd.setHours(23, 59, 59, 999);
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+
+          let query =
+            options?.includeSubtasks === false
+              ? // eslint-disable-next-line local/no-unbounded-supabase-select -- paginated via .range(from, to) below
+                createClient()
+                  .from("tasks")
+                  .select("*, projects!left(is_archived)")
+              : // eslint-disable-next-line local/no-unbounded-supabase-select -- paginated via .range(from, to) below
+                createClient().from("tasks").select("*");
+
+          if (options?.includeSubtasks === false) {
+            query = query
+              .is("parent_id", null)
+              .order("day_order", { ascending: true })
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: true });
+          } else {
+            query = query.order("created_at", { ascending: true });
+          }
+
+          if (options?.filter === "today") {
+            query = query.or(
+              `do_date.lte.${todayEnd.toISOString()},due_date.lte.${todayEnd.toISOString()}`,
+            );
+          } else if (options?.filter === "p1") {
+            query = query.eq("priority", 1);
+          }
+
+          if (options?.projectId === "inbox") {
+            query = query.is("project_id", null);
+          } else if (options?.projectId && options.projectId !== "all") {
+            query = query.eq("project_id", options.projectId);
+          }
+
+          if (options?.showCompleted === false) {
+            query = query.or(
+              `is_completed.eq.false,completed_at.gte.${todayStart.toISOString()}`,
+            );
+          }
+
+          return query.range(from, to);
+        },
+      ),
+
+    listSubtaskSummaries: () =>
+      fetchAllRows<SubtaskSummary & { parent_id: string }>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("id, parent_id, is_completed")
+          .not("parent_id", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async getTask(id) {
+      const res = await createClient()
+        .from("tasks")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return unwrap<Task | null>(res);
+    },
+
+    async listSubtasks(parentId, options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- subtasks of one parent
+      const base = createClient()
+        .from("tasks")
+        .select("*")
+        .eq("parent_id", parentId);
+      if (options?.ordered) {
+        const res = await base
+          .order("day_order", { ascending: true })
+          .order("created_at", { ascending: true });
+        return unwrap<Task[]>(res);
+      }
+      const res = await base;
+      return unwrap<Task[]>(res);
+    },
+
+    async getMaxDayOrder(userId) {
+      const { data } = await createClient()
+        .from("tasks")
+        .select("day_order")
+        .eq("user_id", userId)
+        .order("day_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data as { day_order?: number } | null)?.day_order ?? -1;
+    },
+
+    async findOpenRecurringDuplicates({ userId, projectId, dueDateIso }) {
+      let query = createClient()
+        .from("tasks")
+        .select("id, content")
+        .eq("user_id", userId)
+        .eq("due_date", dueDateIso)
+        .eq("is_completed", false);
+      query =
+        projectId === null
+          ? query.is("project_id", null)
+          : query.eq("project_id", projectId);
+      const res = await query.limit(500);
+      return unwrap<Array<{ id: string; content: string | null }>>(res);
+    },
+
+    async createTask(
+      input: Record<string, unknown>,
+      options?: { returning?: boolean },
+    ): Promise<Task & void> {
+      if (options?.returning === false) {
+        const res = await createClient().from("tasks").insert(input);
+        unwrapVoid(res);
+        return undefined as unknown as Task & void;
+      }
+      const res = await createClient()
+        .from("tasks")
+        .insert(input)
+        .select()
+        .single();
+      return unwrap<Task>(res) as Task & void;
+    },
+
+    async createTasks(
+      inputs: Record<string, unknown>[],
+      options?: { returning?: boolean },
+    ): Promise<Task[] & void> {
+      if (inputs.length === 0) return [] as unknown as Task[] & void;
+      if (options?.returning === false) {
+        const res = await createClient().from("tasks").insert(inputs);
+        unwrapVoid(res);
+        return undefined as unknown as Task[] & void;
+      }
+      const res = await createClient().from("tasks").insert(inputs).select();
+      return unwrap<Task[]>(res) as Task[] & void;
+    },
+
+    async updateTask(id, updates) {
+      const res = await createClient()
+        .from("tasks")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Task>(res);
+    },
+
+    async updateTasks(ids, updates) {
+      if (ids.length === 0) return;
+      const res = await createClient()
+        .from("tasks")
+        .update(updates)
+        .in("id", ids);
+      unwrapVoid(res);
+    },
+
+    async moveTasksToInbox(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .update({ project_id: null })
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
+
+    async deleteTasksForProject(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .delete()
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
+
+    async deleteCompletedTasks(userId) {
+      const res = await createClient()
+        .from("tasks")
+        .delete()
+        .eq("user_id", userId)
+        .eq("is_completed", true);
+      unwrapVoid(res);
+    },
+
+    async deleteTask(id) {
+      const res = await createClient().from("tasks").delete().eq("id", id);
+      unwrapVoid(res);
+    },
+
+    async deleteTasks(ids) {
+      if (ids.length === 0) return;
+      const res = await createClient().from("tasks").delete().in("id", ids);
+      unwrapVoid(res);
+    },
+
+    listLabels: () =>
+      fetchAllRows<LabelRecord>((from, to) =>
+        createClient()
+          .from("labels")
+          .select("*")
+          .order("name", { ascending: true })
+          .range(from, to),
+      ),
+
+    async createLabel(input) {
+      const res = await createClient()
+        .from("labels")
+        .insert(input)
+        .select()
+        .single();
+      return unwrap<LabelRecord>(res);
+    },
+
+    listTaskLabels: () =>
+      fetchAllRows<TaskLabelLink>((from, to) =>
+        createClient()
+          .from("task_labels")
+          .select("task_id, label_id")
+          .order("task_id", { ascending: true })
+          .order("label_id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async upsertTaskLabels(rows) {
+      if (rows.length === 0) return;
+      const res = await createClient()
+        .from("task_labels")
+        .upsert(rows, { onConflict: "task_id,label_id" });
+      unwrapVoid(res);
+    },
+
+    async deleteTaskLabelsForTask(taskId) {
+      const res = await createClient()
+        .from("task_labels")
+        .delete()
+        .eq("task_id", taskId);
+      unwrapVoid(res);
+    },
+  },
+
+  habits: {
+    async listHabits(options) {
+      // eslint-disable-next-line local/no-unbounded-supabase-select -- habit definitions, not entries
+      let query = createClient().from("habits").select("*");
+      if (options?.ordered !== false) {
+        query = query.order("sort_order", { ascending: true });
+      }
+      if (!options?.includeArchived) {
+        query = query.is("archived_at", null);
+      }
+      const res = await query;
+      return unwrap<Habit[]>(res);
+    },
+
+    listHabitEntries: (habitIds) => {
+      if (habitIds.length === 0) return Promise.resolve([]);
+      return fetchAllRows<HabitEntry>((from, to) =>
+        createClient()
+          .from("habit_entries")
+          .select("*")
+          .in("habit_id", habitIds)
+          .order("date", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
+    },
+
+    async getMaxSortOrder(userId) {
+      const { data } = await createClient()
+        .from("habits")
+        .select("sort_order")
+        .eq("user_id", userId)
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return (data as { sort_order?: number } | null)?.sort_order ?? -1;
+    },
+
+    async createHabit(input) {
+      const res = await createClient()
+        .from("habits")
+        .insert(input)
+        .select()
+        .single();
+      return unwrap<Habit>(res);
+    },
+
+    async updateHabit(id, updates) {
+      const res = await createClient()
+        .from("habits")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<Habit>(res);
+    },
+
+    async deleteHabit(id) {
+      const res = await createClient().from("habits").delete().eq("id", id);
+      unwrapVoid(res);
+    },
+
+    async reorderHabits(updates) {
+      const res = await createClient().rpc("reorder_habits", { updates });
+      unwrapVoid(res);
+    },
+
+    async findHabitEntryId(habitId, date) {
+      const res = await createClient()
+        .from("habit_entries")
+        .select("id")
+        .eq("habit_id", habitId)
+        .eq("date", date)
+        .maybeSingle();
+      const row = unwrap<{ id: string } | null>(res);
+      return row?.id ?? null;
+    },
+
+    async findHabitEntryIds(habitIds, dates) {
+      if (habitIds.length === 0 || dates.length === 0) return [];
+      const res = await createClient()
+        .from("habit_entries")
+        .select("id, habit_id, date")
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .limit(habitIds.length * dates.length);
+      return unwrap<Array<{ id: string; habit_id: string; date: string }>>(res);
+    },
+
+    async upsertHabitEntry(input) {
+      const res = await createClient()
+        .from("habit_entries")
+        .upsert(input, { onConflict: "habit_id,date" })
+        .select()
+        .single();
+      return unwrap<HabitEntry>(res);
+    },
+
+    async insertHabitEntries(inputs) {
+      if (inputs.length === 0) return;
+      const res = await createClient().from("habit_entries").insert(inputs);
+      unwrapVoid(res);
+    },
+
+    async upsertHabitEntries(inputs) {
+      if (inputs.length === 0) return;
+      const res = await createClient()
+        .from("habit_entries")
+        .upsert(inputs, { onConflict: "habit_id,date" });
+      unwrapVoid(res);
+    },
+
+    async deleteHabitEntry(habitId, date) {
+      const res = await createClient()
+        .from("habit_entries")
+        .delete()
+        .eq("habit_id", habitId)
+        .eq("date", date);
+      unwrapVoid(res);
+    },
+
+    async deleteRestHabitEntries(habitIds, dates, restValue) {
+      if (habitIds.length === 0 || dates.length === 0) return;
+      const res = await createClient()
+        .from("habit_entries")
+        .delete()
+        .in("habit_id", habitIds)
+        .in("date", dates)
+        .eq("value", restValue);
+      unwrapVoid(res);
+    },
+
+    async createHabitImport(input) {
+      const res = await createClient().from("habit_imports").insert(input);
+      unwrapVoid(res);
+    },
+  },
+
+  calendar: {
+    listEvents: (options) =>
+      fetchAllRows<CalendarEvent>((from, to) => {
+        let query = createClient().from("calendar_events").select("*");
+        if (options?.isArchived !== undefined) {
+          query = query.eq("is_archived", options.isArchived);
+        }
+        if (options?.startIso) query = query.gte("end_time", options.startIso);
+        if (options?.endIso) query = query.lte("start_time", options.endIso);
+        return query
+          .order("start_time", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to);
+      }),
+
+    listCalendarTasks: () =>
+      fetchAllRows<CalendarTaskRow>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("id, content, do_date, due_date, project_id, projects(color)")
+          .or("do_date.not.is.null,due_date.not.is.null")
+          .order("do_date", { ascending: true, nullsFirst: false })
+          .order("due_date", { ascending: true, nullsFirst: false })
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async listIcsUids(userId) {
+      const rows = await fetchAllRows<{ ics_uid: string | null }>((from, to) =>
+        createClient()
+          .from("calendar_events")
+          .select("ics_uid")
+          .eq("user_id", userId)
+          .not("ics_uid", "is", null)
+          .order("ics_uid", { ascending: true })
+          .range(from, to),
+      );
+      return rows
+        .map((r) => r.ics_uid)
+        .filter((uid): uid is string => typeof uid === "string");
+    },
+
+    async getEvent(id) {
+      const { data } = await createClient()
+        .from("calendar_events")
+        .select("*")
+        .eq("id", id)
+        .single();
+      return (data as CalendarEvent | null) ?? null;
+    },
+
+    async createEvent(input) {
+      const res = await createClient()
+        .from("calendar_events")
+        .insert(input)
+        .select()
+        .single();
+      return unwrap<CalendarEvent>(res);
+    },
+
+    async updateEvent(id, updates) {
+      const res = await createClient()
+        .from("calendar_events")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      return unwrap<CalendarEvent>(res);
+    },
+
+    async deleteEvent(id) {
+      const res = await createClient()
+        .from("calendar_events")
+        .delete()
+        .eq("id", id);
+      unwrapVoid(res);
+    },
+
+    async findFirstBidirectionalCalendarId(userId) {
+      const { data } = await createClient()
+        .from("external_calendars")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("sync_direction", "bidirectional")
+        .eq("sync_enabled", true)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      return (data as Array<{ id: string }> | null)?.[0]?.id ?? null;
+    },
+
+    listExternalCalendars: () =>
+      fetchAllRows<ExternalCalendar>((from, to) =>
+        createClient()
+          .from("external_calendars")
+          .select("*")
+          .order("created_at", { ascending: true })
+          .range(from, to),
+      ),
+
+    async upsertExternalCalendar(input) {
+      const res = await createClient().from("external_calendars").upsert(input);
+      unwrapVoid(res);
+    },
+
+    async deleteExternalCalendar(id) {
+      const res = await createClient()
+        .from("external_calendars")
+        .delete()
+        .eq("id", id);
+      unwrapVoid(res);
+    },
+  },
+
+  focus: {
+    listFocusLogs: (options) =>
+      fetchAllRows<FocusLog>((from, to) => {
+        let query = createClient().from("focus_logs").select("*");
+        if (options?.startIso)
+          query = query.gte("start_time", options.startIso);
+        if (options?.endIso) query = query.lte("start_time", options.endIso);
+        query = query
+          .order("start_time", { ascending: options?.ascending ?? false })
+          .order("id", { ascending: true });
+        if (options?.limit) {
+          return query.range(from, Math.min(to, options.limit - 1));
+        }
+        return query.range(from, to);
+      }),
+
+    async hasFocusLog() {
+      const res = await createClient().from("focus_logs").select("id").limit(1);
+      const data = unwrap<Array<{ id: string }>>(res);
+      return data.length > 0;
+    },
+
+    async countFocusLogsSince(startIso) {
+      const { count, error } = await createClient()
+        .from("focus_logs")
+        .select("id", { count: "exact", head: true })
+        .gte("start_time", startIso);
+      if (error) throw toAdapterError(error);
+      return count ?? 0;
+    },
+
+    async getFocusTotalSecondsSince(startIso) {
+      const res = await createClient()
+        .from("focus_logs")
+        .select("duration_seconds")
+        .gte("start_time", startIso)
+        .limit(500);
+      const data = unwrap<Array<{ duration_seconds: number | null }>>(res);
+      return (data ?? []).reduce(
+        (sum, row) => sum + (row.duration_seconds ?? 0),
+        0,
+      );
+    },
+
+    listCompletedTaskTimestamps: ({ startIso, userId }) =>
+      fetchAllRows<{ completed_at: string | null }>((from, to) => {
+        let query = createClient()
+          .from("tasks")
+          .select("completed_at")
+          .eq("is_completed", true)
+          .gte("completed_at", startIso);
+        if (userId) {
+          query = query.eq("user_id", userId);
+        } else {
+          query = query.order("completed_at", { ascending: true });
+        }
+        return query.order("id", { ascending: true }).range(from, to);
+      }),
+
+    listStatsTasks: (userId) =>
+      fetchAllRows((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("is_completed, completed_at, project_id, priority")
+          .eq("user_id", userId)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    listStatsHabitEntries: (startDate) =>
+      fetchAllRows((from, to) => {
+        let q = createClient()
+          .from("habit_entries")
+          .select("habit_id, date, value")
+          .order("date", { ascending: true })
+          .order("id", { ascending: true });
+        if (startDate) {
+          q = q.gte("date", startDate);
+        }
+        return q.range(from, to);
+      }),
+
+    listStatsHabits: () =>
+      fetchAllRows((from, to) =>
+        createClient()
+          .from("habits")
+          .select("id, habit_type, target_type, target_value")
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async createFocusLog(input) {
+      const res = await createClient().from("focus_logs").insert(input);
+      unwrapVoid(res);
+    },
+
+    async getTimerState(userId) {
+      const res = await createClient()
+        .from("user_timer_state")
+        .select("*")
+        .eq("user_id", userId)
+        .maybeSingle();
+      return unwrap<UserTimerStateRow | null>(res);
+    },
+
+    async upsertTimerState(row) {
+      const res = await createClient()
+        .from("user_timer_state")
+        .upsert(row, { onConflict: "user_id" });
+      unwrapVoid(res);
+    },
+
+    async updateTimerState(userId, updates) {
+      const res = await createClient()
+        .from("user_timer_state")
+        .update(updates)
+        .eq("user_id", userId);
+      unwrapVoid(res);
+    },
+
+    async getServerNowMs() {
+      const { data, error } = await createClient().rpc("server_now_ms");
+      if (error) return null;
+      const ms = Number(data);
+      return Number.isFinite(ms) ? ms : null;
+    },
+
+    async claimTimerCompletion(userId, expectedEndsAt, nextState) {
+      const res = await createClient()
+        .from("user_timer_state")
+        .update(
+          nextState ?? {
+            is_running: false,
+            updated_at: new Date().toISOString(),
+          },
+        )
+        .eq("user_id", userId)
+        .eq("is_running", true)
+        .eq("ends_at", expectedEndsAt)
+        .select("id");
+      const rows = unwrap<Array<{ id: string }>>(res);
+      return rows.length > 0;
+    },
+
+    subscribeTimerUpdates(userId, onRemoteRow, onSubscribed) {
+      const supabase = createClient();
+      const channel = supabase
+        .channel(`timer-sync:${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "user_timer_state",
+          },
+          (payload) => {
+            if (payload.new && typeof payload.new === "object") {
+              onRemoteRow(payload.new as Record<string, unknown>);
+            }
+          },
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            onSubscribed?.();
+          }
+        });
+      return () => {
+        void supabase.removeChannel(channel);
+      };
+    },
+  },
+
+  profile: {
+    async getProfile(userId) {
+      const res = await createClient()
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .single();
+      return unwrap<Profile | null>(res);
+    },
+
+    async updateProfile(userId, updates) {
+      const res = await createClient()
+        .from("profiles")
+        .update(updates)
+        .eq("id", userId);
+      unwrapVoid(res);
+    },
+
+    collectBackup: () => collectCloudBackup(createClient()),
+
+    replaceBackup: (userId, data) =>
+      replaceCloudBackup(createClient(), userId, data),
+
+    async upsertBackupProfile(profile) {
+      const res = await createClient().from("profiles").upsert([profile]);
+      unwrapVoid(res);
+    },
+
+    async insertBackupRows(table, rows, options) {
+      if (rows.length === 0) return;
+      const supabase = createClient();
+      const { error } = await supabase.from(table).insert(rows);
+      if (error) {
+        if (options?.ignoreDuplicateConflict && error.code === "23505") {
+          for (const row of rows) {
+            const { error: rowError } = await supabase.from(table).insert(row);
+            if (rowError && rowError.code !== "23505") {
+              throw toAdapterError(rowError);
+            }
+          }
+          return;
+        }
+        throw toAdapterError(error);
+      }
+    },
+
+    async clearAccountData(userId) {
+      const supabase = createClient();
+      const tables = [
+        "tasks",
+        "projects",
+        "labels",
+        "habits",
+        "focus_logs",
+        "calendar_events",
+      ];
+      for (const table of tables) {
+        const { error } = await supabase
+          .from(table)
+          .delete()
+          .eq("user_id", userId);
+        if (error) throw toAdapterError(error);
+      }
+    },
+
+    async syncPushSubscription(subscription) {
+      const response = await fetch("/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({ subscription }),
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to sync push subscription");
+      }
+      return response.json().catch(() => ({}));
+    },
+
+    async removePushSubscription(endpoint) {
+      const response = await fetch(
+        `/api/push/subscribe?endpoint=${encodeURIComponent(endpoint)}`,
+        { method: "DELETE", keepalive: true },
+      );
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.error || "Failed to remove push subscription",
+        );
+      }
+      return response.json().catch(() => ({}));
+    },
+
+    async sendPushNotification(params) {
+      const response = await fetch("/api/push/send", {
+        method: "POST",
+        body: JSON.stringify(params),
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.error ||
+            `Failed to send push notification (${response.status})`,
+        );
+      }
+      return (await response.json()) as SendPushResult;
+    },
+
+    getWebDavProxyPath(path = "") {
+      const cleanPath = path.replace(/^\//, "");
+      return cleanPath ? `/api/webdav/${cleanPath}` : "/api/webdav/";
+    },
+  },
+
+  auth: {
+    async getSession() {
+      const { data } = await createClient().auth.getSession();
+      return (data.session as AuthSession | null) ?? null;
+    },
+
+    async getUserId() {
+      const { data } = await createClient().auth.getSession();
+      return data.session?.user?.id ?? null;
+    },
+
+    onAuthStateChange(cb) {
+      const {
+        data: { subscription },
+      } = createClient().auth.onAuthStateChange((event, session) => {
+        cb(event, (session as AuthSession | null) ?? null);
+      });
+      return () => subscription.unsubscribe();
+    },
+
+    async signInWithPassword(email, password, captchaToken) {
+      return createClient().auth.signInWithPassword({
+        email,
+        password,
+        options: captchaToken ? { captchaToken } : undefined,
+      });
+    },
+
+    async signUpWithPassword(email, password, options) {
+      return createClient().auth.signUp({
+        email,
+        password,
+        options,
+      });
+    },
+
+    async signOut(options) {
+      return createClient().auth.signOut(options);
+    },
+
+    async updatePassword(password, nonce) {
+      return createClient().auth.updateUser({ password, nonce });
+    },
+
+    async hasPassword() {
+      const { data, error } = await createClient().rpc("has_password");
+      if (error) throw new Error(error.message);
+      return Boolean(data);
+    },
+
+    async signInWithOAuth(provider, redirectTo) {
+      await createClient().auth.signInWithOAuth({
+        provider,
+        options: { redirectTo },
+      });
+    },
+
+    async signInWithMagicLink(email, options) {
+      return createClient().auth.signInWithOtp({ email, options });
+    },
+
+    async resendSignupConfirmation(email, options) {
+      return createClient().auth.resend({
+        type: "signup",
+        email,
+        options,
+      });
+    },
+
+    async resetPasswordForEmail(email, options) {
+      return createClient().auth.resetPasswordForEmail(email, options);
+    },
+
+    async reauthenticate() {
+      return createClient().auth.reauthenticate();
+    },
+
+    async linkIdentity(options) {
+      return createClient().auth.linkIdentity({
+        provider: options.provider,
+        options: {
+          redirectTo: options.redirectTo,
+          queryParams: options.queryParams,
+        },
+      });
+    },
+
+    async unlinkIdentity(identity) {
+      return createClient().auth.unlinkIdentity(
+        identity as Parameters<
+          ReturnType<typeof createClient>["auth"]["unlinkIdentity"]
+        >[0],
+      );
+    },
+
+    async refreshSession() {
+      const { data } = await createClient().auth.refreshSession();
+      return (data.session as AuthSession | null) ?? null;
+    },
+  },
+};

@@ -23,6 +23,7 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useTaskActions } from "@/components/TaskActionsProvider";
 import { useTasks } from "@/lib/hooks/useTasks";
+import type { TaskListFilter } from "@/lib/data";
 import { useProjects } from "@/lib/hooks/useProjects";
 import TaskSheet from "./TaskSheet";
 import { TaskDetailPanel } from "./TaskDetailPanel";
@@ -195,7 +196,7 @@ interface TaskListProps {
   sortBy?: SortOption;
   groupBy?: GroupOption;
   projectId?: string | null;
-  filter?: string;
+  filter?: TaskListFilter;
   onTaskSelect?: (task: Task) => void;
 }
 

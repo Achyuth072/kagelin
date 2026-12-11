@@ -109,6 +109,33 @@ describe("usePushNotifications", () => {
     consoleSpy.mockRestore();
   });
 
+  it("TC-HOOK-02b: should fall back to capabilities().vapidPublicKey when env var is empty", async () => {
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = "";
+    const { getDataAdapter } = await import("@/lib/data");
+    const spy = vi
+      .spyOn(getDataAdapter(), "getCapabilities")
+      .mockResolvedValue({
+        mode: "self-hosted",
+        version: "1.0.0",
+        setupComplete: true,
+        registrationOpen: false,
+        e2eeEnabled: false,
+        vapidPublicKey:
+          "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8",
+        resetPasswordEnvActive: false,
+        requestIsHttps: true,
+      });
+
+    const { result } = renderHook(() => usePushNotifications());
+
+    const sub = await act(async () => {
+      return await result.current.subscribeToPush();
+    });
+
+    expect(sub).toEqual({ endpoint: "https://new.test" });
+    spy.mockRestore();
+  });
+
   it("TC-HOOK-03: should sync an existing subscription on mount when notifications are enabled", async () => {
     mockNotificationsEnabled = true;
 

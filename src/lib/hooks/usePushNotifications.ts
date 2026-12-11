@@ -11,6 +11,7 @@ import {
   SW_REGISTRATION_TIMEOUT,
 } from "@/lib/errors/serviceWorkerErrors";
 import { useAuth } from "@/components/AuthProvider";
+import { getDataAdapter } from "@/lib/data";
 
 type NotificationPermission = "default" | "granted" | "denied";
 
@@ -57,8 +58,7 @@ export function usePushNotifications(
   const setNotificationsEnabled = useUiStore(
     (state) => state.setNotificationsEnabled,
   );
-  // iOS Safari/Chrome tabs lack `Notification` (only present when installed
-  // as a home-screen PWA) — reading `.permission` there throws.
+  // iOS Safari/Chrome tabs lack Notification outside installed PWAs; reading .permission throws.
   const supportsNotificationApi =
     typeof window !== "undefined" &&
     "Notification" in window &&
@@ -146,7 +146,14 @@ export function usePushNotifications(
         }
 
         if (!sub) {
-          const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+          let vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+
+          if (!vapidPublicKey) {
+            try {
+              const capabilities = await getDataAdapter().getCapabilities();
+              vapidPublicKey = capabilities.vapidPublicKey || "";
+            } catch {}
+          }
 
           if (!vapidPublicKey) {
             console.error("VAPID public key not configured");

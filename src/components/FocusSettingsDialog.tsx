@@ -45,6 +45,7 @@ import {
   useForm,
   FormProvider,
   useFormContext,
+  useFormState,
   useWatch,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -82,8 +83,7 @@ function SettingsForm() {
     formState: { errors },
   } = useFormContext<TimerSettings>();
 
-  // useWatch (not watch()) so React Compiler can track re-renders — watch()'s
-  // pub/sub isn't compiler-visible and leaves sliders/switches stuck.
+  // Use useWatch instead of watch() so React Compiler tracks re-renders for sliders/switches.
   const focusDuration = useWatch({ control, name: "focusDuration" });
   const shortBreak = useWatch({ control, name: "shortBreakDuration" });
   const longBreak = useWatch({ control, name: "longBreakDuration" });
@@ -476,15 +476,15 @@ function SettingsForm() {
 }
 
 function FocusSettingsBody({
-  isValid,
   onReset,
   onFormSubmit,
 }: {
-  isValid: boolean;
   onReset: () => void;
   onFormSubmit: () => void;
 }) {
   const isDrawer = useIsDrawer();
+  const { control } = useFormContext<TimerSettings>();
+  const { isValid } = useFormState({ control });
 
   if (isDrawer) {
     return (
@@ -580,23 +580,9 @@ export function FocusSettingsDialog({
     },
   });
 
-  const {
-    handleSubmit,
-    reset,
-    watch,
-    formState: { isValid },
-  } = methods;
+  const { handleSubmit, reset } = methods;
 
-  // Ref keeps this stable across TimerProvider's per-tick context recreation,
-  // which would otherwise resubscribe the effect below every second.
-  const updateSettingsRef = useRef(updateSettings);
-  useEffect(() => {
-    updateSettingsRef.current = updateSettings;
-  }, [updateSettings]);
-
-  // defaultValues snapshots settings at mount, but hydration can land after
-  // that — resync now, and again once hydration finishes, unless the user
-  // has already started editing.
+  // Resync after store hydration unless the user has already started editing.
   useEffect(() => {
     const resync = () => {
       if (!methods.formState.isDirty) reset(useTimerStore.getState().settings);
@@ -606,32 +592,24 @@ export function FocusSettingsDialog({
     return useTimerStore.persist.onFinishHydration(resync);
   }, [methods, reset]);
 
-  // Persist on every form change so edits apply even while the dialog is open.
+  // Clear any unsubmitted edits from a previous open when the dialog opens.
+  const prevOpenRef = useRef(open);
   useEffect(() => {
-    // eslint-disable-next-line
-    const subscription = watch((value) => {
-      // setValue() (sliders/switches) fires with type: undefined, so we can't
-      // gate on type === "change" — safeParse is the safety net instead.
-      if (value) {
-        const parsed = FocusSettingsSchema.safeParse(value);
-        if (parsed.success) {
-          updateSettingsRef.current(parsed.data);
-        }
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [watch]);
+    if (open && !prevOpenRef.current) {
+      reset(settings);
+    }
+    prevOpenRef.current = open;
+  }, [open, reset, settings]);
 
-  const onFormSubmit = () => {
+  const onFormSubmit = (data: TimerSettings) => {
     trigger("thud");
+    updateSettings(data);
     setOpen(false);
   };
 
   const handleReset = () => {
     trigger("tick");
-    // Bare reset() reverts to the defaultValues snapshot captured once at
-    // mount, which goes stale (or is zeroed pre-hydration) — pass the live
-    // saved settings explicitly so this always restores the true saved state.
+    // Pass live saved settings explicitly because bare reset() reverts to stale mount defaultValues.
     reset(settings);
   };
 
@@ -664,7 +642,6 @@ export function FocusSettingsDialog({
         </ResponsiveDialogHeader>
         <FormProvider {...methods}>
           <FocusSettingsBody
-            isValid={isValid}
             onReset={handleReset}
             onFormSubmit={handleSubmit(onFormSubmit)}
           />

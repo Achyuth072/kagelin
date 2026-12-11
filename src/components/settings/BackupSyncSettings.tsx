@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { buildGuestBackupData } from "@/lib/backup/guest-data";
 import { format } from "date-fns";
 import {
   Download,
@@ -57,17 +58,13 @@ import type { BackupData } from "@/lib/backup/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/components/AuthProvider";
 import { useAccountData } from "@/lib/hooks/useAccountData";
-import { createClient } from "@/lib/supabase/client";
-import {
-  collectCloudBackup,
-  replaceCloudBackup,
-} from "@/lib/backup/cloud-data";
+import { getDataAdapter } from "@/lib/data";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { AppMigrationDialog } from "./AppMigrationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
 
-// Every registered account is required to set a content passphrase
-// (see EncryptionGate), so this only needs to skip guests, who have none.
+// Registered accounts with E2EE enabled have a content passphrase (EncryptionGate).
 function EnvelopeWarning() {
   return (
     <div
@@ -119,7 +116,7 @@ function CloudSyncCard({
             <Cloud className="h-4 w-4 text-brand" strokeWidth={2.25} />
             WebDAV Backup
           </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground lowercase">
+          <CardDescription className="text-xs text-muted-foreground">
             Keep a copy on a WebDAV server you control.
           </CardDescription>
         </CardHeader>
@@ -142,7 +139,7 @@ function CloudSyncCard({
                     serverUrl: e.target.value,
                   }))
                 }
-                className="h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all"
+                className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -163,7 +160,7 @@ function CloudSyncCard({
                       username: e.target.value,
                     }))
                   }
-                  className="h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all"
+                  className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
                 />
               </div>
               <div className="space-y-1.5">
@@ -184,7 +181,7 @@ function CloudSyncCard({
                       password: e.target.value,
                     }))
                   }
-                  className="h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all"
+                  className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
                 />
               </div>
             </div>
@@ -343,22 +340,7 @@ function BackupRemindersCard() {
   );
 }
 
-export function buildGuestBackupData(): BackupData {
-  return {
-    metadata: {
-      version: 1,
-      appVersion: process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0",
-      exportedAt: new Date().toISOString(),
-    },
-    tasks: mockStore.getTasks(),
-    projects: mockStore.getProjects(),
-    habits: mockStore.getHabits(),
-    habit_entries: mockStore.getHabitEntries(),
-    focus_logs: mockStore.getFocusLogs(),
-    events: mockStore.getEvents(),
-    location_history: useLocationHistoryStore.getState().locations,
-  };
-}
+export { buildGuestBackupData } from "@/lib/backup/guest-data";
 
 function formatBackupDate(exportedAt: string): string {
   return format(new Date(exportedAt), "MMM d, yyyy 'at' h:mm a");
@@ -368,7 +350,6 @@ export function BackupSyncSettings() {
   const { trigger } = useHaptic();
   const { isGuestMode, user } = useAuth();
   const { exportData, importData } = useAccountData();
-  const supabase = createClient();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -555,7 +536,7 @@ export function BackupSyncSettings() {
     try {
       const backupData: BackupData = isGuestMode
         ? buildGuestBackupData()
-        : await collectCloudBackup(supabase);
+        : await getDataAdapter().profile.collectBackup();
 
       const blob = await createBackupZip(backupData);
       const result = await uploadWebDavBackup(webdavCredentials, blob);
@@ -618,7 +599,7 @@ export function BackupSyncSettings() {
         mockStore.restoreBackup(data);
       } else {
         if (!user) return;
-        skipped = await replaceCloudBackup(supabase, user.id, data);
+        skipped = await getDataAdapter().profile.replaceBackup(user.id, data);
       }
       useLocationHistoryStore.setState({
         locations: data.location_history ?? [],
@@ -652,11 +633,7 @@ export function BackupSyncSettings() {
       />
 
       <Tabs defaultValue="local" className="space-y-4">
-        <TabsList
-          size="lg"
-          pillLayoutId="backup-sync-tab-pill"
-          className="grid grid-cols-2 w-full"
-        >
+        <TabsList size="lg" className="grid grid-cols-2 w-full">
           <TabsTrigger
             value="local"
             onClick={() => trigger("toggle")}
@@ -690,7 +667,7 @@ export function BackupSyncSettings() {
                   />
                   Local Backup
                 </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground lowercase">
+                <CardDescription className="text-xs text-muted-foreground">
                   Export your {isGuestMode ? "local" : "cloud"} data to a ZIP
                   file or restore from a backup.
                 </CardDescription>
@@ -729,7 +706,7 @@ export function BackupSyncSettings() {
                   Import
                 </Button>
               </CardContent>
-              {!isGuestMode && (
+              {!isGuestMode && getDeploymentPolicy().e2eeEnabled && (
                 <div className="px-4 pb-4">
                   <EnvelopeWarning />
                 </div>
@@ -782,7 +759,9 @@ export function BackupSyncSettings() {
           onResetCredentials={() => setShowResetConfirm(true)}
           onSyncUpload={handleSyncUpload}
           onSyncDownload={handleSyncDownload}
-          showEnvelopeWarning={!isGuestMode}
+          showEnvelopeWarning={
+            !isGuestMode && getDeploymentPolicy().e2eeEnabled
+          }
         />
       </Tabs>
 

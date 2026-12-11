@@ -41,6 +41,7 @@ import type { UserIdentity } from "@supabase/supabase-js";
 import { cn } from "@/lib/utils";
 import { ICON_LED_ROW_CLASS } from "@/components/settings/iconLedRowClass";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 
 export function AccountSection() {
   const {
@@ -210,121 +211,128 @@ export function AccountSection() {
         </div>
       )}
 
-      <Card className={SETTINGS_CARD_CLASS}>
-        <CardHeader className="pb-3 px-4 pt-5">
-          <CardTitle className="flex items-center gap-2 text-base font-medium tracking-tight">
-            <Link2 className="h-4 w-4 text-brand" strokeWidth={2.25} />
-            Connected Providers
-          </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground lowercase">
-            Manage the providers connected to your account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-4 pb-3 pt-0">
-          {emailIdentity && (
-            // The `email` Provider backs both password and magic-link sign-in;
-            // this row is about the Provider connection, not whether a
-            // password is set — that's the card below.
-            <div className={cn(ICON_LED_ROW_CLASS, "justify-between")}>
-              <div className="flex items-center gap-3">
-                <Mail
-                  className="h-5 w-5 text-foreground/70"
-                  strokeWidth={2.25}
-                />
-                <div>
-                  <p className="text-sm font-medium">Email</p>
-                  <p className="text-xs text-muted-foreground">Connected</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {SIGNIN_OAUTH_PROVIDERS.map((provider) => {
-            const Icon = PROVIDER_ICONS[provider.id];
-            const identity = identities.find(
-              (entry) => entry.provider === provider.id,
-            );
-            const isConnected = !!identity;
-
-            return (
-              <div
-                key={provider.id}
-                className={cn(ICON_LED_ROW_CLASS, "justify-between")}
-              >
+      {getDeploymentPolicy().cloudAuthProvidersEnabled && (
+        <Card className={SETTINGS_CARD_CLASS}>
+          <CardHeader className="pb-3 px-4 pt-5">
+            <CardTitle className="flex items-center gap-2 text-base font-medium tracking-tight">
+              <Link2 className="h-4 w-4 text-brand" strokeWidth={2.25} />
+              Connected Providers
+            </CardTitle>
+            <CardDescription className="text-xs text-muted-foreground lowercase">
+              Manage the providers connected to your account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-4 pb-3 pt-0">
+            {emailIdentity && (
+              // The `email` Provider backs both password and magic-link sign-in;
+              // this row is about the Provider connection, not whether a
+              // password is set — that's the card below.
+              <div className={cn(ICON_LED_ROW_CLASS, "justify-between")}>
                 <div className="flex items-center gap-3">
-                  <Icon className="h-5 w-5 text-foreground/70" />
+                  <Mail
+                    className="h-5 w-5 text-foreground/70"
+                    strokeWidth={2.25}
+                  />
                   <div>
-                    <p className="text-sm font-medium">{provider.label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {isConnected ? "Connected" : "Not connected"}
-                    </p>
+                    <p className="text-sm font-medium">Email</p>
+                    <p className="text-xs text-muted-foreground">Connected</p>
                   </div>
                 </div>
-
-                {isConnected ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isLastIdentity || loadingProvider === provider.id}
-                    onClick={() =>
-                      identity && handleDisconnect(identity, provider.label)
-                    }
-                    aria-label={`Disconnect ${provider.label}`}
-                    className={cn(
-                      "h-11 sm:h-8 gap-1.5 text-xs font-medium border-border/50",
-                      isLastIdentity && "opacity-50 cursor-not-allowed",
-                    )}
-                  >
-                    {loadingProvider === provider.id ? (
-                      <>
-                        <Loader2
-                          className="h-3.5 w-3.5 animate-spin"
-                          strokeWidth={2.25}
-                        />
-                        Disconnecting...
-                      </>
-                    ) : (
-                      <>
-                        <Unlink className="h-3.5 w-3.5" strokeWidth={2.25} />
-                        Disconnect
-                      </>
-                    )}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={loadingProvider === provider.id}
-                    onClick={() => handleConnect(provider.id, provider.label)}
-                    aria-label={`Connect ${provider.label}`}
-                    className="h-11 sm:h-8 gap-1.5 text-xs font-medium border-border/50 hover:bg-secondary/40"
-                  >
-                    {loadingProvider === provider.id ? (
-                      <>
-                        <Loader2
-                          className="h-3.5 w-3.5 animate-spin"
-                          strokeWidth={2.25}
-                        />
-                        Connecting...
-                      </>
-                    ) : (
-                      <>
-                        <Link2
-                          className="h-3.5 w-3.5 text-brand"
-                          strokeWidth={2.25}
-                        />
-                        Connect
-                      </>
-                    )}
-                  </Button>
-                )}
               </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+            )}
+
+            {SIGNIN_OAUTH_PROVIDERS.map((provider) => {
+              const Icon = PROVIDER_ICONS[provider.id];
+              const identity = identities.find(
+                (entry) => entry.provider === provider.id,
+              );
+              const isConnected = !!identity;
+
+              return (
+                <div
+                  key={provider.id}
+                  className={cn(ICON_LED_ROW_CLASS, "justify-between")}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon
+                      className="h-5 w-5 text-foreground/70"
+                      strokeWidth={2.25}
+                    />
+                    <div>
+                      <p className="text-sm font-medium">{provider.label}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {isConnected ? "Connected" : "Not connected"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isConnected ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        isLastIdentity || loadingProvider === provider.id
+                      }
+                      onClick={() =>
+                        identity && handleDisconnect(identity, provider.label)
+                      }
+                      aria-label={`Disconnect ${provider.label}`}
+                      className={cn(
+                        "h-11 sm:h-8 gap-1.5 text-xs font-medium border-border/50",
+                        isLastIdentity && "opacity-50 cursor-not-allowed",
+                      )}
+                    >
+                      {loadingProvider === provider.id ? (
+                        <>
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin"
+                            strokeWidth={2.25}
+                          />
+                          Disconnecting...
+                        </>
+                      ) : (
+                        <>
+                          <Unlink className="h-3.5 w-3.5" strokeWidth={2.25} />
+                          Disconnect
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loadingProvider === provider.id}
+                      onClick={() => handleConnect(provider.id, provider.label)}
+                      aria-label={`Connect ${provider.label}`}
+                      className="h-11 sm:h-8 gap-1.5 text-xs font-medium border-border/50 hover:bg-secondary/40"
+                    >
+                      {loadingProvider === provider.id ? (
+                        <>
+                          <Loader2
+                            className="h-3.5 w-3.5 animate-spin"
+                            strokeWidth={2.25}
+                          />
+                          Connecting...
+                        </>
+                      ) : (
+                        <>
+                          <Link2
+                            className="h-3.5 w-3.5 text-brand"
+                            strokeWidth={2.25}
+                          />
+                          Connect
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       <Card className={SETTINGS_CARD_CLASS}>
         <CardHeader className="pb-3 px-4 pt-5">

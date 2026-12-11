@@ -4,9 +4,10 @@ import type { LucideIcon } from "lucide-react";
 
 interface DestructiveAlertBannerProps {
   message: React.ReactNode;
-  actionLabel: string;
-  actionIcon: LucideIcon;
-  onAction: () => void;
+  actionLabel?: string;
+  actionIcon?: LucideIcon;
+  onAction?: () => void;
+  wrap?: boolean;
 }
 
 export function DestructiveAlertBanner({
@@ -14,6 +15,7 @@ export function DestructiveAlertBanner({
   actionLabel,
   actionIcon: ActionIcon,
   onAction,
+  wrap = false,
 }: DestructiveAlertBannerProps) {
   return (
     <div
@@ -25,19 +27,27 @@ export function DestructiveAlertBanner({
           className="h-4 w-4 shrink-0 text-destructive-surface-foreground"
           strokeWidth={2.25}
         />
-        <p className="text-sm text-destructive-surface-foreground truncate">
+        <p
+          className={
+            wrap
+              ? "text-xs font-medium text-destructive-surface-foreground"
+              : "text-sm text-destructive-surface-foreground truncate"
+          }
+        >
           {message}
         </p>
       </div>
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-8 shrink-0 gap-1.5 border-destructive-surface-border bg-transparent text-destructive-surface-foreground hover:bg-destructive-surface-hover"
-        onClick={onAction}
-      >
-        <ActionIcon className="h-3.5 w-3.5" strokeWidth={2.25} />
-        {actionLabel}
-      </Button>
+      {actionLabel && ActionIcon && onAction && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 shrink-0 gap-1.5 border-destructive-surface-border bg-transparent text-destructive-surface-foreground hover:bg-destructive-surface-hover"
+          onClick={onAction}
+        >
+          <ActionIcon className="h-3.5 w-3.5" strokeWidth={2.25} />
+          {actionLabel}
+        </Button>
+      )}
     </div>
   );
 }

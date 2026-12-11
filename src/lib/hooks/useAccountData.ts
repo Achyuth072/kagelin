@@ -1,21 +1,19 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import {
   createBackupZip,
   parseBackupZip,
   downloadBackup,
 } from "@/lib/backup/export-import";
-import {
-  collectCloudBackup,
-  unrestorableRowIds,
-} from "@/lib/backup/cloud-data";
+import { unrestorableRowIds } from "@/lib/backup/cloud-data";
+import { pickBackupProfile } from "@/lib/backup/types";
+import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import { notify } from "@/lib/notify";
 
 export function useAccountData() {
   const { user } = useAuth();
-  const supabase = createClient();
 
   const exportData = async () => {
     if (!user) {
@@ -24,7 +22,7 @@ export function useAccountData() {
     }
 
     const promise = async () => {
-      const data = await collectCloudBackup(supabase);
+      const data = await getDataAdapter().profile.collectBackup();
 
       const blob = await createBackupZip(data);
       downloadBackup(blob);
@@ -83,19 +81,32 @@ export function useAccountData() {
           });
       };
 
+      const adapter = getDataAdapter();
+
       // Insert parents first to satisfy foreign key constraints.
+      const profilesPrepared = (data.profiles ?? []).map((p) => ({
+        ...pickBackupProfile(p),
+        id: user.id,
+      }));
+      if (profilesPrepared.length > 0) {
+        await adapter.profile.upsertBackupProfile(
+          profilesPrepared[profilesPrepared.length - 1],
+        );
+      }
+
       const projectsPrepared = remapAndPrepare(data.projects ?? [], "projects");
       if (projectsPrepared.length > 0) {
-        const { error } = await supabase
-          .from("projects")
-          .insert(projectsPrepared);
-        if (error) throw error;
+        await adapter.profile.insertBackupRows("projects", projectsPrepared);
+      }
+
+      const labelsPrepared = remapAndPrepare(data.labels ?? [], "labels");
+      if (labelsPrepared.length > 0) {
+        await adapter.profile.insertBackupRows("labels", labelsPrepared);
       }
 
       const habitsPrepared = remapAndPrepare(data.habits ?? [], "habits");
       if (habitsPrepared.length > 0) {
-        const { error } = await supabase.from("habits").insert(habitsPrepared);
-        if (error) throw error;
+        await adapter.profile.insertBackupRows("habits", habitsPrepared);
       }
 
       const remaining = [
@@ -110,24 +121,39 @@ export function useAccountData() {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const prepared = remapAndPrepare(items as any[], table);
           if (prepared.length === 0) continue;
-          const { error } = await supabase.from(table).insert(prepared);
-          if (error) {
-            // Retry row-by-row on ics_uid conflict so one duplicate does not abort the restore.
-            if (table === "calendar_events" && error.code === "23505") {
-              for (const row of prepared) {
-                const { error: rowError } = await supabase
-                  .from(table)
-                  .insert(row);
-                if (rowError && rowError.code !== "23505") throw rowError;
-              }
-            } else {
-              throw error;
-            }
-          }
+          await adapter.profile.insertBackupRows(table, prepared, {
+            ignoreDuplicateConflict: table === "calendar_events",
+          });
         }
       }
 
-      return unrestorable.size;
+      let skippedTaskLabels = 0;
+      if (data.task_labels && data.task_labels.length > 0) {
+        const taskLabelsPrepared = data.task_labels
+          .filter((link) => {
+            const skip =
+              unrestorable.has(link.task_id) || unrestorable.has(link.label_id);
+            if (skip) skippedTaskLabels++;
+            return !skip;
+          })
+          .map((link) => ({
+            ...link,
+            task_id: idMap.get(link.task_id) || link.task_id,
+            label_id: idMap.get(link.label_id) || link.label_id,
+          }));
+        if (taskLabelsPrepared.length > 0) {
+          await adapter.profile.insertBackupRows(
+            "task_labels",
+            taskLabelsPrepared,
+          );
+        }
+      }
+
+      if (data.location_history) {
+        useLocationHistoryStore.setState({ locations: data.location_history });
+      }
+
+      return unrestorable.size + skippedTaskLabels;
     };
 
     return notify.promise(promise(), {
@@ -144,25 +170,7 @@ export function useAccountData() {
     if (!user) return;
 
     const promise = async () => {
-      const tables = [
-        "tasks",
-        "projects",
-        "habits",
-        "focus_logs",
-        "calendar_events",
-      ];
-
-      for (const table of tables) {
-        const { error } = await supabase
-          .from(table)
-          .delete()
-          .eq("user_id", user.id);
-
-        if (error) {
-          console.error(`Clear error on table ${table}:`, error);
-          throw error;
-        }
-      }
+      await getDataAdapter().profile.clearAccountData(user.id);
     };
 
     return notify.promise(promise(), {

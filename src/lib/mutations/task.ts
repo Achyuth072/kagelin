@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter } from "@/lib/data";
 import type { TaskPlacement } from "@/lib/utils/task-dnd";
 import { mockStore } from "@/lib/mock/mock-store";
 import { calculateNextDueDate } from "@/lib/utils/recurrence";
@@ -95,26 +95,16 @@ export const taskMutations = {
       );
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
     // DB column defaults to 0; append at bottom to avoid tying at the top.
-    const { data: lastTask } = await supabase
-      .from("tasks")
-      .select("day_order")
-      .eq("user_id", user.id)
-      .order("day_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const firstDayOrder = (lastTask?.day_order ?? -1) + 1;
+    const firstDayOrder = (await adapter.tasks.getMaxDayOrder(userId)) + 1;
 
     const rows = inputs.map((input, index) => ({
       id: input._clientId || crypto.randomUUID(),
-      user_id: user.id,
+      user_id: userId,
       content: input.content,
       description: input.description || null,
       priority: input.priority || 4,
@@ -133,10 +123,7 @@ export const taskMutations = {
       ...(input.created_at ? { created_at: input.created_at } : {}),
     }));
 
-    const { data, error } = await supabase.from("tasks").insert(rows).select();
-
-    if (error) throw new Error(error.message);
-    return (data as Task[]) ?? [];
+    return adapter.tasks.createTasks(rows);
   },
 
   toggle: async ({
@@ -235,30 +222,16 @@ export const taskMutations = {
       return { task: updatedTask, newRecurringTask };
     }
 
-    const supabase = createClient();
-    const { data: currentTask, error: fetchError } = await supabase
-      .from("tasks")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    if (fetchError) throw new Error(fetchError.message);
+    const adapter = getDataAdapter();
+    const currentTask = await adapter.tasks.getTask(id);
+    if (!currentTask) throw new Error("Task not found");
     // Checked before completing, so a series is never closed without its next Occurrence.
     if (is_completed && currentTask.recurrence) assertReadable(currentTask);
 
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({
-        is_completed,
-        completed_at: is_completed ? new Date().toISOString() : null,
-      })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-
-    const updatedTask = data as Task;
+    const updatedTask = await adapter.tasks.updateTask(id, {
+      is_completed,
+      completed_at: is_completed ? new Date().toISOString() : null,
+    });
     let newRecurringTask: Task | undefined;
 
     let recurrenceRule = currentTask.recurrence;
@@ -296,40 +269,27 @@ export const taskMutations = {
       let seriesId = currentTask.recurring_series_id;
       if (!seriesId) {
         seriesId = crypto.randomUUID();
-        await supabase
-          .from("tasks")
-          .update({ recurring_series_id: seriesId })
-          .eq("id", id);
+        await adapter.tasks.updateTask(id, { recurring_series_id: seriesId });
       }
 
       // `content` is encrypted at rest and matched client-side after decryption.
-      // eslint-disable-next-line local/no-unbounded-supabase-select -- four equality filters incl. an exact due_date
-      const existingTasks = await supabase
-        .from("tasks")
-        .select("id, content")
-        .eq("user_id", currentTask.user_id)
-        .eq("project_id", currentTask.project_id)
-        .eq("due_date", nextDueDateIso)
-        .eq("is_completed", false);
+      const existingTasks = await adapter.tasks.findOpenRecurringDuplicates({
+        userId: currentTask.user_id,
+        projectId: currentTask.project_id,
+        dueDateIso: nextDueDateIso,
+      });
 
-      const hasDuplicate = existingTasks.data?.some(
+      const hasDuplicate = existingTasks.some(
         (t) => t.content === currentTask.content,
       );
 
       if (!hasDuplicate) {
         // DB column defaults to 0; append at bottom to avoid tying at the top.
-        const { data: lastTask } = await supabase
-          .from("tasks")
-          .select("day_order")
-          .eq("user_id", currentTask.user_id)
-          .order("day_order", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        const nextDayOrder = (lastTask?.day_order ?? -1) + 1;
+        const nextDayOrder =
+          (await adapter.tasks.getMaxDayOrder(currentTask.user_id)) + 1;
 
-        const { data: newTask, error: createError } = await supabase
-          .from("tasks")
-          .insert({
+        try {
+          newRecurringTask = await adapter.tasks.createTask({
             id: crypto.randomUUID(),
             user_id: currentTask.user_id,
             project_id: currentTask.project_id,
@@ -344,12 +304,9 @@ export const taskMutations = {
             reminder_days: currentTask.reminder_days ?? 127,
             is_completed: false,
             day_order: nextDayOrder,
-          })
-          .select()
-          .single();
-
-        if (!createError) {
-          newRecurringTask = newTask as Task;
+          });
+        } catch {
+          // Best-effort creation; don't fail the toggle if duplicate insert races
         }
       }
     }
@@ -376,16 +333,10 @@ export const taskMutations = {
       return result;
     }
 
-    const supabase = createClient();
+    const adapter = getDataAdapter();
 
     if (updates.recurrence) {
-      const { data: current, error: fetchError } = await supabase
-        .from("tasks")
-        .select("recurring_series_id")
-        .eq("id", id)
-        .single();
-
-      if (fetchError) throw new Error(fetchError.message);
+      const current = await adapter.tasks.getTask(id);
       if (!current) throw new Error("Task not found");
 
       if (!current.recurring_series_id) {
@@ -393,15 +344,7 @@ export const taskMutations = {
       }
     }
 
-    const { data, error } = await supabase
-      .from("tasks")
-      .update(updates)
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    return data as Task;
+    return adapter.tasks.updateTask(id, updates);
   },
 
   // tasks.parent_id cascades in DB; returns deleted subtasks for undo restore.
@@ -416,19 +359,10 @@ export const taskMutations = {
       return [];
     }
 
-    const supabase = createClient();
-
-    // eslint-disable-next-line local/no-unbounded-supabase-select -- subtasks of one parent
-    const { data: subtasks, error: subtasksError } = await supabase
-      .from("tasks")
-      .select("*")
-      .eq("parent_id", id);
-    if (subtasksError) throw new Error(subtasksError.message);
-
-    const { error } = await supabase.from("tasks").delete().eq("id", id);
-    if (error) throw new Error(error.message);
-
-    return (subtasks as Task[]) ?? [];
+    const adapter = getDataAdapter();
+    const subtasks = await adapter.tasks.listSubtasks(id);
+    await adapter.tasks.deleteTask(id);
+    return subtasks;
   },
 
   deleteMany: async (ids: string[]): Promise<void> => {
@@ -443,9 +377,7 @@ export const taskMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase.from("tasks").delete().in("id", ids);
-    if (error) throw new Error(error.message);
+    await getDataAdapter().tasks.deleteTasks(ids);
   },
 
   batchUpdate: async ({
@@ -478,12 +410,7 @@ export const taskMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("tasks")
-      .update(payload)
-      .in("id", ids);
-    if (error) throw new Error(error.message);
+    await getDataAdapter().tasks.updateTasks(ids, payload);
   },
 
   // Insert parent first for foreign key constraints.
@@ -491,16 +418,14 @@ export const taskMutations = {
   restore: async (task: Task, subtasks: Task[] = []): Promise<number> => {
     const parent = toRestorePayload(task);
     const readable = subtasks.filter((subtask) => !("unreadable" in subtask));
-    const supabase = createClient();
+    const adapter = getDataAdapter();
 
-    const { error } = await supabase.from("tasks").insert(parent);
-    if (error) throw new Error(error.message);
+    await adapter.tasks.createTask(parent, { returning: false });
 
     if (readable.length > 0) {
-      const { error: subtasksError } = await supabase
-        .from("tasks")
-        .insert(readable.map(toRestorePayload));
-      if (subtasksError) throw new Error(subtasksError.message);
+      await adapter.tasks.createTasks(readable.map(toRestorePayload), {
+        returning: false,
+      });
     }
     return subtasks.length - readable.length;
   },
@@ -520,14 +445,10 @@ export const taskMutations = {
       return;
     }
 
-    const supabase = createClient();
+    const adapter = getDataAdapter();
 
     for (const { id, day_order } of pairs) {
-      const { error } = await supabase
-        .from("tasks")
-        .update({ day_order })
-        .eq("id", id);
-      if (error) throw new Error(error.message);
+      await adapter.tasks.updateTask(id, { day_order });
     }
   },
 
@@ -542,20 +463,11 @@ export const taskMutations = {
       return;
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
-    const { error } = await supabase
-      .from("tasks")
-      .delete()
-      .eq("user_id", user.id)
-      .eq("is_completed", true);
-
-    if (error) throw new Error(error.message);
+    await adapter.tasks.deleteCompletedTasks(userId);
   },
 
   duplicate: async (
@@ -589,12 +501,9 @@ export const taskMutations = {
       return duplicatedTask;
     }
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) throw new Error("Not authenticated");
+    const adapter = getDataAdapter();
+    const userId = await adapter.auth.getUserId();
+    if (!userId) throw new Error("Not authenticated");
 
     // Validate the tree before inserting to avoid partial copies if a subtask is unreadable.
     interface SubtaskTree {
@@ -604,15 +513,10 @@ export const taskMutations = {
     const readSubtaskTrees = async (
       parentId: string,
     ): Promise<SubtaskTree[]> => {
-      // eslint-disable-next-line local/no-unbounded-supabase-select -- subtasks of one parent
-      const { data: subtasks, error: subtasksError } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("parent_id", parentId);
-      if (subtasksError) throw new Error(subtasksError.message);
+      const subtasks = await adapter.tasks.listSubtasks(parentId);
 
       return Promise.all(
-        ((subtasks as Task[] | null) ?? []).map(async (subtask) => {
+        subtasks.map(async (subtask) => {
           assertReadable(subtask);
           return { subtask, children: await readSubtaskTrees(subtask.id) };
         }),
@@ -620,52 +524,34 @@ export const taskMutations = {
     };
     const subtaskTrees = await readSubtaskTrees(sourceTask.id);
 
-    const { data: lastTask } = await supabase
-      .from("tasks")
-      .select("day_order")
-      .eq("user_id", user.id)
-      .order("day_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const nextDayOrder = (lastTask?.day_order ?? -1) + 1;
+    const nextDayOrder = (await adapter.tasks.getMaxDayOrder(userId)) + 1;
 
-    const { data: duplicatedTask, error } = await supabase
-      .from("tasks")
-      .insert({
-        id: crypto.randomUUID(),
-        user_id: user.id,
-        ...toDuplicatePayload(sourceTask, sourceTask.parent_id || null),
-        ...overrides,
-        day_order: nextDayOrder,
-      })
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
+    const duplicatedTask = await adapter.tasks.createTask({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      ...toDuplicatePayload(sourceTask, sourceTask.parent_id || null),
+      ...overrides,
+      day_order: nextDayOrder,
+    });
 
     const insertSubtaskTrees = async (
       trees: SubtaskTree[],
       newParentId: string,
     ) => {
       for (const { subtask, children } of trees) {
-        const { data: newSubtask, error: insertError } = await supabase
-          .from("tasks")
-          .insert({
-            id: crypto.randomUUID(),
-            user_id: user.id,
-            ...toDuplicatePayload(subtask, newParentId),
-            day_order: subtask.day_order ?? 0,
-          })
-          .select()
-          .single();
+        const newSubtask = await adapter.tasks.createTask({
+          id: crypto.randomUUID(),
+          user_id: userId,
+          ...toDuplicatePayload(subtask, newParentId),
+          day_order: subtask.day_order ?? 0,
+        });
 
-        if (insertError) throw new Error(insertError.message);
         await insertSubtaskTrees(children, newSubtask.id);
       }
     };
 
     await insertSubtaskTrees(subtaskTrees, duplicatedTask.id);
 
-    return duplicatedTask as Task;
+    return duplicatedTask;
   },
 };

@@ -1,5 +1,3 @@
-import { NextResponse } from "next/server";
-
 // In-memory sliding window, scoped to this server instance.
 
 const LIMITS = {
@@ -90,11 +88,11 @@ export async function checkRateLimit(
 export async function enforceRateLimit(
   name: RateLimitName,
   identifier: string,
-): Promise<NextResponse | null> {
+): Promise<Response | null> {
   const result = await checkRateLimit(name, identifier);
   if (result.allowed) return null;
 
-  return NextResponse.json(
+  return Response.json(
     { error: "Too many requests" },
     {
       status: 429,
@@ -110,13 +108,25 @@ export async function enforceRateLimit(
 }
 
 // Best-effort client IP extraction behind Vercel or reverse proxies.
-export function getClientIp(request: Request): string {
+// When trustProxy is explicitly false (self-hosted without reverse proxy),
+// ignore forwarded headers so clients cannot spoof rate-limit buckets.
+export function getClientIp(
+  request: Request,
+  options?: { trustProxy?: boolean; fallbackIp?: string },
+): string {
+  if (options?.trustProxy === false) {
+    return options.fallbackIp?.trim() || "direct";
+  }
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (forwardedFor) {
     const ip = forwardedFor.split(",")[0]?.trim();
     if (ip) return ip;
   }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  return (
+    request.headers.get("x-real-ip")?.trim() ||
+    options?.fallbackIp?.trim() ||
+    "unknown"
+  );
 }
 
 // Clears stored history; used by unit tests.

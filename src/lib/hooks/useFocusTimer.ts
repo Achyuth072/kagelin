@@ -91,6 +91,8 @@ export function useFocusTimer() {
     mutationFn: focusMutations.logSession,
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
+      queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
       queryClient.invalidateQueries({ queryKey: ["today-focus-count"] });
       queryClient.invalidateQueries({ queryKey: ["has-focus-log"] });
     },

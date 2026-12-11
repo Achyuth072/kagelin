@@ -40,9 +40,10 @@ transport. See **Timer handoff**.
 ### Timer handoff
 
 The running focus timer following the user between their devices, so pausing on
-a laptop pauses on the phone. Available to **every registered user**, free tier
-included, and deliberately carved out of realtime cross-device mirroring rather
-than being a free-tier leak of it.
+a laptop pauses on the phone. Available to **every registered user** on Kagelin
+Cloud (free tier included) and on **Self-Hosted** instances, and deliberately
+carved out of realtime cross-device mirroring rather than being a free-tier leak
+of it.
 
 The distinction is one of kind, not of generosity. Mirroring propagates content
 the user authored, and it is a convenience — a task that shows up a minute later
@@ -92,9 +93,10 @@ until a person presses a button.
 
 ### Account
 
-The person's single record in Kagelin — one `auth.users` row, one `auth.uid()`.
-Tiers attach to an Account. A **Guest** has no Account at all, which is what
-"no server identity" means.
+The person's single record in Kagelin. On **Kagelin Cloud**, that is one
+`auth.users` row (`auth.uid()`), and Tiers attach to it. On **Self-Hosted**, it
+is the single **Owner** account on that instance (Tiers do not apply). A
+**Guest** has no Account at all, which is what "no server identity" means.
 
 ### Identity
 
@@ -247,13 +249,14 @@ A user with a Kagelin account (`auth.uid()`). Data persists to the cloud. Gets
 notifications**. Does **not** get realtime cross-device mirroring or background
 auto-sync.
 
-Content is **encrypted**: what the user wrote — task and habit names, notes,
-event titles and locations — is unreadable to Kagelin. What the user _scheduled_
-is not: dates, priorities, durations and completion remain legible, which is
-what lets reminders and analytics keep working. Identity is never covered —
-Kagelin always knows an Account exists and what its email is. Say this
-precisely; "your data is encrypted" overclaims. See
-`docs/adr/0016-zero-knowledge-content-encryption.md`.
+Content is **encrypted** on Kagelin Cloud: what the user wrote — task and habit
+names, notes, event titles and locations — is unreadable to Kagelin. What the
+user _scheduled_ is not: dates, priorities, durations and completion remain
+legible, which is what lets reminders and analytics keep working. Identity is
+never covered — Kagelin always knows an Account exists and what its email is.
+Say this precisely; "your data is encrypted" overclaims. See
+`docs/adr/0016-zero-knowledge-content-encryption.md`. (On **Self-Hosted**,
+content is plaintext by default, with optional setup-time encryption.)
 
 ### Premium (paid)
 
@@ -264,6 +267,38 @@ push delivery is registered-free, because a queued notification costs a row,
 while mirroring and scheduled sync cost ongoing compute per user. Usually paid for, but a **founding grant** confers
 the same entitlement without payment — the tier records the entitlement, never
 its source.
+
+---
+
+## Deployment modes
+
+### Kagelin Cloud
+
+The hosted, multi-tenant deployment of Kagelin. **Tiers** (Guest, Registered,
+Premium), **Founding cohort**, **Telemetry**, and always-on zero-knowledge
+content encryption for Registered accounts apply here.
+
+### Self-Hosted
+
+An instance of Kagelin run on the user's own server or NAS. **Not a Tier** —
+there is no Free/Premium split, no telemetry or unsolicited outbound requests,
+and no Google/Microsoft calendar connection.
+
+Content is stored in **plaintext by default**, with an optional setup-time
+encryption choice. When encryption is off, push reminders and briefings can
+include item titles; when encryption is on, they fall back to privacy-preserving
+generic payloads from readable metadata.
+
+_Avoid_: calling Self-Hosted a "tier" or "plan"; _avoid_: describing it as
+"local-only" (data lives on the user's server, not solely in the browser like
+**Guest**).
+
+### Owner
+
+The sole **Account** on a **Self-Hosted** instance, created during first-run
+setup. Once created, registration closes permanently. Authenticated by password
+with no email server required; password recovery is an operator action on the
+host, not an email flow.
 
 ---
 
@@ -654,7 +689,8 @@ _Avoid_: "stats" for a per-item view.
 Three distinct things that say "export" or "import":
 
 - **Backup** — full portability: the complete dataset as a ZIP (JSON + ICS),
-  round-trips with Import. **One artifact, however it travels.** The file a
+  round-trips with Import across **Guest**, **Kagelin Cloud**, and
+  **Self-Hosted**. **One artifact, however it travels.** The file a
   **WebDAV backup** leaves on the user's own server is the same ZIP the Export
   button produces — pull it off that server, hand it to Import, and it restores.
   A second, WebDAV-only format would make the escape hatch a dead end, since the
@@ -670,11 +706,11 @@ Three distinct things that say "export" or "import":
 
 ### Telemetry (vs Stats / Insights)
 
-Anonymous, opt-in product analytics sent to Kagelin's server (`/api/telemetry`)
+Anonymous, opt-in product analytics sent to Kagelin Cloud (`/api/telemetry`)
 to measure aggregate app health, adoption, and feature engagement (PWA install
 ratio, timer completion, habit consistency, signups). Strictly zero PII (no
 titles, notes, emails, or IP addresses stored), using an unlinked client-generated
-device ID.
+device ID. Disabled completely on **Self-Hosted** instances.
 _Avoid_: conflating "Telemetry" (operator-facing app health) with "Stats"
 (user-facing personal productivity analytics).
 
@@ -703,8 +739,9 @@ Reaches the system tray, but requires the app to still be running.
 
 ### Push notification
 
-An OS-level notification delivered through the service worker from Kagelin's server.
-The only mechanism that reaches the user with the app fully closed. "Notification
+An OS-level notification delivered through the service worker from the
+instance's server — **Kagelin Cloud** or the user's **Self-Hosted** server. The
+only mechanism that reaches the user with the app fully closed. "Notification
 settings" in the UI means **Push notification settings** specifically — the
 permission and subscription flow — and governs neither Toasts nor Local
 notifications.

@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { startOfWeek, format } from "date-fns";
-import { createClient } from "@/lib/supabase/client";
-import { fetchAllRows } from "@/lib/supabase/paginate";
+import { getDataAdapter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
 import { mockStore } from "@/lib/mock/mock-store";
 
@@ -91,30 +90,18 @@ export function useGoalProgress() {
         return calculateGoalProgress(logs, tasks, now);
       }
 
-      const supabase = createClient();
+      const adapter = getDataAdapter();
       const [logs, tasks] = await Promise.all([
-        fetchAllRows<GoalLog>((from, to) =>
-          supabase
-            .from("focus_logs")
-            .select("start_time, duration_seconds")
-            .gte("start_time", weekStartIso)
-            .order("start_time", { ascending: true })
-            .order("id", { ascending: true })
-            .range(from, to),
-        ),
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          const userId = session?.user?.id;
+        adapter.focus.listFocusLogs({
+          startIso: weekStartIso,
+          ascending: true,
+        }),
+        adapter.auth.getUserId().then((userId) => {
           if (!userId) throw new Error("Not authenticated");
-          return fetchAllRows<GoalTask>((from, to) =>
-            supabase
-              .from("tasks")
-              .select("completed_at")
-              .eq("user_id", userId)
-              .eq("is_completed", true)
-              .gte("completed_at", weekStartIso)
-              .order("id", { ascending: true })
-              .range(from, to),
-          );
+          return adapter.focus.listCompletedTaskTimestamps({
+            startIso: weekStartIso,
+            userId,
+          });
         }),
       ]);
 

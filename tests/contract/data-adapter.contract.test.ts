@@ -1,0 +1,552 @@
+// @vitest-environment node
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { openDatabase, type KagelinDatabase } from "@/server/db/connection";
+import { loadOrCreateSecrets } from "@/server/auth/secrets";
+import { createPushScheduler } from "@/server/scheduler/pushScheduler";
+import { createSelfHostedApp } from "@/server/app";
+import { createRestApiAdapter } from "@/lib/data/restApiAdapter";
+import type { DataAdapter } from "@/lib/data/types";
+
+// Lightweight in-memory Supabase query-contract mock for parity testing
+const mockTables = new Map<string, Record<string, unknown>[]>();
+const mockUserId = "00000000-0000-0000-0000-000000000001";
+
+function resetMockTables() {
+  mockTables.clear();
+  mockTables.set("profiles", [
+    {
+      id: mockUserId,
+      display_name: "Owner",
+      settings: {},
+      timezone: "UTC",
+      is_premium: false,
+      is_admin: false,
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    },
+  ]);
+  for (const t of [
+    "projects",
+    "tasks",
+    "labels",
+    "task_labels",
+    "habits",
+    "habit_entries",
+    "habit_imports",
+    "calendar_events",
+    "external_calendars",
+    "focus_logs",
+    "user_timer_state",
+  ]) {
+    mockTables.set(t, []);
+  }
+}
+
+function makeQueryBuilder(table: string) {
+  const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+  const orders: Array<{ col: string; asc: boolean }> = [];
+  let rangeBounds: [number, number] | null = null;
+  let limitCount: number | null = null;
+  let pendingOp: "select" | "insert" | "upsert" | "update" | "delete" =
+    "select";
+  let payloadData: unknown = null;
+  let upsertConflict: string | undefined;
+  let singleMode: "none" | "single" | "maybe" = "none";
+
+  const execute = async () => {
+    const rows = mockTables.get(table) ?? [];
+
+    if (pendingOp === "insert") {
+      const items = (
+        Array.isArray(payloadData) ? payloadData : [payloadData]
+      ) as Record<string, unknown>[];
+      const now = new Date().toISOString();
+      const inserted = items.map((item) => ({
+        id: item.id ?? crypto.randomUUID(),
+        created_at: item.created_at ?? now,
+        updated_at: item.updated_at ?? now,
+        ...item,
+      }));
+      rows.push(...inserted);
+      mockTables.set(table, rows);
+      const out = singleMode !== "none" ? (inserted[0] ?? null) : inserted;
+      return { data: out, error: null };
+    }
+
+    if (pendingOp === "upsert") {
+      const items = (
+        Array.isArray(payloadData) ? payloadData : [payloadData]
+      ) as Record<string, unknown>[];
+      const conflictCols = (upsertConflict ?? "id")
+        .split(",")
+        .map((s) => s.trim());
+      const now = new Date().toISOString();
+      const upserted: Record<string, unknown>[] = [];
+      for (const item of items) {
+        const existingIdx = rows.findIndex((r) =>
+          conflictCols.every((c) => r[c] === item[c]),
+        );
+        if (existingIdx >= 0) {
+          const merged = {
+            ...rows[existingIdx],
+            ...item,
+            id: rows[existingIdx].id,
+            updated_at: now,
+          };
+          rows[existingIdx] = merged;
+          upserted.push(merged);
+        } else {
+          const created =
+            table === "task_labels"
+              ? { ...item }
+              : {
+                  id: item.id ?? crypto.randomUUID(),
+                  created_at: item.created_at ?? now,
+                  updated_at: item.updated_at ?? now,
+                  ...item,
+                };
+          rows.push(created);
+          upserted.push(created);
+        }
+      }
+      const out = singleMode !== "none" ? (upserted[0] ?? null) : upserted;
+      return { data: out, error: null };
+    }
+
+    if (pendingOp === "update") {
+      const updates = payloadData as Record<string, unknown>;
+      const matched: Record<string, unknown>[] = [];
+      for (let i = 0; i < rows.length; i++) {
+        if (filters.every((f) => f(rows[i]))) {
+          rows[i] = {
+            ...rows[i],
+            ...updates,
+            updated_at: updates.updated_at ?? new Date().toISOString(),
+          };
+          matched.push(rows[i]);
+        }
+      }
+      const out = singleMode !== "none" ? (matched[0] ?? null) : matched;
+      return { data: out, error: null };
+    }
+
+    if (pendingOp === "delete") {
+      const kept = rows.filter((r) => !filters.every((f) => f(r)));
+      mockTables.set(table, kept);
+      return { data: null, error: null };
+    }
+
+    let result = rows.filter((r) => filters.every((f) => f(r)));
+    for (const ord of [...orders].reverse()) {
+      result = [...result].sort((a, b) => {
+        const av = a[ord.col];
+        const bv = b[ord.col];
+        if (av === bv) return 0;
+        if (av === null || av === undefined) return 1;
+        if (bv === null || bv === undefined) return -1;
+        return (av < bv ? -1 : 1) * (ord.asc ? 1 : -1);
+      });
+    }
+    const count = result.length;
+    if (rangeBounds) {
+      result = result.slice(rangeBounds[0], rangeBounds[1] + 1);
+    } else if (limitCount !== null) {
+      result = result.slice(0, limitCount);
+    }
+    const out = singleMode !== "none" ? (result[0] ?? null) : result;
+    return { data: out, error: null, count };
+  };
+
+  const builder: Record<string, unknown> = {
+    select: () => builder,
+    insert: (data: unknown) => {
+      pendingOp = "insert";
+      payloadData = data;
+      return builder;
+    },
+    upsert: (data: unknown, opts?: { onConflict?: string }) => {
+      pendingOp = "upsert";
+      payloadData = data;
+      upsertConflict = opts?.onConflict;
+      return builder;
+    },
+    update: (data: unknown) => {
+      pendingOp = "update";
+      payloadData = data;
+      return builder;
+    },
+    delete: () => {
+      pendingOp = "delete";
+      return builder;
+    },
+    eq: (col: string, val: unknown) => {
+      filters.push((r) => r[col] === val);
+      return builder;
+    },
+    in: (col: string, vals: unknown[]) => {
+      filters.push((r) => vals.includes(r[col]));
+      return builder;
+    },
+    is: (col: string, val: unknown) => {
+      filters.push((r) => (val === null ? r[col] == null : r[col] === val));
+      return builder;
+    },
+    not: (col: string, op: string, val: unknown) => {
+      if (op === "is" && val === null) {
+        filters.push((r) => r[col] !== null && r[col] !== undefined);
+      }
+      return builder;
+    },
+    gte: (col: string, val: string) => {
+      filters.push(
+        (r) => typeof r[col] === "string" && (r[col] as string) >= val,
+      );
+      return builder;
+    },
+    lte: (col: string, val: string) => {
+      filters.push(
+        (r) => typeof r[col] === "string" && (r[col] as string) <= val,
+      );
+      return builder;
+    },
+    or: () => builder,
+    order: (col: string, opts?: { ascending?: boolean }) => {
+      orders.push({ col, asc: opts?.ascending !== false });
+      return builder;
+    },
+    range: (from: number, to: number) => {
+      rangeBounds = [from, to];
+      return builder;
+    },
+    limit: (n: number) => {
+      limitCount = n;
+      return builder;
+    },
+    single: () => {
+      singleMode = "single";
+      return builder;
+    },
+    maybeSingle: () => {
+      singleMode = "maybe";
+      return builder;
+    },
+    then: (
+      onFulfilled?: (val: unknown) => unknown,
+      onRejected?: (err: unknown) => unknown,
+    ) => execute().then(onFulfilled, onRejected),
+  };
+
+  return builder;
+}
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => ({
+    from: (table: string) => makeQueryBuilder(table),
+    rpc: async (fn: string, args?: Record<string, unknown>) => {
+      if (fn === "server_now_ms") return { data: Date.now(), error: null };
+      if (fn === "has_password") return { data: true, error: null };
+      if (fn === "reorder_habits") {
+        const updates = (args?.updates ?? []) as Array<{
+          id: string;
+          sort_order: number;
+        }>;
+        const habits = mockTables.get("habits") ?? [];
+        for (const u of updates) {
+          const h = habits.find((row) => row.id === u.id);
+          if (h) h.sort_order = u.sort_order;
+        }
+        return { data: null, error: null };
+      }
+      return { data: null, error: null };
+    },
+    auth: {
+      getSession: async () => ({
+        data: {
+          session: { user: { id: mockUserId, email: "owner@test.local" } },
+        },
+      }),
+      onAuthStateChange: () => ({
+        data: { subscription: { unsubscribe: () => {} } },
+      }),
+    },
+  }),
+}));
+
+import { supabaseAdapter } from "@/lib/data/supabaseAdapter";
+
+function createCookieJarFetch(
+  app: ReturnType<typeof createSelfHostedApp>,
+): typeof fetch {
+  let cookieHeader = "";
+  return async (input, init) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const headers = new Headers(init?.headers);
+    if (cookieHeader) {
+      headers.set("cookie", cookieHeader);
+    }
+    const method = (init?.method ?? "GET").toUpperCase();
+    if (
+      method !== "GET" &&
+      method !== "HEAD" &&
+      !headers.has("origin") &&
+      !headers.has("referer")
+    ) {
+      headers.set("origin", new URL(url).origin);
+    }
+    const res = await app.request(url, {
+      ...init,
+      headers,
+    });
+    const setCookie = res.headers.get("set-cookie");
+    if (setCookie) {
+      const pair = setCookie.split(";")[0];
+      if (pair.endsWith("=")) {
+        cookieHeader = "";
+      } else {
+        cookieHeader = pair;
+      }
+    }
+    return res;
+  };
+}
+
+function runAdapterContractSuite(
+  name: string,
+  setup: () => Promise<{
+    adapter: DataAdapter;
+    userId: string;
+    cleanup: () => Promise<void>;
+  }>,
+) {
+  describe(`DataAdapter Contract: ${name}`, () => {
+    let adapter: DataAdapter;
+    let userId: string;
+    let cleanup: () => Promise<void>;
+
+    beforeEach(async () => {
+      const ctx = await setup();
+      adapter = ctx.adapter;
+      userId = ctx.userId;
+      cleanup = ctx.cleanup;
+    });
+
+    afterEach(async () => {
+      await cleanup();
+    });
+
+    it("supports project, task, label, and task_labels CRUD + batching", async () => {
+      const project = await adapter.tasks.createProject({
+        user_id: userId,
+        name: "Work",
+        color: "#D0BCFF",
+      });
+      expect(project.name).toBe("Work");
+
+      const task = await adapter.tasks.createTask({
+        user_id: userId,
+        project_id: project.id,
+        content: "Ship v1",
+        priority: 1,
+        due_date: "2026-12-10T10:00:00.000Z",
+      });
+      expect(task.content).toBe("Ship v1");
+      expect(task.priority).toBe(1);
+
+      const fetched = await adapter.tasks.getTask(task.id);
+      expect(fetched?.id).toBe(task.id);
+
+      const label = await adapter.tasks.createLabel({
+        user_id: userId,
+        name: "urgent",
+      });
+      await adapter.tasks.upsertTaskLabels([
+        { task_id: task.id, label_id: label.id },
+      ]);
+      const links = await adapter.tasks.listTaskLabels();
+      expect(links).toEqual([{ task_id: task.id, label_id: label.id }]);
+
+      const batch = await adapter.tasks.createTasks([
+        { user_id: userId, content: "Batch 1", day_order: 1 },
+        { user_id: userId, content: "Batch 2", day_order: 2 },
+      ]);
+      expect(batch).toHaveLength(2);
+
+      await adapter.tasks.deleteTaskLabelsForTask(task.id);
+      expect(await adapter.tasks.listTaskLabels()).toEqual([]);
+
+      await adapter.tasks.deleteTask(task.id);
+      expect(await adapter.tasks.getTask(task.id)).toBeNull();
+    });
+
+    it("supports habits, reorderHabits, and id-preserving habit_entries upsert", async () => {
+      const h1 = await adapter.habits.createHabit({
+        user_id: userId,
+        name: "Read",
+        sort_order: 0,
+      });
+      const h2 = await adapter.habits.createHabit({
+        user_id: userId,
+        name: "Run",
+        sort_order: 1,
+      });
+
+      await adapter.habits.reorderHabits([
+        { id: h1.id, sort_order: 1 },
+        { id: h2.id, sort_order: 0 },
+      ]);
+
+      const ordered = await adapter.habits.listHabits({ ordered: true });
+      expect(ordered.map((h) => h.id)).toEqual([h2.id, h1.id]);
+
+      const e1 = await adapter.habits.upsertHabitEntry({
+        habit_id: h1.id,
+        date: "2026-12-08",
+        value: 1,
+      });
+      const e2 = await adapter.habits.upsertHabitEntry({
+        habit_id: h1.id,
+        date: "2026-12-08",
+        value: 2,
+      });
+      expect(e2.id).toBe(e1.id);
+      expect(e2.value).toBe(2);
+
+      await adapter.habits.deleteHabitEntry(h1.id, "2026-12-08");
+      const entries = await adapter.habits.listHabitEntries([h1.id]);
+      expect(entries).toHaveLength(0);
+    });
+
+    it("supports calendar events, calendar tasks, and external calendars", async () => {
+      const ev = await adapter.calendar.createEvent({
+        user_id: userId,
+        title: "Standup",
+        start_time: "2026-12-08T09:00:00.000Z",
+        end_time: "2026-12-08T09:30:00.000Z",
+        ics_uid: "uid-standup-1",
+      });
+      expect(ev.title).toBe("Standup");
+
+      const events = await adapter.calendar.listEvents();
+      expect(events).toHaveLength(1);
+
+      const uids = await adapter.calendar.listIcsUids(userId);
+      expect(uids).toEqual(["uid-standup-1"]);
+
+      await adapter.calendar.deleteEvent(ev.id);
+      expect(await adapter.calendar.getEvent(ev.id)).toBeNull();
+    });
+
+    it("supports focus logs, server_now_ms, and atomic claimTimerCompletion", async () => {
+      expect(await adapter.focus.hasFocusLog()).toBe(false);
+      await adapter.focus.createFocusLog({
+        user_id: userId,
+        start_time: "2026-12-08T10:00:00.000Z",
+        end_time: "2026-12-08T10:25:00.000Z",
+        duration_seconds: 1500,
+      });
+      expect(await adapter.focus.hasFocusLog()).toBe(true);
+
+      const nowMs = await adapter.focus.getServerNowMs();
+      expect(typeof nowMs).toBe("number");
+      expect(nowMs!).toBeGreaterThan(1_700_000_000_000);
+
+      const endsAt = "2026-12-08T12:00:00.000Z";
+      await adapter.focus.upsertTimerState({
+        user_id: userId,
+        mode: "focus",
+        remaining_seconds: 1500,
+        is_running: true,
+        ends_at: endsAt,
+        updated_at: "2026-12-08T11:35:00.000Z",
+      });
+
+      const firstClaim = await adapter.focus.claimTimerCompletion(
+        userId,
+        endsAt,
+        {
+          is_running: false,
+          mode: "shortBreak",
+          remaining_seconds: 300,
+          ends_at: null,
+          updated_at: "2026-12-08T12:00:00.000Z",
+        },
+      );
+      expect(firstClaim).toBe(true);
+
+      const secondClaim = await adapter.focus.claimTimerCompletion(
+        userId,
+        endsAt,
+      );
+      expect(secondClaim).toBe(false);
+
+      const state = await adapter.focus.getTimerState(userId);
+      expect(state?.is_running).toBe(false);
+      expect(state?.updated_at).toBe("2026-12-08T12:00:00.000Z");
+    });
+
+    it("supports profile, auth session, capabilities, and WebDAV path", async () => {
+      const session = await adapter.auth.getSession();
+      expect(session?.user.id).toBe(userId);
+      expect(await adapter.auth.hasPassword()).toBe(true);
+
+      await adapter.profile.updateProfile(userId, {
+        timezone: "America/New_York",
+      });
+      const profile = await adapter.profile.getProfile(userId);
+      expect(profile?.timezone).toBe("America/New_York");
+
+      const caps = await adapter.getCapabilities();
+      expect(["cloud", "self-hosted"]).toContain(caps.mode);
+      expect(adapter.profile.getWebDavProxyPath("backup.json")).toContain(
+        "webdav/backup.json",
+      );
+    });
+  });
+}
+
+runAdapterContractSuite("SupabaseAdapter (query mock)", async () => {
+  resetMockTables();
+  return {
+    adapter: supabaseAdapter,
+    userId: mockUserId,
+    cleanup: async () => {
+      resetMockTables();
+    },
+  };
+});
+
+runAdapterContractSuite("RestApiAdapter (SQLite + Hono)", async () => {
+  const kagelinDb: KagelinDatabase = await openDatabase({
+    dbPath: ":memory:",
+    skipCheckpointTimer: true,
+  });
+  const secrets = loadOrCreateSecrets(":memory:");
+  const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+  const app = createSelfHostedApp({
+    db: kagelinDb.db,
+    secrets,
+    pushScheduler,
+    walMode: kagelinDb.walMode,
+  });
+  const adapter = createRestApiAdapter({
+    baseUrl: "http://localhost",
+    fetchImpl: createCookieJarFetch(app),
+  });
+
+  const setupRes = await adapter.auth.setupOwner!(
+    "owner@test.local",
+    "correct-horse-battery-staple",
+  );
+  if (setupRes.error) {
+    throw new Error(setupRes.error.message);
+  }
+  const userId = (await adapter.auth.getUserId())!;
+
+  return {
+    adapter,
+    userId,
+    cleanup: async () => {
+      kagelinDb.close();
+    },
+  };
+});

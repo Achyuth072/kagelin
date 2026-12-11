@@ -1,0 +1,17 @@
+.git
+.github
+.next
+.scratch
+.husky
+coverage
+dist-server
+docker_data
+node_modules
+out
+playwright-report
+test-results
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*

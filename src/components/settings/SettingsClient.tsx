@@ -70,6 +70,7 @@ import { ChangelogPopup } from "@/components/ui/ChangelogPopup";
 import { AboutSheet } from "@/components/settings/AboutSheet";
 import { PreviewBadge } from "@/components/ui/PreviewBadge";
 import { SettingsContextRail } from "@/components/settings/SettingsContextRail";
+import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import * as m from "motion/react-m";
 import { SEIJAKU_SPRING_FAST } from "@/lib/motion";
 
@@ -177,6 +178,7 @@ function CollapsibleSection({
   const sectionId = useId();
   const headerId = `accordion-header-${sectionId}`;
   const panelId = `accordion-panel-${sectionId}`;
+  const density = useUiStore((state) => state.density);
 
   return (
     <div
@@ -198,7 +200,12 @@ function CollapsibleSection({
           onClick={onToggle}
           aria-expanded={isOpen}
           aria-controls={panelId}
-          className="w-full flex items-center justify-between p-3.5 md:py-2.5 md:px-3.5 min-h-[44px] md:min-h-[40px] text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            "w-full flex items-center justify-between min-h-[44px] md:min-h-[40px] text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            density === "compact"
+              ? "p-2.5 md:py-2 md:px-3"
+              : "p-3.5 md:py-2.5 md:px-3.5",
+          )}
         >
           <div className="flex items-center gap-3 min-w-0">
             <div
@@ -210,7 +217,7 @@ function CollapsibleSection({
               )}
               aria-hidden="true"
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4" strokeWidth={2.25} />
             </div>
             <div className="min-w-0">
               <span
@@ -222,7 +229,7 @@ function CollapsibleSection({
               >
                 {title}
               </span>
-              <p className="type-micro text-muted-foreground truncate mt-0.5">
+              <p className="text-xs text-muted-foreground truncate mt-0.5">
                 {summary}
               </p>
             </div>
@@ -230,7 +237,7 @@ function CollapsibleSection({
 
           <ChevronDown
             className={cn(
-              "h-4 w-4 shrink-0 ml-3 text-muted-foreground transition-transform duration-200",
+              "h-4 w-4 shrink-0 ml-3 text-muted-foreground transition-transform transition-seijaku",
               isOpen && "rotate-180",
             )}
             aria-hidden="true"
@@ -239,16 +246,21 @@ function CollapsibleSection({
         </button>
       </h3>
 
-      {isOpen && (
+      <CollapsibleReveal
+        open={isOpen}
+        id={panelId}
+        role="region"
+        aria-labelledby={headerId}
+      >
         <div
-          id={panelId}
-          role="region"
-          aria-labelledby={headerId}
-          className="p-3.5 md:p-4 pt-2 border-t border-border/40 animate-in fade-in-50 duration-150"
+          className={cn(
+            "pt-2 border-t border-border",
+            density === "compact" ? "p-3 md:p-3.5" : "p-3.5 md:p-4",
+          )}
         >
           {children}
         </div>
-      )}
+      </CollapsibleReveal>
     </div>
   );
 }
@@ -262,15 +274,24 @@ function AccountInfoRow({
   label: string;
   value: string;
 }) {
+  const density = useUiStore((state) => state.density);
+
   return (
-    <div className="flex items-center p-3 md:py-2.5 md:px-3 min-h-[44px] md:min-h-[38px] rounded-lg border border-border/80 bg-background">
+    <div
+      className={cn(
+        "flex items-center min-h-[44px] md:min-h-[38px] rounded-lg border border-border bg-background",
+        density === "compact"
+          ? "p-2.5 md:py-2 md:px-3"
+          : "p-3 md:py-2.5 md:px-3",
+      )}
+    >
       <div className="flex items-center gap-3">
-        <div className="p-1.5 rounded-full bg-secondary/30">
-          <Icon className="h-4 w-4 text-muted-foreground" />
+        <div className="p-1.5 rounded-full bg-secondary/50">
+          <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={2.25} />
         </div>
         <div>
           <p className="text-sm font-medium">{label}</p>
-          <p className="type-micro text-muted-foreground">{value}</p>
+          <p className="text-xs text-muted-foreground">{value}</p>
         </div>
       </div>
     </div>
@@ -524,6 +545,56 @@ export function SettingsClient({ version }: SettingsClientProps) {
     }
   };
 
+  const handleDensityKeyDown = (
+    e: React.KeyboardEvent,
+    currentIndex: number,
+  ) => {
+    const targetIndex = getNextRovingIndex(
+      e.key,
+      currentIndex,
+      DENSITY_OPTIONS.length,
+    );
+    if (targetIndex >= 0) {
+      e.preventDefault();
+      trigger("toggle");
+      setDensity(DENSITY_OPTIONS[targetIndex]);
+      document
+        .getElementById(`density-option-${DENSITY_OPTIONS[targetIndex]}`)
+        ?.focus();
+    }
+  };
+
+  const swipeLeftOptions: { value: MobileSwipeLeftAction; label: string }[] = [
+    { value: "delete", label: "Delete" },
+    { value: "focus", label: "Focus" },
+    { value: "defer_tomorrow", label: "Tomorrow" },
+    {
+      value: "defer_evening",
+      label: `Evening (${formatTime(new Date(2024, 0, 1, 18, 0))})`,
+    },
+  ];
+
+  const handleSwipeLeftKeyDown = (
+    e: React.KeyboardEvent,
+    currentIndex: number,
+  ) => {
+    const targetIndex = getNextRovingIndex(
+      e.key,
+      currentIndex,
+      swipeLeftOptions.length,
+    );
+    if (targetIndex >= 0) {
+      e.preventDefault();
+      trigger("toggle");
+      setMobileSwipeLeftAction(swipeLeftOptions[targetIndex].value);
+      document
+        .getElementById(
+          `swipe-left-option-${swipeLeftOptions[targetIndex].value}`,
+        )
+        ?.focus();
+    }
+  };
+
   const renderNavTabs = () => (
     <nav
       className="flex flex-col gap-1.5 w-full"
@@ -565,11 +636,11 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 )}
                 aria-hidden="true"
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" strokeWidth={2.25} />
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium leading-none">{tab.label}</p>
-                <p className="type-micro text-muted-foreground mt-1 truncate">
+                <p className="text-xs text-muted-foreground mt-1 truncate">
                   {tab.description}
                 </p>
               </div>
@@ -593,7 +664,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
           <div>
             <h2 className="type-h3">Appearance</h2>
             <p className="type-ui text-muted-foreground mt-0.5">
-              Select your preferred interface color theme
+              Customize interface theme and layout density
             </p>
           </div>
           <div
@@ -620,18 +691,19 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   className={cn(
                     "flex flex-col items-center gap-2 p-3 md:py-2.5 md:px-3 rounded-lg border-2 transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[44px] md:min-h-0",
                     isActive
-                      ? "border-brand bg-secondary/30"
-                      : "border-border/60 hover:border-border/80 bg-background",
+                      ? "border-brand bg-secondary/40"
+                      : "border-border hover:border-border-strong bg-card",
                   )}
                 >
                   <Icon
                     className="h-4 w-4 md:h-4.5 md:w-4.5 text-muted-foreground"
+                    strokeWidth={2.25}
                     aria-hidden="true"
                   />
                   <span
                     className={cn(
                       "text-xs md:text-sm font-medium",
-                      isActive ? "text-foreground" : "text-muted-foreground",
+                      isActive ? "text-foreground" : "text-foreground/80",
                     )}
                   >
                     {option.label}
@@ -639,6 +711,53 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 </button>
               );
             })}
+          </div>
+
+          <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-card">
+            <div className="flex items-center gap-3">
+              <Sliders
+                className="h-4 w-4 text-muted-foreground"
+                strokeWidth={2.25}
+              />
+              <div>
+                <p className="text-sm font-medium">Interface Density</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Adjust spacing across task lists, boards, and habit views
+                </p>
+              </div>
+            </div>
+            <div
+              className="grid grid-cols-2 gap-2 pt-0.5"
+              role="radiogroup"
+              aria-label="Interface Density"
+            >
+              {DENSITY_OPTIONS.map((opt, idx) => {
+                const isActive = density === opt;
+                return (
+                  <button
+                    key={opt}
+                    id={`density-option-${opt}`}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    onKeyDown={(e) => handleDensityKeyDown(e, idx)}
+                    onClick={() => {
+                      trigger("toggle");
+                      setDensity(opt);
+                    }}
+                    className={cn(
+                      "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[44px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive
+                        ? "bg-brand text-brand-foreground border-brand"
+                        : "border-border text-foreground/80 hover:text-foreground bg-background",
+                    )}
+                  >
+                    {opt === "comfortable" ? "Comfortable" : "Compact"}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}
@@ -657,7 +776,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 border border-border/40 bg-secondary/10"
+                className="h-8 px-2.5 text-xs text-foreground/80 hover:text-foreground gap-1.5 border border-border bg-secondary/40"
                 onClick={toggleAll}
               >
                 {isAllExpanded ? (
@@ -681,17 +800,20 @@ export function SettingsClient({ version }: SettingsClientProps) {
             </div>
           </div>
 
-          {/* 1. Interface & Display */}
           <CollapsibleSection
             title="Interface & Display"
             icon={Sliders}
-            summary={`${timeFormat.toUpperCase()} clock • ${hapticsEnabled ? "Haptics on" : "Haptics off"}`}
+            summary={
+              isDesktop
+                ? `${timeFormat.toUpperCase()} clock`
+                : `${timeFormat.toUpperCase()} clock • ${hapticsEnabled ? "Haptics on" : "Haptics off"}`
+            }
             isOpen={!!openSections.interface}
             onToggle={() => toggleSection("interface")}
           >
             <div className="space-y-3 pt-1">
               {!isDesktop && (
-                <div className="flex items-center justify-between p-3 min-h-[44px] rounded-lg border border-border/60 bg-background">
+                <div className="flex items-center justify-between p-3 min-h-[44px] rounded-lg border border-border bg-background">
                   <div className="flex items-center gap-3">
                     <Vibrate
                       className="h-4 w-4 text-muted-foreground"
@@ -699,7 +821,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                     />
                     <div>
                       <p className="text-sm font-medium">Haptic Feedback</p>
-                      <p className="type-micro text-muted-foreground">
+                      <p className="text-xs leading-relaxed text-muted-foreground">
                         Tactile vibration when interacting with controls
                       </p>
                     </div>
@@ -712,7 +834,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 </div>
               )}
 
-              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border/60 bg-background">
+              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-background">
                 <div className="flex items-center gap-3">
                   <Clock
                     className="h-4 w-4 text-muted-foreground"
@@ -720,7 +842,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   />
                   <div>
                     <p className="text-sm font-medium">Time Format</p>
-                    <p className="type-micro text-muted-foreground">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
                       Select 12-hour, 24-hour, or system default
                     </p>
                   </div>
@@ -750,7 +872,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                           fmt !== "system" && "font-mono tabular-nums",
                           isFmtActive
                             ? "bg-brand text-brand-foreground border-brand"
-                            : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
+                            : "border-border text-foreground/80 hover:text-foreground bg-card",
                         )}
                       >
                         {fmt === "system" ? "System" : fmt.toUpperCase()}
@@ -760,110 +882,57 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 </div>
               </div>
 
-              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border/60 bg-background">
-                <div className="flex items-center gap-3">
-                  <Sliders
-                    className="h-4 w-4 text-muted-foreground"
-                    strokeWidth={2.25}
-                  />
-                  <div>
-                    <p className="text-sm font-medium">Interface Density</p>
-                    <p className="type-micro text-muted-foreground">
-                      Adjust row spacing in task lists and compact habits
-                    </p>
+              {!isDesktop && (
+                <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-background">
+                  <div className="flex items-center gap-3">
+                    <ArrowLeft
+                      className="h-4 w-4 text-muted-foreground"
+                      strokeWidth={2.25}
+                    />
+                    <div>
+                      <p className="text-sm font-medium">
+                        Mobile Left-Swipe Action
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Choose what swiping left on a task does on mobile
+                        (right-swipe always completes)
+                      </p>
+                    </div>
+                  </div>
+                  <div
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5"
+                    role="radiogroup"
+                    aria-label="Mobile Left-Swipe Action"
+                  >
+                    {swipeLeftOptions.map((opt, idx) => {
+                      const isActive = mobileSwipeLeftAction === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          id={`swipe-left-option-${opt.value}`}
+                          type="button"
+                          role="radio"
+                          aria-checked={isActive}
+                          tabIndex={isActive ? 0 : -1}
+                          onKeyDown={(e) => handleSwipeLeftKeyDown(e, idx)}
+                          onClick={() => {
+                            trigger("toggle");
+                            setMobileSwipeLeftAction(opt.value);
+                          }}
+                          className={cn(
+                            "py-1.5 px-2 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isActive
+                              ? "bg-brand text-brand-foreground border-brand"
+                              : "border-border text-foreground/80 hover:text-foreground bg-card",
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <div
-                  className="grid grid-cols-2 gap-2 pt-0.5"
-                  role="radiogroup"
-                  aria-label="Interface Density"
-                >
-                  {DENSITY_OPTIONS.map((opt) => {
-                    const isActive = density === opt;
-                    return (
-                      <button
-                        key={opt}
-                        id={`density-option-${opt}`}
-                        type="button"
-                        role="radio"
-                        aria-checked={isActive}
-                        tabIndex={isActive ? 0 : -1}
-                        onClick={() => {
-                          trigger("toggle");
-                          setDensity(opt);
-                        }}
-                        className={cn(
-                          "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          isActive
-                            ? "bg-brand text-brand-foreground border-brand"
-                            : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
-                        )}
-                      >
-                        {opt === "comfortable" ? "Comfortable" : "Compact"}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border/60 bg-background">
-                <div className="flex items-center gap-3">
-                  <ArrowLeft
-                    className="h-4 w-4 text-muted-foreground"
-                    strokeWidth={2.25}
-                  />
-                  <div>
-                    <p className="text-sm font-medium">
-                      Mobile Left-Swipe Action
-                    </p>
-                    <p className="type-micro text-muted-foreground">
-                      Choose what swiping left on a task does on mobile
-                      (right-swipe always completes)
-                    </p>
-                  </div>
-                </div>
-                <div
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5"
-                  role="radiogroup"
-                  aria-label="Mobile Left-Swipe Action"
-                >
-                  {(
-                    [
-                      { value: "delete", label: "Delete" },
-                      { value: "focus", label: "Focus" },
-                      { value: "defer_tomorrow", label: "Tomorrow" },
-                      {
-                        value: "defer_evening",
-                        label: `Evening (${formatTime(new Date(2024, 0, 1, 18, 0))})`,
-                      },
-                    ] as { value: MobileSwipeLeftAction; label: string }[]
-                  ).map((opt) => {
-                    const isActive = mobileSwipeLeftAction === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        id={`swipe-left-option-${opt.value}`}
-                        type="button"
-                        role="radio"
-                        aria-checked={isActive}
-                        tabIndex={isActive ? 0 : -1}
-                        onClick={() => {
-                          trigger("toggle");
-                          setMobileSwipeLeftAction(opt.value);
-                        }}
-                        className={cn(
-                          "py-1.5 px-2 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          isActive
-                            ? "bg-brand text-brand-foreground border-brand"
-                            : "border-border/60 text-muted-foreground hover:text-foreground bg-secondary/15",
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              )}
 
               {isDesktop && <ShortcutTipsRow />}
 
@@ -902,11 +971,11 @@ export function SettingsClient({ version }: SettingsClientProps) {
             onToggle={() => toggleSection("goals")}
           >
             <div className="space-y-3 pt-1">
-              <p className="type-micro text-muted-foreground">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Set daily and weekly targets shown as progress rings on your
                 Stats page. Leave blank to hide.
               </p>
-              <div className="space-y-1 bg-background p-3 rounded-lg border border-border/60">
+              <div className="space-y-1 bg-background p-3 rounded-lg border border-border">
                 <GoalField
                   label="Daily focus hours"
                   value={goals.dailyFocusHours}
@@ -966,7 +1035,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1.5 border border-border/40 bg-secondary/10"
+                className="h-8 px-2.5 text-xs text-foreground/80 hover:text-foreground gap-1.5 border border-border bg-secondary/40"
                 onClick={toggleAll}
               >
                 {isAllExpanded ? (
@@ -990,9 +1059,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
             </div>
           </div>
 
-          {/* Guest Mode Callout */}
           {isGuestMode && (
-            <div className="p-4 rounded-xl border border-brand/40 bg-brand/10 dark:bg-brand/15 space-y-3">
+            <div className="p-4 rounded-xl border border-border border-l-2 border-l-brand bg-card space-y-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="type-ui font-semibold text-foreground">
@@ -1092,7 +1160,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
             isDanger
           >
             <div className="space-y-3 pt-1">
-              <p className="type-micro text-muted-foreground">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 These actions permanently remove data or terminate your active
                 session. Proceed with care.
               </p>
@@ -1214,7 +1282,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
           SECTION_MAX_WIDTH,
         )}
       >
-        <div className="border-t border-border/40 w-16 mx-auto mb-6 opacity-50" />
+        <div className="border-t border-border w-16 mx-auto mb-6" />
         <button
           type="button"
           onClick={() => {
@@ -1304,6 +1372,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                     <span className="relative z-10 inline-flex items-center justify-center gap-1.5 truncate">
                       <Icon
                         aria-hidden="true"
+                        strokeWidth={2.25}
                         className="hidden min-[390px]:inline-block"
                       />
                       <span className="truncate">{tab.label}</span>

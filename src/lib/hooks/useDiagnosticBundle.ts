@@ -5,9 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/AuthProvider";
 import { useUiStore } from "@/lib/store/uiStore";
 import { getTelemetryConsent } from "@/lib/telemetry/store";
-import { createClient } from "@/lib/supabase/client";
+import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
-import { collectCloudBackup } from "@/lib/backup/cloud-data";
 import {
   exportDiagnosticReport,
   getDiagnosticErrors,
@@ -92,15 +91,33 @@ export function useDiagnosticBundle() {
             habit_entries: mockStore.getHabitEntries(),
             events: mockStore.getEvents(),
           }
-        : collectCloudBackup(createClient());
+        : getDataAdapter().profile.collectBackup();
 
-    const [sysInfo, logs, backupData] = await Promise.all([
+    const fetchServerHealth = async () => {
+      if (!isSelfHostedMode()) return undefined;
+      try {
+        const cap = await getDataAdapter().getCapabilities();
+        return {
+          mode: cap.mode,
+          version: cap.version,
+          schemaVersion: cap.diagnostics?.schemaVersion,
+          walMode: cap.diagnostics?.walMode,
+          pushSubscriptions: cap.diagnostics?.pushSubscriptions,
+          lastPushTickAt: cap.diagnostics?.lastPushTickAt,
+        };
+      } catch {
+        return undefined;
+      }
+    };
+
+    const [sysInfo, logs, backupData, serverHealth] = await Promise.all([
       getExtendedSystemInfo({
         tier: accountTier,
         pendingMutationsCount,
       }),
       getDiagnosticErrors().then(recentErrorsAsLogs),
       fetchBackupData(),
+      fetchServerHealth(),
     ]);
 
     return collectDiagnosticBundle({
@@ -111,6 +128,7 @@ export function useDiagnosticBundle() {
       storage: sysInfo.storage,
       serviceWorker: sysInfo.serviceWorker,
       syncHealth: sysInfo.syncHealth,
+      serverHealth,
       settings,
       tasks: backupData.tasks,
       projects: backupData.projects,

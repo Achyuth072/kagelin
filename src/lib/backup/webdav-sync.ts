@@ -1,6 +1,7 @@
 import type { BackupData } from "./types";
 import { parseBackupZip } from "./export-import";
 import { isFetchFailureMessage } from "@/lib/utils/network-error";
+import { getDataAdapter } from "@/lib/data";
 
 export interface WebDAVCredentials {
   serverUrl: string;
@@ -17,9 +18,8 @@ export interface WebDAVResult {
 // Matches manual export filename so WebDAV backups round-trip through import.
 const BACKUP_FILENAME = "kanso-backup.zip";
 
-function buildProxyUrl(serverUrl: string, path: string = ""): string {
-  const cleanPath = path.replace(/^\//, "");
-  return cleanPath ? `/api/webdav/${cleanPath}` : `/api/webdav/`;
+function buildProxyUrl(_serverUrl: string, path: string = ""): string {
+  return getDataAdapter().profile.getWebDavProxyPath(path);
 }
 
 function buildProxyHeaders(

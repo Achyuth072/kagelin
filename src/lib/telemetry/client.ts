@@ -1,4 +1,5 @@
 import type { TelemetryEvent } from "@/lib/schemas/telemetry";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 import { getOrCreateDeviceId } from "@/lib/telemetry/store";
 import {
   getTelemetryDisplayMode,
@@ -31,7 +32,10 @@ function onVisibilityChange(): void {
 }
 
 export function initTelemetry(): void {
-  if (typeof window === "undefined") {
+  if (
+    typeof window === "undefined" ||
+    !getDeploymentPolicy().telemetryEnabled
+  ) {
     return;
   }
 
@@ -62,7 +66,7 @@ export function destroyTelemetry(): void {
 }
 
 export async function flushTelemetry(): Promise<void> {
-  if (eventQueue.length === 0) {
+  if (!getDeploymentPolicy().telemetryEnabled || eventQueue.length === 0) {
     return;
   }
 
@@ -112,6 +116,10 @@ export function trackTelemetry<T extends TelemetryEventName>(
   name: T,
   properties?: TelemetryEventProperties<T>,
 ): void {
+  if (!getDeploymentPolicy().telemetryEnabled) {
+    return;
+  }
+
   const deviceId = getOrCreateDeviceId();
   if (!deviceId) {
     return;

@@ -7,10 +7,8 @@ import {
   type HabitWithEntries,
 } from "@/lib/types/habit";
 import * as useHabitMutationsModule from "@/lib/hooks/useHabitMutations";
-import * as useCoarsePointerModule from "@/lib/hooks/useCoarsePointer";
 
 vi.mock("@/lib/hooks/useHabitMutations");
-vi.mock("@/lib/hooks/useCoarsePointer");
 
 describe("HabitCompactRow rolling-7 strip", () => {
   let mockHabit: HabitWithEntries;
@@ -26,7 +24,6 @@ describe("HabitCompactRow rolling-7 strip", () => {
     } as unknown as ReturnType<
       typeof useHabitMutationsModule.useMarkHabitComplete
     >);
-    vi.mocked(useCoarsePointerModule.useCoarsePointer).mockReturnValue(false);
 
     const today = new Date();
     const yesterday = new Date(today);
@@ -171,13 +168,12 @@ describe("HabitCompactRow rolling-7 strip", () => {
     expect(onEdit).toHaveBeenCalledTimes(2);
   });
 
-  it("applies vertical-primary expanded touch target on coarse pointers", () => {
-    vi.mocked(useCoarsePointerModule.useCoarsePointer).mockReturnValue(true);
+  it("uses visible h-10 mobile touch targets without invisible negative-inset bleed", () => {
     const { container } = render(<HabitCompactRow habit={mockHabit} />);
     const activeButtons = container.querySelectorAll("button");
     expect(activeButtons.length).toBeGreaterThan(0);
-    expect(activeButtons[0]).toHaveClass("before:-inset-y-1.5");
-    expect(activeButtons[0]).toHaveClass("before:-inset-x-0.5");
+    expect(activeButtons[0]).toHaveClass("h-10");
+    expect(activeButtons[0].className).not.toContain("before:-inset-");
   });
 
   it("renders an ENTRY_VALUE_REST cell with ', rest' aria-label, dashed styling, and cycles to done on click", () => {

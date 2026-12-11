@@ -153,24 +153,25 @@ describe("FocusSettingsDialog", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("persists slider changes immediately via watch() without clicking Save", async () => {
-    // Regression test: setValue() from slider onValueChange fires watch() with type: undefined.
-    // The old guard `if (type === "change")` blocked this path, so slider changes were never
-    // saved. The fix removes the type guard — only safeParse validation is needed.
+  it("does not persist slider changes until Save is clicked", async () => {
     render(<FocusSettingsDialog />);
     await act(async () => {
       fireEvent.click(screen.getByText("Adjust Settings"));
     });
 
-    // The slider mock calls onValueChange([value]) on native onChange, which triggers setValue()
-    // internally — this is the exact path that was broken (setValue → watch type: undefined).
     const sliders = screen.getAllByTitle("Slider");
     const focusSlider = sliders[0]; // first slider is Focus Duration
     await act(async () => {
       fireEvent.change(focusSlider, { target: { value: "45" } });
     });
 
-    // updateSettings must be called immediately (not on Save click) via the watch() subscription
+    expect(mockUpdateSettings).not.toHaveBeenCalled();
+
+    const saveButton = screen.getByRole("button", { name: /save changes/i });
+    await act(async () => {
+      fireEvent.click(saveButton);
+    });
+
     await waitFor(() => {
       expect(mockUpdateSettings).toHaveBeenCalledWith(
         expect.objectContaining({ focusDuration: 45 }),

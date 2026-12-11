@@ -7,8 +7,7 @@ import { parseICSFile } from "@/lib/utils/ics-parser";
 import { notify } from "@/lib/notify";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
-import { createClient } from "@/lib/supabase/client";
-import { fetchAllRows } from "@/lib/supabase/paginate";
+import { getDataAdapter } from "@/lib/data";
 import { isContentKeyUnavailableError } from "@/lib/supabase/wrapClient";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import {
@@ -35,28 +34,12 @@ async function loadExistingIcsUids(): Promise<Set<string>> {
     localStorage.getItem("kanso_guest_mode") === "true";
   if (isGuest) return new Set();
 
-  const supabase = createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const user = session?.user;
-  if (!user) return new Set();
+  const adapter = getDataAdapter();
+  const userId = await adapter.auth.getUserId();
+  if (!userId) return new Set();
 
-  const rows = await fetchAllRows<{ ics_uid: string | null }>((from, to) =>
-    supabase
-      .from("calendar_events")
-      .select("ics_uid")
-      .eq("user_id", user.id)
-      .not("ics_uid", "is", null)
-      .order("ics_uid", { ascending: true })
-      .range(from, to),
-  );
-
-  return new Set(
-    rows
-      .map((r) => r.ics_uid)
-      .filter((uid): uid is string => typeof uid === "string"),
-  );
+  const uids = await adapter.calendar.listIcsUids(userId);
+  return new Set(uids);
 }
 
 function dateRangeOf(events: CreateCalendarEventInput[]): {

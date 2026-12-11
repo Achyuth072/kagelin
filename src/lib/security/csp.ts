@@ -1,6 +1,7 @@
 export interface CspOptions {
   supabaseUrl?: string;
   mode?: "enforce" | "report-only";
+  selfHosted?: boolean;
 }
 
 const TURNSTILE = "https://challenges.cloudflare.com";
@@ -24,26 +25,32 @@ export function contentSecurityPolicyHeader(options: CspOptions = {}): {
     ? `${supabase.protocol === "http:" ? "ws:" : "wss:"}//${supabase.host}`
     : null;
 
-  const connectSrc = [
-    "'self'",
-    supabase?.origin,
-    supabaseWs,
-    // Direct calendar sync (Google / Microsoft)
-    "https://www.googleapis.com",
-    "https://graph.microsoft.com",
-    // HaveIBeenPwned password breach check
-    "https://api.pwnedpasswords.com",
-    TURNSTILE,
-  ].filter((source): source is string => Boolean(source));
+  const connectSrc = options.selfHosted
+    ? ["'self'"]
+    : [
+        "'self'",
+        supabase?.origin,
+        supabaseWs,
+        // Direct calendar sync (Google / Microsoft)
+        "https://www.googleapis.com",
+        "https://graph.microsoft.com",
+        // HaveIBeenPwned password breach check
+        "https://api.pwnedpasswords.com",
+        TURNSTILE,
+      ].filter((source): source is string => Boolean(source));
+
+  const scriptSrc = options.selfHosted
+    ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
+    : ["'self'", "'unsafe-inline'", "'unsafe-eval'", TURNSTILE];
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", "'unsafe-eval'", TURNSTILE],
+    "script-src": scriptSrc,
     // Next.js runtime and next/font inject un-nonced <style> tags
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:"],
     "connect-src": connectSrc,
-    "frame-src": [TURNSTILE],
+    "frame-src": options.selfHosted ? ["'none'"] : [TURNSTILE],
     "worker-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'none'"],

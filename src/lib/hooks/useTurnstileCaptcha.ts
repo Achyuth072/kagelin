@@ -2,8 +2,11 @@
 
 import { useRef, useState } from "react";
 import type { TurnstileHandle } from "@/components/auth/Turnstile";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const TURNSTILE_SITE_KEY = getDeploymentPolicy().turnstileEnabled
+  ? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  : undefined;
 
 export function useTurnstileCaptcha() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
