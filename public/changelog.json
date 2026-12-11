@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.57.0",
+    "date": "2026-12-11",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Single-container Docker self-hosting with built-in SQLite",
+        "Full BackupData v2 export and import across Cloud and Guest",
+        "Built-in push reminders and WebDAV backup for self-hosters"
+      ],
+      "Improved": [
+        "Moved interface density to Appearance and extended across views",
+        "Faster stats rendering with cached period windows and updates",
+        "Polished settings animations, tab pills, and accessibility"
+      ],
+      "Fixed": [
+        "Larger visible mobile tap targets in compact habit view",
+        "Extended habit reminder push lifetime to 12 hours on mobile",
+        "Synced stats updates when completing or editing items"
+      ]
+    }
+  },
+  {
     "version": "1.57.0-preview.2",
     "date": "2026-12-10",
     "channel": "preview",
@@ -913,20 +935,6 @@
         "Prevent corrupted files inside multi-project backup ZIPs from halting the entire import",
         "Accurate project counts and item type summaries in Todoist import previews",
         "Consistent layout and button affordances between desktop dialog and mobile export drawer"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0-preview.5",
-    "date": "2026-10-24",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Display dismissible tip after Todoist export"
-      ],
-      "Fixed": [
-        "Remove redundant cancel button from app migration dialog",
-        "Resolve Todoist export dates in local time and remove dead export cache path"
       ]
     }
   }
