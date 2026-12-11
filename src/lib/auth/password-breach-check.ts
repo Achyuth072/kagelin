@@ -1,4 +1,4 @@
-import { isSelfHostedMode } from "@/lib/data";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 
 const HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/";
 
@@ -35,7 +35,7 @@ export function suffixInResponse(
 
 /** Fails open (resolves false, never rejects) on any error. */
 export async function isPasswordBreached(password: string): Promise<boolean> {
-  if (isSelfHostedMode()) return false;
+  if (!getDeploymentPolicy().passwordBreachCheckEnabled) return false;
   const hash = await sha1Hex(password);
   if (!hash) return false;
 

@@ -747,7 +747,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
                       setDensity(opt);
                     }}
                     className={cn(
-                      "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[38px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[44px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
                         ? "bg-brand text-brand-foreground border-brand"
                         : "border-border text-foreground/80 hover:text-foreground bg-background",

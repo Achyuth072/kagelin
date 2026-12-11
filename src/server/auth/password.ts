@@ -125,6 +125,8 @@ export function resetAuthRateLimitForTesting(): void {
   authAttempts.clear();
 }
 
+export const MIN_SELFHOSTED_PASSWORD_LENGTH = 10;
+
 export async function applyEnvPasswordResetIfNeeded(
   db: DatabaseSync,
   resetPasswordValue: string | undefined,
@@ -132,6 +134,13 @@ export async function applyEnvPasswordResetIfNeeded(
   const trimmed = resetPasswordValue?.trim() ?? "";
   if (!trimmed) {
     return { resetPasswordEnvActive: false, didReset: false };
+  }
+
+  if (trimmed.length < MIN_SELFHOSTED_PASSWORD_LENGTH) {
+    console.error(
+      `[selfhosted] Ignoring KAGELIN_RESET_OWNER_PASSWORD: must be at least ${MIN_SELFHOSTED_PASSWORD_LENGTH} characters.`,
+    );
+    return { resetPasswordEnvActive: true, didReset: false };
   }
 
   const owner = db

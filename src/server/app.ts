@@ -173,7 +173,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     c.res.headers.set("X-Content-Type-Options", "nosniff");
     c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     c.res.headers.set(selfHostedCsp.key, selfHostedCsp.value);
-    if (trustProxy && isRequestHttps(c.req.raw, true)) {
+    if (isRequestHttps(c.req.raw, trustProxy)) {
       c.res.headers.set(
         "Strict-Transport-Security",
         "max-age=31536000; includeSubDomains",

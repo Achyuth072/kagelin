@@ -41,7 +41,7 @@ import type { UserIdentity } from "@supabase/supabase-js";
 import { cn } from "@/lib/utils";
 import { ICON_LED_ROW_CLASS } from "@/components/settings/iconLedRowClass";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
-import { isSelfHostedMode } from "@/lib/data";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 
 export function AccountSection() {
   const {
@@ -211,7 +211,7 @@ export function AccountSection() {
         </div>
       )}
 
-      {!isSelfHostedMode() && (
+      {getDeploymentPolicy().cloudAuthProvidersEnabled && (
         <Card className={SETTINGS_CARD_CLASS}>
           <CardHeader className="pb-3 px-4 pt-5">
             <CardTitle className="flex items-center gap-2 text-base font-medium tracking-tight">

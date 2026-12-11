@@ -255,29 +255,35 @@ export const supabaseAdapter: DataAdapter = {
       return unwrap<Array<{ id: string; content: string | null }>>(res);
     },
 
-    async createTask(input, options) {
+    async createTask(
+      input: Record<string, unknown>,
+      options?: { returning?: boolean },
+    ): Promise<Task & void> {
       if (options?.returning === false) {
         const res = await createClient().from("tasks").insert(input);
         unwrapVoid(res);
-        return input as unknown as Task;
+        return undefined as unknown as Task & void;
       }
       const res = await createClient()
         .from("tasks")
         .insert(input)
         .select()
         .single();
-      return unwrap<Task>(res);
+      return unwrap<Task>(res) as Task & void;
     },
 
-    async createTasks(inputs, options) {
-      if (inputs.length === 0) return [];
+    async createTasks(
+      inputs: Record<string, unknown>[],
+      options?: { returning?: boolean },
+    ): Promise<Task[] & void> {
+      if (inputs.length === 0) return [] as unknown as Task[] & void;
       if (options?.returning === false) {
         const res = await createClient().from("tasks").insert(inputs);
         unwrapVoid(res);
-        return inputs as unknown as Task[];
+        return undefined as unknown as Task[] & void;
       }
       const res = await createClient().from("tasks").insert(inputs).select();
-      return unwrap<Task[]>(res);
+      return unwrap<Task[]>(res) as Task[] & void;
     },
 
     async updateTask(id, updates) {

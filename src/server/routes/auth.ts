@@ -36,18 +36,27 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
   const { db, trustProxy, getSession, requireUser, getRequestClientIp } = deps;
   const router = new Hono();
 
-  router.post("/setup", async (c) => {
+  function enforceAuthRateLimit(
+    c: Parameters<typeof getRequestClientIp>[0],
+    message: string,
+  ): Response | null {
     const ip = getRequestClientIp(c);
     const rate = checkAuthRateLimit(ip);
     if (!rate.allowed) {
       return Response.json(
-        { error: { code: "RATE_LIMITED", message: "Too many auth attempts" } },
+        { error: { code: "RATE_LIMITED", message } },
         {
           status: 429,
           headers: { "Retry-After": String(rate.retryAfterSeconds) },
         },
       );
     }
+    return null;
+  }
+
+  router.post("/setup", async (c) => {
+    const rateLimited = enforceAuthRateLimit(c, "Too many auth attempts");
+    if (rateLimited) return rateLimited;
 
     const userCount = db.prepare("SELECT COUNT(*) AS cnt FROM users").get() as {
       cnt: number;
@@ -124,17 +133,8 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
   });
 
   router.post("/login", async (c) => {
-    const ip = getRequestClientIp(c);
-    const rate = checkAuthRateLimit(ip);
-    if (!rate.allowed) {
-      return Response.json(
-        { error: { code: "RATE_LIMITED", message: "Too many login attempts" } },
-        {
-          status: 429,
-          headers: { "Retry-After": String(rate.retryAfterSeconds) },
-        },
-      );
-    }
+    const rateLimited = enforceAuthRateLimit(c, "Too many login attempts");
+    if (rateLimited) return rateLimited;
 
     const rawBody = await readJsonBody(c.req.raw);
     const parsed = loginSchema.safeParse(rawBody);
@@ -217,17 +217,8 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
 
-    const ip = getRequestClientIp(c);
-    const rate = checkAuthRateLimit(ip);
-    if (!rate.allowed) {
-      return Response.json(
-        { error: { code: "RATE_LIMITED", message: "Too many attempts" } },
-        {
-          status: 429,
-          headers: { "Retry-After": String(rate.retryAfterSeconds) },
-        },
-      );
-    }
+    const rateLimited = enforceAuthRateLimit(c, "Too many attempts");
+    if (rateLimited) return rateLimited;
 
     const rawBody = await readJsonBody(c.req.raw);
     const parsed = changePasswordSchema.safeParse(rawBody);

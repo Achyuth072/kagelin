@@ -39,7 +39,7 @@ export function pickBackupProfile(
 }
 
 export interface BackupMetadata {
-  version: number;
+  version: 1 | 2;
   appVersion: string;
   exportedAt: string;
 }

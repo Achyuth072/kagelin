@@ -118,11 +118,19 @@ export interface TasksRepository {
   }): Promise<Array<{ id: string; content: string | null }>>;
   createTask(
     input: Record<string, unknown>,
-    options?: { returning?: boolean },
+    options: { returning: false },
+  ): Promise<void>;
+  createTask(
+    input: Record<string, unknown>,
+    options?: { returning?: true },
   ): Promise<Task>;
   createTasks(
     inputs: Record<string, unknown>[],
-    options?: { returning?: boolean },
+    options: { returning: false },
+  ): Promise<void>;
+  createTasks(
+    inputs: Record<string, unknown>[],
+    options?: { returning?: true },
   ): Promise<Task[]>;
   updateTask(id: string, updates: Record<string, unknown>): Promise<Task>;
   updateTasks(ids: string[], updates: Record<string, unknown>): Promise<void>;

@@ -59,11 +59,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/components/AuthProvider";
 import { useAccountData } from "@/lib/hooks/useAccountData";
 import { getDataAdapter } from "@/lib/data";
+import { getDeploymentPolicy } from "@/lib/data/policy";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { AppMigrationDialog } from "./AppMigrationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
 
-// Every registered account has a content passphrase (EncryptionGate), so only guests skip it.
+// Registered accounts with E2EE enabled have a content passphrase (EncryptionGate).
 function EnvelopeWarning() {
   return (
     <div
@@ -705,7 +706,7 @@ export function BackupSyncSettings() {
                   Import
                 </Button>
               </CardContent>
-              {!isGuestMode && (
+              {!isGuestMode && getDeploymentPolicy().e2eeEnabled && (
                 <div className="px-4 pb-4">
                   <EnvelopeWarning />
                 </div>
@@ -758,7 +759,9 @@ export function BackupSyncSettings() {
           onResetCredentials={() => setShowResetConfirm(true)}
           onSyncUpload={handleSyncUpload}
           onSyncDownload={handleSyncDownload}
-          showEnvelopeWarning={!isGuestMode}
+          showEnvelopeWarning={
+            !isGuestMode && getDeploymentPolicy().e2eeEnabled
+          }
         />
       </Tabs>
 

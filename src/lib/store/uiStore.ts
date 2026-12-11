@@ -193,7 +193,12 @@ export const useUiStore = create<UiState>()(
       timeFormat: "system",
       setTimeFormat: (format) => set({ timeFormat: format }),
       density: "comfortable",
-      setDensity: (density) => set({ density }),
+      setDensity: (density) => {
+        if (typeof document !== "undefined") {
+          document.documentElement.dataset.density = density;
+        }
+        set({ density });
+      },
       mobileSwipeLeftAction: "delete",
       setMobileSwipeLeftAction: (action) =>
         set({ mobileSwipeLeftAction: action }),
@@ -383,6 +388,9 @@ export const useUiStore = create<UiState>()(
         }
         if (state?.lastSeenVersion && !state.lastDismissedVersion) {
           state.setLastDismissedVersion(state.lastSeenVersion);
+        }
+        if (typeof document !== "undefined" && state?.density) {
+          document.documentElement.dataset.density = state.density;
         }
       },
       partialize: (state) => {

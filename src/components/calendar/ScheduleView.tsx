@@ -9,6 +9,7 @@ import { ReadableText } from "@/components/encryption/ReadableText";
 import { getCalendarEventChipStyle } from "./calendar-event-chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useCalendarStore } from "@/lib/calendar/store";
+import { useUiStore } from "@/lib/store/uiStore";
 import { useShortcutTips } from "@/lib/hooks/useShortcutTips";
 import { CalendarDays, Plus } from "lucide-react";
 
@@ -22,6 +23,8 @@ interface ScheduleViewProps {
 const ScheduleView = memo(
   ({ events, startDate, daysToShow = 30, className }: ScheduleViewProps) => {
     const { formatTime } = useTimeFormat();
+    const density = useUiStore((s) => s.density);
+    const isCompact = density === "compact";
     const openCreateEvent = useCalendarStore((s) => s.openCreateEvent);
     const { recordMouseAction } = useShortcutTips();
     const startOfToday = startOfDay(startDate);
@@ -88,7 +91,8 @@ const ScheduleView = memo(
                 <div
                   className={cn(
                     "sticky top-0 z-10 bg-background",
-                    "py-4 border-b border-border",
+                    isCompact ? "py-2" : "py-4",
+                    "border-b border-border",
                   )}
                 >
                   <div className="flex items-baseline gap-3">
@@ -117,7 +121,11 @@ const ScheduleView = memo(
                 </div>
 
                 {/* Events for this day */}
-                <div className="space-y-2 pl-2">
+                <div
+                  className={cn(
+                    isCompact ? "space-y-1.5 pl-2" : "space-y-2 pl-2",
+                  )}
+                >
                   {dayEvents.length > 0 ? (
                     dayEvents.map((event) => {
                       const isTask = Boolean(event.metadata?.taskId);
@@ -125,7 +133,8 @@ const ScheduleView = memo(
                         <div
                           key={event.id}
                           className={cn(
-                            "flex gap-4 p-4 rounded-xl cursor-pointer transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] mb-2 font-medium",
+                            "flex rounded-xl cursor-pointer transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] font-medium",
+                            isCompact ? "gap-3 p-2.5 mb-1.5" : "gap-4 p-4 mb-2",
                             "border-t border-r border-b border-border hover:border-border-strong text-foreground",
                           )}
                           style={getCalendarEventChipStyle({

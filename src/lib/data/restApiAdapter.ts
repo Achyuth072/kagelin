@@ -268,21 +268,23 @@ export function createRestApiAdapter(
         return res.data;
       },
 
-      async createTask(input) {
+      async createTask(input: Record<string, unknown>): Promise<Task & void> {
         const res = await requestJson<{ data: Task }>("/api/v1/tasks", {
           method: "POST",
           body: JSON.stringify(input),
         });
-        return res.data;
+        return res.data as Task & void;
       },
 
-      async createTasks(inputs) {
-        if (inputs.length === 0) return [];
+      async createTasks(
+        inputs: Record<string, unknown>[],
+      ): Promise<Task[] & void> {
+        if (inputs.length === 0) return [] as unknown as Task[] & void;
         const res = await requestJson<{ data: Task[] }>("/api/v1/tasks/batch", {
           method: "POST",
           body: JSON.stringify({ tasks: inputs }),
         });
-        return res.data;
+        return res.data as Task[] & void;
       },
 
       async updateTask(id, updates) {
