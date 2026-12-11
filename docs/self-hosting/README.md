@@ -1,6 +1,6 @@
 # Self-Hosting Kagelin
 
-Run Kagelin on your own server, NAS, or PikaPods using a single Docker container with SQLite stored in `/data`.
+Run Kagelin on your own server or NAS using a single Docker container with SQLite stored in `/data`.
 
 - **Lightweight:** Idles around 45–80 MB RAM (verified under a 256 MB limit).
 - **Multi-arch:** Supports `linux/amd64` and `linux/arm64`, running as non-root (`1000:1000`).
@@ -32,19 +32,10 @@ Use the included [`docker-compose.yml`](../../docker-compose.yml):
 docker compose up -d
 ```
 
-## PikaPods (256 MB Tier)
-
-Kagelin runs comfortably on PikaPods' lowest tier (0.25 CPU, 256 MB RAM, 5 GB storage):
-
-1. Deploy `ghcr.io/achyuth072/kagelin:stable` with port `3000` and persistent storage at `/data`.
-2. Add `KAGELIN_TRUST_PROXY=true` in the environment variables dashboard.
-3. Open your pod URL and create your owner account.
-4. _(Optional)_ Enable Web Push reminders in **Settings → Notifications** — keys are generated automatically on first boot.
-
 ## HTTPS & Reverse Proxy
 
 - **Local network (HTTP):** Works out of the box at `http://<your-lan-ip>:3000`. Note that browsers require HTTPS (or `localhost`) for **Web Push notifications** and **offline PWA caching**.
-- **Behind a reverse proxy (HTTPS):** If you use Caddy, Nginx, Traefik, Cloudflare Tunnel, or PikaPods, set `KAGELIN_TRUST_PROXY=true` so secure cookies and HTTPS headers work properly.
+- **Behind a reverse proxy (HTTPS):** If you use Caddy, Nginx, Traefik, or Cloudflare Tunnel, set `KAGELIN_TRUST_PROXY=true` so secure cookies and HTTPS headers work properly.
 
 ## Environment Variables
 
