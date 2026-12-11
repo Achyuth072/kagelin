@@ -64,7 +64,7 @@ jobs:
         run: |
           TMP_DATA=$(mktemp -d)
           chmod 777 "$TMP_DATA"
-          trap 'docker rm -f kagelin-smoke >/dev/null 2>&1 || true; rm -rf "$TMP_DATA"' EXIT
+          trap 'docker rm -f kagelin-smoke >/dev/null 2>&1 || true; rm -rf "$TMP_DATA" 2>/dev/null || sudo rm -rf "$TMP_DATA"' EXIT
 
           docker run -d \
             --name kagelin-smoke \
