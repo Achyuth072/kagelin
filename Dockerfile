@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.15-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:24.15-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -9,8 +9,7 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build:selfhosted
 
-# Extract only the runtime dependencies imported by dist-server/index.mjs
-FROM node:24.15-alpine AS server-deps
+FROM --platform=$BUILDPLATFORM node:24.15-alpine AS server-deps
 WORKDIR /server-deps
 COPY --from=builder /app/package.json /tmp/root-package.json
 RUN node -e ' \
@@ -24,7 +23,6 @@ RUN node -e ' \
 FROM node:24.15-alpine AS runtime
 WORKDIR /app
 
-# Replace the base image's UID/GID 1000 "node" user with non-root "kagelin:1000"
 RUN deluser --remove-home node \
   && addgroup -g 1000 -S kagelin \
   && adduser -u 1000 -S kagelin -G kagelin \
