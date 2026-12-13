@@ -6,8 +6,11 @@ import {
   useRef,
   useLayoutEffect,
   useCallback,
+  type ComponentProps,
 } from "react";
-import { ActivityCalendar, type Activity } from "react-activity-calendar";
+import { ActivityCalendar } from "react-activity-calendar";
+
+type Activity = ComponentProps<typeof ActivityCalendar>["data"][number];
 import { useTheme } from "next-themes";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
