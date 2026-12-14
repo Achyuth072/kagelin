@@ -81,7 +81,7 @@ beforeEach(async () => {
 describe("sync errors persisted to external_calendars.sync_error", () => {
   it("does not persist content from a failing write's payload", async () => {
     seedBackend(({ table, kind }) =>
-      table === "calendar_events" && kind === "insert"
+      table === "calendar_events" && (kind === "insert" || kind === "upsert")
         ? {
             message: `new row for relation "calendar_events" violates check constraint — Failing row contains (${SECRET_TITLE})`,
             code: "23514",

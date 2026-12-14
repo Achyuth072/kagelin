@@ -38,12 +38,16 @@ const CLOUD_CAPABILITIES: DeploymentCapabilities = {
   requestIsHttps: true,
 };
 
-function toAdapterError(err: {
+type AdapterSourceError = {
   message: string;
+  name?: string;
   hint?: string;
   code?: string;
-}): Error {
+};
+
+function toAdapterError(err: AdapterSourceError): Error {
   return Object.assign(new Error(err.message), {
+    ...(err.name ? { name: err.name } : {}),
     ...(err.hint ? { hint: err.hint } : {}),
     ...(err.code ? { code: err.code } : {}),
   });
@@ -51,15 +55,13 @@ function toAdapterError(err: {
 
 function unwrap<T>(result: {
   data: T | null;
-  error: { message: string; hint?: string; code?: string } | null;
+  error: AdapterSourceError | null;
 }): T {
   if (result.error) throw toAdapterError(result.error);
   return result.data as T;
 }
 
-function unwrapVoid(result: {
-  error: { message: string; hint?: string; code?: string } | null;
-}): void {
+function unwrapVoid(result: { error: AdapterSourceError | null }): void {
   if (result.error) throw toAdapterError(result.error);
 }
 

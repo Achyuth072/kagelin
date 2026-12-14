@@ -27,46 +27,64 @@ const { capturedInserts, capturedUpdates, capturedDeletes, mockExistingRows } =
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
-    from: () => ({
-      // Dedup: SELECT id, remote_id, is_archived … .eq(user_id).in(remote_id, [...])
-      select: (_cols: string) => ({
-        eq: (_col: string, _val: string) => ({
-          // Pages via fetchAllRows, so it terminates on .order(...).range(...).
-          in: (_col2: string, _ids: string[]) => ({
-            order: () => ({
-              range: (from: number, to: number) =>
-                Promise.resolve({
-                  data: mockExistingRows.slice(from, to + 1),
-                  error: null,
-                }),
-            }),
+    from: () => {
+      const selectChain = {
+        eq: () => selectChain,
+        in: () => selectChain,
+        order: () => selectChain,
+        range: (from: number, to: number) =>
+          Promise.resolve({
+            data: mockExistingRows.slice(from, to + 1),
+            error: null,
           }),
+      };
+      return {
+        select: (_cols: string) => selectChain,
+        insert: (data: unknown) => {
+          if (Array.isArray(data)) capturedInserts.push(...data);
+          else capturedInserts.push(data);
+          return Promise.resolve({ error: null });
+        },
+        upsert: (data: unknown) => {
+          if (Array.isArray(data)) capturedInserts.push(...data);
+          else capturedInserts.push(data);
+          return Promise.resolve({ error: null });
+        },
+        update: (data: Record<string, unknown>) => ({
+          // Per-row update (toUpdate / toAdopt / updateEvent)
+          eq: (_col: string, id: string) => {
+            const recordUpdate = () => {
+              capturedUpdates.push({ data, id });
+              return Promise.resolve({ data: { id, ...data }, error: null });
+            };
+            return {
+              select: () => ({
+                single: recordUpdate,
+              }),
+              then: (
+                resolve: (v: unknown) => void,
+                reject: (e: unknown) => void,
+              ) => recordUpdate().then(resolve, reject),
+            };
+          },
+          // Batched update (toArchive)
+          in: (_col: string, ids: string[]) => {
+            ids.forEach((id) => capturedUpdates.push({ data, id }));
+            return Promise.resolve({ error: null });
+          },
         }),
-      }),
-      insert: (data: unknown) => {
-        if (Array.isArray(data)) capturedInserts.push(...data);
-        else capturedInserts.push(data);
-        return Promise.resolve({ error: null });
-      },
-      update: (data: Record<string, unknown>) => ({
-        // Per-row update (toUpdate / toAdopt)
-        eq: (_col: string, id: string) => {
-          capturedUpdates.push({ data, id });
-          return Promise.resolve({ error: null });
-        },
-        // Batched update (toArchive)
-        in: (_col: string, ids: string[]) => {
-          ids.forEach((id) => capturedUpdates.push({ data, id }));
-          return Promise.resolve({ error: null });
-        },
-      }),
-      delete: () => ({
-        in: (_col: string, ids: string[]) => {
-          capturedDeletes.push(...ids);
-          return Promise.resolve({ error: null });
-        },
-      }),
-    }),
+        delete: () => ({
+          eq: (_col: string, id: string) => {
+            capturedDeletes.push(id);
+            return Promise.resolve({ error: null });
+          },
+          in: (_col: string, ids: string[]) => {
+            capturedDeletes.push(...ids);
+            return Promise.resolve({ error: null });
+          },
+        }),
+      };
+    },
   }),
 }));
 

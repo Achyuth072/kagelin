@@ -22,6 +22,15 @@ function describeSyncError(e: unknown): string {
   return describeError(e);
 }
 
+function recordMutationError(
+  errors: string[],
+  action: string,
+  error: unknown,
+): void {
+  if (isContentKeyUnavailableError(error)) throw error;
+  errors.push(`Failed to ${action}: ${describeSyncError(error)}`);
+}
+
 const memoryLocks = new Map<string, Promise<unknown>>();
 
 async function withCollectionLock<T>(
@@ -290,9 +299,7 @@ export async function applyPullMutations(
         await dataAdapter.calendar.batchUpsertEvents(rows);
         result.created += rows.length;
       } catch (error) {
-        result.errors.push(
-          `Failed to batch-create events: ${describeSyncError(error)}`,
-        );
+        recordMutationError(result.errors, "batch-create events", error);
       }
     }
 
@@ -306,9 +313,7 @@ export async function applyPullMutations(
           });
           result.created++;
         } catch (error) {
-          result.errors.push(
-            `Failed to revive ${id}: ${describeSyncError(error)}`,
-          );
+          recordMutationError(result.errors, `revive ${id}`, error);
         }
       }),
     );
@@ -324,9 +329,7 @@ export async function applyPullMutations(
         });
         result.updated++;
       } catch (error) {
-        result.errors.push(
-          `Failed to update ${item.id}: ${describeSyncError(error)}`,
-        );
+        recordMutationError(result.errors, `update ${item.id}`, error);
       }
     }),
   );
@@ -340,9 +343,7 @@ export async function applyPullMutations(
       );
       result.archived += mutations.toArchive.length;
     } catch (error) {
-      result.errors.push(
-        `Failed to batch-archive events: ${describeSyncError(error)}`,
-      );
+      recordMutationError(result.errors, "batch-archive events", error);
     }
   }
 
@@ -354,9 +355,7 @@ export async function applyPullMutations(
         ),
       );
     } catch (error) {
-      result.errors.push(
-        `Failed to batch-delete events: ${describeSyncError(error)}`,
-      );
+      recordMutationError(result.errors, "batch-delete events", error);
     }
   }
 
@@ -369,9 +368,7 @@ export async function applyPullMutations(
           sync_state: null,
         });
       } catch (error) {
-        result.errors.push(
-          `Failed to adopt ${item.id}: ${describeSyncError(error)}`,
-        );
+        recordMutationError(result.errors, `adopt ${item.id}`, error);
       }
     }),
   );
