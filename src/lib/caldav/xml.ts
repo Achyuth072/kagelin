@@ -264,3 +264,112 @@ export function buildPropfindCollectionsXml(): string {
   </d:prop>
 </d:propfind>`;
 }
+
+/**
+ * Extracts a top-level `<D:sync-token>` from a 207 Multi-Status sync-collection response.
+ */
+export function parseSyncCollectionToken(xmlText: string): string | undefined {
+  if (!xmlText.trim()) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = parser.parse(xmlText);
+  } catch {
+    return undefined;
+  }
+  const root = asRecord(parsed);
+  const multistatus = asRecord(root?.multistatus);
+  if (!multistatus) return undefined;
+  return extractText(multistatus["sync-token"]);
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function formatIcalUtcTimestamp(isoOrDate: string): string {
+  const date = new Date(isoOrDate);
+  if (Number.isNaN(date.getTime())) {
+    return isoOrDate;
+  }
+  return date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
+}
+
+export function buildPropfindCollectionMetaXml(): string {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/">
+  <d:prop>
+    <cs:getctag/>
+    <d:sync-token/>
+  </d:prop>
+</d:propfind>`;
+}
+
+export function buildPropfindEtagsXml(): string {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:">
+  <d:prop>
+    <d:getetag/>
+    <d:resourcetype/>
+  </d:prop>
+</d:propfind>`;
+}
+
+export function buildSyncCollectionReportXml(syncToken: string): string {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<d:sync-collection xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:sync-token>${escapeXml(syncToken)}</d:sync-token>
+  <d:sync-level>1</d:sync-level>
+  <d:prop>
+    <d:getetag/>
+    <c:calendar-data/>
+  </d:prop>
+</d:sync-collection>`;
+}
+
+export function buildCalendarMultigetXml(hrefs: string[]): string {
+  const hrefNodes = hrefs
+    .map((href) => `  <d:href>${escapeXml(href)}</d:href>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop>
+    <d:getetag/>
+    <c:calendar-data/>
+  </d:prop>
+${hrefNodes}
+</c:calendar-multiget>`;
+}
+
+export function buildCalendarQueryXml(
+  componentType: "VEVENT" | "VTODO",
+  timeRange?: { start: string; end: string },
+): string {
+  const rangeFilter =
+    timeRange && componentType === "VEVENT"
+      ? `\n        <c:time-range start="${escapeXml(formatIcalUtcTimestamp(timeRange.start))}" end="${escapeXml(formatIcalUtcTimestamp(timeRange.end))}"/>`
+      : "";
+  const compFilter = rangeFilter
+    ? `<c:comp-filter name="${componentType}">${rangeFilter}\n      </c:comp-filter>`
+    : `<c:comp-filter name="${componentType}"/>`;
+
+  return `<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop>
+    <d:getetag/>
+    <c:calendar-data/>
+  </d:prop>
+  <c:filter>
+    <c:comp-filter name="VCALENDAR">
+      ${compFilter}
+    </c:comp-filter>
+  </c:filter>
+</c:calendar-query>`;
+}
