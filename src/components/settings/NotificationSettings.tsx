@@ -22,6 +22,7 @@ import { notify } from "@/lib/notify";
 import { sendPushNotification } from "@/lib/push-api";
 import { useAndroidBatteryHint } from "@/lib/hooks/useAndroidBatteryHint";
 import { AndroidBatteryHint } from "@/components/settings/AndroidBatteryHint";
+import { PushTargetCard } from "@/components/settings/PushTargetCard";
 import { ToggleRow } from "@/components/settings/ToggleRow";
 import { isIOS, isStandalone } from "@/lib/utils/platform";
 import { isSelfHostedMode } from "@/lib/data";
@@ -219,37 +220,15 @@ export function NotificationSettings() {
     notify.success("Local notification triggered");
   };
 
+  const isSelfHosted = isSelfHostedMode();
   const isPlainHttpLan =
-    isSelfHostedMode() &&
-    typeof window !== "undefined" &&
-    !window.isSecureContext;
+    isSelfHosted && typeof window !== "undefined" && !window.isSecureContext;
 
-  if (isPlainHttpLan) {
-    return (
-      <div className="p-4 rounded-lg border border-border/50 bg-muted/30 space-y-1.5">
-        <div className="flex items-center gap-3">
-          <BellOff
-            className="h-4 w-4 text-muted-foreground"
-            strokeWidth={2.25}
-          />
-          <p className="text-sm font-medium text-foreground">
-            HTTPS required for Web Push &amp; offline PWA caching
-          </p>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          This self-hosted instance is being accessed over plain HTTP on your
-          LAN. Login and saving your data work normally, but browsers require
-          HTTPS for Web Push notifications and Service Worker offline caching.
-        </p>
-      </div>
-    );
-  }
+  const iosNeedsInstall = isIOS() && !isStandalone();
 
-  if (!isSupported) {
+  if (!isSelfHosted && !isSupported) {
     // iOS only exposes push APIs once installed to the Home Screen — "not
     // supported" here means the browser tab, not the device.
-    const iosNeedsInstall = isIOS() && !isStandalone();
-
     return (
       <div className="p-4 rounded-lg border border-border/50 bg-muted/30">
         <div className="flex items-center gap-3 mb-2">
@@ -279,87 +258,135 @@ export function NotificationSettings() {
     !isGuestMode &&
     permission === "granted" &&
     notificationsEnabled;
+  const showSchedules =
+    !isGuestMode &&
+    ((permission === "granted" && notificationsEnabled) || isSelfHosted);
 
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="flex items-center justify-between p-4 rounded-lg border border-border/50 bg-background">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-full bg-secondary/30">
-                  <Bell
-                    className="h-4 w-4 text-muted-foreground"
-                    strokeWidth={2.25}
+        {isPlainHttpLan ? (
+          <div className="p-4 rounded-lg border border-border/50 bg-muted/30 space-y-1.5">
+            <div className="flex items-center gap-3">
+              <BellOff
+                className="h-4 w-4 text-muted-foreground"
+                strokeWidth={2.25}
+              />
+              <p className="text-sm font-medium text-foreground">
+                HTTPS required for Web Push &amp; offline PWA caching
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              This self-hosted instance is being accessed over plain HTTP on
+              your LAN. Login and saving your data work normally, but browsers
+              require HTTPS for Web Push notifications and Service Worker
+              offline caching.
+            </p>
+          </div>
+        ) : !isSupported ? (
+          <div className="p-4 rounded-lg border border-border/50 bg-muted/30">
+            <div className="flex items-center gap-3 mb-2">
+              <BellOff
+                className="h-4 w-4 text-muted-foreground"
+                strokeWidth={2.25}
+              />
+              <p className="text-sm font-medium text-muted-foreground">
+                {iosNeedsInstall
+                  ? "Add Kagelin to your Home Screen to turn on notifications"
+                  : "Notifications Not Supported"}
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {iosNeedsInstall
+                ? "Tap Share, then Add to Home Screen."
+                : "Your browser doesn't support push notifications"}
+            </p>
+          </div>
+        ) : (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center justify-between p-4 rounded-lg border border-border/50 bg-background">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-full bg-secondary/30">
+                      <Bell
+                        className="h-4 w-4 text-muted-foreground"
+                        strokeWidth={2.25}
+                      />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Push Notifications</p>
+                      <p className="text-xs text-muted-foreground">
+                        {isGuestMode
+                          ? "Sign in to enable notifications"
+                          : permission === "granted"
+                            ? "Receive updates and reminders"
+                            : "Enable to receive updates"}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={
+                      !isGuestMode &&
+                      notificationsEnabled &&
+                      permission === "granted"
+                    }
+                    onCheckedChange={handleTogglePush}
+                    disabled={
+                      isGuestMode || permission === "denied" || isSyncing
+                    }
+                    aria-label="Push Notifications"
                   />
                 </div>
-                <div>
-                  <p className="text-sm font-medium">Push Notifications</p>
-                  <p className="text-xs text-muted-foreground">
-                    {isGuestMode
-                      ? "Sign in to enable notifications"
-                      : permission === "granted"
-                        ? "Receive updates and reminders"
-                        : "Enable to receive updates"}
-                  </p>
+              </TooltipTrigger>
+              {isGuestMode && (
+                <TooltipContent className="hidden md:block">
+                  Available for registered users only
+                </TooltipContent>
+              )}
+            </Tooltip>
+            {!isGuestMode &&
+              permission === "granted" &&
+              notificationsEnabled &&
+              !isSyncing && (
+                <div className="flex flex-col gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={handleTestNotification}
+                  >
+                    <Bell className="h-4 w-4 mr-2" strokeWidth={2.25} />
+                    Send Test Notification (Server)
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-[10px] text-muted-foreground hover:text-foreground h-7"
+                    onClick={handleLocalTestNotification}
+                  >
+                    Trigger Local Notification (Sanity Check)
+                  </Button>
                 </div>
-              </div>
-              <Switch
-                checked={
-                  !isGuestMode &&
-                  notificationsEnabled &&
-                  permission === "granted"
-                }
-                onCheckedChange={handleTogglePush}
-                disabled={isGuestMode || permission === "denied" || isSyncing}
-                aria-label="Push Notifications"
-              />
-            </div>
-          </TooltipTrigger>
-          {isGuestMode && (
-            <TooltipContent className="hidden md:block">
-              Available for registered users only
-            </TooltipContent>
-          )}
-        </Tooltip>
-        {!isGuestMode &&
-          permission === "granted" &&
-          notificationsEnabled &&
-          !isSyncing && (
-            <div className="flex flex-col gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                onClick={handleTestNotification}
-              >
-                <Bell className="h-4 w-4 mr-2" strokeWidth={2.25} />
-                Send Test Notification (Server)
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full text-[10px] text-muted-foreground hover:text-foreground h-7"
-                onClick={handleLocalTestNotification}
-              >
-                Trigger Local Notification (Sanity Check)
-              </Button>
-            </div>
-          )}
-        {showBatteryHintArea &&
-          (batteryHintOpen ? (
-            <AndroidBatteryHint onDismiss={handleDismissBatteryHint} />
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full text-[10px] text-muted-foreground hover:text-foreground h-7"
-              onClick={handleReopenBatteryHint}
-            >
-              Notifications arriving late on Android?
-            </Button>
-          ))}
+              )}
+            {showBatteryHintArea &&
+              (batteryHintOpen ? (
+                <AndroidBatteryHint onDismiss={handleDismissBatteryHint} />
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-[10px] text-muted-foreground hover:text-foreground h-7"
+                  onClick={handleReopenBatteryHint}
+                >
+                  Notifications arriving late on Android?
+                </Button>
+              ))}
+          </>
+        )}
       </div>
+
+      {isSelfHosted && !isGuestMode && <PushTargetCard />}
 
       {!isGuestMode && (
         <div className="space-y-3 pt-2 border-t border-border/50">
@@ -431,7 +458,7 @@ export function NotificationSettings() {
         </div>
       )}
 
-      {permission === "granted" && notificationsEnabled && !isGuestMode && (
+      {showSchedules && (
         <div className="space-y-3 pt-2 border-t border-border/50">
           <div className="flex items-center gap-2 mb-1">
             <Clock

@@ -4,7 +4,7 @@ Run Kagelin on your own server or NAS using a single Docker container with SQLit
 
 - **Lightweight:** Idles around 45–80 MB RAM (verified under a 256 MB limit).
 - **Multi-arch:** Supports `linux/amd64` and `linux/arm64`, running as non-root (`1000:1000`).
-- **Private by default:** Zero telemetry or unsolicited outbound requests. Outbound calls only happen if you enable Web Push notifications or WebDAV backups.
+- **Private by default:** Zero telemetry or unsolicited outbound requests. Outbound calls only happen if you enable Web Push notifications, a Push target (`ntfy` / Webhook), or WebDAV backups.
 
 ## Quick Start
 
@@ -34,17 +34,18 @@ docker compose up -d
 
 ## HTTPS & Reverse Proxy
 
-- **Local network (HTTP):** Works out of the box at `http://<your-lan-ip>:3000`. Note that browsers require HTTPS (or `localhost`) for **Web Push notifications** and **offline PWA caching**.
+- **Local network (HTTP):** Works out of the box at `http://<your-lan-ip>:3000`. Note that browsers require HTTPS (or `localhost`) for **Web Push notifications** and **offline PWA caching**. For notifications over plain HTTP LAN (or iOS without a Home Screen PWA), configure an **`ntfy` or Webhook Push target** in **Settings → Notifications**.
 - **Behind a reverse proxy (HTTPS):** If you use Caddy, Nginx, Traefik, or Cloudflare Tunnel, set `KAGELIN_TRUST_PROXY=true` so secure cookies and HTTPS headers work properly.
 
 ## Environment Variables
 
-| Variable                           | Default   | Purpose                                                                                                  |
-| ---------------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `PORT`                             | `3000`    | Port Kagelin listens on inside the container.                                                            |
-| `KAGELIN_TRUST_PROXY`              | `false`   | Set to `true` when running behind an HTTPS reverse proxy.                                                |
-| `KAGELIN_WEBDAV_ALLOW_PRIVATE_IPS` | `false`   | Set to `true` only if backing up to a WebDAV server on your local network (e.g., Synology or Nextcloud). |
-| `KAGELIN_RESET_OWNER_PASSWORD`     | _(unset)_ | One-time owner password reset (minimum 10 characters).                                                   |
+| Variable                           | Default   | Purpose                                                                                                              |
+| ---------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                             | `3000`    | Port Kagelin listens on inside the container.                                                                        |
+| `KAGELIN_TRUST_PROXY`              | `false`   | Set to `true` when running behind an HTTPS reverse proxy.                                                            |
+| `KAGELIN_WEBDAV_ALLOW_PRIVATE_IPS` | `false`   | Set to `true` only if backing up to a WebDAV server on your local network (e.g., Synology or Nextcloud).             |
+| `KAGELIN_PUSH_ALLOW_PRIVATE_IPS`   | `false`   | Set to `true` only if sending `ntfy` or Webhook Push target notifications to a server on your LAN or Docker network. |
+| `KAGELIN_RESET_OWNER_PASSWORD`     | _(unset)_ | One-time owner password reset (minimum 10 characters).                                                               |
 
 ## Resetting a Forgotten Password
 
