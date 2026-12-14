@@ -111,7 +111,7 @@ export async function reconcileBoundProject(
   const projectId = externalCalendar.linked_project_id;
   const calendarUrl = externalCalendar.calendar_url;
   const transport = createCalDavTransport({
-    proxyBasePath: adapter.profile.getCalDavProxyBasePath(),
+    proxyBasePath: `${adapter.profile.getCalDavProxyBasePath().replace(/\/+$/, "")}/proxy`,
     connectionId: externalCalendar.connection_id,
   });
 

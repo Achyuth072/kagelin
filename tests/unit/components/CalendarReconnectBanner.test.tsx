@@ -12,6 +12,14 @@ vi.mock("@/lib/hooks/useConnectedCalendarProviders", () => ({
   }),
 }));
 
+vi.mock("@/lib/hooks/useExternalCalendars", () => ({
+  useExternalCalendars: () => ({ data: [] }),
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+
 describe("CalendarReconnectBanner (#57)", () => {
   beforeEach(() => {
     h.needsReconnect = [];

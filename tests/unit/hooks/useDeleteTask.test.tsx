@@ -18,10 +18,16 @@ vi.mock("@/lib/supabase/client", () => ({
     from: () => ({
       select: () => ({
         eq: () =>
-          Promise.resolve({
-            data: supabaseState.subtasksInDb,
-            error: null,
-          }),
+          Object.assign(
+            Promise.resolve({
+              data: supabaseState.subtasksInDb,
+              error: null,
+            }),
+            {
+              single: () => Promise.resolve({ data: null, error: null }),
+              maybeSingle: () => Promise.resolve({ data: null, error: null }),
+            },
+          ),
       }),
       delete: () => ({
         eq: () => Promise.resolve({ error: supabaseState.deleteError }),

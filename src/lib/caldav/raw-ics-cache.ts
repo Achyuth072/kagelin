@@ -75,12 +75,19 @@ export function createRawIcsCache(
       const normalized = normalizeEtag(etag);
       if (!uid || !normalized) return null;
       const key = buildRawIcsCacheKey(uid, normalized);
-      const value = await get<unknown>(key);
-      if (typeof value !== "string") return null;
+      try {
+        const value = await get<unknown>(key);
+        if (typeof value !== "string") return null;
 
-      const updatedIndex = await touchKey(key);
-      await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
-      return value;
+        const updatedIndex = await touchKey(key);
+        await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
+        return value;
+      } catch (err) {
+        if (typeof indexedDB === "undefined" && err instanceof ReferenceError) {
+          return null;
+        }
+        throw err;
+      }
     },
 
     async set(uid: string, etag: string, ics: string): Promise<boolean> {
@@ -90,29 +97,43 @@ export function createRawIcsCache(
       if (textEncoder.encode(ics).byteLength > maxBytes) return false;
 
       const key = buildRawIcsCacheKey(uid, normalized);
-      await set(key, ics);
+      try {
+        await set(key, ics);
 
-      const updatedIndex = await touchKey(key);
-      while (updatedIndex.length > maxEntries) {
-        const evicted = updatedIndex.shift();
-        if (evicted) {
-          await del(evicted);
+        const updatedIndex = await touchKey(key);
+        while (updatedIndex.length > maxEntries) {
+          const evicted = updatedIndex.shift();
+          if (evicted) {
+            await del(evicted);
+          }
         }
+        await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
+        return true;
+      } catch (err) {
+        if (typeof indexedDB === "undefined" && err instanceof ReferenceError) {
+          return false;
+        }
+        throw err;
       }
-      await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
-      return true;
     },
 
     async delete(uid: string, etag: string): Promise<void> {
       const normalized = normalizeEtag(etag);
       if (!uid || !normalized) return;
       const key = buildRawIcsCacheKey(uid, normalized);
-      await del(key);
-      const index = await readLruIndex();
-      await set(
-        RAW_ICS_LRU_INDEX_KEY,
-        index.filter((entry) => entry !== key),
-      );
+      try {
+        await del(key);
+        const index = await readLruIndex();
+        await set(
+          RAW_ICS_LRU_INDEX_KEY,
+          index.filter((entry) => entry !== key),
+        );
+      } catch (err) {
+        if (typeof indexedDB === "undefined" && err instanceof ReferenceError) {
+          return;
+        }
+        throw err;
+      }
     },
 
     async clear(): Promise<void> {

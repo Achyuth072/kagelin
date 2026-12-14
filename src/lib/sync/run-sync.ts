@@ -1,5 +1,6 @@
 import { CalDavSyncError } from "@/lib/caldav/errors";
 import { getDataAdapter } from "@/lib/data";
+import { describeError } from "@/lib/errors/describeError";
 import { syncExternalCalendar, pushPendingEvents } from "./orchestrator";
 import { reconcileBoundProject } from "./task-reconciler";
 import { getAdapter, type SyncAdapterConfig } from "./adapter-interface";
@@ -186,12 +187,21 @@ export async function runCalendarSync(options?: {
       }
       return await syncExternalCalendar(cal.id, config);
     } catch (err) {
-      if (
-        err instanceof CalDavSyncError &&
-        (err.httpStatus === 429 || err.httpStatus === 503) &&
-        cal.connection_id
-      ) {
-        setConnectionCooldown(cal.connection_id, err.retryAfterMs ?? 60_000);
+      if (err instanceof CalDavSyncError) {
+        if (
+          (err.httpStatus === 429 || err.httpStatus === 503) &&
+          cal.connection_id
+        ) {
+          setConnectionCooldown(cal.connection_id, err.retryAfterMs ?? 60_000);
+        }
+        if (err.code === "AUTH_FAILED") {
+          await dataAdapter.calendar
+            .updateExternalCalendar(cal.id, {
+              sync_status: "error",
+              sync_error: describeError(err),
+            })
+            .catch(() => {});
+        }
       }
       throw err;
     }
@@ -263,12 +273,21 @@ export async function runCalendarPush(): Promise<RunSyncSummary> {
       await adapter.initialize(config);
       return await pushPendingEvents(cal, adapter);
     } catch (err) {
-      if (
-        err instanceof CalDavSyncError &&
-        (err.httpStatus === 429 || err.httpStatus === 503) &&
-        cal.connection_id
-      ) {
-        setConnectionCooldown(cal.connection_id, err.retryAfterMs ?? 60_000);
+      if (err instanceof CalDavSyncError) {
+        if (
+          (err.httpStatus === 429 || err.httpStatus === 503) &&
+          cal.connection_id
+        ) {
+          setConnectionCooldown(cal.connection_id, err.retryAfterMs ?? 60_000);
+        }
+        if (err.code === "AUTH_FAILED") {
+          await dataAdapter.calendar
+            .updateExternalCalendar(cal.id, {
+              sync_status: "error",
+              sync_error: describeError(err),
+            })
+            .catch(() => {});
+        }
       }
       throw err;
     }

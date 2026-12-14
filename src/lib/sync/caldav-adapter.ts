@@ -67,7 +67,7 @@ export class CalDAVAdapter implements SyncAdapter {
     }
 
     this.externalCalendar = externalCalendar;
-    const proxyBasePath = getDataAdapter().profile.getCalDavProxyBasePath();
+    const proxyBasePath = `${getDataAdapter().profile.getCalDavProxyBasePath().replace(/\/+$/, "")}/proxy`;
     this.transport = createCalDavTransport({
       proxyBasePath,
       connectionId: externalCalendar.connection_id,

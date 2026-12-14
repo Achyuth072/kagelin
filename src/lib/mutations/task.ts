@@ -5,6 +5,27 @@ import { calculateNextDueDate } from "@/lib/utils/recurrence";
 import { isCiphertext } from "@/lib/crypto/contentCipher";
 import type { Task, CreateTaskInput, UpdateTaskInput } from "@/lib/types/task";
 import { assertReadable, requireReadable } from "@/lib/crypto/unreadable";
+import { applyTaskCrudTransition } from "@/lib/sync/crud-state";
+import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
+
+async function getBoundVtodoCalendarMap(
+  adapter: ReturnType<typeof getDataAdapter>,
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  const listFn = adapter.calendar?.listExternalCalendars;
+  if (!listFn) return map;
+  const calendars = await listFn();
+  for (const cal of calendars) {
+    if (
+      cal.component_type === "vtodo" &&
+      cal.linked_project_id &&
+      cal.sync_enabled
+    ) {
+      map.set(cal.linked_project_id, cal.id);
+    }
+  }
+  return map;
+}
 
 function toRestorePayload(task: Task) {
   assertReadable(task);
@@ -102,28 +123,54 @@ export const taskMutations = {
     // DB column defaults to 0; append at bottom to avoid tying at the top.
     const firstDayOrder = (await adapter.tasks.getMaxDayOrder(userId)) + 1;
 
-    const rows = inputs.map((input, index) => ({
-      id: input._clientId || crypto.randomUUID(),
-      user_id: userId,
-      content: input.content,
-      description: input.description || null,
-      priority: input.priority || 4,
-      due_date: input.due_date || null,
-      do_date: input.do_date || null,
-      is_evening: input.is_evening || false,
-      project_id: input.project_id || null,
-      parent_id: input.parent_id || null,
-      recurrence: input.recurrence || null,
-      recurring_series_id: input.recurrence ? crypto.randomUUID() : null,
-      reminder_days: input.reminder_days ?? 127,
-      is_completed: input.is_completed ?? false,
-      completed_at: input.completed_at || null,
-      day_order:
-        input.day_order !== undefined ? input.day_order : firstDayOrder + index,
-      ...(input.created_at ? { created_at: input.created_at } : {}),
-    }));
+    const needsCalendarLookup = inputs.some(
+      (input) => input.project_id && !input.parent_id,
+    );
+    const boundByProject = needsCalendarLookup
+      ? await getBoundVtodoCalendarMap(adapter)
+      : new Map<string, string>();
+    let touchedBound = false;
 
-    return adapter.tasks.createTasks(rows);
+    const rows = inputs.map((input, index) => {
+      const boundCalId =
+        !input.parent_id && input.project_id
+          ? boundByProject.get(input.project_id)
+          : undefined;
+      if (boundCalId) touchedBound = true;
+      return {
+        id: input._clientId || crypto.randomUUID(),
+        user_id: userId,
+        content: input.content,
+        description: input.description || null,
+        priority: input.priority || 4,
+        due_date: input.due_date || null,
+        do_date: input.do_date || null,
+        is_evening: input.is_evening || false,
+        project_id: input.project_id || null,
+        parent_id: input.parent_id || null,
+        recurrence: input.recurrence || null,
+        recurring_series_id: input.recurrence ? crypto.randomUUID() : null,
+        reminder_days: input.reminder_days ?? 127,
+        is_completed: input.is_completed ?? false,
+        completed_at: input.completed_at || null,
+        day_order:
+          input.day_order !== undefined
+            ? input.day_order
+            : firstDayOrder + index,
+        ...(input.created_at ? { created_at: input.created_at } : {}),
+        ...(boundCalId
+          ? {
+              remote_calendar_id: boundCalId,
+              ics_uid: crypto.randomUUID(),
+              sync_state: "pending_create" as const,
+            }
+          : {}),
+      };
+    });
+
+    const created = await adapter.tasks.createTasks(rows);
+    if (touchedBound) notifyLocalEdit();
+    return created;
   },
 
   toggle: async ({
@@ -228,10 +275,27 @@ export const taskMutations = {
     // Checked before completing, so a series is never closed without its next Occurrence.
     if (is_completed && currentTask.recurrence) assertReadable(currentTask);
 
+    const syncUpdates: Record<string, unknown> = {};
+    let shouldNotifySync = false;
+    if (
+      !currentTask.parent_id &&
+      currentTask.remote_calendar_id &&
+      currentTask.sync_state !== "readonly_recurring"
+    ) {
+      const transition = applyTaskCrudTransition(
+        currentTask.sync_state,
+        "edit",
+      );
+      syncUpdates.sync_state = transition.newState;
+      shouldNotifySync = true;
+    }
+
     const updatedTask = await adapter.tasks.updateTask(id, {
       is_completed,
       completed_at: is_completed ? new Date().toISOString() : null,
+      ...syncUpdates,
     });
+    if (shouldNotifySync) notifyLocalEdit();
     let newRecurringTask: Task | undefined;
 
     let recurrenceRule = currentTask.recurrence;
@@ -334,17 +398,64 @@ export const taskMutations = {
     }
 
     const adapter = getDataAdapter();
+    const current = await adapter.tasks.getTask?.(id);
 
-    if (updates.recurrence) {
-      const current = await adapter.tasks.getTask(id);
-      if (!current) throw new Error("Task not found");
+    if (updates.recurrence && current && !current.recurring_series_id) {
+      updates.recurring_series_id = crypto.randomUUID();
+    }
 
-      if (!current.recurring_series_id) {
-        updates.recurring_series_id = crypto.randomUUID();
+    const syncUpdates: Record<string, unknown> = { ...updates };
+    let shouldNotifySync = false;
+
+    if (current && !current.parent_id) {
+      const isProjectMove =
+        updates.project_id !== undefined &&
+        updates.project_id !== current.project_id;
+
+      if (isProjectMove) {
+        if (current.remote_calendar_id && current.remote_id) {
+          await adapter.tasks.enqueuePendingDeletes([
+            {
+              remote_calendar_id: current.remote_calendar_id,
+              remote_id: current.remote_id,
+              etag: current.etag ?? null,
+            },
+          ]);
+          shouldNotifySync = true;
+        }
+
+        const boundByProject = await getBoundVtodoCalendarMap(adapter);
+        const destCalId = updates.project_id
+          ? boundByProject.get(updates.project_id)
+          : undefined;
+
+        if (destCalId) {
+          syncUpdates.remote_calendar_id = destCalId;
+          syncUpdates.remote_id = null;
+          syncUpdates.etag = null;
+          syncUpdates.ics_uid = crypto.randomUUID();
+          syncUpdates.sync_state = "pending_create";
+          shouldNotifySync = true;
+        } else if (current.remote_calendar_id) {
+          syncUpdates.remote_calendar_id = null;
+          syncUpdates.remote_id = null;
+          syncUpdates.etag = null;
+          syncUpdates.ics_uid = null;
+          syncUpdates.sync_state = null;
+          shouldNotifySync = true;
+        }
+      } else if (current.remote_calendar_id) {
+        const transition = applyTaskCrudTransition(current.sync_state, "edit");
+        syncUpdates.sync_state = transition.newState;
+        if (current.sync_state !== "readonly_recurring") {
+          shouldNotifySync = true;
+        }
       }
     }
 
-    return adapter.tasks.updateTask(id, updates);
+    const updated = await adapter.tasks.updateTask(id, syncUpdates);
+    if (shouldNotifySync) notifyLocalEdit();
+    return updated;
   },
 
   // tasks.parent_id cascades in DB; returns deleted subtasks for undo restore.
@@ -360,7 +471,23 @@ export const taskMutations = {
     }
 
     const adapter = getDataAdapter();
-    const subtasks = await adapter.tasks.listSubtasks(id);
+    const [current, subtasks] = await Promise.all([
+      adapter.tasks.getTask?.(id),
+      adapter.tasks.listSubtasks(id),
+    ]);
+    if (current && !current.parent_id && current.remote_calendar_id) {
+      const transition = applyTaskCrudTransition(current.sync_state, "delete");
+      if (transition.enqueueTombstone && current.remote_id) {
+        await adapter.tasks.enqueuePendingDeletes([
+          {
+            remote_calendar_id: current.remote_calendar_id,
+            remote_id: current.remote_id,
+            etag: current.etag ?? null,
+          },
+        ]);
+        notifyLocalEdit();
+      }
+    }
     await adapter.tasks.deleteTask(id);
     return subtasks;
   },
@@ -377,7 +504,27 @@ export const taskMutations = {
       return;
     }
 
-    await getDataAdapter().tasks.deleteTasks(ids);
+    const adapter = getDataAdapter();
+    const tasks = await Promise.all(
+      ids.map((id) => adapter.tasks.getTask?.(id) ?? Promise.resolve(null)),
+    );
+    const tombstones = tasks
+      .filter(
+        (t): t is Task =>
+          Boolean(t && !t.parent_id && t.remote_calendar_id && t.remote_id) &&
+          applyTaskCrudTransition(t!.sync_state, "delete").enqueueTombstone,
+      )
+      .map((t) => ({
+        remote_calendar_id: t.remote_calendar_id!,
+        remote_id: t.remote_id!,
+        etag: t.etag ?? null,
+      }));
+    if (tombstones.length > 0) {
+      await adapter.tasks.enqueuePendingDeletes(tombstones);
+      notifyLocalEdit();
+    }
+
+    await adapter.tasks.deleteTasks(ids);
   },
 
   batchUpdate: async ({

@@ -6,11 +6,12 @@ export interface DeploymentPolicy {
   readonly turnstileEnabled: boolean;
   readonly passwordBreachCheckEnabled: boolean;
   readonly oauthCalendarEnabled: boolean;
+  readonly caldavEnabled: boolean;
   readonly cloudAuthProvidersEnabled: boolean;
   readonly minPasswordLength: 8 | 10;
 }
 
-export function getDeploymentPolicy(): DeploymentPolicy {
+export function getDeploymentPolicy(isGuestMode = false): DeploymentPolicy {
   const isSelfHosted =
     process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === "self-hosted";
   if (isSelfHosted) {
@@ -22,6 +23,7 @@ export function getDeploymentPolicy(): DeploymentPolicy {
       turnstileEnabled: false,
       passwordBreachCheckEnabled: false,
       oauthCalendarEnabled: false,
+      caldavEnabled: !isGuestMode,
       cloudAuthProvidersEnabled: false,
       minPasswordLength: 10,
     };
@@ -33,7 +35,8 @@ export function getDeploymentPolicy(): DeploymentPolicy {
     telemetryEnabled: true,
     turnstileEnabled: true,
     passwordBreachCheckEnabled: true,
-    oauthCalendarEnabled: true,
+    oauthCalendarEnabled: !isGuestMode,
+    caldavEnabled: !isGuestMode,
     cloudAuthProvidersEnabled: true,
     minPasswordLength: 8,
   };

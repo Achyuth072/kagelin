@@ -15,16 +15,19 @@ vi.mock("@/lib/hooks/useMediaQuery", () => ({
 
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQuery: () => ({ data: [] }),
 }));
 
-describe("ConnectCalendarDialog (C-2)", () => {
-  it("does not render any CalDAV-based provider options (iCloud/CalDAV/Fastmail)", () => {
+vi.mock("@/lib/hooks/useExternalCalendars", () => ({
+  useExternalCalendars: () => ({ data: [] }),
+}));
+
+describe("ConnectCalendarDialog", () => {
+  it("renders Google, Outlook, and CalDAV provider options", () => {
     render(<ConnectCalendarDialog open onOpenChange={() => {}} />);
 
     expect(screen.getByText("Google")).toBeInTheDocument();
     expect(screen.getByText("Outlook")).toBeInTheDocument();
-    expect(screen.queryByText("iCloud")).not.toBeInTheDocument();
-    expect(screen.queryByText("CalDAV")).not.toBeInTheDocument();
-    expect(screen.queryByText("Fastmail")).not.toBeInTheDocument();
+    expect(screen.getByText("CalDAV")).toBeInTheDocument();
   });
 });
