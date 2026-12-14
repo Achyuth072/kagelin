@@ -15,7 +15,7 @@ COPY --from=builder /app/package.json /tmp/root-package.json
 RUN node -e ' \
   const fs = require("node:fs"); \
   const root = JSON.parse(fs.readFileSync("/tmp/root-package.json", "utf8")); \
-  const names = ["hono", "@hono/node-server", "web-push", "ipaddr.js", "undici", "zod"]; \
+  const names = ["hono", "@hono/node-server", "web-push", "ipaddr.js", "undici", "zod", "fast-xml-parser"]; \
   const dependencies = Object.fromEntries(names.map((n) => [n, root.dependencies[n]])); \
   fs.writeFileSync("package.json", JSON.stringify({ name: "kagelin-server-deps", private: true, dependencies }, null, 2)); \
 ' && npm install --omit=dev --no-audit --no-fund && rm -f /tmp/root-package.json

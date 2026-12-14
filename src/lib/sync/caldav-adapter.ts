@@ -4,7 +4,7 @@
  * Uses tsdav library for CalDAV operations
  */
 
-import type { DAVClient } from "tsdav";
+import type { DAVClient } from "@/lib/caldav/client";
 import {
   toCalendarEventUI,
   type CalendarEvent,

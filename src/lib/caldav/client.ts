@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createDAVClient } from "tsdav";
 import type { DiscoveredCalendar } from "@/lib/types/external-calendar";
+
+// Temporary placeholder until Phase 3 replaces this module with the typed fetch client.
+export type DAVClient = Record<string, any>;
 
 export interface CalDAVCredentials {
   serverUrl: string;
@@ -8,23 +10,12 @@ export interface CalDAVCredentials {
   password: string;
 }
 
-/**
- * Create a tsdav client with provided credentials
- */
 export async function createCalDAVClient(
-  credentials: CalDAVCredentials,
-): Promise<any> {
-  const client = await createDAVClient({
-    serverUrl: credentials.serverUrl,
-    credentials: {
-      username: credentials.username,
-      password: credentials.password,
-    },
-    authMethod: "Basic",
-    defaultAccountType: "caldav",
-  });
-
-  return client;
+  _credentials: CalDAVCredentials,
+): Promise<DAVClient> {
+  throw new Error(
+    "Direct tsdav client removed; use the CalDAV BFF proxy and typed transport",
+  );
 }
 
 /**

@@ -5,6 +5,13 @@ import { FIELD_MAP, JSON_FIELDS } from "@/lib/supabase/fieldMap";
 // Ciphertext envelopes resolved at display time.
 const CIPHERTEXT_PASSTHROUGH: Record<string, string[]> = {
   notification_queue: ["payload"],
+  calendar_oauth_tokens: ["encrypted_refresh_token", "token_iv"],
+  caldav_credentials: [
+    "username_ciphertext",
+    "username_iv",
+    "password_ciphertext",
+    "password_iv",
+  ],
 };
 
 // Error columns scrubbed of user payloads on write rather than encrypted.
@@ -22,15 +29,34 @@ const NON_CONTENT: Record<string, string[]> = {
     "recurrence_settings",
     "google_event_id",
     "google_etag",
+    "remote_id",
+    "etag",
+    "ics_uid",
+    "sync_state",
   ],
   labels: ["color"],
   push_subscriptions: ["endpoint", "subscription"],
   notification_queue: ["type", "status"],
   habits: ["color", "icon", "source_uuid", "reminder_time"],
   habit_imports: ["source_app"],
-  calendar_events: ["color", "recurrence_rule", "remote_id", "etag", "ics_uid"],
+  calendar_events: [
+    "color",
+    "recurrence_rule",
+    "remote_id",
+    "etag",
+    "ics_uid",
+    "sync_state",
+  ],
+  calendar_oauth_tokens: ["provider"],
+  caldav_credentials: [
+    "provider",
+    "canonical_origin",
+    "principal_url",
+    "calendar_home_url",
+  ],
   external_calendars: [
     "provider",
+    "component_type",
     "color",
     "server_url",
     "calendar_url",
@@ -41,6 +67,7 @@ const NON_CONTENT: Record<string, string[]> = {
     "sync_status",
     "sync_direction",
   ],
+  caldav_pending_deletes: ["remote_id", "etag"],
   user_timer_state: ["mode", "source_device_id", "settings"],
   waitlist_signups: ["email", "cohort"],
   telemetry_events: ["event_name", "properties"],
