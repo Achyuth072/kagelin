@@ -168,7 +168,10 @@ export function PushTargetCard() {
   };
 
   const displayError = inlineError ?? target?.lastError ?? null;
-  const displayErrorAt = !inlineError ? target?.lastErrorAt : null;
+  const displayErrorAt =
+    target?.lastError && displayError === target.lastError
+      ? target.lastErrorAt
+      : null;
   const showSavedTokenBadge = Boolean(target?.hasAuthToken && !clearAuthToken);
   const isBusy = isLoading || isSaving || isTesting || isRemoving;
 
@@ -351,9 +354,9 @@ export function PushTargetCard() {
           {target && (
             <Button
               type="button"
-              variant="ghost"
+              variant="destructive"
               size="sm"
-              className="ml-auto text-muted-foreground hover:text-destructive"
+              className="ml-auto"
               onClick={handleRemove}
               disabled={isBusy}
             >

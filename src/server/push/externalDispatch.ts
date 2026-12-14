@@ -146,7 +146,12 @@ function defaultExternalPushFetch(
 ) {
   return ssrfSafeFetch(
     rawUrl,
-    { method: init.method, headers: init.headers, body: init.body },
+    {
+      method: init.method,
+      headers: init.headers,
+      body: init.body,
+      signal: init.signal,
+    },
     options,
   );
 }

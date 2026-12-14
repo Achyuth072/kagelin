@@ -226,29 +226,28 @@ export function NotificationSettings() {
 
   const iosNeedsInstall = isIOS() && !isStandalone();
 
-  if (!isSelfHosted && !isSupported) {
-    // iOS only exposes push APIs once installed to the Home Screen — "not
-    // supported" here means the browser tab, not the device.
-    return (
-      <div className="p-4 rounded-lg border border-border/50 bg-muted/30">
-        <div className="flex items-center gap-3 mb-2">
-          <BellOff
-            className="h-4 w-4 text-muted-foreground"
-            strokeWidth={2.25}
-          />
-          <p className="text-sm font-medium text-muted-foreground">
-            {iosNeedsInstall
-              ? "Add Kagelin to your Home Screen to turn on notifications"
-              : "Notifications Not Supported"}
-          </p>
-        </div>
-        <p className="text-xs text-muted-foreground">
+  // iOS only exposes push APIs once installed to the Home Screen — "not
+  // supported" here means the browser tab, not the device.
+  const unsupportedNotice = (
+    <div className="p-4 rounded-lg border border-border/50 bg-muted/30">
+      <div className="flex items-center gap-3 mb-2">
+        <BellOff className="h-4 w-4 text-muted-foreground" strokeWidth={2.25} />
+        <p className="text-sm font-medium text-muted-foreground">
           {iosNeedsInstall
-            ? "Tap Share, then Add to Home Screen."
-            : "Your browser doesn't support push notifications"}
+            ? "Add Kagelin to your Home Screen to turn on notifications"
+            : "Notifications Not Supported"}
         </p>
       </div>
-    );
+      <p className="text-xs text-muted-foreground">
+        {iosNeedsInstall
+          ? "Tap Share, then Add to Home Screen."
+          : "Your browser doesn't support push notifications"}
+      </p>
+    </div>
+  );
+
+  if (!isSelfHosted && !isSupported) {
+    return unsupportedNotice;
   }
 
   const settings = profile?.settings?.notifications;
@@ -284,24 +283,7 @@ export function NotificationSettings() {
             </p>
           </div>
         ) : !isSupported ? (
-          <div className="p-4 rounded-lg border border-border/50 bg-muted/30">
-            <div className="flex items-center gap-3 mb-2">
-              <BellOff
-                className="h-4 w-4 text-muted-foreground"
-                strokeWidth={2.25}
-              />
-              <p className="text-sm font-medium text-muted-foreground">
-                {iosNeedsInstall
-                  ? "Add Kagelin to your Home Screen to turn on notifications"
-                  : "Notifications Not Supported"}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {iosNeedsInstall
-                ? "Tap Share, then Add to Home Screen."
-                : "Your browser doesn't support push notifications"}
-            </p>
-          </div>
+          unsupportedNotice
         ) : (
           <>
             <Tooltip>

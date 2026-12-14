@@ -648,6 +648,7 @@ describe("NotificationSettings Component", () => {
       fireEvent.click(testBtn);
 
       expect(await screen.findByText("Bad Gateway")).toBeInTheDocument();
+      expect(screen.getByText(/Last error:/i)).toBeInTheDocument();
       expect(notify.error).toHaveBeenCalledWith("Bad Gateway");
 
       fireEvent.click(testBtn);

@@ -126,7 +126,12 @@ function getPinnedAgent(target: SafeTarget): Agent {
 
 export async function ssrfSafeFetch(
   rawUrl: string,
-  init: { method: string; headers: Headers; body?: ArrayBuffer },
+  init: {
+    method: string;
+    headers: Headers;
+    body?: ArrayBuffer;
+    signal?: AbortSignal;
+  },
   options?: { allowPrivateIps?: boolean },
 ) {
   const target = await resolveSafeTarget(rawUrl, options);
@@ -134,6 +139,7 @@ export async function ssrfSafeFetch(
     method: init.method,
     headers: init.headers,
     body: init.body ?? null,
+    signal: init.signal,
     dispatcher: getPinnedAgent(target),
     // Redirects are manual so following a 3xx cannot bypass the pinned IP.
     redirect: "manual",
