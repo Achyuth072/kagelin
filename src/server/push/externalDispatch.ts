@@ -16,7 +16,6 @@ const NTFY_EVENT_TAGS: Record<string, string> = {
   timer_end: "alarm_clock",
   morning_briefing: "sunrise",
   evening_plan: "moon",
-  test: "white_check_mark",
 };
 
 export type ExternalPushFetch = (

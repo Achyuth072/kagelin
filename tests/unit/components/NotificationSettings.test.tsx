@@ -524,7 +524,9 @@ describe("NotificationSettings Component", () => {
       expect(await screen.findByText("Token saved")).toBeInTheDocument();
 
       // Switch to Webhook and change URL without re-typing token -> preserves token
-      fireEvent.click(screen.getByRole("button", { name: /^Webhook$/i }));
+      const webhookTab = screen.getByRole("tab", { name: /^Webhook$/i });
+      fireEvent.mouseDown(webhookTab);
+      fireEvent.click(webhookTab);
       fireEvent.change(screen.getByLabelText("Endpoint URL"), {
         target: { value: "https://hooks.example.com/kagelin" },
       });

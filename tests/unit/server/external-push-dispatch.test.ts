@@ -127,6 +127,26 @@ describe("dispatchToExternalTarget", () => {
     expect(capturedBody).toBe("Good morning");
   });
 
+  it("sends ntfy test notifications without emoji tags", async () => {
+    let capturedHeaders = new Headers();
+    const mockFetch: ExternalPushFetch = async (_url, init) => {
+      capturedHeaders = init.headers;
+      return { ok: true, status: 200 };
+    };
+
+    await dispatchToExternalTarget(
+      { kind: "ntfy", url: "https://ntfy.sh/kagelin-demo", auth_token: null },
+      {
+        event: "test",
+        title: "Kagelin Test",
+        body: "Test notification from your Self-Hosted Kagelin instance.",
+      },
+      { fetchFn: mockFetch },
+    );
+
+    expect(capturedHeaders.get("tags")).toBe("kagelin");
+  });
+
   it("formats webhook requests as structured JSON", async () => {
     let capturedHeaders = new Headers();
     let capturedJson: Record<string, unknown> | null = null;

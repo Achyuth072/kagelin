@@ -1,11 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, Send, Trash2, Webhook, X } from "lucide-react";
+import {
+  AlertCircle,
+  Bell,
+  Check,
+  Send,
+  Trash2,
+  Webhook,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
 import {
@@ -208,34 +217,33 @@ export function PushTargetCard() {
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Protocol</Label>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant={kind === "ntfy" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={kind === "ntfy"}
-              disabled={isBusy}
-              onClick={() => {
-                trigger("tick");
-                setKind("ntfy");
-              }}
-            >
-              ntfy
-            </Button>
-            <Button
-              type="button"
-              variant={kind === "webhook" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={kind === "webhook"}
-              disabled={isBusy}
-              onClick={() => {
-                trigger("tick");
-                setKind("webhook");
-              }}
-            >
-              Webhook
-            </Button>
-          </div>
+          <Tabs
+            value={kind}
+            onValueChange={(value) => {
+              if (isBusy) return;
+              trigger("tick");
+              setKind(value as PushTargetKind);
+            }}
+          >
+            <TabsList size="lg" className="grid grid-cols-2 w-full">
+              <TabsTrigger
+                value="ntfy"
+                disabled={isBusy}
+                className="h-full px-2"
+              >
+                <Bell aria-hidden="true" strokeWidth={2.25} />
+                <span className="truncate">ntfy</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="webhook"
+                disabled={isBusy}
+                className="h-full px-2"
+              >
+                <Webhook aria-hidden="true" strokeWidth={2.25} />
+                <span className="truncate">Webhook</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
 
         <div className="space-y-1.5">
