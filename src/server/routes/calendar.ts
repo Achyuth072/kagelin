@@ -9,6 +9,19 @@ export function createCalendarRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
     const q = c.req.query();
+    if (q.remoteCalendarId) {
+      return c.json(
+        calendarRepo.listEventsByRemoteCalendar(
+          auth.userId,
+          q.remoteCalendarId,
+          {
+            pendingOnly: q.pendingOnly === "true",
+            limit: q.limit ? Number(q.limit) : undefined,
+            offset: q.offset ? Number(q.offset) : undefined,
+          },
+        ),
+      );
+    }
     return c.json(
       calendarRepo.listEvents(auth.userId, {
         startIso: q.startIso ?? undefined,
@@ -105,6 +118,50 @@ export function createCalendarRoutes(deps: RouteDeps): Hono {
     if (auth instanceof Response) return auth;
     calendarRepo.deleteExternalCalendar(auth.userId, c.req.param("id"));
     return c.json({ ok: true });
+  });
+
+  router.get("/external-calendars/:id", (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const cal = calendarRepo.getExternalCalendar(
+      auth.userId,
+      c.req.param("id"),
+    );
+    return c.json(cal);
+  });
+
+  router.patch("/external-calendars/:id", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
+    calendarRepo.updateExternalCalendar(auth.userId, c.req.param("id"), body);
+    return c.json({ ok: true });
+  });
+
+  router.post("/events/batch-upsert", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as {
+      rows?: Record<string, unknown>[];
+    };
+    calendarRepo.batchUpsertEvents(auth.userId, body.rows ?? []);
+    return c.json({ ok: true });
+  });
+
+  router.post("/events/:id/cas-clear-sync", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as {
+      expectedUpdatedAt: string;
+      updates: { remote_id?: string; etag?: string; sync_state: null };
+    };
+    const updated = calendarRepo.compareAndClearEventSyncState(
+      auth.userId,
+      c.req.param("id"),
+      body.expectedUpdatedAt,
+      body.updates,
+    );
+    return c.json({ updated });
   });
 
   return router;
