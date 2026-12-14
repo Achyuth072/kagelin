@@ -29,6 +29,11 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({
     invalidateQueries: vi.fn(),
   }),
+  useQuery: () => ({ data: [] }),
+}));
+
+vi.mock("@/lib/hooks/useExternalCalendars", () => ({
+  useExternalCalendars: () => ({ data: [] }),
 }));
 
 describe("ConnectCalendarDialog Disconnect Safety & Async Feedback", () => {

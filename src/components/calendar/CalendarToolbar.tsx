@@ -30,6 +30,7 @@ import type { CalendarEventUI } from "@/lib/types/calendar-event";
 import { runCalendarSync, formatSyncSummary } from "@/lib/sync/run-sync";
 import { markAutoSync } from "@/lib/sync/sync-scheduler";
 import { getDeploymentPolicy } from "@/lib/data";
+import { useOptionalAuth } from "@/components/AuthProvider";
 import { notify } from "@/lib/notify";
 
 interface CalendarToolbarProps {
@@ -57,7 +58,10 @@ export function CalendarToolbar({
   const { recordMouseAction } = useShortcutTips();
   const queryClient = useQueryClient();
   const [isSyncing, setIsSyncing] = useState(false);
-  const oauthCalendarEnabled = getDeploymentPolicy().oauthCalendarEnabled;
+  const isGuestMode = useOptionalAuth()?.isGuestMode ?? false;
+  const policy = getDeploymentPolicy(isGuestMode);
+  const calendarSyncEnabled =
+    policy.caldavEnabled || policy.oauthCalendarEnabled;
 
   const handleSync = async () => {
     trigger("toggle");
@@ -65,7 +69,7 @@ export function CalendarToolbar({
     markAutoSync();
     const toastId = notify.loading("Syncing calendar…");
     try {
-      const summary = await runCalendarSync();
+      const summary = await runCalendarSync({ manual: true });
       if (summary.configured === 0) {
         notify.info("No calendars configured yet. Connect a calendar first.", {
           id: toastId,
@@ -283,7 +287,7 @@ export function CalendarToolbar({
 
         {/* Desktop Right Menu Items */}
         <div className="hidden md:flex items-center gap-1.5">
-          {oauthCalendarEnabled && (
+          {calendarSyncEnabled && (
             <Button
               variant="ghost"
               size="sm"

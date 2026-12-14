@@ -49,6 +49,10 @@ vi.mock("@/lib/hooks/useTaskMutations", () => ({
 
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: vi.fn(() => ({ isGuestMode: true, user: { id: "user-123" } })),
+  useOptionalAuth: vi.fn(() => ({
+    isGuestMode: true,
+    user: { id: "user-123" },
+  })),
 }));
 
 function renderDraftSubtaskList() {
@@ -132,13 +136,16 @@ describe("SubtaskList - mobile delete affordance", () => {
   });
 
   it("in checklist mode renders only checkboxes and step text without add-step or delete controls", () => {
+    const queryClient = new QueryClient();
     render(
-      <SubtaskList
-        projectId={null}
-        draftSubtasks={["Review notes", "Send follow-up"]}
-        onDraftSubtasksChange={vi.fn()}
-        mode="checklist"
-      />,
+      <QueryClientProvider client={queryClient}>
+        <SubtaskList
+          projectId={null}
+          draftSubtasks={["Review notes", "Send follow-up"]}
+          onDraftSubtasksChange={vi.fn()}
+          mode="checklist"
+        />
+      </QueryClientProvider>,
     );
 
     expect(screen.getByTestId("subtask-checklist")).toBeInTheDocument();

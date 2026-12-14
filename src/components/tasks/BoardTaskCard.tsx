@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Moon, Play, Trash2 } from "lucide-react";
+import { RecurringCalDavBadge } from "./RecurringCalDavBadge";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { StepProgressBadge } from "./StepProgressBadge";
 import { PriorityGlyph } from "./PriorityGlyph";
@@ -167,6 +168,8 @@ export function BoardTaskCard({
               <span>Evening</span>
             </span>
           )}
+
+          <RecurringCalDavBadge syncState={task.sync_state} />
 
           <StepProgressBadge subtasks={task.subtasks} />
         </div>

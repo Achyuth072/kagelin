@@ -41,6 +41,10 @@ export function useCalendarSync() {
       } finally {
         runningRef.current = false;
         queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
+        queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        queryClient.invalidateQueries({ queryKey: ["projects"] });
+        queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
+        queryClient.invalidateQueries({ queryKey: ["external-calendars"] });
         // A revoked token is deleted server-side during the sync attempt; refresh
         // the connected-providers query so the reconnect banner (#57) surfaces
         // without waiting for a manual reload.
@@ -84,6 +88,9 @@ export function useCalendarSync() {
           await runCalendarPush();
         } finally {
           queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
+          queryClient.invalidateQueries({ queryKey: ["tasks"] });
+          queryClient.invalidateQueries({ queryKey: ["projects"] });
+          queryClient.invalidateQueries({ queryKey: ["external-calendars"] });
         }
       }, PUSH_DEBOUNCE_MS);
     });

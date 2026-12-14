@@ -70,17 +70,33 @@ export function createRawIcsCache(
     return filtered;
   }
 
+  async function withIndexedDbFallback<T>(
+    fn: () => Promise<T>,
+    fallback: T,
+  ): Promise<T> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (typeof indexedDB === "undefined" && err instanceof ReferenceError) {
+        return fallback;
+      }
+      throw err;
+    }
+  }
+
   return {
     async get(uid: string, etag: string): Promise<string | null> {
       const normalized = normalizeEtag(etag);
       if (!uid || !normalized) return null;
       const key = buildRawIcsCacheKey(uid, normalized);
-      const value = await get<unknown>(key);
-      if (typeof value !== "string") return null;
+      return withIndexedDbFallback(async () => {
+        const value = await get<unknown>(key);
+        if (typeof value !== "string") return null;
 
-      const updatedIndex = await touchKey(key);
-      await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
-      return value;
+        const updatedIndex = await touchKey(key);
+        await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
+        return value;
+      }, null);
     },
 
     async set(uid: string, etag: string, ics: string): Promise<boolean> {
@@ -90,29 +106,33 @@ export function createRawIcsCache(
       if (textEncoder.encode(ics).byteLength > maxBytes) return false;
 
       const key = buildRawIcsCacheKey(uid, normalized);
-      await set(key, ics);
+      return withIndexedDbFallback(async () => {
+        await set(key, ics);
 
-      const updatedIndex = await touchKey(key);
-      while (updatedIndex.length > maxEntries) {
-        const evicted = updatedIndex.shift();
-        if (evicted) {
-          await del(evicted);
+        const updatedIndex = await touchKey(key);
+        while (updatedIndex.length > maxEntries) {
+          const evicted = updatedIndex.shift();
+          if (evicted) {
+            await del(evicted);
+          }
         }
-      }
-      await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
-      return true;
+        await set(RAW_ICS_LRU_INDEX_KEY, updatedIndex);
+        return true;
+      }, false);
     },
 
     async delete(uid: string, etag: string): Promise<void> {
       const normalized = normalizeEtag(etag);
       if (!uid || !normalized) return;
       const key = buildRawIcsCacheKey(uid, normalized);
-      await del(key);
-      const index = await readLruIndex();
-      await set(
-        RAW_ICS_LRU_INDEX_KEY,
-        index.filter((entry) => entry !== key),
-      );
+      await withIndexedDbFallback(async () => {
+        await del(key);
+        const index = await readLruIndex();
+        await set(
+          RAW_ICS_LRU_INDEX_KEY,
+          index.filter((entry) => entry !== key),
+        );
+      }, undefined);
     },
 
     async clear(): Promise<void> {

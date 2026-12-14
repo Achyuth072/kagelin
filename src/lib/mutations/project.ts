@@ -1,6 +1,7 @@
 import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Project } from "@/lib/types/task";
+import { enqueueTaskTombstones } from "./task";
 
 interface CreateProjectInput {
   name: string;
@@ -144,5 +145,35 @@ export const projectMutations = {
     }
 
     await getDataAdapter().tasks.deleteProjects(ids);
+  },
+
+  unlink: async (projectId: string): Promise<void> => {
+    const adapter = getDataAdapter();
+    const calendars = await adapter.calendar.listExternalCalendars();
+    const boundCal = calendars.find(
+      (c) => c.component_type === "vtodo" && c.linked_project_id === projectId,
+    );
+    await adapter.tasks.unlinkProjectTasks(projectId);
+    if (boundCal) {
+      await adapter.calendar.deleteExternalCalendar(boundCal.id);
+    }
+  },
+
+  deleteWithRemoteTasks: async (projectId: string): Promise<void> => {
+    const adapter = getDataAdapter();
+    const calendars = await adapter.calendar.listExternalCalendars();
+    const boundCal = calendars.find(
+      (c) => c.component_type === "vtodo" && c.linked_project_id === projectId,
+    );
+
+    if (boundCal) {
+      const syncedTasks = await adapter.tasks.listTasksByRemoteCalendar(
+        boundCal.id,
+      );
+      await enqueueTaskTombstones(adapter, syncedTasks);
+    }
+
+    await adapter.tasks.deleteTasksForProject(projectId);
+    await adapter.tasks.deleteProject(projectId);
   },
 };
