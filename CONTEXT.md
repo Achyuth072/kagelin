@@ -15,15 +15,19 @@ fourth entry is here because it is routinely mistaken for one.
 
 ### On-demand calendar sync
 
-A calendar pull/push initiated **on the user's own device** (opening the
-calendar, "Sync now", a debounced post-edit push, window refocus). The browser
-talks **directly** to the provider using the user's own access token and API
-quota. Kagelin's only server cost is an occasional access-token refresh. Cheap.
-Available to **registered users** (free tier included).
+A calendar or task-list pull/push initiated **on the user's own device** (opening
+the calendar, "Sync now", a debounced post-edit push, window refocus).
 
-Google and Microsoft are the providers. **CalDAV is deferred at every tier** —
-it was withdrawn pre-beta and no tier has it. Naming CalDAV as something a user
-can connect today describes an intention, not the product.
+- **Google and Microsoft** — available to **Registered** users on **Kagelin Cloud**.
+  The browser talks **directly** to the provider using the user's own access token
+  and API quota; Kagelin's only server cost is an occasional access-token refresh.
+- **CalDAV** — available to **Registered** users on **Kagelin Cloud** and to
+  **Self-Hosted** Owners. Supports both calendar events (`VEVENT`) and task lists
+  (`VTODO`, bound one-to-one to **Projects**). Requests travel through Kagelin's
+  authenticated backend proxy because browsers cannot reach most CalDAV hosts
+  directly over CORS. **Web Guest** does not have CalDAV (deferred to future native
+  shells where native HTTP bypasses CORS and OS keychains hold credentials locally).
+  **CardDAV** (contacts) remains deferred at every tier.
 
 _Not to be confused with_ realtime cross-device mirroring or background
 auto-sync.
@@ -81,8 +85,10 @@ convergence the mechanism cannot deliver — see
   names the date the Backup was taken.
 
 What it deliberately excludes: connected calendar accounts, focus-timer state,
-and import provenance. Calendar connections in particular carry OAuth material,
-which must never be written to a third-party server.
+pending remote-delete tombstones, and import provenance. Calendar connections in
+particular carry OAuth and CalDAV credentials, which must never be written to a
+third-party server; restoring a Backup also strips remote sync links so an old
+Backup cannot overwrite a live provider.
 
 _Not to be confused with_ realtime cross-device mirroring: nothing propagates
 until a person presses a button.
@@ -239,8 +245,9 @@ Kagelin can read it: a Guest's content never arrives, a Registered user's
 arrives unreadable. See `docs/adr/0016-zero-knowledge-content-encryption.md`.
 
 Cannot use Google/Outlook calendar, which structurally requires a
-server-anchored identity. **CalDAV is deferred at every tier**, so it is not a
-Guest capability either.
+server-anchored identity, or **CalDAV** on the web — browsers cannot reach most
+CalDAV hosts directly over CORS without a server proxy, and Web Guest has no
+server-anchored credential store. Guest CalDAV is deferred to future native shells.
 
 ### Registered (free)
 
@@ -254,8 +261,11 @@ names, notes, event titles and locations — is unreadable to Kagelin. What the
 user _scheduled_ is not: dates, priorities, durations and completion remain
 legible, which is what lets reminders and analytics keep working. Identity is
 never covered — Kagelin always knows an Account exists and what its email is.
-Say this precisely; "your data is encrypted" overclaims. See
-`docs/adr/0016-zero-knowledge-content-encryption.md`. (On **Self-Hosted**,
+External calendar and task sync is an explicit carve-out: synced items live in
+plaintext at the external provider, and CalDAV-synced items also pass through
+Kagelin's proxy in transit. Say this precisely; "your data is encrypted"
+overclaims. See `docs/adr/0016-zero-knowledge-content-encryption.md` and
+`docs/adr/0028-caldav-bff-proxy-and-vtodo-sync.md`. (On **Self-Hosted**,
 content is plaintext by default, with optional setup-time encryption.)
 
 ### Premium (paid)
@@ -282,7 +292,9 @@ content encryption for Registered accounts apply here.
 
 An instance of Kagelin run on the user's own server or NAS. **Not a Tier** —
 there is no Free/Premium split, no telemetry or unsolicited outbound requests,
-and no Google/Microsoft calendar connection.
+and no Google/Microsoft calendar connection. Supports **on-demand calendar sync**
+(events and bound task lists) over **CalDAV**, proxied through the Owner's own
+instance.
 
 Content is stored in **plaintext by default**, with an optional setup-time
 encryption choice. When encryption is off, push reminders and briefings can
@@ -986,9 +998,10 @@ until the tab was closed.
 
 ### Connect Calendar (vs. login identity)
 
-The OAuth consent flow for _granting calendar access_ is **separate** from the
-login/auth identity. A user logs into Kagelin via magic link; connecting a Google
-or Outlook calendar is a distinct, additional consent with calendar scopes.
+Connecting a calendar or CalDAV task list is **separate** from login/auth
+identity. For Google and Microsoft, it is a distinct OAuth consent with calendar
+scopes; for CalDAV, it uses the user's server URL and credentials (typically an
+App-Specific Password) stored server-side.
 
 ### Primary calendar / write target
 
@@ -997,11 +1010,28 @@ target** — the calendar Kagelin-authored events are pushed to. It defaults to 
 account's primary calendar. All other discovered calendars are read-only (pull)
 display.
 
+### Bound Project
+
+A Kagelin **Project** paired one-to-one with a remote CalDAV task list (`VTODO`
+collection). Tasks inside a Bound Project sync two-way with that remote list.
+**Steps** stay local to Kagelin rather than syncing to the remote list, and
+remote recurring tasks are shown read-only rather than being converted into a
+**Series**. Moving a task out of a Bound Project removes it from the remote list.
+_Avoid_: "synced folder", "CalDAV project".
+
+### Unlink (Bound Project)
+
+Detaching a **Bound Project** from its remote CalDAV task list without deleting
+either the local Kagelin tasks or the remote items. Distinct from deleting a
+Bound Project, which explicitly asks whether to unlink first or also delete the
+remote tasks.
+_Avoid_: "disconnect" or "delete list" when only removing the sync pairing.
+
 ### Tombstone
 
-A locally-deleted synced event that has not yet been removed from the remote
-provider. It is retained (marked) only until the deletion is pushed remotely,
-then hard-deleted locally.
+A locally-deleted synced event, or a synced task that was deleted or moved out of
+its **Bound Project**, whose removal has not yet been pushed to the remote
+provider. Retained only until the remote deletion succeeds, then cleared.
 
 ### kansoId
 

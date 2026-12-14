@@ -73,8 +73,11 @@ worker decrypts it before display. ADR 0015's rejection stands untouched.
 - **Anything holding content is in scope, including the non-obvious.** The raw
   uhabits import blob, the calendar `metadata` JSONB, and free-text error columns
   each defeat the scheme on their own if missed.
-- **Google- and Outlook-synced events remain plaintext at the provider.** The
-  guarantee is about Kagelin's servers, and the wording must say so.
+- **Google-, Outlook-, and CalDAV-synced items remain plaintext at the
+  provider.** For CalDAV on Kagelin Cloud, items also traverse Kagelin's BFF
+  proxy in plaintext during on-demand sync (see the amendment below and ADR
+  0028). The zero-knowledge guarantee covers Kagelin's stored rows, and the
+  wording must say so.
 
 ## Amended — how "scrubbed, not encrypted" is enforced
 
@@ -193,3 +196,19 @@ mutations get. Fixed by wiring `handleMutationError()` into their `onError`,
 matching the existing pattern. `focus_logs` and `user_timer_state` writes
 (`src/lib/mutations/focus.ts`) aren't in `FIELD_MAP` (`src/lib/supabase/fieldMap.ts`),
 so they never hit this throw path and needed no changes.
+
+## Amended — CalDAV proxy transit and provider-storage carve-out
+
+CalDAV-synced events (`VEVENT`) and tasks (`VTODO`) are still encrypted at rest
+in Cloud Postgres under the user's Content Key, using the same `FIELD_MAP`
+sealing as every other event or task. However, because browsers cannot reach
+most CalDAV servers directly over CORS, Kagelin Cloud proxies CalDAV HTTP
+requests on demand (ADR 0028).
+
+Consequently, CalDAV-synced items are **not** zero-knowledge in transit through
+Kagelin Cloud's proxy and are stored in plaintext at the external CalDAV
+provider. The Cloud CalDAV connect flow must disclose both facts before the user
+connects a server, and the proxy must never log ICS bodies, headers, or
+credentials. CalDAV credentials themselves live in a server-only table encrypted
+with a server key (matching `calendar_oauth_tokens`), not under the browser-only
+Content Key.
