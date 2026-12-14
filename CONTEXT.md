@@ -739,12 +739,21 @@ Reaches the system tray, but requires the app to still be running.
 
 ### Push notification
 
-An OS-level notification delivered through the service worker from the
-instance's server — **Kagelin Cloud** or the user's **Self-Hosted** server. The
-only mechanism that reaches the user with the app fully closed. "Notification
-settings" in the UI means **Push notification settings** specifically — the
-permission and subscription flow — and governs neither Toasts nor Local
-notifications.
+A notification delivered from the instance's server — **Kagelin Cloud** or the
+user's **Self-Hosted** server — while the app is closed. Delivered through the
+browser's service worker (**Web Push**) on Cloud and Self-Hosted, and
+optionally also through a configured **Push target** on Self-Hosted.
+"Notification settings" in the UI means **Push notification settings**
+specifically and governs neither Toasts nor Local notifications.
+
+### Push target
+
+An external delivery endpoint configured by a **Self-Hosted** user (`ntfy` or a
+generic webhook) that receives the same server-scheduled **Push notifications**
+(reminders, briefings, timer alerts) as Web Push. Fans out alongside any active
+Web Push subscriptions and works even with zero Web Push subscriptions (such as
+over plain HTTP on a local network or on iOS without an installed PWA).
+Credentials belong to the instance and are excluded from portable **Backups**.
 
 ### Habit reminder
 
