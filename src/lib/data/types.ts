@@ -1,7 +1,15 @@
-import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
+import type {
+  CalDavPendingDelete,
+  Project,
+  SubtaskSummary,
+  Task,
+} from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
-import type { ExternalCalendar } from "@/lib/types/external-calendar";
+import type {
+  ExternalCalendar,
+  UpdateExternalCalendarInput,
+} from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
 import type { BackupData } from "@/lib/backup/types";
@@ -145,6 +153,25 @@ export interface TasksRepository {
   listTaskLabels(): Promise<TaskLabelLink[]>;
   upsertTaskLabels(rows: TaskLabelLink[]): Promise<void>;
   deleteTaskLabelsForTask(taskId: string): Promise<void>;
+
+  listTasksByRemoteCalendar(calendarId: string): Promise<Task[]>;
+  listPendingTasks(calendarId: string): Promise<Task[]>;
+  batchUpsertSyncedTasks(rows: Record<string, unknown>[]): Promise<void>;
+  compareAndClearTaskSyncState(
+    id: string,
+    expectedUpdatedAt: string,
+    updates: { remote_id?: string; etag?: string; sync_state: null },
+  ): Promise<boolean>;
+  listPendingDeletes(calendarId: string): Promise<CalDavPendingDelete[]>;
+  enqueuePendingDeletes(
+    rows: Array<{
+      remote_calendar_id: string;
+      remote_id: string;
+      etag: string | null;
+    }>,
+  ): Promise<void>;
+  removePendingDelete(id: string): Promise<void>;
+  unlinkProjectTasks(projectId: string): Promise<void>;
 }
 
 export interface HabitsRepository {
@@ -203,8 +230,21 @@ export interface CalendarRepository {
   deleteEvent(id: string): Promise<void>;
   findFirstBidirectionalCalendarId(userId: string): Promise<string | null>;
   listExternalCalendars(): Promise<ExternalCalendar[]>;
+  getExternalCalendar(id: string): Promise<ExternalCalendar | null>;
+  updateExternalCalendar(
+    id: string,
+    patch: Partial<UpdateExternalCalendarInput>,
+  ): Promise<void>;
   upsertExternalCalendar(input: Record<string, unknown>): Promise<void>;
   deleteExternalCalendar(id: string): Promise<void>;
+  listEventsByRemoteCalendar(calendarId: string): Promise<CalendarEvent[]>;
+  listPendingEvents(calendarId: string): Promise<CalendarEvent[]>;
+  batchUpsertEvents(rows: Record<string, unknown>[]): Promise<void>;
+  compareAndClearEventSyncState(
+    id: string,
+    expectedUpdatedAt: string,
+    updates: { remote_id?: string; etag?: string; sync_state: null },
+  ): Promise<boolean>;
 }
 
 export interface FocusRepository {
@@ -286,6 +326,7 @@ export interface ProfileRepository {
   removePushSubscription(endpoint: string): Promise<unknown>;
   sendPushNotification(params: SendPushParams): Promise<SendPushResult>;
   getWebDavProxyPath(path?: string): string;
+  getCalDavProxyBasePath(): string;
 }
 
 export interface AuthRepository {

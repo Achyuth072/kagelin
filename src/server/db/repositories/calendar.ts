@@ -410,5 +410,178 @@ export function createCalendarRepo(db: DatabaseSync) {
         .run(id, userId);
       return Number(res.changes) > 0;
     },
+
+    getExternalCalendar(userId: string, id: string): ExternalCalendar | null {
+      const row = db
+        .prepare(
+          "SELECT * FROM external_calendars WHERE id = ? AND user_id = ?",
+        )
+        .get(id, userId) as Record<string, unknown> | undefined;
+      return row ? mapExternalCalendar(row) : null;
+    },
+
+    updateExternalCalendar(
+      userId: string,
+      id: string,
+      patch: Record<string, unknown>,
+    ): boolean {
+      const allowedKeys = [
+        "name",
+        "color",
+        "sync_enabled",
+        "sync_direction",
+        "sync_token",
+        "last_sync_at",
+        "sync_status",
+        "sync_error",
+        "calendar_url",
+        "principal_url",
+        "remote_calendar_id",
+        "connection_id",
+        "component_type",
+        "linked_project_id",
+      ];
+      const sets: string[] = [];
+      const values: SQLInputValue[] = [];
+      for (const key of allowedKeys) {
+        if (key in patch && patch[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          if (key === "sync_enabled") {
+            values.push(fromBool(Boolean(patch[key])));
+          } else {
+            values.push((patch[key] ?? null) as SQLInputValue);
+          }
+        }
+      }
+      if (sets.length === 0) return false;
+      sets.push("updated_at = ?");
+      values.push(nowIso(), id, userId);
+      const res = db
+        .prepare(
+          `UPDATE external_calendars SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`,
+        )
+        .run(...values);
+      return Number(res.changes) > 0;
+    },
+
+    listEventsByRemoteCalendar(
+      userId: string,
+      calendarId: string,
+      options?: { pendingOnly?: boolean; limit?: number; offset?: number },
+    ): { items: CalendarEvent[]; hasMore: boolean } {
+      const { limit, offset } = clampPagination(
+        options?.limit,
+        options?.offset,
+      );
+      const pendingClause = options?.pendingOnly
+        ? "AND sync_state IN ('pending_create', 'pending_update')"
+        : "";
+      const rows = db
+        .prepare(
+          `SELECT * FROM calendar_events
+           WHERE user_id = ? AND remote_calendar_id = ? ${pendingClause}
+           ORDER BY start_time ASC
+           LIMIT ? OFFSET ?`,
+        )
+        .all(userId, calendarId, limit + 1, offset) as Record<
+        string,
+        unknown
+      >[];
+      const hasMore = rows.length > limit;
+      const items = (hasMore ? rows.slice(0, limit) : rows).map(mapEvent);
+      return { items, hasMore };
+    },
+
+    batchUpsertEvents(userId: string, rows: Record<string, unknown>[]): void {
+      if (rows.length === 0) return;
+      const CHUNK_SIZE = 100;
+      const now = nowIso();
+      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + CHUNK_SIZE);
+        withImmediateTx(db, () => {
+          const stmt = db.prepare(
+            `INSERT INTO calendar_events (
+              id, user_id, title, description, location,
+              start_time, end_time, all_day, timezone,
+              recurrence, recurring_event_id, is_exception,
+              remote_calendar_id, remote_id, etag, ics_uid, sync_state,
+              color, is_archived, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              title = excluded.title,
+              description = excluded.description,
+              location = excluded.location,
+              start_time = excluded.start_time,
+              end_time = excluded.end_time,
+              all_day = excluded.all_day,
+              timezone = excluded.timezone,
+              recurrence = excluded.recurrence,
+              recurring_event_id = excluded.recurring_event_id,
+              is_exception = excluded.is_exception,
+              remote_calendar_id = excluded.remote_calendar_id,
+              remote_id = excluded.remote_id,
+              etag = excluded.etag,
+              ics_uid = excluded.ics_uid,
+              sync_state = excluded.sync_state,
+              color = excluded.color,
+              is_archived = excluded.is_archived,
+              updated_at = excluded.updated_at
+            WHERE calendar_events.user_id = excluded.user_id`,
+          );
+          for (const row of chunk) {
+            const id = (row.id as string | undefined) || newId();
+            stmt.run(
+              id,
+              userId,
+              (row.title as string | null) ?? null,
+              (row.description as string | null) ?? null,
+              (row.location as string | null) ?? null,
+              row.start_time as string,
+              row.end_time as string,
+              fromBool(Boolean(row.all_day)),
+              (row.timezone as string | null) ?? null,
+              row.recurrence ? JSON.stringify(row.recurrence) : null,
+              (row.recurring_event_id as string | null) ?? null,
+              fromBool(Boolean(row.is_exception)),
+              (row.remote_calendar_id as string | null) ?? null,
+              (row.remote_id as string | null) ?? null,
+              (row.etag as string | null) ?? null,
+              (row.ics_uid as string | null) ?? null,
+              (row.sync_state as string | null) ?? null,
+              (row.color as string | null) ?? null,
+              fromBool(Boolean(row.is_archived)),
+              (row.created_at as string | undefined) ?? now,
+              (row.updated_at as string | undefined) ?? now,
+            );
+          }
+        });
+      }
+    },
+
+    compareAndClearEventSyncState(
+      userId: string,
+      id: string,
+      expectedUpdatedAt: string,
+      updates: { remote_id?: string; etag?: string; sync_state: null },
+    ): boolean {
+      const sets: string[] = ["sync_state = NULL", "updated_at = ?"];
+      const values: SQLInputValue[] = [nowIso()];
+      if (updates.remote_id !== undefined) {
+        sets.push("remote_id = ?");
+        values.push(updates.remote_id);
+      }
+      if (updates.etag !== undefined) {
+        sets.push("etag = ?");
+        values.push(updates.etag);
+      }
+      values.push(id, userId, expectedUpdatedAt);
+      const res = db
+        .prepare(
+          `UPDATE calendar_events SET ${sets.join(", ")}
+           WHERE id = ? AND user_id = ? AND updated_at = ?`,
+        )
+        .run(...values);
+      return Number(res.changes) > 0;
+    },
   };
 }
