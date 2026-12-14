@@ -350,10 +350,10 @@ export function DiagnosticExportSettings() {
                       <Button
                         ref={clearButtonRef}
                         type="button"
-                        variant="ghost"
+                        variant="destructive"
                         size="sm"
                         aria-label="Clear Log"
-                        className="h-8 px-2 text-xs min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-0 text-muted-foreground hover:text-destructive transition-seijaku-fast"
+                        className="h-8 px-2 text-xs min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-0 transition-seijaku-fast"
                         onClick={() => {
                           trigger("tick");
                           setConfirmingClear(true);

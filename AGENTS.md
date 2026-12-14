@@ -15,6 +15,7 @@ Gotchas:
 - Test SW/offline/PWA behavior via `npm run build && npm start` (`npm run dev` with Turbopack disables the Serwist service worker).
 - `npm run prepare` copies `sql-wasm.wasm` into `public/` (required for client-side uhabits `.db` import via `sql.js`).
 - Keep lint warnings at or below 13 (`npm run lint:strict` enforces `--max-warnings=13`; fix warnings rather than raising the cap).
+- Commits: use bare conventional prefixes (`feat:`, `fix:`, `docs:`, `chore:`) without `(scope)` parentheses.
 
 ## Architecture & Invariants
 
