@@ -9,11 +9,13 @@ import {
 } from "../auth/sessions";
 import type { ServerSecrets } from "../auth/secrets";
 import type { PushDispatcher } from "../push/dispatch";
+import type { ExternalPushFetch } from "../push/externalDispatch";
 import type { createTasksRepo } from "../db/repositories/tasks";
 import type { createHabitsRepo } from "../db/repositories/habits";
 import type { createCalendarRepo } from "../db/repositories/calendar";
 import type { createFocusRepo } from "../db/repositories/focus";
 import type { createProfileRepo } from "../db/repositories/profile";
+import type { createPushTargetsRepo } from "../db/repositories/pushTargets";
 
 export class InvalidJsonError extends Error {
   constructor() {
@@ -43,11 +45,13 @@ export interface RouteDeps {
   secrets: ServerSecrets;
   trustProxy: boolean;
   pushDispatcher?: PushDispatcher;
+  externalPushFetch?: ExternalPushFetch;
   tasksRepo: ReturnType<typeof createTasksRepo>;
   habitsRepo: ReturnType<typeof createHabitsRepo>;
   calendarRepo: ReturnType<typeof createCalendarRepo>;
   focusRepo: ReturnType<typeof createFocusRepo>;
   profileRepo: ReturnType<typeof createProfileRepo>;
+  pushTargetsRepo: ReturnType<typeof createPushTargetsRepo>;
   getSession: (request: Request) => AuthenticatedSession | null;
   requireUser: (request: Request) => AuthenticatedSession | Response;
   getRequestClientIp: (c: Context) => string;

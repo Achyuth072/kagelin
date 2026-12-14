@@ -819,4 +819,554 @@ describe("Self-Hosted Hono Server Integration", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   }, 15_000);
+
+  it("manages push target CRUD, SSRF policy, write-only tokens, capabilities, and profile exclusion", async () => {
+    const prevAllowPrivate = process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+    delete process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+
+    try {
+      const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler,
+      });
+
+      // Unauthenticated requests are rejected
+      const unauthGet = await app.request(
+        "http://localhost/api/v1/push/target",
+      );
+      expect(unauthGet.status).toBe(401);
+
+      const setupRes = await app.request("http://localhost/api/v1/auth/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "owner@example.com",
+          password: "super-secure-password",
+        }),
+      });
+      const cookie = setupRes.headers.get("set-cookie")!.split(";")[0];
+      const authHeaders = {
+        Cookie: cookie,
+        Origin: "http://localhost",
+        "Content-Type": "application/json",
+      };
+
+      // Initially null and capabilities reports pushTargetConfigured: false
+      const initialGet = await app.request(
+        "http://localhost/api/v1/push/target",
+        { headers: { Cookie: cookie } },
+      );
+      expect(initialGet.status).toBe(200);
+      expect(await initialGet.json()).toEqual({ data: null });
+
+      const capsBefore = (await (
+        await app.request("http://localhost/api/v1/capabilities")
+      ).json()) as { diagnostics: { pushTargetConfigured: boolean } };
+      expect(capsBefore.diagnostics.pushTargetConfigured).toBe(false);
+
+      // Invalid kind rejected
+      const badKind = await app.request("http://localhost/api/v1/push/target", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({
+          enabled: true,
+          kind: "discord",
+          url: "https://1.1.1.1/kagelin",
+        }),
+      });
+      expect(badKind.status).toBe(400);
+
+      // Invalid scheme rejected
+      const badScheme = await app.request(
+        "http://localhost/api/v1/push/target",
+        {
+          method: "PUT",
+          headers: authHeaders,
+          body: JSON.stringify({
+            enabled: true,
+            kind: "ntfy",
+            url: "ftp://1.1.1.1/kagelin",
+          }),
+        },
+      );
+      expect(badScheme.status).toBe(400);
+
+      // Private IP blocked by default with env var hint
+      const blockedPrivate = await app.request(
+        "http://localhost/api/v1/push/target",
+        {
+          method: "PUT",
+          headers: authHeaders,
+          body: JSON.stringify({
+            enabled: true,
+            kind: "ntfy",
+            url: "http://192.168.1.50/kagelin",
+          }),
+        },
+      );
+      expect(blockedPrivate.status).toBe(400);
+      const blockedJson = (await blockedPrivate.json()) as {
+        error: { message: string };
+      };
+      expect(blockedJson.error.message).toContain(
+        "KAGELIN_PUSH_ALLOW_PRIVATE_IPS=true",
+      );
+
+      // Opt-in private IP succeeds and never returns auth_token
+      process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS = "true";
+      const createdRes = await app.request(
+        "http://localhost/api/v1/push/target",
+        {
+          method: "PUT",
+          headers: authHeaders,
+          body: JSON.stringify({
+            enabled: true,
+            kind: "ntfy",
+            url: "http://192.168.1.50/kagelin",
+            authToken: "tk_secret_123",
+          }),
+        },
+      );
+      expect(createdRes.status).toBe(200);
+      const createdJson = (await createdRes.json()) as {
+        data: Record<string, unknown>;
+      };
+      expect(createdJson.data.kind).toBe("ntfy");
+      expect(createdJson.data.url).toBe("http://192.168.1.50/kagelin");
+      expect(createdJson.data.enabled).toBe(true);
+      expect(createdJson.data.hasAuthToken).toBe(true);
+      expect(createdJson.data).not.toHaveProperty("auth_token");
+      expect(createdJson.data).not.toHaveProperty("authToken");
+
+      // Capabilities now reports pushTargetConfigured: true
+      const capsAfter = (await (
+        await app.request("http://localhost/api/v1/capabilities")
+      ).json()) as { diagnostics: { pushTargetConfigured: boolean } };
+      expect(capsAfter.diagnostics.pushTargetConfigured).toBe(true);
+
+      // Updating without authToken preserves existing stored token
+      const updatedRes = await app.request(
+        "http://localhost/api/v1/push/target",
+        {
+          method: "PUT",
+          headers: authHeaders,
+          body: JSON.stringify({
+            enabled: true,
+            kind: "webhook",
+            url: "http://192.168.1.50/hook",
+          }),
+        },
+      );
+      expect(updatedRes.status).toBe(200);
+      const updatedJson = (await updatedRes.json()) as {
+        data: { kind: string; hasAuthToken: boolean };
+      };
+      expect(updatedJson.data.kind).toBe("webhook");
+      expect(updatedJson.data.hasAuthToken).toBe(true);
+
+      // Profile response (used for BackupData v2) does not contain push target credentials
+      const profileRes = await app.request("http://localhost/api/v1/profile", {
+        headers: { Cookie: cookie },
+      });
+      const profileText = await profileRes.text();
+      expect(profileText).not.toContain("tk_secret_123");
+      expect(profileText).not.toContain("192.168.1.50");
+
+      // Explicit clearAuthToken removes token
+      const clearedRes = await app.request(
+        "http://localhost/api/v1/push/target",
+        {
+          method: "PUT",
+          headers: authHeaders,
+          body: JSON.stringify({
+            enabled: true,
+            kind: "webhook",
+            url: "http://192.168.1.50/hook",
+            clearAuthToken: true,
+          }),
+        },
+      );
+      expect(clearedRes.status).toBe(200);
+      const clearedJson = (await clearedRes.json()) as {
+        data: { hasAuthToken: boolean };
+      };
+      expect(clearedJson.data.hasAuthToken).toBe(false);
+
+      // Delete removes target
+      const delRes = await app.request("http://localhost/api/v1/push/target", {
+        method: "DELETE",
+        headers: { Cookie: cookie, Origin: "http://localhost" },
+      });
+      expect(delRes.status).toBe(200);
+      expect(await delRes.json()).toEqual({ ok: true });
+
+      const afterDel = await app.request(
+        "http://localhost/api/v1/push/target",
+        { headers: { Cookie: cookie } },
+      );
+      expect(await afterDel.json()).toEqual({ data: null });
+    } finally {
+      if (prevAllowPrivate === undefined) {
+        delete process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+      } else {
+        process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS = prevAllowPrivate;
+      }
+    }
+  });
+
+  it("dispatches POST /api/v1/push/target/test for ntfy and webhook and tracks lastError", async () => {
+    const prevAllowPrivate = process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+    process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS = "true";
+
+    try {
+      const captured: Array<{
+        url: string;
+        method: string;
+        headers: Headers;
+        bodyText: string;
+      }> = [];
+      let nextResponse = { ok: true, status: 200, statusText: "OK" };
+
+      const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler,
+        externalPushFetch: async (url, init) => {
+          const bodyText = init.body ? new TextDecoder().decode(init.body) : "";
+          captured.push({
+            url,
+            method: init.method,
+            headers: init.headers,
+            bodyText,
+          });
+          return nextResponse;
+        },
+      });
+
+      const setupRes = await app.request("http://localhost/api/v1/auth/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "owner@example.com",
+          password: "super-secure-password",
+        }),
+      });
+      const cookie = setupRes.headers.get("set-cookie")!.split(";")[0];
+      const authHeaders = {
+        Cookie: cookie,
+        Origin: "http://localhost",
+        "Content-Type": "application/json",
+      };
+
+      // 404 when no target configured
+      const missingRes = await app.request(
+        "http://localhost/api/v1/push/target/test",
+        { method: "POST", headers: authHeaders },
+      );
+      expect(missingRes.status).toBe(404);
+
+      // Configure ntfy target and test failure -> records lastError
+      await app.request("http://localhost/api/v1/push/target", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({
+          enabled: true,
+          kind: "ntfy",
+          url: "http://192.168.1.50/kagelin",
+          authToken: "tk_test_abc",
+        }),
+      });
+
+      nextResponse = { ok: false, status: 401, statusText: "Unauthorized" };
+      const failTestRes = await app.request(
+        "http://localhost/api/v1/push/target/test",
+        { method: "POST", headers: authHeaders },
+      );
+      expect(failTestRes.status).toBe(200);
+      const failJson = (await failTestRes.json()) as {
+        ok: boolean;
+        statusCode?: number;
+        error?: string;
+      };
+      expect(failJson.ok).toBe(false);
+      expect(failJson.statusCode).toBe(401);
+      expect(failJson.error).toContain("401");
+
+      expect(captured).toHaveLength(1);
+      expect(captured[0].headers.get("authorization")).toBe(
+        "Bearer tk_test_abc",
+      );
+      expect(captured[0].headers.get("content-type")).toBe(
+        "text/plain; charset=utf-8",
+      );
+      expect(captured[0].headers.get("title")).toBe("Kagelin Test");
+
+      // Target still exists with lastError populated
+      const afterFail = (await (
+        await app.request("http://localhost/api/v1/push/target", {
+          headers: { Cookie: cookie },
+        })
+      ).json()) as {
+        data: { lastError: string | null; lastErrorAt: string | null };
+      };
+      expect(afterFail.data.lastError).toContain("401");
+      expect(afterFail.data.lastErrorAt).toBeTruthy();
+
+      // Subsequent success clears lastError / lastErrorAt
+      nextResponse = { ok: true, status: 200, statusText: "OK" };
+      const okTestRes = await app.request(
+        "http://localhost/api/v1/push/target/test",
+        { method: "POST", headers: authHeaders },
+      );
+      expect(await okTestRes.json()).toEqual({ ok: true, statusCode: 200 });
+
+      const afterOk = (await (
+        await app.request("http://localhost/api/v1/push/target", {
+          headers: { Cookie: cookie },
+        })
+      ).json()) as {
+        data: { lastError: string | null; lastErrorAt: string | null };
+      };
+      expect(afterOk.data.lastError).toBeNull();
+      expect(afterOk.data.lastErrorAt).toBeNull();
+
+      // Switch to webhook and verify JSON payload
+      await app.request("http://localhost/api/v1/push/target", {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({
+          enabled: true,
+          kind: "webhook",
+          url: "http://192.168.1.50/hook",
+        }),
+      });
+      await app.request("http://localhost/api/v1/push/target/test", {
+        method: "POST",
+        headers: authHeaders,
+      });
+      const hookCall = captured[captured.length - 1];
+      expect(hookCall.headers.get("content-type")).toBe(
+        "application/json; charset=utf-8",
+      );
+      const hookBody = JSON.parse(hookCall.bodyText) as {
+        event: string;
+        title: string;
+        body: string;
+        url: string;
+      };
+      expect(hookBody.event).toBe("test");
+      expect(hookBody.title).toBe("Kagelin Test");
+      expect(hookBody.url).toBe("/");
+    } finally {
+      if (prevAllowPrivate === undefined) {
+        delete process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+      } else {
+        process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS = prevAllowPrivate;
+      }
+    }
+  });
+
+  it("runs pushScheduler with zero Web Push subs, fans out with partial success, retries all-failed, and clears target errors", async () => {
+    const prevAllowPrivate = process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+    process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS = "true";
+
+    try {
+      let currentNow = new Date("2026-04-15T10:00:00.000Z");
+      const externalCalls: Array<{ url: string; bodyText: string }> = [];
+      let externalOk = true;
+      let webPushCalls = 0;
+      let webPushShouldFail = false;
+
+      const scheduler = createPushScheduler(kagelinDb.db, secrets, {
+        now: () => currentNow,
+        dispatcher: async () => {
+          webPushCalls++;
+          if (webPushShouldFail) {
+            throw new Error("Web Push 503");
+          }
+          return { statusCode: 201 };
+        },
+        externalPushFetch: async (url, init) => {
+          const bodyText = init.body ? new TextDecoder().decode(init.body) : "";
+          externalCalls.push({ url, bodyText });
+          return externalOk
+            ? { ok: true, status: 200, statusText: "OK" }
+            : { ok: false, status: 502, statusText: "Bad Gateway" };
+        },
+      });
+
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler: scheduler,
+      });
+
+      const setupRes = await app.request("http://localhost/api/v1/auth/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "owner@example.com",
+          password: "super-secure-password",
+        }),
+      });
+      const cookie = setupRes.headers.get("set-cookie")!.split(";")[0];
+      const userId = (
+        kagelinDb.db.prepare("SELECT id FROM users LIMIT 1").get() as {
+          id: string;
+        }
+      ).id;
+
+      // Configure enabled webhook Push target with ZERO Web Push subscriptions
+      await app.request("http://localhost/api/v1/push/target", {
+        method: "PUT",
+        headers: {
+          Cookie: cookie,
+          Origin: "http://localhost",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          enabled: true,
+          kind: "webhook",
+          url: "http://192.168.1.50/hook",
+        }),
+      });
+
+      // Enqueue a due notification
+      kagelinDb.db
+        .prepare(
+          `INSERT INTO notification_queue (id, user_id, scheduled_at, type, payload, status, created_at)
+           VALUES ('q1', ?, ?, 'due_date', ?, 'pending', ?)`,
+        )
+        .run(
+          userId,
+          "2026-04-15T09:59:00.000Z",
+          JSON.stringify({
+            title: "Pay rent",
+            body: "Due today",
+            data: { url: "/tasks" },
+          }),
+          "2026-04-15T09:59:00.000Z",
+        );
+
+      await scheduler.tick();
+      expect(scheduler.getLastTickAt()).toBe("2026-04-15T10:00:00.000Z");
+      expect(externalCalls).toHaveLength(1);
+      const q1 = kagelinDb.db
+        .prepare(
+          "SELECT status, sent_at FROM notification_queue WHERE id = 'q1'",
+        )
+        .get() as { status: string; sent_at: string | null };
+      expect(q1.status).toBe("sent");
+      expect(q1.sent_at).toBeTruthy();
+
+      // Add a Web Push subscription and test fan-out partial success (Web Push ok, external fails)
+      kagelinDb.db
+        .prepare(
+          `INSERT INTO push_subscriptions (id, user_id, endpoint, subscription, created_at, updated_at)
+           VALUES ('sub1', ?, 'https://push.example/sub1', ?, ?, ?)`,
+        )
+        .run(
+          userId,
+          JSON.stringify({ endpoint: "https://push.example/sub1" }),
+          "2026-04-15T10:00:00.000Z",
+          "2026-04-15T10:00:00.000Z",
+        );
+
+      externalOk = false;
+      kagelinDb.db
+        .prepare(
+          `INSERT INTO notification_queue (id, user_id, scheduled_at, type, payload, status, created_at)
+           VALUES ('q2', ?, ?, 'timer_end', ?, 'pending', ?)`,
+        )
+        .run(
+          userId,
+          "2026-04-15T10:00:00.000Z",
+          JSON.stringify({ title: "Timer done", body: "Take a break" }),
+          "2026-04-15T10:00:00.000Z",
+        );
+
+      await scheduler.tick();
+      expect(webPushCalls).toBe(1);
+      expect(externalCalls).toHaveLength(2);
+      const q2 = kagelinDb.db
+        .prepare("SELECT status FROM notification_queue WHERE id = 'q2'")
+        .get() as { status: string };
+      expect(q2.status).toBe("sent");
+
+      // External target still exists with last_error set
+      const targetAfterFail = kagelinDb.db
+        .prepare(
+          "SELECT last_error, last_error_at FROM push_targets WHERE user_id = ?",
+        )
+        .get(userId) as {
+        last_error: string | null;
+        last_error_at: string | null;
+      };
+      expect(targetAfterFail.last_error).toContain("502");
+      expect(targetAfterFail.last_error_at).toBeTruthy();
+
+      // All channels failing retries 3 times then marks failed
+      webPushShouldFail = true;
+      kagelinDb.db
+        .prepare(
+          `INSERT INTO notification_queue (id, user_id, scheduled_at, type, payload, status, created_at)
+           VALUES ('q3', ?, ?, 'due_date', ?, 'pending', ?)`,
+        )
+        .run(
+          userId,
+          "2026-04-15T10:00:00.000Z",
+          JSON.stringify({ title: "Retry me", body: "" }),
+          "2026-04-15T10:00:00.000Z",
+        );
+
+      await scheduler.tick(); // attempt 1
+      currentNow = new Date(currentNow.getTime() + 2 * 60_000);
+      await scheduler.tick(); // attempt 2
+      currentNow = new Date(currentNow.getTime() + 3 * 60_000);
+      await scheduler.tick(); // attempt 3 -> failed
+
+      const q3 = kagelinDb.db
+        .prepare(
+          "SELECT status, retry_count FROM notification_queue WHERE id = 'q3'",
+        )
+        .get() as { status: string; retry_count: number };
+      expect(q3.status).toBe("failed");
+      expect(q3.retry_count).toBe(3);
+
+      // Recovery: external succeeds -> clears last_error / last_error_at
+      externalOk = true;
+      kagelinDb.db
+        .prepare(
+          `INSERT INTO notification_queue (id, user_id, scheduled_at, type, payload, status, created_at)
+           VALUES ('q4', ?, ?, 'due_date', ?, 'pending', ?)`,
+        )
+        .run(
+          userId,
+          currentNow.toISOString(),
+          JSON.stringify({ title: "Recovered", body: "Back online" }),
+          currentNow.toISOString(),
+        );
+      await scheduler.tick();
+
+      const targetAfterRecovery = kagelinDb.db
+        .prepare(
+          "SELECT last_error, last_error_at FROM push_targets WHERE user_id = ?",
+        )
+        .get(userId) as {
+        last_error: string | null;
+        last_error_at: string | null;
+      };
+      expect(targetAfterRecovery.last_error).toBeNull();
+      expect(targetAfterRecovery.last_error_at).toBeNull();
+    } finally {
+      if (prevAllowPrivate === undefined) {
+        delete process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS;
+      } else {
+        process.env.KAGELIN_PUSH_ALLOW_PRIVATE_IPS = prevAllowPrivate;
+      }
+    }
+  });
 });

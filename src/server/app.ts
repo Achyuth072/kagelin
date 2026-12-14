@@ -9,6 +9,8 @@ import { createHabitsRepo } from "./db/repositories/habits";
 import { createCalendarRepo } from "./db/repositories/calendar";
 import { createFocusRepo } from "./db/repositories/focus";
 import { createProfileRepo } from "./db/repositories/profile";
+import { createPushTargetsRepo } from "./db/repositories/pushTargets";
+import type { ExternalPushFetch } from "./push/externalDispatch";
 import {
   isRequestHttps,
   parseCookieHeader,
@@ -41,6 +43,7 @@ export interface SelfHostedAppOptions {
   trustProxy?: boolean;
   resetPasswordEnvActive?: boolean;
   pushDispatcher?: PushDispatcher;
+  externalPushFetch?: ExternalPushFetch;
 }
 
 const MIME_TYPES: Record<string, string> = {
@@ -127,6 +130,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
       process.env.KAGELIN_RESET_OWNER_PASSWORD?.trim(),
     ),
     pushDispatcher,
+    externalPushFetch,
   } = options;
 
   const tasksRepo = createTasksRepo(db);
@@ -134,6 +138,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   const calendarRepo = createCalendarRepo(db);
   const focusRepo = createFocusRepo(db);
   const profileRepo = createProfileRepo(db);
+  const pushTargetsRepo = createPushTargetsRepo(db);
   const { getSession, requireUser, getRequestClientIp } = createSessionHelpers(
     db,
     trustProxy,
@@ -144,11 +149,13 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     secrets,
     trustProxy,
     pushDispatcher,
+    externalPushFetch,
     tasksRepo,
     habitsRepo,
     calendarRepo,
     focusRepo,
     profileRepo,
+    pushTargetsRepo,
     getSession,
     requireUser,
     getRequestClientIp,
@@ -214,6 +221,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
         schemaVersion: getSchemaVersion(db),
         walMode,
         pushSubscriptions: profileRepo.countPushSubscriptions(),
+        pushTargetConfigured: pushTargetsRepo.hasEnabledPushTarget(),
         lastPushTickAt: pushScheduler.getLastTickAt(),
       },
     });
