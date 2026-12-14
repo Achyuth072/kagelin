@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Lock, Moon, Play, Trash2 } from "lucide-react";
+import { Moon, Play, Trash2 } from "lucide-react";
+import { RecurringCalDavBadge } from "./RecurringCalDavBadge";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { StepProgressBadge } from "./StepProgressBadge";
 import { PriorityGlyph } from "./PriorityGlyph";
@@ -168,15 +169,7 @@ export function BoardTaskCard({
             </span>
           )}
 
-          {task.sync_state === "readonly_recurring" && (
-            <span
-              title="Recurring CalDAV task (read-only in Kagelin)"
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium bg-secondary/70 text-muted-foreground"
-            >
-              <Lock className="h-3 w-3" strokeWidth={2.25} />
-              <span>Recurring CalDAV</span>
-            </span>
-          )}
+          <RecurringCalDavBadge syncState={task.sync_state} />
 
           <StepProgressBadge subtasks={task.subtasks} />
         </div>

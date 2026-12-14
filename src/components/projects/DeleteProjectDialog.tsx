@@ -73,7 +73,10 @@ export function DeleteProjectDialog({
   const isBoundToCalDav = Boolean(
     project &&
     externalCalendars.some(
-      (c) => c.component_type === "vtodo" && c.linked_project_id === project.id,
+      (c) =>
+        c.component_type === "vtodo" &&
+        c.linked_project_id === project.id &&
+        c.sync_enabled,
     ),
   );
 

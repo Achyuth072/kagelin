@@ -171,13 +171,9 @@ describe("CalDAV task & project mutations", () => {
     mockAdapter.tasks.getTask.mockResolvedValueOnce(
       makeTask({ sync_state: "readonly_recurring" }),
     );
-    await taskMutations.update({ id: "task-1", content: "Ignored" });
-    expect(mockAdapter.tasks.updateTask).toHaveBeenLastCalledWith(
-      "task-1",
-      expect.objectContaining({
-        sync_state: "readonly_recurring",
-      }),
-    );
+    await expect(
+      taskMutations.update({ id: "task-1", content: "Ignored" }),
+    ).rejects.toThrow(/read-only/i);
 
     expect(mockNotifyLocalEdit).toHaveBeenCalledTimes(2);
   });

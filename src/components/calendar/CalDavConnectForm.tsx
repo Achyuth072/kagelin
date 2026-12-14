@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { getDataAdapter, getDeploymentPolicy } from "@/lib/data";
 import { useProjects } from "@/lib/hooks/useProjects";
+import { useExternalCalendars } from "@/lib/hooks/useExternalCalendars";
 import { projectMutations } from "@/lib/mutations/project";
 import { notify } from "@/lib/notify";
 import type {
@@ -116,6 +117,12 @@ export function CalDavConnectForm({
 }: CalDavConnectFormProps) {
   const queryClient = useQueryClient();
   const { data: projects = [] } = useProjects();
+  const { data: externalCalendars = [] } = useExternalCalendars();
+  const alreadyBoundProjectIds = new Set(
+    externalCalendars
+      .filter((c) => c.component_type === "vtodo" && c.linked_project_id)
+      .map((c) => c.linked_project_id!),
+  );
   const isSelfHosted = getDeploymentPolicy().isSelfHosted;
 
   const [presetId, setPresetId] = useState<PresetId>(initialPreset);
@@ -182,7 +189,7 @@ export function CalDavConnectForm({
       for (const col of discovered) {
         const types = col.componentTypes ?? ["VEVENT"];
         initialSelections[col.url] = {
-          syncEvents: types.includes("VEVENT"),
+          syncEvents: types.length === 0 || types.includes("VEVENT"),
           syncTasks: false,
           projectBinding: "new",
         };
@@ -397,7 +404,12 @@ export function CalDavConnectForm({
                             Create new Project ({col.displayName})
                           </SelectItem>
                           {projects
-                            .filter((p) => !p.is_archived && !p.is_inbox)
+                            .filter(
+                              (p) =>
+                                !p.is_archived &&
+                                !p.is_inbox &&
+                                !alreadyBoundProjectIds.has(p.id),
+                            )
                             .map((p) => (
                               <SelectItem key={p.id} value={p.id}>
                                 {p.name ?? "Untitled Project"}
@@ -432,7 +444,7 @@ export function CalDavConnectForm({
             type="button"
             disabled={saving || selectedCount === 0}
             onClick={handleSaveCollections}
-            className="bg-brand text-white shadow-brand/10 hover:bg-brand/90"
+            className="bg-brand text-brand-foreground shadow-brand/10 hover:bg-brand/90"
           >
             {saving ? (
               <>
@@ -466,7 +478,7 @@ export function CalDavConnectForm({
               className={cn(
                 "px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-seijaku-fast",
                 presetId === preset.id
-                  ? "border-brand bg-brand/10 text-brand"
+                  ? "border-brand bg-brand/10 text-brand-text"
                   : "border-border/80 bg-secondary/20 text-muted-foreground hover:text-foreground",
               )}
             >
@@ -567,7 +579,7 @@ export function CalDavConnectForm({
             !password ||
             (!isSelfHosted && !consentAccepted)
           }
-          className="bg-brand text-white shadow-brand/10 hover:bg-brand/90"
+          className="bg-brand text-brand-foreground shadow-brand/10 hover:bg-brand/90"
         >
           {connecting ? (
             <>

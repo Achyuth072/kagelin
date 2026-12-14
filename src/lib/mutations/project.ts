@@ -1,7 +1,7 @@
 import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
-import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import type { Project } from "@/lib/types/task";
+import { enqueueTaskTombstones } from "./task";
 
 interface CreateProjectInput {
   name: string;
@@ -170,17 +170,7 @@ export const projectMutations = {
       const syncedTasks = await adapter.tasks.listTasksByRemoteCalendar(
         boundCal.id,
       );
-      const tombstones = syncedTasks
-        .filter((t) => Boolean(t.remote_id))
-        .map((t) => ({
-          remote_calendar_id: boundCal.id,
-          remote_id: t.remote_id!,
-          etag: t.etag ?? null,
-        }));
-      if (tombstones.length > 0) {
-        await adapter.tasks.enqueuePendingDeletes(tombstones);
-        notifyLocalEdit();
-      }
+      await enqueueTaskTombstones(adapter, syncedTasks);
     }
 
     await adapter.tasks.deleteTasksForProject(projectId);
