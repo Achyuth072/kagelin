@@ -10,6 +10,7 @@ import { createCalendarRepo } from "./db/repositories/calendar";
 import { createFocusRepo } from "./db/repositories/focus";
 import { createProfileRepo } from "./db/repositories/profile";
 import { createPushTargetsRepo } from "./db/repositories/pushTargets";
+import { createCalDavCredentialsRepo } from "./db/repositories/caldavCredentials";
 import type { ExternalPushFetch } from "./push/externalDispatch";
 import {
   isRequestHttps,
@@ -31,6 +32,7 @@ import { createHabitRoutes } from "./routes/habits";
 import { createCalendarRoutes } from "./routes/calendar";
 import { createFocusRoutes } from "./routes/focus";
 import { createProfileRoutes } from "./routes/profile";
+import { createCalDavRoutes } from "./routes/caldav";
 import pkg from "../../package.json";
 
 export interface SelfHostedAppOptions {
@@ -139,6 +141,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   const focusRepo = createFocusRepo(db);
   const profileRepo = createProfileRepo(db);
   const pushTargetsRepo = createPushTargetsRepo(db);
+  const caldavCredentialsRepo = createCalDavCredentialsRepo(db);
   const { getSession, requireUser, getRequestClientIp } = createSessionHelpers(
     db,
     trustProxy,
@@ -156,6 +159,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     focusRepo,
     profileRepo,
     pushTargetsRepo,
+    caldavCredentialsRepo,
     getSession,
     requireUser,
     getRequestClientIp,
@@ -234,6 +238,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   app.route("/api/v1", createCalendarRoutes(deps));
   app.route("/api/v1", createFocusRoutes(deps));
   app.route("/api/v1", createProfileRoutes(deps));
+  app.route("/api/v1/caldav", createCalDavRoutes(deps));
 
   // Static UI fallback (when staticDir is provided, e.g. out/ in Docker)
   if (staticDir) {

@@ -16,6 +16,7 @@ import type { createCalendarRepo } from "../db/repositories/calendar";
 import type { createFocusRepo } from "../db/repositories/focus";
 import type { createProfileRepo } from "../db/repositories/profile";
 import type { createPushTargetsRepo } from "../db/repositories/pushTargets";
+import type { createCalDavCredentialsRepo } from "../db/repositories/caldavCredentials";
 
 export class InvalidJsonError extends Error {
   constructor() {
@@ -52,6 +53,7 @@ export interface RouteDeps {
   focusRepo: ReturnType<typeof createFocusRepo>;
   profileRepo: ReturnType<typeof createProfileRepo>;
   pushTargetsRepo: ReturnType<typeof createPushTargetsRepo>;
+  caldavCredentialsRepo: ReturnType<typeof createCalDavCredentialsRepo>;
   getSession: (request: Request) => AuthenticatedSession | null;
   requireUser: (request: Request) => AuthenticatedSession | Response;
   getRequestClientIp: (c: Context) => string;

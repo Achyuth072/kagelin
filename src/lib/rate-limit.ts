@@ -5,6 +5,9 @@ const LIMITS = {
   webdav: { maxRequests: 60, windowMs: 60_000 },
   // Authenticated push sends — limited per user.
   "push-send": { maxRequests: 10, windowMs: 60_000 },
+  // Authenticated CalDAV BFF endpoints — limited per user.
+  "caldav-connect": { maxRequests: 10, windowMs: 60_000 },
+  "caldav-proxy": { maxRequests: 120, windowMs: 60_000 },
   // Telemetry ingestion — limited per IP.
   telemetry: { maxRequests: 60, windowMs: 60_000 },
 } as const satisfies Record<string, { maxRequests: number; windowMs: number }>;
