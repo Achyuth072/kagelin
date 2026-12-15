@@ -1137,7 +1137,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
           <CollapsibleSection
             title="Backup & Data Portability"
             icon={HardDrive}
-            summary="CalDAV sync, database snapshot & third-party app migration"
+            summary="WebDAV backup, database snapshot & third-party app migration"
             isOpen={!!openSections.backup}
             onToggle={() => toggleSection("backup")}
           >

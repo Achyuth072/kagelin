@@ -303,156 +303,180 @@ export function CalDavConnectForm({
     }).length;
 
     return (
-      <div className="px-4 py-5 sm:px-6 space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Choose which calendars and task lists to sync. Each task list binds
-          1-to-1 to a Kagelin Project.
-        </p>
-
-        {collections.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4">
-            No VEVENT or VTODO collections found on this account.
+      <div className="flex flex-col flex-1 min-h-0">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:px-6 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Choose which calendars and task lists to sync. Each task list binds
+            1-to-1 to a Kagelin Project.
           </p>
-        ) : (
-          <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-            {collections.map((col) => {
-              const types = col.componentTypes ?? ["VEVENT"];
-              const supportsVevent =
-                types.length === 0 || types.includes("VEVENT");
-              const supportsVtodo = types.includes("VTODO");
-              const sel = selections[col.url] ?? {
-                syncEvents: false,
-                syncTasks: false,
-                projectBinding: "new",
-              };
 
-              return (
-                <div
-                  key={col.url}
-                  className="rounded-lg border border-border/80 bg-secondary/20 p-3 space-y-2.5"
-                >
-                  <div className="flex items-center gap-2">
-                    {col.color && (
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: col.color }}
-                      />
-                    )}
-                    <span className="text-sm font-medium truncate">
-                      {col.displayName}
-                    </span>
-                  </div>
+          {collections.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4">
+              No VEVENT or VTODO collections found on this account.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {collections.map((col) => {
+                const types = col.componentTypes ?? ["VEVENT"];
+                const supportsVevent =
+                  types.length === 0 || types.includes("VEVENT");
+                const supportsVtodo = types.includes("VTODO");
+                const sel = selections[col.url] ?? {
+                  syncEvents: false,
+                  syncTasks: false,
+                  projectBinding: "new",
+                };
 
-                  <div className="flex flex-wrap items-center gap-4 text-xs">
-                    {supportsVevent && (
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <Checkbox
-                          checked={sel.syncEvents}
-                          onCheckedChange={(checked) =>
-                            setSelections((prev) => ({
-                              ...prev,
-                              [col.url]: {
-                                ...sel,
-                                syncEvents: checked === true,
-                              },
-                            }))
-                          }
+                return (
+                  <div
+                    key={col.url}
+                    role="group"
+                    aria-label={col.displayName}
+                    className="rounded-lg border border-border/80 bg-secondary/20 p-3 space-y-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      {col.color && (
+                        <span
+                          aria-hidden="true"
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: col.color }}
                         />
-                        <Calendar className="w-3.5 h-3.5" strokeWidth={2.25} />
-                        <span>Calendar Events (VEVENT)</span>
-                      </label>
-                    )}
-
-                    {supportsVtodo && (
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <Checkbox
-                          checked={sel.syncTasks}
-                          onCheckedChange={(checked) =>
-                            setSelections((prev) => ({
-                              ...prev,
-                              [col.url]: {
-                                ...sel,
-                                syncTasks: checked === true,
-                              },
-                            }))
-                          }
-                        />
-                        <CheckSquare
-                          className="w-3.5 h-3.5"
-                          strokeWidth={2.25}
-                        />
-                        <span>Tasks (VTODO)</span>
-                      </label>
-                    )}
-                  </div>
-
-                  {supportsVtodo && sel.syncTasks && (
-                    <div className="pt-1 flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground shrink-0">
-                        Bind to Project:
+                      )}
+                      <span className="text-sm font-medium truncate">
+                        {col.displayName}
                       </span>
-                      <Select
-                        value={sel.projectBinding}
-                        onValueChange={(value) =>
-                          setSelections((prev) => ({
-                            ...prev,
-                            [col.url]: { ...sel, projectBinding: value },
-                          }))
-                        }
-                      >
-                        <SelectTrigger className="h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="new">
-                            Create new Project ({col.displayName})
-                          </SelectItem>
-                          {projects
-                            .filter(
-                              (p) =>
-                                !p.is_archived &&
-                                !p.is_inbox &&
-                                !alreadyBoundProjectIds.has(p.id),
-                            )
-                            .map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.name ?? "Untitled Project"}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
 
-        {connectError && (
-          <p className="text-sm text-destructive">{connectError}</p>
-        )}
+                    <div className="flex flex-wrap items-center gap-4 text-[13px]">
+                      {supportsVevent && (
+                        <label className="flex items-center gap-2 min-h-[36px] sm:min-h-0 cursor-pointer">
+                          <Checkbox
+                            checked={sel.syncEvents}
+                            onCheckedChange={(checked) =>
+                              setSelections((prev) => ({
+                                ...prev,
+                                [col.url]: {
+                                  ...sel,
+                                  syncEvents: checked === true,
+                                },
+                              }))
+                            }
+                          />
+                          <Calendar
+                            aria-hidden="true"
+                            className="w-3.5 h-3.5 text-muted-foreground"
+                            strokeWidth={2.25}
+                          />
+                          <span>Calendar Events (VEVENT)</span>
+                        </label>
+                      )}
 
-        <div className="flex justify-between items-center pt-2">
+                      {supportsVtodo && (
+                        <label className="flex items-center gap-2 min-h-[36px] sm:min-h-0 cursor-pointer">
+                          <Checkbox
+                            checked={sel.syncTasks}
+                            onCheckedChange={(checked) =>
+                              setSelections((prev) => ({
+                                ...prev,
+                                [col.url]: {
+                                  ...sel,
+                                  syncTasks: checked === true,
+                                },
+                              }))
+                            }
+                          />
+                          <CheckSquare
+                            aria-hidden="true"
+                            className="w-3.5 h-3.5 text-muted-foreground"
+                            strokeWidth={2.25}
+                          />
+                          <span>Tasks (VTODO)</span>
+                        </label>
+                      )}
+                    </div>
+
+                    {supportsVtodo && sel.syncTasks && (
+                      <div className="pt-1 flex items-center gap-2">
+                        <Label
+                          htmlFor={`project-bind-${col.url}`}
+                          className="text-xs text-muted-foreground shrink-0"
+                        >
+                          Bind to Project:
+                        </Label>
+                        <Select
+                          value={sel.projectBinding}
+                          onValueChange={(value) =>
+                            setSelections((prev) => ({
+                              ...prev,
+                              [col.url]: { ...sel, projectBinding: value },
+                            }))
+                          }
+                        >
+                          <SelectTrigger
+                            id={`project-bind-${col.url}`}
+                            className="h-9 sm:h-8 text-xs"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="new">
+                              Create new Project ({col.displayName})
+                            </SelectItem>
+                            {projects
+                              .filter(
+                                (p) =>
+                                  !p.is_archived &&
+                                  !p.is_inbox &&
+                                  !alreadyBoundProjectIds.has(p.id),
+                              )
+                              .map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                  {p.name ?? "Untitled Project"}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {connectError && (
+            <p role="alert" className="text-sm text-destructive">
+              {connectError}
+            </p>
+          )}
+        </div>
+
+        <div className="shrink-0 flex justify-between items-center gap-3 px-4 py-3 sm:px-6 border-t border-border/80 bg-background pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-9 w-9"
+            className="h-11 w-11 sm:h-9 sm:w-9"
             onClick={() => setConnectionId(null)}
             aria-label="Back"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
+            <ArrowLeft
+              aria-hidden="true"
+              className="h-4 w-4"
+              strokeWidth={2.25}
+            />
           </Button>
           <Button
             type="button"
             disabled={saving || selectedCount === 0}
+            aria-busy={saving}
             onClick={handleSaveCollections}
             className="bg-brand text-brand-foreground shadow-brand/10 hover:bg-brand/90"
           >
             {saving ? (
               <>
                 <Loader2
+                  aria-hidden="true"
                   className="w-4 h-4 animate-spin mr-2"
                   strokeWidth={2.25}
                 />
@@ -468,111 +492,183 @@ export function CalDavConnectForm({
   }
 
   return (
-    <form onSubmit={handleConnect} className="px-4 py-5 sm:px-6 space-y-4">
-      <div className="space-y-1.5">
-        <Label className="text-xs font-medium text-muted-foreground">
-          Provider Preset
-        </Label>
-        <div className="flex flex-wrap gap-1.5">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => handlePresetChange(preset.id)}
-              className={cn(
-                "px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-seijaku-fast",
-                presetId === preset.id
-                  ? "border-brand bg-brand/10 text-brand-text"
-                  : "border-border/80 bg-secondary/20 text-muted-foreground hover:text-foreground",
-              )}
+    <form onSubmit={handleConnect} className="flex flex-col flex-1 min-h-0">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:px-6 space-y-4">
+        <div className="space-y-1.5">
+          <Label
+            htmlFor="caldav-preset-select"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Provider Preset
+          </Label>
+          <div className="sm:hidden">
+            <Select
+              value={presetId}
+              onValueChange={(value) => handlePresetChange(value as PresetId)}
             >
-              {preset.label}
-            </button>
-          ))}
+              <SelectTrigger id="caldav-preset-select" className="h-11 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESETS.map((preset) => (
+                  <SelectItem key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="Provider Preset"
+            className="hidden sm:grid sm:grid-cols-5 gap-1 p-1 rounded-lg bg-secondary border border-border/80"
+          >
+            {PRESETS.map((preset, idx) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="radio"
+                aria-checked={presetId === preset.id}
+                tabIndex={presetId === preset.id ? 0 : -1}
+                onClick={() => handlePresetChange(preset.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const next = PRESETS[(idx + 1) % PRESETS.length];
+                    handlePresetChange(next.id);
+                    (
+                      e.currentTarget.parentElement?.children[
+                        (idx + 1) % PRESETS.length
+                      ] as HTMLElement | undefined
+                    )?.focus();
+                  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const prev =
+                      PRESETS[(idx - 1 + PRESETS.length) % PRESETS.length];
+                    handlePresetChange(prev.id);
+                    (
+                      e.currentTarget.parentElement?.children[
+                        (idx - 1 + PRESETS.length) % PRESETS.length
+                      ] as HTMLElement | undefined
+                    )?.focus();
+                  }
+                }}
+                className={cn(
+                  "px-2 py-1.5 rounded-md text-xs font-medium transition-seijaku-fast text-center truncate outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  presetId === preset.id
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="rounded-lg border border-border/80 bg-secondary/20 px-3 py-2 text-xs text-muted-foreground flex items-start gap-2">
-        <Info
-          className="w-4 h-4 shrink-0 mt-0.5 text-muted-foreground"
-          strokeWidth={2.25}
-        />
-        <span>{activePreset.guidance}</span>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="caldav-server-url">Server URL</Label>
-        <Input
-          id="caldav-server-url"
-          type="url"
-          value={serverUrl}
-          onChange={(e) => setServerUrl(e.target.value)}
-          placeholder={activePreset.urlPlaceholder}
-          readOnly={activePreset.urlLocked}
-          required
-        />
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="caldav-username">Username</Label>
-          <Input
-            id="caldav-username"
-            type="text"
-            autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="you@example.com"
-            required
+        <div
+          aria-live="polite"
+          className="rounded-lg border border-border/80 bg-secondary/20 px-3 py-2.5 text-[13px] leading-relaxed text-foreground/85 flex items-start gap-2.5"
+        >
+          <Info
+            aria-hidden="true"
+            className="w-4 h-4 shrink-0 mt-0.5 text-muted-foreground"
+            strokeWidth={2.25}
           />
+          <div className="space-y-1">
+            <p>{activePreset.guidance}</p>
+            {activePreset.urlLocked && (
+              <p className="font-mono text-xs text-muted-foreground">
+                Server: {activePreset.defaultUrl}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="caldav-password">App Password</Label>
-          <Input
-            id="caldav-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="App-specific password"
-            required
-          />
-        </div>
-      </div>
 
-      {!isSelfHosted && (
-        <label className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-secondary/30 p-3 text-xs text-muted-foreground cursor-pointer">
-          <Checkbox
-            checked={consentAccepted}
-            onCheckedChange={(checked) => setConsentAccepted(checked === true)}
-            className="mt-0.5"
-          />
-          <span className="leading-relaxed">
-            <ShieldAlert
-              className="w-3.5 h-3.5 inline mr-1 text-foreground"
-              strokeWidth={2.25}
+        {!activePreset.urlLocked && (
+          <div className="space-y-1.5">
+            <Label htmlFor="caldav-server-url">Server URL</Label>
+            <Input
+              id="caldav-server-url"
+              type="url"
+              value={serverUrl}
+              onChange={(e) => setServerUrl(e.target.value)}
+              placeholder={activePreset.urlPlaceholder}
+              required
             />
-            CalDAV items traverse Kagelin&apos;s same-origin proxy in transit
-            and are stored in plaintext at your CalDAV provider (not
-            zero-knowledge encrypted).
-          </span>
-        </label>
-      )}
+          </div>
+        )}
 
-      {connectError && (
-        <p className="text-sm text-destructive">{connectError}</p>
-      )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="caldav-username">Username</Label>
+            <Input
+              id="caldav-username"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="caldav-password">App Password</Label>
+            <Input
+              id="caldav-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="App-specific password"
+              required
+            />
+          </div>
+        </div>
 
-      <div className="flex justify-between items-center pt-1">
+        {!isSelfHosted && (
+          <label className="flex items-start gap-2.5 rounded-lg border border-border/80 bg-secondary/30 p-3 text-[13px] text-foreground/85 cursor-pointer">
+            <Checkbox
+              checked={consentAccepted}
+              onCheckedChange={(checked) =>
+                setConsentAccepted(checked === true)
+              }
+              className="mt-0.5"
+            />
+            <span className="leading-relaxed">
+              <ShieldAlert
+                aria-hidden="true"
+                className="w-3.5 h-3.5 inline mr-1.5 text-brand-text"
+                strokeWidth={2.25}
+              />
+              CalDAV items traverse Kagelin&apos;s same-origin proxy in transit
+              and are stored in plaintext at your CalDAV provider (not
+              zero-knowledge encrypted).
+            </span>
+          </label>
+        )}
+
+        {connectError && (
+          <p role="alert" className="text-sm text-destructive">
+            {connectError}
+          </p>
+        )}
+      </div>
+
+      <div className="shrink-0 flex justify-between items-center gap-3 px-4 py-3 sm:px-6 border-t border-border/80 bg-background pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="h-9 w-9"
+          className="h-11 w-11 sm:h-9 sm:w-9"
           onClick={onBack}
           aria-label="Back"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
+          <ArrowLeft
+            aria-hidden="true"
+            className="h-4 w-4"
+            strokeWidth={2.25}
+          />
         </Button>
         <Button
           type="submit"
@@ -583,11 +679,13 @@ export function CalDavConnectForm({
             !password ||
             (!isSelfHosted && !consentAccepted)
           }
+          aria-busy={connecting}
           className="bg-brand text-brand-foreground shadow-brand/10 hover:bg-brand/90"
         >
           {connecting ? (
             <>
               <Loader2
+                aria-hidden="true"
                 className="w-4 h-4 animate-spin mr-2"
                 strokeWidth={2.25}
               />

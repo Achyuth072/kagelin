@@ -73,7 +73,7 @@ function EnvelopeWarning() {
     >
       <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={2.25} />
       <p>
-        This file is not covered by your content passphrase — it&apos;s plain,
+        This file is not covered by your content passphrase; it&apos;s plain,
         readable data. Store or share it as carefully as you would the data
         itself.
       </p>
