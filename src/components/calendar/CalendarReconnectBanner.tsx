@@ -5,7 +5,10 @@ import { KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DestructiveAlertBanner } from "@/components/ui/destructive-alert-banner";
 import { useConnectedCalendarProviders } from "@/lib/hooks/useConnectedCalendarProviders";
-import { useExternalCalendars } from "@/lib/hooks/useExternalCalendars";
+import {
+  useExternalCalendars,
+  useUpdateExternalCalendar,
+} from "@/lib/hooks/useExternalCalendars";
 import { useOptionalAuth } from "@/components/AuthProvider";
 import { getDataAdapter, getDeploymentPolicy } from "@/lib/data";
 import { CALDAV_PROVIDERS } from "@/lib/types/external-calendar";
@@ -29,6 +32,7 @@ export function CalendarReconnectBanner() {
   const queryClient = useQueryClient();
   const { data } = useConnectedCalendarProviders();
   const { data: externalCalendars = [] } = useExternalCalendars();
+  const updateExternalCalendar = useUpdateExternalCalendar();
 
   const [editingConnectionId, setEditingConnectionId] = useState<string | null>(
     null,
@@ -106,9 +110,12 @@ export function CalendarReconnectBanner() {
       if (affected) {
         await Promise.all(
           affected.calendarIds.map((id) =>
-            adapter.calendar.updateExternalCalendar(id, {
-              sync_status: "pending",
-              sync_error: undefined,
+            updateExternalCalendar.mutateAsync({
+              id,
+              updates: {
+                sync_status: "pending",
+                sync_error: undefined,
+              },
             }),
           ),
         );

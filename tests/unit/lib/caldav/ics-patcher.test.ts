@@ -183,6 +183,6 @@ describe("patchVTodoIcs", () => {
 
     expect(patched).toContain("STATUS:COMPLETED");
     expect(patched).toContain("COMPLETED:20260512T120000Z");
-    expect(patched).toContain("PRIORITY:3");
+    expect(patched).toContain("PRIORITY:5");
   });
 });

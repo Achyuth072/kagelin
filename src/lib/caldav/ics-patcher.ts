@@ -28,11 +28,11 @@ function kagelinPriorityToRfc(priority: 1 | 2 | 3 | 4): number {
     case 1:
       return 1;
     case 2:
-      return 3;
-    case 3:
       return 5;
-    case 4:
+    case 3:
       return 9;
+    case 4:
+      return 0;
   }
 }
 

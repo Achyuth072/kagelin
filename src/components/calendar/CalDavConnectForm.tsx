@@ -23,7 +23,10 @@ import {
 } from "@/components/ui/select";
 import { getDataAdapter, getDeploymentPolicy } from "@/lib/data";
 import { useProjects } from "@/lib/hooks/useProjects";
-import { useExternalCalendars } from "@/lib/hooks/useExternalCalendars";
+import {
+  useExternalCalendars,
+  useUpsertExternalCalendar,
+} from "@/lib/hooks/useExternalCalendars";
 import { projectMutations } from "@/lib/mutations/project";
 import { notify } from "@/lib/notify";
 import type {
@@ -118,6 +121,7 @@ export function CalDavConnectForm({
   const queryClient = useQueryClient();
   const { data: projects = [] } = useProjects();
   const { data: externalCalendars = [] } = useExternalCalendars();
+  const upsertExternalCalendar = useUpsertExternalCalendar();
   const alreadyBoundProjectIds = new Set(
     externalCalendars
       .filter((c) => c.component_type === "vtodo" && c.linked_project_id)
@@ -234,7 +238,7 @@ export function CalDavConnectForm({
         if (!sel) continue;
 
         if (sel.syncEvents) {
-          await adapter.calendar.upsertExternalCalendar({
+          await upsertExternalCalendar.mutateAsync({
             id: crypto.randomUUID(),
             user_id: userId,
             provider: activePreset.apiProvider,
@@ -259,7 +263,7 @@ export function CalDavConnectForm({
             });
             linkedProjectId = created.id;
           }
-          await adapter.calendar.upsertExternalCalendar({
+          await upsertExternalCalendar.mutateAsync({
             id: crypto.randomUUID(),
             user_id: userId,
             provider: activePreset.apiProvider,
@@ -490,7 +494,7 @@ export function CalDavConnectForm({
 
       <div className="rounded-lg border border-border/80 bg-secondary/20 px-3 py-2 text-xs text-muted-foreground flex items-start gap-2">
         <Info
-          className="w-4 h-4 shrink-0 mt-0.5 text-brand"
+          className="w-4 h-4 shrink-0 mt-0.5 text-muted-foreground"
           strokeWidth={2.25}
         />
         <span>{activePreset.guidance}</span>

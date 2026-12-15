@@ -14,6 +14,7 @@ vi.mock("@/lib/hooks/useConnectedCalendarProviders", () => ({
 
 vi.mock("@/lib/hooks/useExternalCalendars", () => ({
   useExternalCalendars: () => ({ data: [] }),
+  useUpdateExternalCalendar: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock("@tanstack/react-query", () => ({

@@ -90,9 +90,9 @@ export interface ParsedVTodo {
 export function rfcPriorityToKagelin(raw: unknown): 1 | 2 | 3 | 4 {
   const n = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(n) || n <= 0) return 4;
-  if (n === 1) return 1;
-  if (n <= 4) return 2;
-  if (n === 5) return 3;
+  if (n <= 4) return 1;
+  if (n === 5) return 2;
+  if (n <= 9) return 3;
   return 4;
 }
 

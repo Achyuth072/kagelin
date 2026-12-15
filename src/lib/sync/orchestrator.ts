@@ -1,4 +1,5 @@
 import "./register-adapters";
+import { CalDavSyncError } from "@/lib/caldav/errors";
 import { getDataAdapter } from "@/lib/data";
 import { describeError } from "@/lib/errors/describeError";
 import { isContentKeyUnavailableError } from "@/lib/supabase/wrapClient";
@@ -33,7 +34,7 @@ function recordMutationError(
 
 const memoryLocks = new Map<string, Promise<unknown>>();
 
-async function withCollectionLock<T>(
+export async function withCollectionLock<T>(
   calendarId: string,
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -97,7 +98,7 @@ export async function syncExternalCalendar(
       if (calendar.sync_token) {
         try {
           const delta = await adapter.incrementalSync(calendar.sync_token);
-          remoteEvents = delta.updated;
+          remoteEvents = [...delta.created, ...delta.updated];
           deletedRemoteIds = delta.deleted;
           newSyncToken = delta.newSyncToken;
         } catch (e: unknown) {
@@ -155,7 +156,7 @@ export async function syncExternalCalendar(
       await updateCalendarStatus(calendarId, {
         sync_status: result.errors.length > 0 ? "error" : "success",
         sync_error: result.errors.length > 0 ? result.errors[0] : undefined,
-        sync_token: newSyncToken,
+        ...(result.errors.length === 0 ? { sync_token: newSyncToken } : {}),
         last_sync_at: new Date().toISOString(),
       });
     } catch (e: unknown) {
@@ -165,6 +166,14 @@ export async function syncExternalCalendar(
         sync_status: "error",
         sync_error: descriptor,
       });
+      if (
+        e instanceof CalDavSyncError &&
+        (e.code === "RATE_LIMITED" ||
+          e.code === "SERVICE_UNAVAILABLE" ||
+          e.code === "AUTH_FAILED")
+      ) {
+        throw e;
+      }
     }
 
     return result;

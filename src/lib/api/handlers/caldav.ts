@@ -643,6 +643,36 @@ function hasPathSmuggling(rawPath: string, segments: string[]): boolean {
   return false;
 }
 
+async function readStreamWithCap(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number,
+  onLimitExceeded: () => Error,
+): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw onLimitExceeded();
+    }
+    chunks.push(value);
+  }
+
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return combined;
+}
+
 async function readBodyWithCap(
   request: Request,
   maxBytes: number,
@@ -656,31 +686,13 @@ async function readBodyWithCap(
   }
 
   if (!request.body) return undefined;
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new PayloadTooLargeError();
-    }
-    chunks.push(value);
-  }
-
-  if (total === 0) return undefined;
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return combined.buffer;
+  const combined = await readStreamWithCap(
+    request.body,
+    maxBytes,
+    () => new PayloadTooLargeError(),
+  );
+  if (combined.byteLength === 0) return undefined;
+  return combined.buffer as ArrayBuffer;
 }
 
 async function readResponseWithCap(
@@ -688,29 +700,11 @@ async function readResponseWithCap(
   maxBytes: number,
 ): Promise<Uint8Array | null> {
   if (!response.body) return null;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new ResponseTooLargeError();
-    }
-    chunks.push(value);
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return combined;
+  return readStreamWithCap(
+    response.body,
+    maxBytes,
+    () => new ResponseTooLargeError(),
+  );
 }
 
 class PayloadTooLargeError extends Error {}

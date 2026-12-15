@@ -60,6 +60,11 @@ function mapTask(
         : 127,
     google_event_id: (row.google_event_id as string | null) ?? null,
     google_etag: (row.google_etag as string | null) ?? null,
+    remote_calendar_id: (row.remote_calendar_id as string | null) ?? null,
+    remote_id: (row.remote_id as string | null) ?? null,
+    etag: (row.etag as string | null) ?? null,
+    ics_uid: (row.ics_uid as string | null) ?? null,
+    sync_state: (row.sync_state as Task["sync_state"]) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -399,8 +404,9 @@ export function createTasksRepo(db: DatabaseSync) {
              id, user_id, project_id, parent_id, content, description, priority,
              due_date, do_date, is_evening, is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
-             google_event_id, google_etag, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
+             ics_uid, sync_state, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           id,
           userId,
@@ -421,6 +427,11 @@ export function createTasksRepo(db: DatabaseSync) {
           Number(input.reminder_days ?? 127),
           (input.google_event_id as string | null | undefined) ?? null,
           (input.google_etag as string | null | undefined) ?? null,
+          (input.remote_calendar_id as string | null | undefined) ?? null,
+          (input.remote_id as string | null | undefined) ?? null,
+          (input.etag as string | null | undefined) ?? null,
+          (input.ics_uid as string | null | undefined) ?? null,
+          (input.sync_state as string | null | undefined) ?? null,
           createdAt,
           updatedAt,
         );

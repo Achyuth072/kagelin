@@ -75,13 +75,21 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
 
     const q = c.req.query();
     if (q.remoteCalendarId) {
-      return c.json(
-        tasksRepo.listTasksByRemoteCalendar(auth.userId, q.remoteCalendarId, {
+      const limit = q.limit ? Number(q.limit) : undefined;
+      const offset = q.offset ? Number(q.offset) : 0;
+      const { items, hasMore } = tasksRepo.listTasksByRemoteCalendar(
+        auth.userId,
+        q.remoteCalendarId,
+        {
           pendingOnly: q.pendingOnly === "true",
-          limit: q.limit ? Number(q.limit) : undefined,
-          offset: q.offset ? Number(q.offset) : undefined,
-        }),
+          limit,
+          offset,
+        },
       );
+      return c.json({
+        data: items,
+        total: hasMore ? offset + items.length + 1 : offset + items.length,
+      });
     }
     const focusStart = q.focusStart;
     const focusEnd = q.focusEnd;

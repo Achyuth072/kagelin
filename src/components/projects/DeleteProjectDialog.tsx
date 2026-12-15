@@ -9,7 +9,10 @@ import {
   useUnlinkProject,
   useDeleteProjectWithRemoteTasks,
 } from "@/lib/hooks/useProjectMutations";
-import { useExternalCalendars } from "@/lib/hooks/useExternalCalendars";
+import {
+  isProjectBoundToVTodo,
+  useExternalCalendars,
+} from "@/lib/hooks/useExternalCalendars";
 import type { Project } from "@/lib/types/task";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useEffect } from "react";
@@ -70,15 +73,7 @@ export function DeleteProjectDialog({
     unlinkProject.isPending ||
     deleteProjectWithRemoteTasks.isPending;
 
-  const isBoundToCalDav = Boolean(
-    project &&
-    externalCalendars.some(
-      (c) =>
-        c.component_type === "vtodo" &&
-        c.linked_project_id === project.id &&
-        c.sync_enabled,
-    ),
-  );
+  const isBoundToCalDav = isProjectBoundToVTodo(externalCalendars, project?.id);
 
   // Handle back navigation on mobile to close drawer instead of navigating away
   useBackNavigation(open && !isDesktop, () => onOpenChange(false));

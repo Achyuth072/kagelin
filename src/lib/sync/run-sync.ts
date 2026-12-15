@@ -3,7 +3,11 @@ import { getDataAdapter } from "@/lib/data";
 import type { DataAdapter } from "@/lib/data/types";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import { describeError } from "@/lib/errors/describeError";
-import { syncExternalCalendar, pushPendingEvents } from "./orchestrator";
+import {
+  syncExternalCalendar,
+  pushPendingEvents,
+  withCollectionLock,
+} from "./orchestrator";
 import { reconcileBoundProject } from "./task-reconciler";
 import { getAdapter, type SyncAdapterConfig } from "./adapter-interface";
 import "./register-adapters";
@@ -277,7 +281,9 @@ export async function runCalendarPush(): Promise<RunSyncSummary> {
       }
       const adapter = getAdapter(cal.provider);
       await adapter.initialize(config);
-      return await pushPendingEvents(cal, adapter);
+      return await withCollectionLock(cal.id, () =>
+        pushPendingEvents(cal, adapter),
+      );
     } catch (err) {
       await handleCalDavSyncError(err, cal, dataAdapter);
       throw err;

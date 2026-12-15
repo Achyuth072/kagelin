@@ -1,4 +1,3 @@
-import type { DiscoveredCalendar } from "@/lib/types/external-calendar";
 import {
   CalDavSyncError,
   normalizeRetryAfterMs,
@@ -122,6 +121,9 @@ function mapStatusToErrorCode(
 ): CalDavErrorCode {
   if (davErrorTag === "valid-sync-token") return "SYNC_TOKEN_EXPIRED";
   switch (status) {
+    case 301:
+    case 308:
+      return "SHARD_RELOCATED";
     case 401:
       return "AUTH_FAILED";
     case 403:
@@ -478,54 +480,13 @@ export function createCalDavTransport(
   };
 }
 
-// Legacy compatibility stubs kept until Ticket 03 rewrites CalDAVAdapter.
-export type DAVClient = CalDavTransport;
-
-export interface CalDAVCredentials {
-  serverUrl: string;
-  username: string;
-  password: string;
-}
-
-export async function createCalDAVClient(
-  _credentials: CalDAVCredentials,
-): Promise<DAVClient> {
-  throw new Error(
-    "Direct tsdav client removed; use the CalDAV BFF proxy and createCalDavTransport",
-  );
-}
-
-export async function discoverCalendars(
-  _credentials: CalDAVCredentials,
-): Promise<DiscoveredCalendar[]> {
-  throw new Error("Direct tsdav discovery removed; use /api/caldav/connect");
-}
-
-export async function fetchCalendarEvents(
-  _client: DAVClient,
-  _calendarUrl: string,
-  _syncToken?: string,
-  _timeRange?: { start: string; end: string },
-): Promise<{
-  events: Array<{ url: string; etag: string; data: string }>;
-  syncToken: string;
-  deleted: string[];
-}> {
-  throw new Error("Legacy wrapper removed; use createCalDavTransport");
-}
-
-export async function pushEventToServer(
-  _client: DAVClient,
-  _calendarUrl: string,
-  _icsData: string,
-  _eventUrl?: string,
-): Promise<{ url: string; etag: string }> {
-  throw new Error("Legacy wrapper removed; use createCalDavTransport");
-}
-
-export async function deleteEventFromServer(
-  _client: DAVClient,
-  _eventUrl: string,
-): Promise<void> {
-  throw new Error("Legacy wrapper removed; use createCalDavTransport");
+/**
+ * Builds the canonical CalDAV object URL for an ICS UID within a collection.
+ */
+export function buildCalDavObjectUrl(
+  calendarUrl: string,
+  icsUid: string,
+): string {
+  const base = calendarUrl.endsWith("/") ? calendarUrl : `${calendarUrl}/`;
+  return `${base}${encodeURIComponent(icsUid)}.ics`;
 }

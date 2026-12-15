@@ -47,10 +47,13 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
 import { connectCalendars } from "@/lib/mutations/external-calendar";
-import { getDataAdapter, getDeploymentPolicy } from "@/lib/data";
+import { getDeploymentPolicy } from "@/lib/data";
 import { handleMutationError } from "@/lib/utils/mutation-error";
 import { useOptionalAuth } from "@/components/AuthProvider";
-import { useExternalCalendars } from "@/lib/hooks/useExternalCalendars";
+import {
+  useDisconnectCalDavCollection,
+  useExternalCalendars,
+} from "@/lib/hooks/useExternalCalendars";
 import { CalDavConnectForm } from "./CalDavConnectForm";
 
 interface ConnectCalendarDialogProps {
@@ -84,6 +87,7 @@ export function ConnectCalendarDialog({
   const { data: connectedState } = useConnectedCalendarProviders();
   const connectedProviders = connectedState?.providers ?? [];
   const { data: externalCalendars = [] } = useExternalCalendars();
+  const disconnectCalDavCollection = useDisconnectCalDavCollection();
   const caldavCalendars = externalCalendars.filter((c) =>
     CALDAV_PROVIDERS.includes(c.provider),
   );
@@ -341,33 +345,17 @@ export function ConnectCalendarDialog({
                         onClick={async () => {
                           setIsDisconnecting(cal.id);
                           try {
-                            const adapter = getDataAdapter();
-                            if (
-                              cal.component_type === "vtodo" &&
-                              cal.linked_project_id
-                            ) {
-                              await adapter.tasks.unlinkProjectTasks(
-                                cal.linked_project_id,
-                              );
-                            }
-                            await adapter.calendar.deleteExternalCalendar(
-                              cal.id,
-                            );
-                            if (cal.connection_id) {
-                              const remaining = caldavCalendars.filter(
-                                (other) =>
-                                  other.id !== cal.id &&
-                                  other.connection_id === cal.connection_id,
-                              );
-                              if (remaining.length === 0) {
-                                const proxyBase =
-                                  adapter.profile.getCalDavProxyBasePath();
-                                await fetch(
-                                  `${proxyBase}/connections/${encodeURIComponent(cal.connection_id)}`,
-                                  { method: "DELETE" },
-                                );
-                              }
-                            }
+                            const remainingForConnection = cal.connection_id
+                              ? caldavCalendars.filter(
+                                  (other) =>
+                                    other.id !== cal.id &&
+                                    other.connection_id === cal.connection_id,
+                                ).length
+                              : 0;
+                            await disconnectCalDavCollection.mutateAsync({
+                              calendar: cal,
+                              remainingForConnection,
+                            });
                             queryClient.invalidateQueries({
                               queryKey: ["external-calendars"],
                             });

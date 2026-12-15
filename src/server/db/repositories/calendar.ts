@@ -73,6 +73,10 @@ function mapExternalCalendar(row: Record<string, unknown>): ExternalCalendar {
     sync_enabled: toBool(row.sync_enabled),
     sync_direction: (row.sync_direction as SyncDirection) ?? "bidirectional",
     is_premium_provider: toBool(row.is_premium_provider),
+    connection_id: (row.connection_id as string | null) ?? null,
+    component_type:
+      (row.component_type as "vevent" | "vtodo" | undefined) ?? "vevent",
+    linked_project_id: (row.linked_project_id as string | null) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -358,8 +362,9 @@ export function createCalendarRepo(db: DatabaseSync) {
            id, user_id, provider, name, color, server_url, calendar_url,
            principal_url, username, oauth_provider_token_id, remote_calendar_id,
            sync_token, last_sync_at, sync_status, sync_error, sync_enabled,
-           sync_direction, is_premium_provider, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           sync_direction, is_premium_provider, connection_id, component_type,
+           linked_project_id, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            provider = excluded.provider,
            name = excluded.name,
@@ -377,6 +382,9 @@ export function createCalendarRepo(db: DatabaseSync) {
            sync_enabled = excluded.sync_enabled,
            sync_direction = excluded.sync_direction,
            is_premium_provider = excluded.is_premium_provider,
+           connection_id = excluded.connection_id,
+           component_type = excluded.component_type,
+           linked_project_id = excluded.linked_project_id,
            updated_at = excluded.updated_at
          WHERE external_calendars.user_id = ?`,
       ).run(
@@ -398,6 +406,9 @@ export function createCalendarRepo(db: DatabaseSync) {
         fromBool(input.sync_enabled ?? true),
         String(input.sync_direction ?? "bidirectional"),
         fromBool(input.is_premium_provider ?? false),
+        (input.connection_id as string | null | undefined) ?? null,
+        String(input.component_type ?? "vevent"),
+        (input.linked_project_id as string | null | undefined) ?? null,
         (input.created_at as string | undefined) ?? now,
         (input.updated_at as string | undefined) ?? now,
         userId,

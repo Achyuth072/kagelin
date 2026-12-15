@@ -5,6 +5,7 @@
  */
 
 import {
+  buildCalDavObjectUrl,
   createCalDavTransport,
   type CalDavTransport,
 } from "@/lib/caldav/client";
@@ -30,10 +31,7 @@ import {
   type SyncDelta,
 } from "./adapter-interface";
 
-function buildObjectUrl(calendarUrl: string, icsUid: string): string {
-  const base = calendarUrl.endsWith("/") ? calendarUrl : `${calendarUrl}/`;
-  return `${base}${encodeURIComponent(icsUid)}.ics`;
-}
+import { resolveLWW } from "./conflict";
 
 function toVEventPatch(event: CalendarEvent): VEventPatch {
   return {
@@ -131,16 +129,29 @@ export class CalDAVAdapter implements SyncAdapter {
 
   async incrementalSync(syncToken: string): Promise<SyncDelta> {
     const { transport, calendarUrl } = this.requireInitialized();
+    const meta = await transport.fetchCollectionMeta(calendarUrl);
+    if (
+      (meta.syncToken && meta.syncToken === syncToken) ||
+      (meta.ctag && meta.ctag === syncToken)
+    ) {
+      return {
+        created: [],
+        updated: [],
+        deleted: [],
+        newSyncToken: syncToken,
+      };
+    }
+
     const result = await transport.syncCollection(calendarUrl, syncToken);
 
-    const created: RemoteEvent[] = [];
+    const updated: RemoteEvent[] = [];
     for (const obj of result.items) {
       const parsed = parseICS(obj.ics);
       const uid = parsed.events[0]?.ics_uid;
       if (uid && obj.etag) {
         await rawIcsCache.set(uid, obj.etag, obj.ics);
       }
-      created.push({
+      updated.push({
         remoteId: obj.href,
         etag: obj.etag,
         data: obj.ics,
@@ -148,10 +159,11 @@ export class CalDAVAdapter implements SyncAdapter {
     }
 
     return {
-      created,
-      updated: [],
+      created: [],
+      updated,
       deleted: result.deletedHrefs,
-      newSyncToken: result.syncToken ?? syncToken,
+      newSyncToken:
+        result.syncToken ?? meta.syncToken ?? meta.ctag ?? syncToken,
     };
   }
 
@@ -160,7 +172,7 @@ export class CalDAVAdapter implements SyncAdapter {
   ): Promise<{ remoteId: string; etag: string }> {
     const { transport, calendarUrl } = this.requireInitialized();
     const icsUid = event.ics_uid ?? event.id;
-    const targetUrl = buildObjectUrl(calendarUrl, icsUid);
+    const targetUrl = buildCalDavObjectUrl(calendarUrl, icsUid);
     const ics = patchVEventIcs(null, toVEventPatch(event));
 
     try {
@@ -199,15 +211,56 @@ export class CalDAVAdapter implements SyncAdapter {
     }
 
     const patchedIcs = patchVEventIcs(baseIcs, toVEventPatch(event));
-    const res = await transport.putObject(
-      remoteId,
-      patchedIcs,
-      event.etag ? { ifMatch: event.etag } : undefined,
-    );
-    if (res.etag) {
-      await rawIcsCache.set(icsUid, res.etag, patchedIcs);
+    try {
+      const res = await transport.putObject(
+        remoteId,
+        patchedIcs,
+        event.etag ? { ifMatch: event.etag } : undefined,
+      );
+      if (res.etag) {
+        await rawIcsCache.set(icsUid, res.etag, patchedIcs);
+      }
+      return { etag: res.etag };
+    } catch (err) {
+      if (
+        err instanceof CalDavSyncError &&
+        err.code === "PRECONDITION_FAILED"
+      ) {
+        const latest = await transport.getObject(remoteId);
+        const lastModMatch = latest.ics.match(/LAST-MODIFIED:(\S+)/i);
+        const remoteUpdatedAt = lastModMatch
+          ? new Date(
+              lastModMatch[1].replace(
+                /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/,
+                "$1-$2-$3T$4:$5:$6$7",
+              ),
+            )
+          : new Date();
+        const winner = resolveLWW({
+          syncState: event.sync_state ?? "pending_update",
+          localUpdatedAt: event.updated_at,
+          remoteUpdatedAt: (Number.isNaN(remoteUpdatedAt.getTime())
+            ? new Date()
+            : remoteUpdatedAt
+          ).toISOString(),
+        });
+        if (winner === "local") {
+          const rePatched = patchVEventIcs(latest.ics, toVEventPatch(event));
+          const retryRes = await transport.putObject(remoteId, rePatched, {
+            ifMatch: latest.etag,
+          });
+          if (retryRes.etag) {
+            await rawIcsCache.set(icsUid, retryRes.etag, rePatched);
+          }
+          return { etag: retryRes.etag };
+        }
+        if (latest.etag) {
+          await rawIcsCache.set(icsUid, latest.etag, latest.ics);
+        }
+        return { etag: latest.etag };
+      }
+      throw err;
     }
-    return { etag: res.etag };
   }
 
   async deleteRemoteEvent(remoteId: string): Promise<void> {

@@ -20,6 +20,10 @@ vi.mock("@/components/AuthProvider", () => ({
 const mockExternalCalendars: ExternalCalendar[] = [];
 vi.mock("@/lib/hooks/useExternalCalendars", () => ({
   useExternalCalendars: () => ({ data: mockExternalCalendars }),
+  useUpsertExternalCalendar: () => ({ mutateAsync: vi.fn() }),
+  useUpdateExternalCalendar: () => ({ mutateAsync: vi.fn() }),
+  useDisconnectCalDavCollection: () => ({ mutateAsync: vi.fn() }),
+  isProjectBoundToVTodo: () => false,
   EXTERNAL_CALENDARS_QUERY_KEY: ["external-calendars"],
 }));
 

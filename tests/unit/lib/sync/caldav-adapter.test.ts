@@ -13,9 +13,13 @@ const mockTransport = {
   deleteObject: vi.fn(),
 };
 
-vi.mock("@/lib/caldav/client", () => ({
-  createCalDavTransport: () => mockTransport,
-}));
+vi.mock("@/lib/caldav/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/caldav/client")>();
+  return {
+    ...actual,
+    createCalDavTransport: () => mockTransport,
+  };
+});
 
 vi.mock("@/lib/data", () => ({
   getDataAdapter: () => ({

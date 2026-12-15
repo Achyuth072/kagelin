@@ -45,6 +45,7 @@ vi.mock("@/lib/hooks/useProjectMutations", () => ({
 
 vi.mock("@/lib/hooks/useExternalCalendars", () => ({
   useExternalCalendars: () => ({ data: [] }),
+  isProjectBoundToVTodo: () => false,
 }));
 
 vi.mock("@/lib/hooks/useHaptic", () => ({

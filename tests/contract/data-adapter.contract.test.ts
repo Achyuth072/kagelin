@@ -260,6 +260,10 @@ vi.mock("@/lib/supabase/client", () => ({
       return { data: null, error: null };
     },
     auth: {
+      getUser: async () => ({
+        data: { user: { id: mockUserId, email: "mock@test.local" } },
+        error: null,
+      }),
       getSession: async () => ({
         data: {
           session: { user: { id: mockUserId, email: "owner@test.local" } },
@@ -500,6 +504,75 @@ function runAdapterContractSuite(
       expect(adapter.profile.getWebDavProxyPath("backup.json")).toContain(
         "webdav/backup.json",
       );
+      expect(adapter.profile.getCalDavProxyBasePath()).toMatch(/\/caldav$/);
+    });
+
+    it("supports CalDAV sync parity methods (tombstones, compare-and-clear, unlink)", async () => {
+      const project = await adapter.tasks.createProject({
+        user_id: userId,
+        name: "CalDAV List",
+        color: "#D0BCFF",
+      });
+
+      await adapter.calendar.upsertExternalCalendar({
+        id: "ext-cal-caldav-1",
+        user_id: userId,
+        provider: "caldav",
+        provider_calendar_id: "caldav-list-1",
+        name: "CalDAV List",
+        color: "#D0BCFF",
+        sync_enabled: true,
+        sync_direction: "bidirectional",
+        component_type: "vtodo",
+        linked_project_id: project.id,
+        calendar_url: "https://dav.example/cal/list-1/",
+      });
+      const extCals = await adapter.calendar.listExternalCalendars();
+      const extCal = extCals.find(
+        (c) => c.calendar_url === "https://dav.example/cal/list-1/",
+      );
+      expect(extCal?.component_type).toBe("vtodo");
+      expect(extCal?.linked_project_id).toBe(project.id);
+
+      const task = await adapter.tasks.createTask({
+        user_id: userId,
+        project_id: project.id,
+        content: "Synced task",
+        remote_calendar_id: extCal!.id,
+        remote_id: "https://dav.example/cal/list-1/t1.ics",
+        ics_uid: "t1",
+        etag: "e1",
+        sync_state: "pending_update",
+      });
+
+      const byCal = await adapter.tasks.listTasksByRemoteCalendar(extCal!.id);
+      expect(byCal.map((t) => t.id)).toContain(task.id);
+
+      const cleared = await adapter.tasks.compareAndClearTaskSyncState(
+        task.id,
+        task.updated_at,
+        { etag: "e2", sync_state: null },
+      );
+      expect(cleared).toBe(true);
+
+      await adapter.tasks.enqueuePendingDeletes([
+        {
+          remote_calendar_id: extCal!.id,
+          remote_id: "https://dav.example/cal/list-1/deleted.ics",
+          etag: "e-del",
+        },
+      ]);
+      const pending = await adapter.tasks.listPendingDeletes(extCal!.id);
+      expect(pending).toHaveLength(1);
+      await adapter.tasks.removePendingDelete(pending[0].id);
+      expect(await adapter.tasks.listPendingDeletes(extCal!.id)).toHaveLength(
+        0,
+      );
+
+      await adapter.tasks.unlinkProjectTasks(project.id);
+      const unlinked = await adapter.tasks.getTask(task.id);
+      expect(unlinked?.remote_calendar_id).toBeNull();
+      expect(unlinked?.sync_state).toBeNull();
     });
   });
 }
