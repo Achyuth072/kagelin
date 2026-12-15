@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.58.0-preview.1",
+    "date": "2026-12-15",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add CalDAV client mutations, UI, and live Radicale tests (#312)",
+        "Add DataAdapter sync parity, CalDAVAdapter, and TaskProjectReconciler (#311)",
+        "Add typed CalDAV wire client, raw ICS cache, and ICS patcher (#310)",
+        "Add CalDAV schema, encrypted credential vault, and BFF proxy (#308)"
+      ],
+      "Fixed": [
+        "Align CalDAV modal layout, presets, and settings summary with DESIGN.md",
+        "Repair CalDAV incremental sync, 412 LWW recovery, priority mapping, and SQLite parity",
+        "Use protocol tabs in PushTargetCard and drop test ntfy emoji tag"
+      ]
+    }
+  },
+  {
     "version": "1.58.0-preview.0",
     "date": "2026-12-14",
     "channel": "preview",
@@ -913,21 +931,6 @@
       "Fixed": [
         "Address observability-cleanup review findings",
         "Address toast stacking review findings"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.0",
-    "date": "2026-10-27",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Defer backup reminder toast while telemetry consent is prompting",
-        "Lift mobile toasts above FAB row and bound toast stack",
-        "Move desktop toasts bottom-right and drive layout breakpoint via app"
-      ],
-      "Fixed": [
-        "Adapt demo banner text on mobile to prevent line wrap"
       ]
     }
   }
