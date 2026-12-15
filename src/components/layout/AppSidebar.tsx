@@ -81,6 +81,12 @@ import {
   UNREADABLE_LABEL,
 } from "@/components/encryption/ReadableText";
 
+// Static exports omit `prefetch={true}` to avoid Next.js 16's broken full-prefetch path.
+const LINK_PREFETCH =
+  isSelfHostedMode() || process.env.NEXT_PUBLIC_IS_CAPACITOR === "true"
+    ? undefined
+    : true;
+
 const mainNavItems = [
   {
     label: "All Tasks",
@@ -308,7 +314,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                           >
                             <Link
                               aria-keyshortcuts={item.shortcut}
-                              prefetch={true}
+                              prefetch={LINK_PREFETCH}
                               href={
                                 item.label === "All Tasks"
                                   ? "/?project=all"
@@ -550,7 +556,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                       >
                         <Link
                           aria-keyshortcuts={item.shortcut}
-                          prefetch={true}
+                          prefetch={LINK_PREFETCH}
                           href={item.path}
                           onClick={() => {
                             handleMobileRouteIntent();

@@ -15,8 +15,14 @@ import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { isSelfHostedMode } from "@/lib/data";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
+
+const LINK_PREFETCH =
+  isSelfHostedMode() || process.env.NEXT_PUBLIC_IS_CAPACITOR === "true"
+    ? undefined
+    : true;
 
 const PILL_CLASS =
   "inline-flex shrink-0 items-center gap-1.5 h-8 px-2.5 rounded-lg bg-card border border-border hover:bg-accent hover:border-border-strong text-xs font-medium text-foreground transition-colors duration-150 tabular-nums";
@@ -167,7 +173,7 @@ function DailyBriefStripView({
         </button>
       )}
 
-      <Link href="/calendar" prefetch={true} className={PILL_CLASS}>
+      <Link href="/calendar" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
         <Calendar
           className="h-3.5 w-3.5 text-muted-foreground shrink-0"
           strokeWidth={2.25}
@@ -187,7 +193,7 @@ function DailyBriefStripView({
         )}
       </Link>
 
-      <Link href="/focus" prefetch={true} className={PILL_CLASS}>
+      <Link href="/focus" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
         <Timer
           className="h-3.5 w-3.5 text-muted-foreground shrink-0"
           strokeWidth={2.25}

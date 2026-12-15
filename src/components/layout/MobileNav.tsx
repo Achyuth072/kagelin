@@ -7,7 +7,13 @@ import { useTaskActions } from "@/components/TaskActionsProvider";
 import { useHabitActions } from "@/components/habits/HabitActionsProvider";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { isSelfHostedMode } from "@/lib/data";
 import { cn } from "@/lib/utils";
+
+const LINK_PREFETCH =
+  isSelfHostedMode() || process.env.NEXT_PUBLIC_IS_CAPACITOR === "true"
+    ? undefined
+    : true;
 
 const leftNavItems = [
   { label: "Tasks", icon: CheckSquare, path: "/" },
@@ -43,7 +49,7 @@ export function MobileNav() {
       <Link
         key={item.path}
         href={item.path}
-        prefetch={true}
+        prefetch={LINK_PREFETCH}
         onPointerDown={() => trigger("toggle")} // Subtle vibration for nav
         aria-current={isActive ? "page" : undefined}
         className={cn(

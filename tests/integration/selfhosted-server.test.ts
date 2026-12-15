@@ -1369,4 +1369,75 @@ describe("Self-Hosted Hono Server Integration", () => {
       }
     }
   });
+
+  it("serves RSC .txt payloads instead of HTML when rsc: 1 header is present", async () => {
+    const tmpStaticDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "kagelin-static-rsc-"),
+    );
+    try {
+      fs.writeFileSync(
+        path.join(tmpStaticDir, "index.html"),
+        "<!DOCTYPE html><html><body>Home</body></html>",
+      );
+      fs.writeFileSync(
+        path.join(tmpStaticDir, "index.txt"),
+        '0:{"b":"test","t":"home-rsc"}',
+      );
+      fs.mkdirSync(path.join(tmpStaticDir, "habits"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpStaticDir, "habits.html"),
+        "<!DOCTYPE html><html><body>Habits</body></html>",
+      );
+      fs.writeFileSync(
+        path.join(tmpStaticDir, "habits.txt"),
+        '0:{"b":"test","t":"habits-rsc"}',
+      );
+      fs.writeFileSync(
+        path.join(tmpStaticDir, "habits", "__next._tree.txt"),
+        '0:{"b":"test","t":"habits-tree"}',
+      );
+
+      const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler,
+        staticDir: tmpStaticDir,
+      });
+
+      const htmlRes = await app.request("http://localhost/habits");
+      expect(htmlRes.status).toBe(200);
+      expect(htmlRes.headers.get("content-type")).toContain("text/html");
+      expect(htmlRes.headers.get("vary")).toContain("RSC");
+      expect(await htmlRes.text()).toContain("<body>Habits</body>");
+
+      const rscHabits = await app.request(
+        "http://localhost/habits?_rsc=abc123",
+        { headers: { rsc: "1" } },
+      );
+      expect(rscHabits.status).toBe(200);
+      expect(rscHabits.headers.get("content-type")).toContain(
+        "text/x-component",
+      );
+      expect(rscHabits.headers.get("vary")).toContain("RSC");
+      expect(await rscHabits.text()).toBe('0:{"b":"test","t":"habits-rsc"}');
+
+      const rscRoot = await app.request("http://localhost/?_rsc=abc123", {
+        headers: { rsc: "1" },
+      });
+      expect(rscRoot.status).toBe(200);
+      expect(rscRoot.headers.get("content-type")).toContain("text/x-component");
+      expect(rscRoot.headers.get("vary")).toContain("RSC");
+      expect(await rscRoot.text()).toBe('0:{"b":"test","t":"home-rsc"}');
+
+      const rscTree = await app.request(
+        "http://localhost/habits/__next._tree.txt?_rsc=abc123",
+        { headers: { rsc: "1" } },
+      );
+      expect(rscTree.status).toBe(200);
+      expect(await rscTree.text()).toBe('0:{"b":"test","t":"habits-tree"}');
+    } finally {
+      fs.rmSync(tmpStaticDir, { recursive: true, force: true });
+    }
+  });
 });

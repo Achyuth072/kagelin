@@ -66,16 +66,30 @@ const MIME_TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
 };
 
-function serveStaticFile(staticDir: string, reqPath: string): Response | null {
+function serveStaticFile(
+  staticDir: string,
+  reqPath: string,
+  isRsc = false,
+): Response | null {
   const safePath = path.posix
     .normalize(reqPath)
     .replace(/^(\.\.(\/|\\|$))+/, "");
   const trimmed = safePath.replace(/^\/+/, "");
 
-  const candidates =
+  // Static export full-prefetch sends `rsc: 1` without `.txt`; serve the sibling Flight payload.
+  const rscCandidates =
+    isRsc && !trimmed.endsWith(".txt")
+      ? trimmed === ""
+        ? ["index.txt"]
+        : [`${trimmed}.txt`, path.posix.join(trimmed, "index.txt")]
+      : [];
+
+  const htmlCandidates =
     trimmed === ""
       ? ["index.html"]
       : [trimmed, `${trimmed}.html`, path.posix.join(trimmed, "index.html")];
+
+  const candidates = [...rscCandidates, ...htmlCandidates];
 
   const resolvedRoot = path.resolve(staticDir);
 
@@ -89,18 +103,25 @@ function serveStaticFile(staticDir: string, reqPath: string): Response | null {
     }
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
-      const contentType = MIME_TYPES[ext] ?? "application/octet-stream";
+      const isRscPayload = isRsc && ext === ".txt";
+      const contentType = isRscPayload
+        ? "text/x-component; charset=utf-8"
+        : (MIME_TYPES[ext] ?? "application/octet-stream");
       const isImmutable = trimmed.startsWith("_next/static/");
       const cacheControl = isImmutable
         ? "public, max-age=31536000, immutable"
         : "no-cache";
+      const headers: Record<string, string> = {
+        "Content-Type": contentType,
+        "Cache-Control": cacheControl,
+      };
+      if (isRscPayload || ext === ".html") {
+        headers.Vary = "RSC";
+      }
       const body = fs.readFileSync(fullPath);
       return new Response(body, {
         status: 200,
-        headers: {
-          "Content-Type": contentType,
-          "Cache-Control": cacheControl,
-        },
+        headers,
       });
     }
   }
@@ -244,7 +265,8 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   if (staticDir) {
     app.get("*", (c) => {
       const reqUrl = new URL(c.req.raw.url);
-      const res = serveStaticFile(staticDir, reqUrl.pathname);
+      const isRsc = c.req.header("rsc") === "1";
+      const res = serveStaticFile(staticDir, reqUrl.pathname, isRsc);
       return res ?? c.text("Not found", 404);
     });
   }
