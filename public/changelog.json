@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.58.0",
+    "date": "2026-12-15",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Two-way CalDAV sync for tasks and calendar events",
+        "Self-hosted push targets for ntfy and webhooks"
+      ],
+      "Improved": [
+        "Sync and offline limits guide in documentation"
+      ]
+    }
+  },
+  {
     "version": "1.58.0-preview.1",
     "date": "2026-12-15",
     "channel": "preview",
@@ -913,24 +927,6 @@
       "Fixed": [
         "Correct diagnostic report fields and refresh behaviour",
         "Align diagnostic modal with design system and smooth refresh flashing"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.1",
-    "date": "2026-10-28",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Consolidate diagnostic export into progressive disclosure modal",
-        "Replace upstash redis with in-memory sliding window rate limiter",
-        "Remove sentry in favor of client diagnostic logger",
-        "Add client-only diagnostic logger and crash reporting",
-        "Schedule daily prune for pg_net http responses"
-      ],
-      "Fixed": [
-        "Address observability-cleanup review findings",
-        "Address toast stacking review findings"
       ]
     }
   }
