@@ -31,6 +31,7 @@ describe("webdav-sync", () => {
         "/api/webdav/",
         expect.objectContaining({
           method: "OPTIONS",
+          credentials: "same-origin",
           headers: expect.objectContaining({
             "X-WebDAV-URL": mockCredentials.serverUrl,
           }),
@@ -65,6 +66,7 @@ describe("webdav-sync", () => {
         expect.objectContaining({
           method: "PUT",
           body: zipBlob,
+          credentials: "same-origin",
           headers: expect.objectContaining({
             "Content-Type": "application/zip",
             "X-WebDAV-URL": mockCredentials.serverUrl,
@@ -105,7 +107,10 @@ describe("webdav-sync", () => {
       );
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining("/api/webdav/kanso-backup.zip"),
-        expect.objectContaining({ method: "GET" }),
+        expect.objectContaining({
+          method: "GET",
+          credentials: "same-origin",
+        }),
       );
     });
 

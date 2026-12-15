@@ -87,6 +87,10 @@ export function CalendarToolbar({
     } catch {
       notify.error("Sync failed", { id: toastId });
     } finally {
+      queryClient.invalidateQueries({ queryKey: ["external-calendars"] });
+      queryClient.invalidateQueries({
+        queryKey: ["calendar-connected-providers"],
+      });
       setIsSyncing(false);
     }
   };

@@ -513,10 +513,10 @@ export function createCalendarRepo(db: DatabaseSync) {
           const stmt = db.prepare(
             `INSERT INTO calendar_events (
               id, user_id, title, description, location,
-              start_time, end_time, all_day, timezone,
-              recurrence, recurring_event_id, is_exception,
-              remote_calendar_id, remote_id, etag, ics_uid, sync_state,
-              color, is_archived, created_at, updated_at
+              start_time, end_time, all_day, reminder_minutes,
+              color, category, recurrence_rule,
+              remote_id, remote_calendar_id, etag, ics_uid, sync_state,
+              is_archived, metadata, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               title = excluded.title,
@@ -525,17 +525,17 @@ export function createCalendarRepo(db: DatabaseSync) {
               start_time = excluded.start_time,
               end_time = excluded.end_time,
               all_day = excluded.all_day,
-              timezone = excluded.timezone,
-              recurrence = excluded.recurrence,
-              recurring_event_id = excluded.recurring_event_id,
-              is_exception = excluded.is_exception,
-              remote_calendar_id = excluded.remote_calendar_id,
+              reminder_minutes = excluded.reminder_minutes,
+              color = excluded.color,
+              category = excluded.category,
+              recurrence_rule = excluded.recurrence_rule,
               remote_id = excluded.remote_id,
+              remote_calendar_id = excluded.remote_calendar_id,
               etag = excluded.etag,
               ics_uid = excluded.ics_uid,
               sync_state = excluded.sync_state,
-              color = excluded.color,
               is_archived = excluded.is_archived,
+              metadata = excluded.metadata,
               updated_at = excluded.updated_at
             WHERE calendar_events.user_id = excluded.user_id`,
           );
@@ -544,23 +544,25 @@ export function createCalendarRepo(db: DatabaseSync) {
             stmt.run(
               id,
               userId,
-              (row.title as string | null) ?? null,
-              (row.description as string | null) ?? null,
-              (row.location as string | null) ?? null,
+              String(row.title ?? ""),
+              (row.description as string | null | undefined) ?? null,
+              (row.location as string | null | undefined) ?? null,
               row.start_time as string,
               row.end_time as string,
               fromBool(Boolean(row.all_day)),
-              (row.timezone as string | null) ?? null,
-              row.recurrence ? JSON.stringify(row.recurrence) : null,
-              (row.recurring_event_id as string | null) ?? null,
-              fromBool(Boolean(row.is_exception)),
-              (row.remote_calendar_id as string | null) ?? null,
-              (row.remote_id as string | null) ?? null,
-              (row.etag as string | null) ?? null,
-              (row.ics_uid as string | null) ?? null,
-              (row.sync_state as string | null) ?? null,
-              (row.color as string | null) ?? null,
+              row.reminder_minutes !== undefined
+                ? (row.reminder_minutes as number | null)
+                : null,
+              String(row.color ?? "#4B6CB7"),
+              (row.category as string | null | undefined) ?? null,
+              (row.recurrence_rule as string | null | undefined) ?? null,
+              (row.remote_id as string | null | undefined) ?? null,
+              (row.remote_calendar_id as string | null | undefined) ?? null,
+              (row.etag as string | null | undefined) ?? null,
+              (row.ics_uid as string | null | undefined) ?? null,
+              (row.sync_state as string | null | undefined) ?? null,
               fromBool(Boolean(row.is_archived)),
+              stringifyJson(row.metadata) ?? "{}",
               (row.created_at as string | undefined) ?? now,
               (row.updated_at as string | undefined) ?? now,
             );

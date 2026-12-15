@@ -191,7 +191,9 @@ export function CalDavConnectForm({
       setCollections(discovered);
       const initialSelections: Record<string, CollectionSelection> = {};
       for (const col of discovered) {
-        const types = col.componentTypes ?? ["VEVENT"];
+        const types = (col.componentTypes ?? ["VEVENT"]).map((t) =>
+          t.toUpperCase(),
+        );
         initialSelections[col.url] = {
           syncEvents: types.length === 0 || types.includes("VEVENT"),
           syncTasks: false,
@@ -317,7 +319,9 @@ export function CalDavConnectForm({
           ) : (
             <div className="space-y-2.5">
               {collections.map((col) => {
-                const types = col.componentTypes ?? ["VEVENT"];
+                const types = (col.componentTypes ?? ["VEVENT"]).map((t) =>
+                  t.toUpperCase(),
+                );
                 const supportsVevent =
                   types.length === 0 || types.includes("VEVENT");
                 const supportsVtodo = types.includes("VTODO");

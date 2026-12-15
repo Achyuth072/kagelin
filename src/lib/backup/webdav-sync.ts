@@ -50,8 +50,8 @@ export async function testWebDavConnection(
     const response = await fetch(buildProxyUrl(credentials.serverUrl), {
       method: "OPTIONS",
       headers: buildProxyHeaders(credentials),
-      // Avoid sending session cookies to third-party WebDAV targets.
-      credentials: "omit",
+      // Send same-origin session cookies to Kagelin's proxy (which strips cookies upstream).
+      credentials: "same-origin",
     });
 
     if (response.ok || response.status === 204 || response.status === 200) {
@@ -81,7 +81,7 @@ export async function uploadWebDavBackup(
           "Content-Type": "application/zip",
         },
         body: backupZip,
-        credentials: "omit",
+        credentials: "same-origin",
       },
     );
 
@@ -112,7 +112,7 @@ export async function downloadWebDavBackup(
       {
         method: "GET",
         headers: buildProxyHeaders(credentials),
-        credentials: "omit",
+        credentials: "same-origin",
       },
     );
 

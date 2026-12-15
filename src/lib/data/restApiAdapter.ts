@@ -112,9 +112,17 @@ export function createRestApiAdapter(
     const all: T[] = [];
     let offset = 0;
     while (true) {
-      const res = await requestJson<PaginatedResponse<T>>(
-        buildPath(DEFAULT_PAGE_SIZE, offset),
-      );
+      const res = await requestJson<
+        PaginatedResponse<T> | { items: T[]; hasMore: boolean }
+      >(buildPath(DEFAULT_PAGE_SIZE, offset));
+      if ("items" in res) {
+        all.push(...res.items);
+        if (!res.hasMore || res.items.length === 0) {
+          break;
+        }
+        offset += res.items.length;
+        continue;
+      }
       all.push(...res.data);
       if (all.length >= res.total || res.data.length < DEFAULT_PAGE_SIZE) {
         break;
@@ -690,13 +698,13 @@ export function createRestApiAdapter(
 
       async getExternalCalendar(id) {
         return requestJson<ExternalCalendar | null>(
-          `/api/v1/calendar/external-calendars/${encodeURIComponent(id)}`,
+          `/api/v1/external-calendars/${encodeURIComponent(id)}`,
         );
       },
 
       async updateExternalCalendar(id, patch) {
         await requestJson(
-          `/api/v1/calendar/external-calendars/${encodeURIComponent(id)}`,
+          `/api/v1/external-calendars/${encodeURIComponent(id)}`,
           {
             method: "PATCH",
             body: JSON.stringify(patch),
@@ -712,7 +720,7 @@ export function createRestApiAdapter(
             limit: String(limit),
             offset: String(offset),
           });
-          return `/api/v1/calendar/events?${qs.toString()}`;
+          return `/api/v1/events?${qs.toString()}`;
         });
       },
 
@@ -724,13 +732,13 @@ export function createRestApiAdapter(
             limit: String(limit),
             offset: String(offset),
           });
-          return `/api/v1/calendar/events?${qs.toString()}`;
+          return `/api/v1/events?${qs.toString()}`;
         });
       },
 
       async batchUpsertEvents(rows) {
         if (rows.length === 0) return;
-        await requestJson("/api/v1/calendar/events/batch-upsert", {
+        await requestJson("/api/v1/events/batch-upsert", {
           method: "POST",
           body: JSON.stringify({ rows }),
         });
@@ -738,7 +746,7 @@ export function createRestApiAdapter(
 
       async compareAndClearEventSyncState(id, expectedUpdatedAt, updates) {
         const res = await requestJson<{ updated: boolean }>(
-          `/api/v1/calendar/events/${encodeURIComponent(id)}/cas-clear-sync`,
+          `/api/v1/events/${encodeURIComponent(id)}/cas-clear-sync`,
           {
             method: "POST",
             body: JSON.stringify({ expectedUpdatedAt, updates }),

@@ -457,8 +457,9 @@ export function createTasksRepo(db: DatabaseSync) {
              id, user_id, project_id, parent_id, content, description, priority,
              due_date, do_date, is_evening, is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
-             google_event_id, google_etag, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
+             ics_uid, sync_state, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              project_id = excluded.project_id,
              parent_id = excluded.parent_id,
@@ -477,6 +478,11 @@ export function createTasksRepo(db: DatabaseSync) {
              reminder_days = excluded.reminder_days,
              google_event_id = excluded.google_event_id,
              google_etag = excluded.google_etag,
+             remote_calendar_id = excluded.remote_calendar_id,
+             remote_id = excluded.remote_id,
+             etag = excluded.etag,
+             ics_uid = excluded.ics_uid,
+             sync_state = excluded.sync_state,
              updated_at = excluded.updated_at
            WHERE tasks.user_id = excluded.user_id`,
         );
@@ -511,6 +517,11 @@ export function createTasksRepo(db: DatabaseSync) {
             Number(input.reminder_days ?? 127),
             (input.google_event_id as string | null | undefined) ?? null,
             (input.google_etag as string | null | undefined) ?? null,
+            (input.remote_calendar_id as string | null | undefined) ?? null,
+            (input.remote_id as string | null | undefined) ?? null,
+            (input.etag as string | null | undefined) ?? null,
+            (input.ics_uid as string | null | undefined) ?? null,
+            (input.sync_state as string | null | undefined) ?? null,
             createdAt,
             updatedAt,
           );
@@ -944,7 +955,7 @@ export function createTasksRepo(db: DatabaseSync) {
               (row.recurring_series_id as string | null) ?? null,
               row.reminder_days !== undefined && row.reminder_days !== null
                 ? Number(row.reminder_days)
-                : null,
+                : 127,
               (row.remote_calendar_id as string | null) ?? null,
               (row.remote_id as string | null) ?? null,
               (row.etag as string | null) ?? null,
