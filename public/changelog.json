@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.58.1",
+    "date": "2026-12-15",
+    "channel": "stable",
+    "sections": {
+      "Fixed": [
+        "Self-hosted navigation tabs (Habits, Calendar, Stats, Settings, and Focus) no longer become unresponsive when clicked"
+      ]
+    }
+  },
+  {
     "version": "1.58.0",
     "date": "2026-12-15",
     "channel": "stable",
@@ -912,21 +922,6 @@
       ],
       "Fixed": [
         "Deduplicate close action, prevent bundle layout jump, and enhance a11y"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.2",
-    "date": "2026-10-29",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add storage quota, service worker status, and sync health to diagnostic reports",
-        "Add report freshness, on-demand refresh, and error log clearing"
-      ],
-      "Fixed": [
-        "Correct diagnostic report fields and refresh behaviour",
-        "Align diagnostic modal with design system and smooth refresh flashing"
       ]
     }
   }
