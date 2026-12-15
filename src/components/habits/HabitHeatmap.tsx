@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useMemo } from "react";
-import {
-  ActivityCalendar,
-  type Activity,
-  type BlockElement,
-} from "react-activity-calendar";
+import React, { useMemo, type ComponentProps } from "react";
+import { ActivityCalendar } from "react-activity-calendar";
+
+type ActivityCalendarProps = ComponentProps<typeof ActivityCalendar>;
+type Activity = ActivityCalendarProps["data"][number];
+type BlockElement = Parameters<
+  NonNullable<ActivityCalendarProps["renderBlock"]>
+>[0];
 import { useTheme } from "next-themes";
 import { subMonths, format } from "date-fns";
 import {

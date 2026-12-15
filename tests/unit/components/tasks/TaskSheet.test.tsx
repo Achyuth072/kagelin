@@ -50,6 +50,10 @@ vi.mock("@/lib/hooks/useProjects", () => ({
 
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: vi.fn(() => ({ isGuestMode: true, user: { id: "user-123" } })),
+  useOptionalAuth: vi.fn(() => ({
+    isGuestMode: true,
+    user: { id: "user-123" },
+  })),
 }));
 
 vi.mock("@/lib/hooks/useSubtasks", () => ({

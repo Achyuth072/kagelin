@@ -10,6 +10,14 @@ import {
   createWebPushDispatcher,
   dispatchToSubscriptions,
 } from "../push/dispatch";
+import {
+  toPublicPushTarget,
+  type PushTargetKind,
+} from "../db/repositories/pushTargets";
+import {
+  dispatchToExternalTarget,
+  validatePushTargetUrl,
+} from "../push/externalDispatch";
 import { apiError, readJsonBody, type RouteDeps } from "./shared";
 
 const VALID_SNOOZE_TYPES = new Set<SnoozeReminderType>([
@@ -24,7 +32,9 @@ export function createProfileRoutes(deps: RouteDeps): Hono {
     secrets,
     trustProxy,
     pushDispatcher,
+    externalPushFetch,
     profileRepo,
+    pushTargetsRepo,
     requireUser,
     getRequestClientIp,
   } = deps;
@@ -136,6 +146,84 @@ export function createProfileRoutes(deps: RouteDeps): Hono {
       failedCount: summary.failedCount,
       endpointMatched: body.endpoint ? targets.length > 0 : undefined,
     });
+  });
+
+  router.get("/push/target", (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    return c.json({ data: pushTargetsRepo.getPublicPushTarget(auth.userId) });
+  });
+
+  router.put("/push/target", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as {
+      enabled?: unknown;
+      kind?: unknown;
+      url?: unknown;
+      authToken?: unknown;
+      clearAuthToken?: unknown;
+    };
+
+    if (body.kind !== "ntfy" && body.kind !== "webhook") {
+      return apiError(400, "BAD_REQUEST", "kind must be 'ntfy' or 'webhook'");
+    }
+    if (typeof body.url !== "string") {
+      return apiError(400, "BAD_REQUEST", "url is required");
+    }
+
+    const validation = await validatePushTargetUrl(body.url);
+    if (!validation.ok) {
+      return apiError(400, "BAD_REQUEST", validation.error);
+    }
+
+    const stored = pushTargetsRepo.upsertPushTarget(auth.userId, {
+      enabled: body.enabled !== false,
+      kind: body.kind as PushTargetKind,
+      url: validation.url,
+      authToken: typeof body.authToken === "string" ? body.authToken : null,
+      clearAuthToken: body.clearAuthToken === true,
+    });
+
+    return c.json({ data: toPublicPushTarget(stored) });
+  });
+
+  router.delete("/push/target", (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    pushTargetsRepo.deletePushTarget(auth.userId);
+    return c.json({ ok: true });
+  });
+
+  router.post("/push/target/test", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const target = pushTargetsRepo.getPushTarget(auth.userId);
+    if (!target) {
+      return apiError(404, "NOT_FOUND", "No push target configured");
+    }
+
+    const result = await dispatchToExternalTarget(
+      target,
+      {
+        event: "test",
+        title: "Kagelin Test",
+        body: "Test notification from your Self-Hosted Kagelin instance.",
+        url: "/",
+      },
+      { fetchFn: externalPushFetch },
+    );
+
+    if (result.ok) {
+      pushTargetsRepo.recordPushTargetResult(auth.userId, { ok: true });
+    } else {
+      pushTargetsRepo.recordPushTargetResult(auth.userId, {
+        ok: false,
+        error: result.error ?? "Push target delivery failed",
+      });
+    }
+
+    return c.json(result);
   });
 
   router.post("/notifications/snooze", async (c) => {

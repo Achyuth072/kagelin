@@ -38,6 +38,21 @@ export function pickBackupProfile(
   };
 }
 
+/**
+ * Strips CalDAV remote sync columns from restored `tasks` and `calendar_events`
+ * rows so a WebDAV Restore does not re-attach stale ETags or remote IDs (ADR 0028).
+ */
+export function stripCalDavSyncState<T extends Record<string, unknown>>(
+  row: T,
+): T {
+  const copy = { ...row } as Record<string, unknown>;
+  delete copy.remote_calendar_id;
+  delete copy.remote_id;
+  delete copy.etag;
+  delete copy.sync_state;
+  return copy as T;
+}
+
 export interface BackupMetadata {
   version: 1 | 2;
   appVersion: string;

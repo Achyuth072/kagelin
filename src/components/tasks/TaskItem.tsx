@@ -149,6 +149,10 @@ function TaskItemBase({
     checked: boolean,
     options?: { showToast?: boolean },
   ) => {
+    if (task.sync_state === "readonly_recurring") {
+      notify.info("Recurring CalDAV tasks are read-only in Kagelin");
+      return;
+    }
     triggerHaptic?.(checked ? "success" : "toggle");
     if (checked) {
       if (settleTimerRef.current) return;

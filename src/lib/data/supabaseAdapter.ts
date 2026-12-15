@@ -1,6 +1,11 @@
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/paginate";
-import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
+import type {
+  CalDavPendingDelete,
+  Project,
+  SubtaskSummary,
+  Task,
+} from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
@@ -33,12 +38,16 @@ const CLOUD_CAPABILITIES: DeploymentCapabilities = {
   requestIsHttps: true,
 };
 
-function toAdapterError(err: {
+type AdapterSourceError = {
   message: string;
+  name?: string;
   hint?: string;
   code?: string;
-}): Error {
+};
+
+function toAdapterError(err: AdapterSourceError): Error {
   return Object.assign(new Error(err.message), {
+    ...(err.name ? { name: err.name } : {}),
     ...(err.hint ? { hint: err.hint } : {}),
     ...(err.code ? { code: err.code } : {}),
   });
@@ -46,15 +55,13 @@ function toAdapterError(err: {
 
 function unwrap<T>(result: {
   data: T | null;
-  error: { message: string; hint?: string; code?: string } | null;
+  error: AdapterSourceError | null;
 }): T {
   if (result.error) throw toAdapterError(result.error);
   return result.data as T;
 }
 
-function unwrapVoid(result: {
-  error: { message: string; hint?: string; code?: string } | null;
-}): void {
+function unwrapVoid(result: { error: AdapterSourceError | null }): void {
   if (result.error) throw toAdapterError(result.error);
 }
 
@@ -384,6 +391,89 @@ export const supabaseAdapter: DataAdapter = {
         .eq("task_id", taskId);
       unwrapVoid(res);
     },
+
+    listTasksByRemoteCalendar: (calendarId) =>
+      fetchAllRows<Task>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("*")
+          .eq("remote_calendar_id", calendarId)
+          .range(from, to),
+      ),
+
+    listPendingTasks: (calendarId) =>
+      fetchAllRows<Task>((from, to) =>
+        createClient()
+          .from("tasks")
+          .select("*")
+          .eq("remote_calendar_id", calendarId)
+          .in("sync_state", ["pending_create", "pending_update"])
+          .range(from, to),
+      ),
+
+    async batchUpsertSyncedTasks(rows) {
+      if (rows.length === 0) return;
+      const res = await createClient()
+        .from("tasks")
+        .upsert(rows, { onConflict: "id" });
+      unwrapVoid(res);
+    },
+
+    async compareAndClearTaskSyncState(id, expectedUpdatedAt, updates) {
+      const { data, error } = await createClient()
+        .from("tasks")
+        .update(updates)
+        .eq("id", id)
+        .eq("updated_at", expectedUpdatedAt)
+        .select("id");
+      if (error) throw error;
+      return (data?.length ?? 0) > 0;
+    },
+
+    listPendingDeletes: (calendarId) =>
+      fetchAllRows<CalDavPendingDelete>((from, to) =>
+        createClient()
+          .from("caldav_pending_deletes")
+          .select("*")
+          .eq("remote_calendar_id", calendarId)
+          .order("created_at", { ascending: true })
+          .range(from, to),
+      ),
+
+    async enqueuePendingDeletes(rows) {
+      if (rows.length === 0) return;
+      const {
+        data: { user },
+      } = await createClient().auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      const payload = rows.map((row) => ({ ...row, user_id: user.id }));
+      const res = await createClient()
+        .from("caldav_pending_deletes")
+        .insert(payload);
+      unwrapVoid(res);
+    },
+
+    async removePendingDelete(id) {
+      const res = await createClient()
+        .from("caldav_pending_deletes")
+        .delete()
+        .eq("id", id);
+      unwrapVoid(res);
+    },
+
+    async unlinkProjectTasks(projectId) {
+      const res = await createClient()
+        .from("tasks")
+        .update({
+          remote_calendar_id: null,
+          remote_id: null,
+          etag: null,
+          ics_uid: null,
+          sync_state: null,
+        })
+        .eq("project_id", projectId);
+      unwrapVoid(res);
+    },
   },
 
   habits: {
@@ -634,6 +724,63 @@ export const supabaseAdapter: DataAdapter = {
         .delete()
         .eq("id", id);
       unwrapVoid(res);
+    },
+
+    async getExternalCalendar(id) {
+      const { data, error } = await createClient()
+        .from("external_calendars")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as ExternalCalendar | null) ?? null;
+    },
+
+    async updateExternalCalendar(id, patch) {
+      const res = await createClient()
+        .from("external_calendars")
+        .update(patch)
+        .eq("id", id);
+      unwrapVoid(res);
+    },
+
+    listEventsByRemoteCalendar: (calendarId) =>
+      fetchAllRows<CalendarEvent>((from, to) =>
+        createClient()
+          .from("calendar_events")
+          .select("*")
+          .eq("remote_calendar_id", calendarId)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    listPendingEvents: (calendarId) =>
+      fetchAllRows<CalendarEvent>((from, to) =>
+        createClient()
+          .from("calendar_events")
+          .select("*")
+          .eq("remote_calendar_id", calendarId)
+          .not("sync_state", "is", null)
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+
+    async batchUpsertEvents(rows) {
+      if (rows.length === 0) return;
+      const res = await createClient()
+        .from("calendar_events")
+        .upsert(rows, { onConflict: "id" });
+      unwrapVoid(res);
+    },
+
+    async compareAndClearEventSyncState(id, expectedUpdatedAt, updates) {
+      const { count, error } = await createClient()
+        .from("calendar_events")
+        .update(updates, { count: "exact" })
+        .eq("id", id)
+        .eq("updated_at", expectedUpdatedAt);
+      if (error) throw error;
+      return (count ?? 0) > 0;
     },
   },
 
@@ -921,6 +1068,10 @@ export const supabaseAdapter: DataAdapter = {
     getWebDavProxyPath(path = "") {
       const cleanPath = path.replace(/^\//, "");
       return cleanPath ? `/api/webdav/${cleanPath}` : "/api/webdav/";
+    },
+
+    getCalDavProxyBasePath() {
+      return "/api/caldav";
     },
   },
 

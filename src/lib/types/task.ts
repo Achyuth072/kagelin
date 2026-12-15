@@ -7,6 +7,9 @@ export interface SubtaskSummary {
   is_completed: boolean;
 }
 
+export type TaskSyncState =
+  "pending_create" | "pending_update" | "readonly_recurring";
+
 export interface Task extends MaybeUnreadable {
   id: string;
   user_id: string;
@@ -26,6 +29,11 @@ export interface Task extends MaybeUnreadable {
   reminder_days?: number;
   google_event_id: string | null;
   google_etag: string | null;
+  remote_calendar_id?: string | null;
+  remote_id?: string | null;
+  etag?: string | null;
+  ics_uid?: string | null;
+  sync_state?: TaskSyncState | null;
   created_at: string;
   updated_at: string;
   subtasks?: SubtaskSummary[];
@@ -74,4 +82,18 @@ export interface UpdateTaskInput {
   recurrence?: RecurrenceRule | null;
   recurring_series_id?: string | null;
   reminder_days?: number;
+  remote_calendar_id?: string | null;
+  remote_id?: string | null;
+  etag?: string | null;
+  ics_uid?: string | null;
+  sync_state?: TaskSyncState | null;
+}
+
+export interface CalDavPendingDelete {
+  id: string;
+  user_id: string;
+  remote_calendar_id: string;
+  remote_id: string;
+  etag: string | null;
+  created_at: string;
 }

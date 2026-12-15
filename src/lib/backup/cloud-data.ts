@@ -4,6 +4,7 @@ import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type { Profile } from "@/lib/types/profile";
 import {
   pickBackupProfile,
+  stripCalDavSyncState,
   type BackupData,
   type BackupMetadata,
   type TaskLabel,
@@ -213,10 +214,16 @@ export async function replaceCloudBackup(
     }
 
     const readable = rowsFor(table).filter((row) => !unrestorable.has(row.id));
-    const rows = readable.map((row) =>
+    const rows = readable.map((row) => {
+      const cleaned =
+        table === "tasks" || table === "calendar_events"
+          ? stripCalDavSyncState(row as unknown as Record<string, unknown>)
+          : { ...row };
       // habit_entries is scoped through habit_id and has no user_id column.
-      table === "habit_entries" ? { ...row } : { ...row, user_id: userId },
-    );
+      return table === "habit_entries"
+        ? cleaned
+        : { ...cleaned, user_id: userId };
+    });
 
     const results = await Promise.all(
       batched(rows).map((batch) => supabase.from(table).upsert(batch)),

@@ -66,11 +66,20 @@ CREATE TABLE IF NOT EXISTS tasks (
   reminder_days INT NOT NULL DEFAULT 127,
   google_event_id TEXT,
   google_etag TEXT,
+  remote_calendar_id UUID,
+  remote_id TEXT,
+  etag TEXT,
+  ics_uid TEXT,
+  sync_state TEXT CHECK (sync_state IN ('pending_create', 'pending_update', 'readonly_recurring')),
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS tasks_user_id_idx ON public.tasks (user_id);
+CREATE INDEX IF NOT EXISTS tasks_remote_calendar_id_idx ON public.tasks (remote_calendar_id) WHERE remote_calendar_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS tasks_remote_id_idx ON public.tasks (remote_id) WHERE remote_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS tasks_user_ics_uid_key ON public.tasks (user_id, ics_uid) WHERE ics_uid IS NOT NULL;
+CREATE INDEX IF NOT EXISTS tasks_sync_state_idx ON public.tasks (sync_state) WHERE sync_state IS NOT NULL;
 
 -- =============================================================================
 -- 4. LABELS TABLE (Tags)
@@ -1212,6 +1221,7 @@ CREATE TABLE IF NOT EXISTS public.calendar_events (
   remote_calendar_id UUID,
   etag TEXT,
   ics_uid TEXT,
+  sync_state TEXT CHECK (sync_state IN ('pending_create', 'pending_update', 'pending_delete')),
   
   -- Soft Deletion (per D-48-06)
   is_archived BOOLEAN DEFAULT false,
@@ -1231,6 +1241,7 @@ CREATE INDEX IF NOT EXISTS calendar_events_user_id_idx ON public.calendar_events
 CREATE INDEX IF NOT EXISTS calendar_events_start_time_idx ON public.calendar_events (start_time);
 CREATE INDEX IF NOT EXISTS calendar_events_remote_id_idx ON public.calendar_events (remote_id) WHERE remote_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS calendar_events_user_ics_uid_key ON public.calendar_events (user_id, ics_uid) WHERE ics_uid IS NOT NULL;
+CREATE INDEX IF NOT EXISTS calendar_events_sync_state_idx ON public.calendar_events (sync_state) WHERE sync_state IS NOT NULL;
 
 -- Updated At Trigger
 CREATE TRIGGER calendar_events_updated_at
@@ -1522,6 +1533,54 @@ CREATE POLICY "Users can delete own calendar_events" ON public.calendar_events
   FOR DELETE USING (auth.uid() = user_id);
 
 -- =============================================================================
+-- 13b. CALENDAR_OAUTH_TOKENS & CALDAV_CREDENTIALS (Server-Only Credential Vaults)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.calendar_oauth_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('google', 'outlook')),
+  encrypted_refresh_token TEXT NOT NULL,
+  token_iv TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+
+  CONSTRAINT calendar_oauth_tokens_user_provider_unique UNIQUE (user_id, provider)
+);
+
+CREATE TRIGGER calendar_oauth_tokens_updated_at
+  BEFORE UPDATE ON public.calendar_oauth_tokens
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+ALTER TABLE public.calendar_oauth_tokens ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.calendar_oauth_tokens FROM anon, authenticated;
+GRANT ALL ON public.calendar_oauth_tokens TO service_role;
+
+CREATE TABLE IF NOT EXISTS public.caldav_credentials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('caldav', 'icloud', 'fastmail', 'nextcloud')),
+  canonical_origin TEXT NOT NULL,
+  principal_url TEXT,
+  calendar_home_url TEXT NOT NULL,
+  username_ciphertext TEXT NOT NULL,
+  username_iv TEXT NOT NULL,
+  password_ciphertext TEXT NOT NULL,
+  password_iv TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS caldav_credentials_user_id_idx ON public.caldav_credentials (user_id);
+
+CREATE TRIGGER caldav_credentials_updated_at
+  BEFORE UPDATE ON public.caldav_credentials
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+ALTER TABLE public.caldav_credentials ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.caldav_credentials FROM anon, authenticated;
+GRANT ALL ON public.caldav_credentials TO service_role;
+
+-- =============================================================================
 -- 14. EXTERNAL_CALENDARS TABLE (Multi-Provider Sync Metadata)
 -- =============================================================================
 -- Supports: CalDAV (iCloud, Fastmail, Nextcloud), Google Calendar, Microsoft Outlook
@@ -1537,6 +1596,9 @@ CREATE TABLE IF NOT EXISTS public.external_calendars (
   color TEXT DEFAULT '#4B6CB7',
   
   -- Connection Details (varies by provider)
+  connection_id UUID REFERENCES public.caldav_credentials(id) ON DELETE SET NULL,
+  component_type TEXT NOT NULL DEFAULT 'vevent' CHECK (component_type IN ('vevent', 'vtodo')),
+  linked_project_id UUID REFERENCES public.projects(id) ON DELETE SET NULL,
   server_url TEXT, -- CalDAV server URL (null for Google/Outlook)
   calendar_url TEXT, -- Discovered calendar collection URL
   principal_url TEXT, -- CalDAV principal (null for Google/Outlook)
@@ -1572,6 +1634,8 @@ CREATE TABLE IF NOT EXISTS public.external_calendars (
 -- Indexes
 CREATE INDEX IF NOT EXISTS external_calendars_user_id_idx ON public.external_calendars (user_id);
 CREATE INDEX IF NOT EXISTS external_calendars_provider_idx ON public.external_calendars (provider);
+CREATE INDEX IF NOT EXISTS external_calendars_connection_id_idx ON public.external_calendars (connection_id) WHERE connection_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS external_calendars_user_linked_project_key ON public.external_calendars (user_id, linked_project_id) WHERE linked_project_id IS NOT NULL;
 
 -- Updated At Trigger
 CREATE TRIGGER external_calendars_updated_at
@@ -1594,6 +1658,40 @@ CREATE POLICY "Users can delete own external_calendars" ON public.external_calen
 ALTER TABLE public.calendar_events
   ADD CONSTRAINT calendar_events_remote_calendar_fk
   FOREIGN KEY (remote_calendar_id) REFERENCES public.external_calendars(id) ON DELETE SET NULL;
+
+-- Add foreign key to tasks for remote_calendar_id
+ALTER TABLE public.tasks
+  ADD CONSTRAINT tasks_remote_calendar_fk
+  FOREIGN KEY (remote_calendar_id) REFERENCES public.external_calendars(id) ON DELETE SET NULL;
+
+-- =============================================================================
+-- 14b. CALDAV_PENDING_DELETES TABLE (Outbound VTODO Delete Tombstones)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.caldav_pending_deletes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  remote_calendar_id UUID NOT NULL REFERENCES public.external_calendars(id) ON DELETE CASCADE,
+  remote_id TEXT NOT NULL,
+  etag TEXT,
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS caldav_pending_deletes_user_calendar_idx
+  ON public.caldav_pending_deletes (user_id, remote_calendar_id);
+
+ALTER TABLE public.caldav_pending_deletes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can view own caldav_pending_deletes" ON public.caldav_pending_deletes
+  FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own caldav_pending_deletes" ON public.caldav_pending_deletes
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own caldav_pending_deletes" ON public.caldav_pending_deletes
+  FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own caldav_pending_deletes" ON public.caldav_pending_deletes
+  FOR DELETE USING (auth.uid() = user_id);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.caldav_pending_deletes TO authenticated;
+GRANT ALL ON public.caldav_pending_deletes TO service_role;
 
 -- =============================================================================
 -- 15. USER_TIMER_STATE TABLE (Real-Time Focus Sync)

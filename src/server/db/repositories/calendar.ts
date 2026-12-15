@@ -73,6 +73,10 @@ function mapExternalCalendar(row: Record<string, unknown>): ExternalCalendar {
     sync_enabled: toBool(row.sync_enabled),
     sync_direction: (row.sync_direction as SyncDirection) ?? "bidirectional",
     is_premium_provider: toBool(row.is_premium_provider),
+    connection_id: (row.connection_id as string | null) ?? null,
+    component_type:
+      (row.component_type as "vevent" | "vtodo" | undefined) ?? "vevent",
+    linked_project_id: (row.linked_project_id as string | null) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -358,8 +362,9 @@ export function createCalendarRepo(db: DatabaseSync) {
            id, user_id, provider, name, color, server_url, calendar_url,
            principal_url, username, oauth_provider_token_id, remote_calendar_id,
            sync_token, last_sync_at, sync_status, sync_error, sync_enabled,
-           sync_direction, is_premium_provider, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           sync_direction, is_premium_provider, connection_id, component_type,
+           linked_project_id, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            provider = excluded.provider,
            name = excluded.name,
@@ -377,6 +382,9 @@ export function createCalendarRepo(db: DatabaseSync) {
            sync_enabled = excluded.sync_enabled,
            sync_direction = excluded.sync_direction,
            is_premium_provider = excluded.is_premium_provider,
+           connection_id = excluded.connection_id,
+           component_type = excluded.component_type,
+           linked_project_id = excluded.linked_project_id,
            updated_at = excluded.updated_at
          WHERE external_calendars.user_id = ?`,
       ).run(
@@ -398,6 +406,9 @@ export function createCalendarRepo(db: DatabaseSync) {
         fromBool(input.sync_enabled ?? true),
         String(input.sync_direction ?? "bidirectional"),
         fromBool(input.is_premium_provider ?? false),
+        (input.connection_id as string | null | undefined) ?? null,
+        String(input.component_type ?? "vevent"),
+        (input.linked_project_id as string | null | undefined) ?? null,
         (input.created_at as string | undefined) ?? now,
         (input.updated_at as string | undefined) ?? now,
         userId,
@@ -408,6 +419,181 @@ export function createCalendarRepo(db: DatabaseSync) {
       const res = db
         .prepare("DELETE FROM external_calendars WHERE id = ? AND user_id = ?")
         .run(id, userId);
+      return Number(res.changes) > 0;
+    },
+
+    getExternalCalendar(userId: string, id: string): ExternalCalendar | null {
+      const row = db
+        .prepare(
+          "SELECT * FROM external_calendars WHERE id = ? AND user_id = ?",
+        )
+        .get(id, userId) as Record<string, unknown> | undefined;
+      return row ? mapExternalCalendar(row) : null;
+    },
+
+    updateExternalCalendar(
+      userId: string,
+      id: string,
+      patch: Record<string, unknown>,
+    ): boolean {
+      const allowedKeys = [
+        "name",
+        "color",
+        "sync_enabled",
+        "sync_direction",
+        "sync_token",
+        "last_sync_at",
+        "sync_status",
+        "sync_error",
+        "calendar_url",
+        "principal_url",
+        "remote_calendar_id",
+        "connection_id",
+        "component_type",
+        "linked_project_id",
+      ];
+      const sets: string[] = [];
+      const values: SQLInputValue[] = [];
+      for (const key of allowedKeys) {
+        if (key in patch && patch[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          if (key === "sync_enabled") {
+            values.push(fromBool(Boolean(patch[key])));
+          } else {
+            values.push((patch[key] ?? null) as SQLInputValue);
+          }
+        }
+      }
+      if (sets.length === 0) return false;
+      sets.push("updated_at = ?");
+      values.push(nowIso(), id, userId);
+      const res = db
+        .prepare(
+          `UPDATE external_calendars SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`,
+        )
+        .run(...values);
+      return Number(res.changes) > 0;
+    },
+
+    listEventsByRemoteCalendar(
+      userId: string,
+      calendarId: string,
+      options?: { pendingOnly?: boolean; limit?: number; offset?: number },
+    ): { items: CalendarEvent[]; hasMore: boolean } {
+      const { limit, offset } = clampPagination(
+        options?.limit,
+        options?.offset,
+      );
+      const pendingClause = options?.pendingOnly
+        ? "AND sync_state IS NOT NULL"
+        : "";
+      const rows = db
+        .prepare(
+          `SELECT * FROM calendar_events
+           WHERE user_id = ? AND remote_calendar_id = ? ${pendingClause}
+           ORDER BY start_time ASC
+           LIMIT ? OFFSET ?`,
+        )
+        .all(userId, calendarId, limit + 1, offset) as Record<
+        string,
+        unknown
+      >[];
+      const hasMore = rows.length > limit;
+      const items = (hasMore ? rows.slice(0, limit) : rows).map(mapEvent);
+      return { items, hasMore };
+    },
+
+    batchUpsertEvents(userId: string, rows: Record<string, unknown>[]): void {
+      if (rows.length === 0) return;
+      const CHUNK_SIZE = 100;
+      const now = nowIso();
+      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + CHUNK_SIZE);
+        withImmediateTx(db, () => {
+          const stmt = db.prepare(
+            `INSERT INTO calendar_events (
+              id, user_id, title, description, location,
+              start_time, end_time, all_day, reminder_minutes,
+              color, category, recurrence_rule,
+              remote_id, remote_calendar_id, etag, ics_uid, sync_state,
+              is_archived, metadata, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              title = excluded.title,
+              description = excluded.description,
+              location = excluded.location,
+              start_time = excluded.start_time,
+              end_time = excluded.end_time,
+              all_day = excluded.all_day,
+              reminder_minutes = excluded.reminder_minutes,
+              color = excluded.color,
+              category = excluded.category,
+              recurrence_rule = excluded.recurrence_rule,
+              remote_id = excluded.remote_id,
+              remote_calendar_id = excluded.remote_calendar_id,
+              etag = excluded.etag,
+              ics_uid = excluded.ics_uid,
+              sync_state = excluded.sync_state,
+              is_archived = excluded.is_archived,
+              metadata = excluded.metadata,
+              updated_at = excluded.updated_at
+            WHERE calendar_events.user_id = excluded.user_id`,
+          );
+          for (const row of chunk) {
+            const id = (row.id as string | undefined) || newId();
+            stmt.run(
+              id,
+              userId,
+              String(row.title ?? ""),
+              (row.description as string | null | undefined) ?? null,
+              (row.location as string | null | undefined) ?? null,
+              row.start_time as string,
+              row.end_time as string,
+              fromBool(Boolean(row.all_day)),
+              row.reminder_minutes !== undefined
+                ? (row.reminder_minutes as number | null)
+                : null,
+              String(row.color ?? "#4B6CB7"),
+              (row.category as string | null | undefined) ?? null,
+              (row.recurrence_rule as string | null | undefined) ?? null,
+              (row.remote_id as string | null | undefined) ?? null,
+              (row.remote_calendar_id as string | null | undefined) ?? null,
+              (row.etag as string | null | undefined) ?? null,
+              (row.ics_uid as string | null | undefined) ?? null,
+              (row.sync_state as string | null | undefined) ?? null,
+              fromBool(Boolean(row.is_archived)),
+              stringifyJson(row.metadata) ?? "{}",
+              (row.created_at as string | undefined) ?? now,
+              (row.updated_at as string | undefined) ?? now,
+            );
+          }
+        });
+      }
+    },
+
+    compareAndClearEventSyncState(
+      userId: string,
+      id: string,
+      expectedUpdatedAt: string,
+      updates: { remote_id?: string; etag?: string; sync_state: null },
+    ): boolean {
+      const sets: string[] = ["sync_state = NULL", "updated_at = ?"];
+      const values: SQLInputValue[] = [nowIso()];
+      if (updates.remote_id !== undefined) {
+        sets.push("remote_id = ?");
+        values.push(updates.remote_id);
+      }
+      if (updates.etag !== undefined) {
+        sets.push("etag = ?");
+        values.push(updates.etag);
+      }
+      values.push(id, userId, expectedUpdatedAt);
+      const res = db
+        .prepare(
+          `UPDATE calendar_events SET ${sets.join(", ")}
+           WHERE id = ? AND user_id = ? AND updated_at = ?`,
+        )
+        .run(...values);
       return Number(res.changes) > 0;
     },
   };

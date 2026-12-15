@@ -1,5 +1,10 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
+import type {
+  CalDavPendingDelete,
+  Project,
+  SubtaskSummary,
+  Task,
+} from "@/lib/types/task";
 import type { LabelRecord, TaskLabelLink } from "@/lib/data/types";
 import {
   clampPagination,
@@ -55,6 +60,11 @@ function mapTask(
         : 127,
     google_event_id: (row.google_event_id as string | null) ?? null,
     google_etag: (row.google_etag as string | null) ?? null,
+    remote_calendar_id: (row.remote_calendar_id as string | null) ?? null,
+    remote_id: (row.remote_id as string | null) ?? null,
+    etag: (row.etag as string | null) ?? null,
+    ics_uid: (row.ics_uid as string | null) ?? null,
+    sync_state: (row.sync_state as Task["sync_state"]) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -394,8 +404,9 @@ export function createTasksRepo(db: DatabaseSync) {
              id, user_id, project_id, parent_id, content, description, priority,
              due_date, do_date, is_evening, is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
-             google_event_id, google_etag, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
+             ics_uid, sync_state, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           id,
           userId,
@@ -416,6 +427,11 @@ export function createTasksRepo(db: DatabaseSync) {
           Number(input.reminder_days ?? 127),
           (input.google_event_id as string | null | undefined) ?? null,
           (input.google_etag as string | null | undefined) ?? null,
+          (input.remote_calendar_id as string | null | undefined) ?? null,
+          (input.remote_id as string | null | undefined) ?? null,
+          (input.etag as string | null | undefined) ?? null,
+          (input.ics_uid as string | null | undefined) ?? null,
+          (input.sync_state as string | null | undefined) ?? null,
           createdAt,
           updatedAt,
         );
@@ -441,8 +457,9 @@ export function createTasksRepo(db: DatabaseSync) {
              id, user_id, project_id, parent_id, content, description, priority,
              due_date, do_date, is_evening, is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
-             google_event_id, google_etag, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
+             ics_uid, sync_state, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              project_id = excluded.project_id,
              parent_id = excluded.parent_id,
@@ -461,6 +478,11 @@ export function createTasksRepo(db: DatabaseSync) {
              reminder_days = excluded.reminder_days,
              google_event_id = excluded.google_event_id,
              google_etag = excluded.google_etag,
+             remote_calendar_id = excluded.remote_calendar_id,
+             remote_id = excluded.remote_id,
+             etag = excluded.etag,
+             ics_uid = excluded.ics_uid,
+             sync_state = excluded.sync_state,
              updated_at = excluded.updated_at
            WHERE tasks.user_id = excluded.user_id`,
         );
@@ -495,6 +517,11 @@ export function createTasksRepo(db: DatabaseSync) {
             Number(input.reminder_days ?? 127),
             (input.google_event_id as string | null | undefined) ?? null,
             (input.google_etag as string | null | undefined) ?? null,
+            (input.remote_calendar_id as string | null | undefined) ?? null,
+            (input.remote_id as string | null | undefined) ?? null,
+            (input.etag as string | null | undefined) ?? null,
+            (input.ics_uid as string | null | undefined) ?? null,
+            (input.sync_state as string | null | undefined) ?? null,
             createdAt,
             updatedAt,
           );
@@ -843,6 +870,194 @@ export function createTasksRepo(db: DatabaseSync) {
         )
         .run(taskId, labelId, taskId, userId);
       return Number(res.changes) > 0;
+    },
+
+    listTasksByRemoteCalendar(
+      userId: string,
+      calendarId: string,
+      options?: { pendingOnly?: boolean; limit?: number; offset?: number },
+    ): { items: Task[]; hasMore: boolean } {
+      const { limit, offset } = clampPagination(
+        options?.limit,
+        options?.offset,
+      );
+      const pendingClause = options?.pendingOnly
+        ? "AND sync_state IN ('pending_create', 'pending_update')"
+        : "";
+      const rows = db
+        .prepare(
+          `SELECT * FROM tasks
+           WHERE user_id = ? AND remote_calendar_id = ? ${pendingClause}
+           ORDER BY created_at ASC
+           LIMIT ? OFFSET ?`,
+        )
+        .all(userId, calendarId, limit + 1, offset) as Record<
+        string,
+        unknown
+      >[];
+      const hasMore = rows.length > limit;
+      const items = (hasMore ? rows.slice(0, limit) : rows).map(mapTask);
+      return { items, hasMore };
+    },
+
+    batchUpsertSyncedTasks(
+      userId: string,
+      rows: Record<string, unknown>[],
+    ): void {
+      if (rows.length === 0) return;
+      const CHUNK_SIZE = 100;
+      const now = nowIso();
+      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + CHUNK_SIZE);
+        withImmediateTx(db, () => {
+          const stmt = db.prepare(
+            `INSERT INTO tasks (
+              id, user_id, project_id, parent_id, content, description,
+              priority, due_date, do_date, is_evening, is_completed,
+              completed_at, day_order, recurrence, recurring_series_id,
+              reminder_days, remote_calendar_id, remote_id, etag, ics_uid,
+              sync_state, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              project_id = excluded.project_id,
+              content = excluded.content,
+              description = excluded.description,
+              priority = excluded.priority,
+              due_date = excluded.due_date,
+              do_date = excluded.do_date,
+              is_completed = excluded.is_completed,
+              completed_at = excluded.completed_at,
+              remote_calendar_id = excluded.remote_calendar_id,
+              remote_id = excluded.remote_id,
+              etag = excluded.etag,
+              ics_uid = excluded.ics_uid,
+              sync_state = excluded.sync_state,
+              updated_at = excluded.updated_at
+            WHERE tasks.user_id = excluded.user_id`,
+          );
+          for (const row of chunk) {
+            const id = (row.id as string | undefined) || newId();
+            stmt.run(
+              id,
+              userId,
+              (row.project_id as string | null) ?? null,
+              (row.parent_id as string | null) ?? null,
+              (row.content as string | null) ?? null,
+              (row.description as string | null) ?? null,
+              Number(row.priority ?? 4),
+              (row.due_date as string | null) ?? null,
+              (row.do_date as string | null) ?? null,
+              fromBool(Boolean(row.is_evening)),
+              fromBool(Boolean(row.is_completed)),
+              (row.completed_at as string | null) ?? null,
+              Number(row.day_order ?? 0),
+              row.recurrence ? JSON.stringify(row.recurrence) : null,
+              (row.recurring_series_id as string | null) ?? null,
+              row.reminder_days !== undefined && row.reminder_days !== null
+                ? Number(row.reminder_days)
+                : 127,
+              (row.remote_calendar_id as string | null) ?? null,
+              (row.remote_id as string | null) ?? null,
+              (row.etag as string | null) ?? null,
+              (row.ics_uid as string | null) ?? null,
+              (row.sync_state as string | null) ?? null,
+              (row.created_at as string | undefined) ?? now,
+              (row.updated_at as string | undefined) ?? now,
+            );
+          }
+        });
+      }
+    },
+
+    compareAndClearTaskSyncState(
+      userId: string,
+      id: string,
+      expectedUpdatedAt: string,
+      updates: { remote_id?: string; etag?: string; sync_state: null },
+    ): boolean {
+      const sets: string[] = ["sync_state = NULL", "updated_at = ?"];
+      const values: SQLInputValue[] = [nowIso()];
+      if (updates.remote_id !== undefined) {
+        sets.push("remote_id = ?");
+        values.push(updates.remote_id);
+      }
+      if (updates.etag !== undefined) {
+        sets.push("etag = ?");
+        values.push(updates.etag);
+      }
+      values.push(id, userId, expectedUpdatedAt);
+      const res = db
+        .prepare(
+          `UPDATE tasks SET ${sets.join(", ")}
+           WHERE id = ? AND user_id = ? AND updated_at = ?`,
+        )
+        .run(...values);
+      return Number(res.changes) > 0;
+    },
+
+    listPendingDeletes(
+      userId: string,
+      calendarId: string,
+    ): CalDavPendingDelete[] {
+      const rows = db
+        .prepare(
+          `SELECT id, user_id, remote_calendar_id, remote_id, etag, created_at
+           FROM caldav_pending_deletes
+           WHERE user_id = ? AND remote_calendar_id = ?
+           ORDER BY created_at ASC`,
+        )
+        .all(userId, calendarId) as unknown as CalDavPendingDelete[];
+      return rows;
+    },
+
+    enqueuePendingDeletes(
+      userId: string,
+      rows: Array<{
+        remote_calendar_id: string;
+        remote_id: string;
+        etag: string | null;
+      }>,
+    ): void {
+      if (rows.length === 0) return;
+      const now = nowIso();
+      withImmediateTx(db, () => {
+        const stmt = db.prepare(
+          `INSERT INTO caldav_pending_deletes (id, user_id, remote_calendar_id, remote_id, etag, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        );
+        for (const row of rows) {
+          stmt.run(
+            newId(),
+            userId,
+            row.remote_calendar_id,
+            row.remote_id,
+            row.etag ?? null,
+            now,
+          );
+        }
+      });
+    },
+
+    removePendingDelete(userId: string, id: string): boolean {
+      const res = db
+        .prepare(
+          "DELETE FROM caldav_pending_deletes WHERE id = ? AND user_id = ?",
+        )
+        .run(id, userId);
+      return Number(res.changes) > 0;
+    },
+
+    unlinkProjectTasks(userId: string, projectId: string): void {
+      db.prepare(
+        `UPDATE tasks
+         SET remote_calendar_id = NULL,
+             remote_id = NULL,
+             etag = NULL,
+             ics_uid = NULL,
+             sync_state = NULL,
+             updated_at = ?
+         WHERE user_id = ? AND project_id = ?`,
+      ).run(nowIso(), userId, projectId);
     },
   };
 }

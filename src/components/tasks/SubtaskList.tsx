@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Trash2, Plus } from "lucide-react";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
+import { useExternalCalendars } from "@/lib/hooks/useExternalCalendars";
 import {
   useCreateTask,
   useCreateTasks,
@@ -303,6 +304,16 @@ export default function SubtaskList({
 }: SubtaskListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
   const { trigger: triggerHaptic } = useHaptic();
+  const { data: externalCalendars = [] } = useExternalCalendars();
+  const isBoundCalDavProject = Boolean(
+    projectId &&
+    externalCalendars.some(
+      (c) =>
+        c.component_type === "vtodo" &&
+        c.linked_project_id === projectId &&
+        c.sync_enabled,
+    ),
+  );
 
   const [internalNewSubtaskContent, setInternalNewSubtaskContent] =
     useState("");
@@ -761,6 +772,12 @@ export default function SubtaskList({
             className="flex-1 h-8 text-[13px] bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-muted-foreground transition-colors p-0"
           />
         </div>
+      )}
+
+      {isBoundCalDavProject && (
+        <p className="px-2 pt-1 text-[11px] text-muted-foreground">
+          Not synced to CalDAV — Steps stay local in Kagelin.
+        </p>
       )}
     </div>
   );

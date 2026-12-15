@@ -3,12 +3,17 @@ import type webPush from "web-push";
 import { DEFAULT_USER_SETTINGS, type UserSettings } from "@/lib/types/profile";
 import type { ServerSecrets } from "../auth/secrets";
 import { newId, parseJson, withImmediateTx } from "../db/repositories/shared";
+import { createPushTargetsRepo } from "../db/repositories/pushTargets";
 import {
   createWebPushDispatcher,
   DEFAULT_PUSH_TIMEOUT_MS,
   dispatchToSubscriptions,
   type PushDispatcher,
 } from "../push/dispatch";
+import {
+  dispatchToExternalTarget,
+  type ExternalPushFetch,
+} from "../push/externalDispatch";
 
 export type { PushDispatcher };
 
@@ -635,6 +640,7 @@ export function createPushScheduler(
   secrets: ServerSecrets,
   options?: {
     dispatcher?: PushDispatcher;
+    externalPushFetch?: ExternalPushFetch;
     intervalMs?: number;
     dispatchTimeoutMs?: number;
     now?: () => Date;
@@ -643,6 +649,8 @@ export function createPushScheduler(
   const timeoutMs = options?.dispatchTimeoutMs ?? DEFAULT_PUSH_TIMEOUT_MS;
   const dispatch =
     options?.dispatcher ?? createWebPushDispatcher(secrets, timeoutMs);
+  const externalPushFetch = options?.externalPushFetch;
+  const pushTargetsRepo = createPushTargetsRepo(db);
   const intervalMs = options?.intervalMs ?? TICK_INTERVAL_MS;
   const getNow = options?.now ?? (() => new Date());
 
@@ -657,7 +665,7 @@ export function createPushScheduler(
       const hasSubs = db
         .prepare("SELECT 1 FROM push_subscriptions LIMIT 1")
         .get();
-      if (!hasSubs) {
+      if (!hasSubs && !pushTargetsRepo.hasEnabledPushTarget()) {
         return;
       }
 
@@ -702,39 +710,93 @@ export function createPushScheduler(
             "SELECT id, endpoint, subscription FROM push_subscriptions WHERE user_id = ?",
           )
           .all(row.user_id) as unknown as SubRow[];
+        const storedTarget = pushTargetsRepo.getPushTarget(row.user_id);
+        const enabledTarget = storedTarget?.enabled ? storedTarget : null;
 
-        if (subs.length === 0) {
+        if (subs.length === 0 && !enabledTarget) {
           db.prepare(
             "UPDATE notification_queue SET status = 'cancelled' WHERE id = ?",
           ).run(row.id);
           continue;
         }
 
-        const targets = subs.map((sub) => ({
-          id: sub.id,
-          endpoint: sub.endpoint,
-          subscription: JSON.parse(
-            sub.subscription,
-          ) as webPush.PushSubscription,
-        }));
+        let totalSent = 0;
+        let lastErrorMessage: string | null = null;
 
-        const summary = await dispatchToSubscriptions(
-          targets,
-          row.payload,
-          dispatch,
-          {
-            timeoutMs,
-            onExpired: (target) => {
-              if (target.id) {
-                db.prepare("DELETE FROM push_subscriptions WHERE id = ?").run(
-                  target.id,
-                );
-              }
+        if (subs.length > 0) {
+          const targets = subs.map((sub) => ({
+            id: sub.id,
+            endpoint: sub.endpoint,
+            subscription: JSON.parse(
+              sub.subscription,
+            ) as webPush.PushSubscription,
+          }));
+
+          const summary = await dispatchToSubscriptions(
+            targets,
+            row.payload,
+            dispatch,
+            {
+              timeoutMs,
+              onExpired: (target) => {
+                if (target.id) {
+                  db.prepare("DELETE FROM push_subscriptions WHERE id = ?").run(
+                    target.id,
+                  );
+                }
+              },
             },
-          },
-        );
+          );
+          totalSent += summary.sentCount;
+          if (summary.lastErrorMessage) {
+            lastErrorMessage = summary.lastErrorMessage;
+          }
+        }
 
-        if (summary.sentCount > 0) {
+        if (enabledTarget) {
+          const parsedPayload = parseJson<{
+            title?: string;
+            body?: string;
+            url?: string;
+            data?: Record<string, unknown>;
+          }>(row.payload, {});
+          const payloadUrl =
+            typeof parsedPayload.url === "string"
+              ? parsedPayload.url
+              : typeof parsedPayload.data?.url === "string"
+                ? parsedPayload.data.url
+                : "/";
+
+          const extResult = await dispatchToExternalTarget(
+            enabledTarget,
+            {
+              event: row.type,
+              title: parsedPayload.title ?? "Kagelin",
+              body: parsedPayload.body ?? "",
+              url: payloadUrl,
+              data: parsedPayload.data ?? {},
+              timestamp: getNow().toISOString(),
+            },
+            {
+              fetchFn: externalPushFetch,
+              timeoutMs,
+            },
+          );
+
+          if (extResult.ok) {
+            totalSent += 1;
+            pushTargetsRepo.recordPushTargetResult(row.user_id, { ok: true });
+          } else {
+            const extError = extResult.error ?? "Push target delivery failed";
+            lastErrorMessage = extError;
+            pushTargetsRepo.recordPushTargetResult(row.user_id, {
+              ok: false,
+              error: extError,
+            });
+          }
+        }
+
+        if (totalSent > 0) {
           db.prepare(
             "UPDATE notification_queue SET status = 'sent', sent_at = ? WHERE id = ?",
           ).run(getNow().toISOString(), row.id);
@@ -745,7 +807,7 @@ export function createPushScheduler(
               `UPDATE notification_queue
                SET status = 'failed', retry_count = ?, error_message = ?
                WHERE id = ?`,
-            ).run(nextRetry, summary.lastErrorMessage, row.id);
+            ).run(nextRetry, lastErrorMessage, row.id);
           } else {
             const nextAttempt = new Date(
               getNow().getTime() + nextRetry * 60_000,
@@ -754,7 +816,7 @@ export function createPushScheduler(
               `UPDATE notification_queue
                SET status = 'pending', retry_count = ?, next_attempt_at = ?, error_message = ?
                WHERE id = ?`,
-            ).run(nextRetry, nextAttempt, summary.lastErrorMessage, row.id);
+            ).run(nextRetry, nextAttempt, lastErrorMessage, row.id);
           }
         }
       }

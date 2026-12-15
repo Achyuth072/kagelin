@@ -31,6 +31,21 @@ vi.mock("@/lib/hooks/useProjectMutations", () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   }),
+  useUnlinkProject: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useDeleteProjectWithRemoteTasks: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+}));
+
+vi.mock("@/lib/hooks/useExternalCalendars", () => ({
+  useExternalCalendars: () => ({ data: [] }),
+  isProjectBoundToVTodo: () => false,
 }));
 
 vi.mock("@/lib/hooks/useHaptic", () => ({

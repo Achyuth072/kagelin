@@ -5,7 +5,6 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
   const { tasksRepo, requireUser } = deps;
   const router = new Hono();
 
-  // Projects
   router.get("/projects", (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
@@ -70,12 +69,28 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     return c.json({ ok: true });
   });
 
-  // Tasks
   router.get("/tasks", (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
 
     const q = c.req.query();
+    if (q.remoteCalendarId) {
+      const limit = q.limit ? Number(q.limit) : undefined;
+      const offset = q.offset ? Number(q.offset) : 0;
+      const { items, hasMore } = tasksRepo.listTasksByRemoteCalendar(
+        auth.userId,
+        q.remoteCalendarId,
+        {
+          pendingOnly: q.pendingOnly === "true",
+          limit,
+          offset,
+        },
+      );
+      return c.json({
+        data: items,
+        total: hasMore ? offset + items.length + 1 : offset + items.length,
+      });
+    }
     const focusStart = q.focusStart;
     const focusEnd = q.focusEnd;
 
@@ -109,6 +124,72 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
     return c.json({ data: tasksRepo.listSubtaskSummaries(auth.userId) });
+  });
+
+  router.get("/tasks/pending-deletes", (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const calendarId = c.req.query("remoteCalendarId");
+    if (!calendarId) {
+      return apiError(400, "BAD_REQUEST", "remoteCalendarId required");
+    }
+    return c.json({
+      items: tasksRepo.listPendingDeletes(auth.userId, calendarId),
+    });
+  });
+
+  router.post("/tasks/pending-deletes", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as {
+      rows?: Array<{
+        remote_calendar_id: string;
+        remote_id: string;
+        etag: string | null;
+      }>;
+    };
+    tasksRepo.enqueuePendingDeletes(auth.userId, body.rows ?? []);
+    return c.json({ ok: true });
+  });
+
+  router.delete("/tasks/pending-deletes/:id", (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    tasksRepo.removePendingDelete(auth.userId, c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  router.post("/tasks/batch-upsert", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as {
+      rows?: Record<string, unknown>[];
+    };
+    tasksRepo.batchUpsertSyncedTasks(auth.userId, body.rows ?? []);
+    return c.json({ ok: true });
+  });
+
+  router.post("/tasks/:id/cas-clear-sync", async (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    const body = (await readJsonBody(c.req.raw)) as {
+      expectedUpdatedAt: string;
+      updates: { remote_id?: string; etag?: string; sync_state: null };
+    };
+    const updated = tasksRepo.compareAndClearTaskSyncState(
+      auth.userId,
+      c.req.param("id"),
+      body.expectedUpdatedAt,
+      body.updates,
+    );
+    return c.json({ updated });
+  });
+
+  router.post("/tasks/unlink-project/:projectId", (c) => {
+    const auth = requireUser(c.req.raw);
+    if (auth instanceof Response) return auth;
+    tasksRepo.unlinkProjectTasks(auth.userId, c.req.param("projectId"));
+    return c.json({ ok: true });
   });
 
   router.get("/tasks/max-day-order", (c) => {
@@ -244,7 +325,6 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     return c.json({ ok: true });
   });
 
-  // Labels & Task-Labels
   router.get("/labels", (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;

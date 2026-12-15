@@ -168,3 +168,37 @@ export function useHardDeleteProject() {
     },
   });
 }
+
+export function useUnlinkProject() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["unlinkProject"],
+    mutationFn: projectMutations.unlink,
+    onError: (err) => {
+      handleMutationError(err);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["external-calendars"] });
+    },
+  });
+}
+
+export function useDeleteProjectWithRemoteTasks() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["deleteProjectWithRemoteTasks"],
+    mutationFn: projectMutations.deleteWithRemoteTasks,
+    onError: (err) => {
+      handleMutationError(err);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["external-calendars"] });
+    },
+  });
+}

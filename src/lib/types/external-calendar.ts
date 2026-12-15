@@ -3,7 +3,7 @@ import type { MaybeUnreadable } from "@/lib/crypto/unreadable";
 export type SyncStatus = "pending" | "syncing" | "success" | "error";
 export type SyncDirection = "bidirectional" | "pull" | "push";
 
-/** CalDAV-based providers work for every tier; google/outlook need auth.uid(). */
+/** CalDAV-based providers require an authenticated account (Cloud or Self-Hosted); google/outlook use browser OAuth. */
 export type CalendarProvider =
   "caldav" | "google" | "outlook" | "icloud" | "fastmail" | "nextcloud";
 
@@ -34,6 +34,9 @@ export interface ExternalCalendar extends MaybeUnreadable {
 
   oauth_provider_token_id: string | null;
   remote_calendar_id: string | null; // Google Calendar ID or Outlook folder ID
+  connection_id?: string | null;
+  component_type?: "vevent" | "vtodo";
+  linked_project_id?: string | null;
 
   sync_token: string | null; // CTag (CalDAV), nextSyncToken (Google), deltaLink (MS Graph)
   last_sync_at: string | null;
@@ -58,26 +61,24 @@ export interface UpdateExternalCalendarInput {
   sync_token?: string;
   last_sync_at?: string;
   sync_status?: SyncStatus;
-  sync_error?: string;
+  sync_error?: string | null;
   calendar_url?: string;
   principal_url?: string;
   remote_calendar_id?: string;
+  connection_id?: string | null;
+  component_type?: "vevent" | "vtodo";
+  linked_project_id?: string | null;
 }
 
-/**
- * CalDAV discovery result
- */
 export interface DiscoveredCalendar {
   url: string;
   displayName: string;
   description?: string;
   color?: string;
   ctag?: string;
+  componentTypes?: Array<"VEVENT" | "VTODO">;
 }
 
-/**
- * Google Calendar list item (from Google Calendar API)
- */
 export interface GoogleCalendarListItem {
   id: string;
   summary: string;
@@ -86,9 +87,6 @@ export interface GoogleCalendarListItem {
   primary?: boolean;
 }
 
-/**
- * Microsoft Graph calendar (from MS Graph API)
- */
 export interface MicrosoftCalendarListItem {
   id: string;
   name: string;

@@ -53,6 +53,16 @@ vi.mock("@/lib/supabase/client", () => ({
               }
               return Promise.resolve({ count, error: null });
             },
+            // Unconditional update via updateEvent (.update().eq('id').select().single())
+            select: () => ({
+              single: () => {
+                capturedUpdates.push(captured);
+                return Promise.resolve({
+                  data: { id: val, ...data },
+                  error: null,
+                });
+              },
+            }),
             // Thenable for unconditional update (only one .eq('id'))
             then: (
               resolve: (v: unknown) => void,

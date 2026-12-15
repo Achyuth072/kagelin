@@ -4,6 +4,7 @@ import { useUiStore } from "@/lib/store/uiStore";
 
 import React, { useEffect, useRef } from "react";
 import { ChevronDown, Moon, Play, Trash2 } from "lucide-react";
+import { RecurringCalDavBadge } from "./RecurringCalDavBadge";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
@@ -271,6 +272,8 @@ export function ListTaskCard({
               <span>Evening</span>
             </span>
           )}
+
+          <RecurringCalDavBadge syncState={task.sync_state} />
 
           {totalSteps > 0 && (
             <button

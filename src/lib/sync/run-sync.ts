@@ -1,10 +1,91 @@
-import { createClient } from "@/lib/supabase/client";
-import { syncExternalCalendar, pushPendingEvents } from "./orchestrator";
-import { getAdapter, type SyncAdapterConfig } from "./adapter-interface";
+import { CalDavSyncError } from "@/lib/caldav/errors";
+import { getDataAdapter, getDeploymentPolicy } from "@/lib/data";
+import type { DataAdapter } from "@/lib/data/types";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
+import { describeError } from "@/lib/errors/describeError";
+import {
+  syncExternalCalendar,
+  pushPendingEvents,
+  withCollectionLock,
+} from "./orchestrator";
+import { reconcileBoundProject } from "./task-reconciler";
+import { getAdapter, type SyncAdapterConfig } from "./adapter-interface";
 import "./register-adapters";
 
 const OAUTH_PROVIDERS = ["google", "outlook"];
+
+// In-memory 429/503 per-connection cooldowns (pause automatic triggers).
+const connectionCooldowns = new Map<string, number>();
+
+export function isConnectionInCooldown(connectionId: string): boolean {
+  const until = connectionCooldowns.get(connectionId);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    connectionCooldowns.delete(connectionId);
+    return false;
+  }
+  return true;
+}
+
+export function setConnectionCooldown(
+  connectionId: string,
+  retryAfterMs: number,
+): void {
+  connectionCooldowns.set(
+    connectionId,
+    Date.now() + Math.max(retryAfterMs, 5_000),
+  );
+}
+
+export function clearConnectionCooldowns(): void {
+  connectionCooldowns.clear();
+}
+
+async function handleCalDavSyncError(
+  err: unknown,
+  cal: ExternalCalendar,
+  dataAdapter: DataAdapter,
+): Promise<void> {
+  if (!(err instanceof CalDavSyncError)) return;
+  if ((err.httpStatus === 429 || err.httpStatus === 503) && cal.connection_id) {
+    setConnectionCooldown(cal.connection_id, err.retryAfterMs ?? 60_000);
+  }
+  if (err.code === "AUTH_FAILED") {
+    await dataAdapter.calendar
+      .updateExternalCalendar(cal.id, {
+        sync_status: "error",
+        sync_error: describeError(err),
+      })
+      .catch(() => {});
+  }
+}
+
+async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let nextIndex = 0;
+
+  async function worker(): Promise<void> {
+    while (nextIndex < items.length) {
+      const idx = nextIndex++;
+      try {
+        const value = await fn(items[idx]);
+        results[idx] = { status: "fulfilled", value };
+      } catch (reason) {
+        results[idx] = { status: "rejected", reason };
+      }
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () =>
+    worker(),
+  );
+  await Promise.all(workers);
+  return results;
+}
 
 // In-memory token cache — avoids a server round-trip (decrypt + provider call)
 // on every sync trigger. Entries are refreshed when within 5 min of expiry.
@@ -75,38 +156,62 @@ async function mintTokens(providers: string[]): Promise<Map<string, string>> {
  * Full sync (pull + push) of every sync-enabled external calendar. OAuth
  * providers get a fresh access token; CalDAV falls through with no extra config.
  */
-export async function runCalendarSync(): Promise<RunSyncSummary> {
-  const supabase = createClient();
-  // eslint-disable-next-line local/no-unbounded-supabase-select -- handful of calendars per user
-  const { data: calendars } = await supabase
-    .from("external_calendars")
-    .select("id, provider")
-    .eq("sync_enabled", true);
+export async function runCalendarSync(options?: {
+  manual?: boolean;
+}): Promise<RunSyncSummary> {
+  const dataAdapter = getDataAdapter();
+  const allCalendars = await dataAdapter.calendar.listExternalCalendars();
+  const list = allCalendars.filter((c) => {
+    if (!c.sync_enabled) return false;
+    if (
+      !options?.manual &&
+      c.connection_id &&
+      isConnectionInCooldown(c.connection_id)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   const summary: RunSyncSummary = {
-    configured: calendars?.length ?? 0,
+    configured: list.length,
     created: 0,
     updated: 0,
     archived: 0,
     pushed: 0,
     errors: [],
   };
-  if (!calendars?.length) return summary;
+  if (!list.length) return summary;
 
-  const list = calendars as { id: string; provider: string }[];
   const tokens = await mintTokens(list.map((c) => c.provider));
+  const concurrency = getDeploymentPolicy().isSelfHosted ? 2 : 3;
 
-  const results = await Promise.allSettled(
-    list.map(async (cal) => {
+  const results = await runWithConcurrency(list, concurrency, async (cal) => {
+    try {
+      if (cal.component_type === "vtodo") {
+        const res = await reconcileBoundProject(cal, dataAdapter);
+        return {
+          created: res.created,
+          updated: res.updated,
+          archived: res.deleted,
+          pushed: res.pushed,
+          errors: [] as string[],
+          newSyncToken: res.newSyncToken,
+        };
+      }
+
       const config: Partial<SyncAdapterConfig> = {};
       if (OAUTH_PROVIDERS.includes(cal.provider)) {
         const token = tokens.get(cal.provider);
         if (!token) throw new Error(`${cal.provider} needs reconnecting`);
         config.accessToken = token;
       }
-      return syncExternalCalendar(cal.id, config);
-    }),
-  );
+      return await syncExternalCalendar(cal.id, config);
+    } catch (err) {
+      await handleCalDavSyncError(err, cal, dataAdapter);
+      throw err;
+    }
+  });
 
   for (const r of results) {
     if (r.status === "fulfilled") {
@@ -131,38 +236,51 @@ export async function runCalendarSync(): Promise<RunSyncSummary> {
  * so a quick edit reaches the provider without paying for a full sync.
  */
 export async function runCalendarPush(): Promise<RunSyncSummary> {
-  const supabase = createClient();
-  // eslint-disable-next-line local/no-unbounded-supabase-select -- handful of calendars per user
-  const { data: calendars } = await supabase
-    .from("external_calendars")
-    .select("*")
-    .eq("sync_enabled", true)
-    .eq("sync_direction", "bidirectional");
+  const dataAdapter = getDataAdapter();
+  const allCalendars = await dataAdapter.calendar.listExternalCalendars();
+  const list = allCalendars.filter(
+    (c) =>
+      c.sync_enabled &&
+      c.sync_direction === "bidirectional" &&
+      !(c.connection_id && isConnectionInCooldown(c.connection_id)),
+  );
 
   const summary: RunSyncSummary = {
-    configured: calendars?.length ?? 0,
+    configured: list.length,
     created: 0,
     updated: 0,
     archived: 0,
     pushed: 0,
     errors: [],
   };
-  if (!calendars?.length) return summary;
+  if (!list.length) return summary;
 
-  const list = calendars as ExternalCalendar[];
   const tokens = await mintTokens(list.map((c) => c.provider));
+  const concurrency = getDeploymentPolicy().isSelfHosted ? 2 : 3;
 
-  const results = await Promise.allSettled(
-    list
-      .filter((cal) => OAUTH_PROVIDERS.includes(cal.provider))
-      .map(async (cal) => {
+  const results = await runWithConcurrency(list, concurrency, async (cal) => {
+    try {
+      if (cal.component_type === "vtodo") {
+        const res = await reconcileBoundProject(cal, dataAdapter);
+        return { pushed: res.pushed, errors: [] as string[] };
+      }
+
+      const config: SyncAdapterConfig = { externalCalendar: cal };
+      if (OAUTH_PROVIDERS.includes(cal.provider)) {
         const token = tokens.get(cal.provider);
         if (!token) throw new Error(`${cal.provider} needs reconnecting`);
-        const adapter = getAdapter(cal.provider);
-        await adapter.initialize({ externalCalendar: cal, accessToken: token });
-        return pushPendingEvents(cal, adapter);
-      }),
-  );
+        config.accessToken = token;
+      }
+      const adapter = getAdapter(cal.provider);
+      await adapter.initialize(config);
+      return await withCollectionLock(cal.id, () =>
+        pushPendingEvents(cal, adapter),
+      );
+    } catch (err) {
+      await handleCalDavSyncError(err, cal, dataAdapter);
+      throw err;
+    }
+  });
 
   for (const r of results) {
     if (r.status === "fulfilled") {

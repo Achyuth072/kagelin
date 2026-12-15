@@ -1,10 +1,19 @@
-import type { Project, SubtaskSummary, Task } from "@/lib/types/task";
+import type {
+  CalDavPendingDelete,
+  Project,
+  SubtaskSummary,
+  Task,
+} from "@/lib/types/task";
 import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
-import { pickBackupProfile, type BackupData } from "@/lib/backup/types";
+import {
+  pickBackupProfile,
+  stripCalDavSyncState,
+  type BackupData,
+} from "@/lib/backup/types";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type {
   AuthErrorLike,
@@ -87,9 +96,7 @@ export function createRestApiAdapter(
           errMsg = body.error.message;
           code = body.error.code;
         }
-      } catch {
-        // Ignore non-JSON error body
-      }
+      } catch {}
       throw Object.assign(new Error(errMsg), {
         status: res.status,
         ...(code ? { code } : {}),
@@ -109,9 +116,17 @@ export function createRestApiAdapter(
     const all: T[] = [];
     let offset = 0;
     while (true) {
-      const res = await requestJson<PaginatedResponse<T>>(
-        buildPath(DEFAULT_PAGE_SIZE, offset),
-      );
+      const res = await requestJson<
+        PaginatedResponse<T> | { items: T[]; hasMore: boolean }
+      >(buildPath(DEFAULT_PAGE_SIZE, offset));
+      if ("items" in res) {
+        all.push(...res.items);
+        if (!res.hasMore || res.items.length === 0) {
+          break;
+        }
+        offset += res.items.length;
+        continue;
+      }
       all.push(...res.data);
       if (all.length >= res.total || res.data.length < DEFAULT_PAGE_SIZE) {
         break;
@@ -372,6 +387,79 @@ export function createRestApiAdapter(
           method: "DELETE",
         });
       },
+
+      listTasksByRemoteCalendar(calendarId) {
+        return fetchAllPaginated<Task>((limit, offset) => {
+          const qs = new URLSearchParams({
+            remoteCalendarId: calendarId,
+            pendingOnly: "false",
+            limit: String(limit),
+            offset: String(offset),
+          });
+          return `/api/v1/tasks?${qs.toString()}`;
+        });
+      },
+
+      listPendingTasks(calendarId) {
+        return fetchAllPaginated<Task>((limit, offset) => {
+          const qs = new URLSearchParams({
+            remoteCalendarId: calendarId,
+            pendingOnly: "true",
+            limit: String(limit),
+            offset: String(offset),
+          });
+          return `/api/v1/tasks?${qs.toString()}`;
+        });
+      },
+
+      async batchUpsertSyncedTasks(rows) {
+        if (rows.length === 0) return;
+        await requestJson("/api/v1/tasks/batch-upsert", {
+          method: "POST",
+          body: JSON.stringify({ rows }),
+        });
+      },
+
+      async compareAndClearTaskSyncState(id, expectedUpdatedAt, updates) {
+        const res = await requestJson<{ updated: boolean }>(
+          `/api/v1/tasks/${encodeURIComponent(id)}/cas-clear-sync`,
+          {
+            method: "POST",
+            body: JSON.stringify({ expectedUpdatedAt, updates }),
+          },
+        );
+        return res.updated;
+      },
+
+      async listPendingDeletes(calendarId) {
+        const qs = new URLSearchParams({ remoteCalendarId: calendarId });
+        const res = await requestJson<{ items: CalDavPendingDelete[] }>(
+          `/api/v1/tasks/pending-deletes?${qs.toString()}`,
+        );
+        return res.items;
+      },
+
+      async enqueuePendingDeletes(rows) {
+        if (rows.length === 0) return;
+        await requestJson("/api/v1/tasks/pending-deletes", {
+          method: "POST",
+          body: JSON.stringify({ rows }),
+        });
+      },
+
+      async removePendingDelete(id) {
+        await requestJson(
+          `/api/v1/tasks/pending-deletes/${encodeURIComponent(id)}`,
+          { method: "DELETE" },
+        );
+      },
+
+      async unlinkProjectTasks(projectId) {
+        await requestJson(
+          `/api/v1/tasks/unlink-project/${encodeURIComponent(projectId)}`,
+          { method: "POST" },
+        );
+      },
     },
 
     habits: {
@@ -610,6 +698,65 @@ export function createRestApiAdapter(
           `/api/v1/external-calendars/${encodeURIComponent(id)}`,
           { method: "DELETE" },
         );
+      },
+
+      async getExternalCalendar(id) {
+        return requestJson<ExternalCalendar | null>(
+          `/api/v1/external-calendars/${encodeURIComponent(id)}`,
+        );
+      },
+
+      async updateExternalCalendar(id, patch) {
+        await requestJson(
+          `/api/v1/external-calendars/${encodeURIComponent(id)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(patch),
+          },
+        );
+      },
+
+      listEventsByRemoteCalendar(calendarId) {
+        return fetchAllPaginated<CalendarEvent>((limit, offset) => {
+          const qs = new URLSearchParams({
+            remoteCalendarId: calendarId,
+            pendingOnly: "false",
+            limit: String(limit),
+            offset: String(offset),
+          });
+          return `/api/v1/events?${qs.toString()}`;
+        });
+      },
+
+      listPendingEvents(calendarId) {
+        return fetchAllPaginated<CalendarEvent>((limit, offset) => {
+          const qs = new URLSearchParams({
+            remoteCalendarId: calendarId,
+            pendingOnly: "true",
+            limit: String(limit),
+            offset: String(offset),
+          });
+          return `/api/v1/events?${qs.toString()}`;
+        });
+      },
+
+      async batchUpsertEvents(rows) {
+        if (rows.length === 0) return;
+        await requestJson("/api/v1/events/batch-upsert", {
+          method: "POST",
+          body: JSON.stringify({ rows }),
+        });
+      },
+
+      async compareAndClearEventSyncState(id, expectedUpdatedAt, updates) {
+        const res = await requestJson<{ updated: boolean }>(
+          `/api/v1/events/${encodeURIComponent(id)}/cas-clear-sync`,
+          {
+            method: "POST",
+            body: JSON.stringify({ expectedUpdatedAt, updates }),
+          },
+        );
+        return res.updated;
       },
     },
 
@@ -913,7 +1060,9 @@ export function createRestApiAdapter(
           ],
           [
             "tasks",
-            mapUser(data.tasks as unknown as Record<string, unknown>[]),
+            mapUser(data.tasks as unknown as Record<string, unknown>[]).map(
+              stripCalDavSyncState,
+            ),
           ],
           [
             "task_labels",
@@ -933,7 +1082,9 @@ export function createRestApiAdapter(
           ],
           [
             "calendar_events",
-            mapUser(data.events as unknown as Record<string, unknown>[]),
+            mapUser(data.events as unknown as Record<string, unknown>[]).map(
+              stripCalDavSyncState,
+            ),
           ],
         ];
 
@@ -1014,6 +1165,10 @@ export function createRestApiAdapter(
       getWebDavProxyPath(path = "") {
         const cleanPath = path.replace(/^\//, "");
         return cleanPath ? `/api/v1/webdav/${cleanPath}` : "/api/v1/webdav/";
+      },
+
+      getCalDavProxyBasePath() {
+        return "/api/v1/caldav";
       },
     },
 

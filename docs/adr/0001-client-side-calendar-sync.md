@@ -25,23 +25,17 @@ auto-sync is the paid tier). Also avoids rewriting the existing adapters.
 - Google/Outlook require login (OAuth needs server-anchored refresh token identity).
   Guests keep CalDAV with client credentials. Technical boundary, not paywall.
 
-## Amended — CalDAV deferred at every tier
+## Amended — CalDAV restored via BFF proxy for Cloud Registered and Self-Hosted (Web Guest deferred)
 
-The CalDAV half of the last consequence no longer holds. The connect flow was
-withdrawn pre-beta because it wrote server URL, username and password to
-`localStorage` in plaintext, and it has not been rebuilt. No tier has CalDAV
-today, so Guests do not have a calendar story at all — the "technical boundary,
-not paywall" reasoning above still stands as intent, but describes something
-that does not currently exist.
-
-Rebuilding it is blocked on a genuine open question rather than effort: where a
-credential lives when there is no account to anchor it to. In-memory-only works
-for **WebDAV backup**, which is a deliberate button press, but not for calendar
-sync, which fires on app open, window refocus and a post-edit debounce — a
-Guest would be retyping a password several times a day, or the sync would simply
-never run. Solving it means either a passphrase-derived key in the browser or
-server-held credentials, and the second forecloses the Guest case that motivated
-this decision. Deferred pending its own design pass.
+CalDAV is no longer deferred for **Cloud Registered** or **Self-Hosted** users,
+but it does **not** follow the direct browser-to-provider model of this ADR:
+iCloud, Fastmail, and stock Nextcloud/Radicale reject cross-origin browser
+CalDAV requests over CORS, and raw CalDAV app passwords cannot safely live in
+browser storage. CalDAV therefore runs through an authenticated, SSRF-guarded
+same-origin BFF proxy with server-side encrypted credentials, while **Web Guest**
+CalDAV remains deferred to future native shells (Capacitor/Tauri). See
+`docs/adr/0028-caldav-bff-proxy-and-vtodo-sync.md` for the full CalDAV trade-offs
+and Cloud proxy cost bounds.
 
 The rest of this ADR — client-side adapters, token-in-memory, refresh token
 server-side — is unaffected and still current for Google/Outlook.
@@ -56,7 +50,7 @@ flag, colour, recurrence rule and the provider-side identifiers (`remote_id`,
 `etag`, `ics_uid`, `sync_token`) stay readable — every calendar view and the
 sync merge itself depend on them.
 
-The guarantee is therefore about Kagelin's servers only. An event pulled from
-or pushed to Google or Outlook is stored in plaintext **at that provider**,
-under that provider's terms, exactly as it was before. User-facing copy must
-not imply otherwise.
+The guarantee is therefore about Kagelin's storage only. Items pulled from or
+pushed to Google, Outlook, or CalDAV are stored in plaintext **at that provider**,
+under that provider's terms, and CalDAV items also traverse Kagelin's proxy in
+transit (ADR 0028). User-facing copy must not imply otherwise.

@@ -16,6 +16,7 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
   <a href="https://app.kagelin.app/?start=guest"><strong>Try it now (no account)</strong></a> ·
   <a href="https://kagelin.app"><strong>Website</strong></a> ·
   <a href="docs/features.md"><strong>Features</strong></a> ·
+  <a href="docs/sync-and-offline.md"><strong>Sync & Limits</strong></a> ·
   <a href="docs/shortcuts.md"><strong>Shortcuts</strong></a> ·
   <a href="https://www.reddit.com/r/Kagelin/"><strong>r/Kagelin</strong></a>
 </p>

@@ -1,5 +1,39 @@
 [
   {
+    "version": "1.58.0-preview.1",
+    "date": "2026-12-15",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add CalDAV client mutations, UI, and live Radicale tests (#312)",
+        "Add DataAdapter sync parity, CalDAVAdapter, and TaskProjectReconciler (#311)",
+        "Add typed CalDAV wire client, raw ICS cache, and ICS patcher (#310)",
+        "Add CalDAV schema, encrypted credential vault, and BFF proxy (#308)"
+      ],
+      "Fixed": [
+        "Align CalDAV modal layout, presets, and settings summary with DESIGN.md",
+        "Repair CalDAV incremental sync, 412 LWW recovery, priority mapping, and SQLite parity",
+        "Use protocol tabs in PushTargetCard and drop test ntfy emoji tag"
+      ]
+    }
+  },
+  {
+    "version": "1.58.0-preview.0",
+    "date": "2026-12-14",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add Self-Hosted Push Target settings UI and docs",
+        "Add Self-Hosted push target API routes and scheduler fan-out",
+        "Add push_targets SQLite schema, repository, and external dispatcher"
+      ],
+      "Fixed": [
+        "Address push target code review findings",
+        "Pin Docker build stages to BUILDPLATFORM to avoid arm64 QEMU hang and add 30m job timeout"
+      ]
+    }
+  },
+  {
     "version": "1.57.0",
     "date": "2026-12-11",
     "channel": "stable",
@@ -897,44 +931,6 @@
       "Fixed": [
         "Address observability-cleanup review findings",
         "Address toast stacking review findings"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.0",
-    "date": "2026-10-27",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Defer backup reminder toast while telemetry consent is prompting",
-        "Lift mobile toasts above FAB row and bound toast stack",
-        "Move desktop toasts bottom-right and drive layout breakpoint via app"
-      ],
-      "Fixed": [
-        "Adapt demo banner text on mobile to prevent line wrap"
-      ]
-    }
-  },
-  {
-    "version": "1.49.0",
-    "date": "2026-10-24",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Todoist single-project CSV and multi-project ZIP backup import with automatic project creation, merge, and deduplication",
-        "Todoist export engine generating standard CSV exports directly in the browser with local timezone dates",
-        "Consolidated app migration dialog featuring unified import and export tabs, summary counts, and drag-and-drop file support",
-        "Dismissible guidance tip displayed after exporting task data"
-      ],
-      "Improved": [
-        "Import performance with batched task creation and scoped deduplication checks",
-        "Migration dialog layout, segmented controls, and drawer presentation matching design system across desktop and mobile"
-      ],
-      "Fixed": [
-        "Preserve nested subtask hierarchies when importing tasks into existing projects",
-        "Prevent corrupted files inside multi-project backup ZIPs from halting the entire import",
-        "Accurate project counts and item type summaries in Todoist import previews",
-        "Consistent layout and button affordances between desktop dialog and mobile export drawer"
       ]
     }
   }

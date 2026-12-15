@@ -28,6 +28,7 @@ import { parseICSFile } from "@/lib/utils/ics-parser";
 import { downloadICS } from "@/lib/utils/ics-generator";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
 import { getDeploymentPolicy } from "@/lib/data";
+import { useOptionalAuth } from "@/components/AuthProvider";
 import { notify } from "@/lib/notify";
 
 interface ImportExportMenuProps {
@@ -42,14 +43,17 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
   const [isImporting, setIsImporting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
-  const oauthCalendarEnabled = getDeploymentPolicy().oauthCalendarEnabled;
+  const isGuestMode = useOptionalAuth()?.isGuestMode ?? false;
+  const policy = getDeploymentPolicy(isGuestMode);
+  const calendarSyncEnabled =
+    policy.caldavEnabled || policy.oauthCalendarEnabled;
 
   const handleSync = async () => {
     trigger("toggle");
     setIsSyncing(true);
     const toastId = notify.loading("Syncing calendar…");
     try {
-      const summary = await runCalendarSync();
+      const summary = await runCalendarSync({ manual: true });
       if (summary.configured === 0) {
         notify.info("No calendars configured yet. Connect a calendar first.", {
           id: toastId,
@@ -178,7 +182,7 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48 border-border/40">
-          {oauthCalendarEnabled && (
+          {calendarSyncEnabled && (
             <>
               {/* Calendar Management & Sync */}
               <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -237,7 +241,7 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {oauthCalendarEnabled && (
+      {calendarSyncEnabled && (
         <ConnectCalendarDialog open={manageOpen} onOpenChange={setManageOpen} />
       )}
     </>

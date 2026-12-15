@@ -6,6 +6,7 @@ import reactCompiler from "eslint-plugin-react-compiler";
 import { plugin as shadcnPlugin } from "@shadcn/lint";
 import noUnboundedSupabaseSelect from "./eslint-rules/no-unbounded-supabase-select.mjs";
 import noElevatedMatteTokens from "./eslint-rules/no-elevated-matte-tokens.mjs";
+import noGhostDestructiveButton from "./eslint-rules/no-ghost-destructive-button.mjs";
 import lucideStrokeWidth from "./eslint-rules/lucide-stroke-width.mjs";
 
 const eslintConfig = defineConfig([
@@ -155,6 +156,7 @@ const eslintConfig = defineConfig([
         rules: {
           "no-unbounded-supabase-select": noUnboundedSupabaseSelect,
           "no-elevated-matte-tokens": noElevatedMatteTokens,
+          "no-ghost-destructive-button": noGhostDestructiveButton,
           "lucide-stroke-width": lucideStrokeWidth,
         },
       },
@@ -171,6 +173,7 @@ const eslintConfig = defineConfig([
     files: ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
     rules: {
       "local/no-elevated-matte-tokens": "error",
+      "local/no-ghost-destructive-button": "error",
       "local/lucide-stroke-width": "error",
     },
   },
@@ -180,6 +183,7 @@ const eslintConfig = defineConfig([
     rules: {
       "shadcn/no-restyle": "off",
       "shadcn/no-raw-colors": "off",
+      "local/no-ghost-destructive-button": "off",
     },
   },
   // Third-party brand and OAuth provider icons retain precise brand colors.

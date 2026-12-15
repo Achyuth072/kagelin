@@ -1,151 +1,492 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createDAVClient } from "tsdav";
-import type { DiscoveredCalendar } from "@/lib/types/external-calendar";
+import {
+  CalDavSyncError,
+  normalizeRetryAfterMs,
+  type CalDavErrorCode,
+  type CalDavMethod,
+  type CalDavPhase,
+} from "./errors";
+import { normalizeEtag } from "./raw-ics-cache";
+import {
+  buildCalendarMultigetXml,
+  buildCalendarQueryXml,
+  buildPropfindCollectionMetaXml,
+  buildPropfindEtagsXml,
+  buildSyncCollectionReportXml,
+  normalizeDavHref,
+  parseDavError,
+  parseMultiStatus,
+  parseSyncCollectionToken,
+} from "./xml";
 
-export interface CalDAVCredentials {
-  serverUrl: string;
-  username: string;
-  password: string;
+export interface CalDavTransportConfig {
+  proxyBasePath?: string;
+  connectionId: string;
+  fetchFn?: typeof fetch;
+  multigetChunkSize?: number;
 }
 
-/**
- * Create a tsdav client with provided credentials
- */
-export async function createCalDAVClient(
-  credentials: CalDAVCredentials,
-): Promise<any> {
-  const client = await createDAVClient({
-    serverUrl: credentials.serverUrl,
-    credentials: {
-      username: credentials.username,
-      password: credentials.password,
-    },
-    authMethod: "Basic",
-    defaultAccountType: "caldav",
+export interface CollectionMeta {
+  ctag?: string;
+  syncToken?: string;
+}
+
+export interface CalDavObject {
+  href: string;
+  etag: string;
+  ics: string;
+  lastModified?: string;
+}
+
+export interface SyncCollectionResult {
+  items: CalDavObject[];
+  deletedHrefs: string[];
+  syncToken?: string;
+  fallbackUsed: boolean;
+}
+
+export interface QueryCollectionResult {
+  items: CalDavObject[];
+  syncToken?: string;
+}
+
+export interface PutObjectPrecondition {
+  ifMatch?: string;
+  ifNoneMatch?: "*";
+}
+
+export interface PutObjectResult {
+  href: string;
+  etag: string;
+}
+
+export interface CalDavTransport {
+  fetchCollectionMeta(collectionPath: string): Promise<CollectionMeta>;
+  syncCollection(
+    collectionPath: string,
+    syncToken: string,
+  ): Promise<SyncCollectionResult>;
+  queryCollection(
+    collectionPath: string,
+    componentType: "VEVENT" | "VTODO",
+    timeRange?: { start: string; end: string },
+  ): Promise<QueryCollectionResult>;
+  getObject(href: string): Promise<CalDavObject>;
+  putObject(
+    href: string,
+    ics: string,
+    precondition?: PutObjectPrecondition,
+  ): Promise<PutObjectResult>;
+  deleteObject(href: string, ifMatch?: string): Promise<void>;
+}
+
+const DEFAULT_PROXY_BASE_PATH = "/api/caldav/proxy";
+const DEFAULT_MULTIGET_CHUNK_SIZE = 40;
+const MIN_MULTIGET_CHUNK_SIZE = 25;
+const MAX_MULTIGET_CHUNK_SIZE = 50;
+
+function clampChunkSize(size?: number): number {
+  const raw = size ?? DEFAULT_MULTIGET_CHUNK_SIZE;
+  return Math.max(
+    MIN_MULTIGET_CHUNK_SIZE,
+    Math.min(MAX_MULTIGET_CHUNK_SIZE, raw),
+  );
+}
+
+function chunkHrefs(hrefs: string[], size: number): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < hrefs.length; i += size) {
+    chunks.push(hrefs.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function buildProxyUrl(
+  proxyBasePath: string,
+  connectionId: string,
+  targetHref: string,
+): string {
+  const base = proxyBasePath.replace(/\/+$/, "");
+  const normalized = normalizeDavHref(targetHref);
+  return `${base}/${encodeURIComponent(connectionId)}${normalized}`;
+}
+
+function formatIfMatchHeader(etag: string): string {
+  if (etag.trim() === "*") return "*";
+  return `"${normalizeEtag(etag)}"`;
+}
+
+function mapStatusToErrorCode(
+  status: number,
+  davErrorTag: string | null,
+): CalDavErrorCode {
+  if (davErrorTag === "valid-sync-token") return "SYNC_TOKEN_EXPIRED";
+  switch (status) {
+    case 301:
+    case 308:
+      return "SHARD_RELOCATED";
+    case 401:
+      return "AUTH_FAILED";
+    case 403:
+      return "FORBIDDEN";
+    case 404:
+      return "NOT_FOUND";
+    case 405:
+    case 501:
+      return "METHOD_NOT_SUPPORTED";
+    case 412:
+      return "PRECONDITION_FAILED";
+    case 413:
+      return "PAYLOAD_TOO_LARGE";
+    case 429:
+      return "RATE_LIMITED";
+    case 503:
+      return "SERVICE_UNAVAILABLE";
+    default:
+      return "HTTP_ERROR";
+  }
+}
+
+async function buildHttpError(
+  response: Response,
+  method: CalDavMethod,
+  phase: CalDavPhase,
+  fallbackUsed?: boolean,
+): Promise<CalDavSyncError> {
+  const contentType = response.headers.get("content-type") ?? "";
+  let davErrorTag: string | undefined;
+  if (contentType.includes("xml")) {
+    const body = await response.text().catch(() => "");
+    davErrorTag = parseDavError(body) ?? undefined;
+  }
+
+  const retryAfterMs = normalizeRetryAfterMs(
+    response.headers.get("retry-after"),
+  );
+  const correlationId =
+    response.headers.get("x-correlation-id") ??
+    response.headers.get("x-request-id") ??
+    undefined;
+
+  return new CalDavSyncError({
+    code: mapStatusToErrorCode(response.status, davErrorTag ?? null),
+    httpStatus: response.status,
+    davErrorTag,
+    method,
+    phase,
+    fallbackUsed,
+    retryAfterMs,
+    correlationId,
   });
+}
 
-  return client;
+function shouldFallbackFromSyncCollection(err: CalDavSyncError): boolean {
+  if (err.davErrorTag === "valid-sync-token") return true;
+  if (
+    err.code === "SYNC_TOKEN_EXPIRED" ||
+    err.code === "METHOD_NOT_SUPPORTED"
+  ) {
+    return true;
+  }
+  return (
+    err.httpStatus === 403 || err.httpStatus === 405 || err.httpStatus === 501
+  );
 }
 
 /**
- * Discover all calendars on a CalDAV server
+ * Creates a typed browser-side CalDAV wire transport routed through the BFF proxy.
  */
-export async function discoverCalendars(
-  credentials: CalDAVCredentials,
-): Promise<DiscoveredCalendar[]> {
-  const client = await createCalDAVClient(credentials);
-  const calendars = await client.fetchCalendars();
+export function createCalDavTransport(
+  config: CalDavTransportConfig,
+): CalDavTransport {
+  const proxyBasePath = config.proxyBasePath ?? DEFAULT_PROXY_BASE_PATH;
+  const fetchFn = config.fetchFn ?? fetch;
+  const chunkSize = clampChunkSize(config.multigetChunkSize);
 
-  return calendars.map((cal: any) => ({
-    url: cal.url,
-    displayName: String(cal.displayName || "Unnamed Calendar"),
-    description: cal.description,
-    color: cal.calendarColor,
-    ctag: cal.ctag,
-  }));
-}
+  async function sendRequest(
+    targetHref: string,
+    method: CalDavMethod,
+    phase: CalDavPhase,
+    init: {
+      headers?: Record<string, string>;
+      body?: string;
+      fallbackUsed?: boolean;
+    } = {},
+  ): Promise<Response> {
+    const url = buildProxyUrl(proxyBasePath, config.connectionId, targetHref);
+    const headers = new Headers(init.headers);
+    let httpMethod: string = method;
 
-/**
- * Fetch events from a calendar using sync token (incremental sync)
- */
-export async function fetchCalendarEvents(
-  client: any,
-  calendarUrl: string,
-  syncToken?: string,
-  timeRange?: { start: string; end: string },
-): Promise<{
-  events: Array<{ url: string; etag: string; data: string }>;
-  syncToken: string;
-  deleted: string[];
-}> {
-  // Use syncCollection for incremental sync if token exists
-  if (syncToken) {
-    const syncResult = await client.syncCollection({
-      url: calendarUrl,
-      syncToken,
-      props: {
-        getcontenttype: true,
-        getetag: true,
-        "calendar-data": true,
-      },
+    if (method === "PROPFIND" || method === "REPORT") {
+      httpMethod = "POST";
+      headers.set("X-CalDAV-Method", method);
+      if (!headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/xml; charset=utf-8");
+      }
+    }
+
+    let response: Response;
+    try {
+      response = await fetchFn(url, {
+        method: httpMethod,
+        headers,
+        body: init.body,
+      });
+    } catch {
+      throw new CalDavSyncError({
+        code: "NETWORK_ERROR",
+        method,
+        phase,
+        fallbackUsed: init.fallbackUsed,
+      });
+    }
+
+    if (!response.ok) {
+      throw await buildHttpError(response, method, phase, init.fallbackUsed);
+    }
+
+    return response;
+  }
+
+  async function propfindObjectEtags(
+    collectionPath: string,
+    fallbackUsed?: boolean,
+  ): Promise<{ hrefs: string[]; syncToken?: string }> {
+    const res = await sendRequest(collectionPath, "PROPFIND", "propfind-etag", {
+      headers: { Depth: "1" },
+      body: buildPropfindEtagsXml(),
+      fallbackUsed,
     });
+    const xml = await res.text();
+    const normalizedCollection = normalizeDavHref(collectionPath);
+    const items = parseMultiStatus(xml);
+    const hrefs: string[] = [];
 
-    const events = syncResult.filter(
-      (item: any) => item.status !== 404 && item.props?.["calendar-data"],
-    );
-    const deleted = syncResult
-      .filter((item: any) => item.status === 404)
-      .map((item: any) => item.href);
+    for (const item of items) {
+      const normalizedItem = normalizeDavHref(item.href);
+      if (normalizedItem === normalizedCollection) continue;
+      if (item.isCalendar || item.status < 200 || item.status >= 300) continue;
+      if (!item.etag && !normalizedItem.endsWith(".ics")) continue;
+      hrefs.push(normalizedItem);
+    }
 
     return {
-      events: events.map((e: any) => ({
-        url: e.href,
-        etag: e.props?.getetag || "",
-        data: e.props?.["calendar-data"] || "",
-      })),
-      syncToken: (syncResult as any)[0]?.syncToken || syncToken,
-      deleted,
+      hrefs,
+      syncToken: parseSyncCollectionToken(xml),
     };
   }
 
-  // Full fetch for initial sync
-  const objects = await client.fetchCalendarObjects({
-    calendar: { url: calendarUrl },
-    timeRange,
-  });
+  async function multigetObjects(
+    collectionPath: string,
+    hrefs: string[],
+    fallbackUsed?: boolean,
+  ): Promise<CalDavObject[]> {
+    if (hrefs.length === 0) return [];
+    const results: CalDavObject[] = [];
 
-  return {
-    events: objects.map((obj: any) => ({
-      url: obj.url,
-      etag: obj.etag || "",
-      data: obj.data || "",
-    })),
-    syncToken: "", // Will be set from server response header
-    deleted: [],
-  };
-}
+    for (const chunk of chunkHrefs(hrefs, chunkSize)) {
+      const res = await sendRequest(collectionPath, "REPORT", "multiget", {
+        headers: { Depth: "1" },
+        body: buildCalendarMultigetXml(chunk),
+        fallbackUsed,
+      });
+      const xml = await res.text();
+      for (const item of parseMultiStatus(xml)) {
+        if (item.status >= 200 && item.status < 300 && item.calendarData) {
+          results.push({
+            href: normalizeDavHref(item.href),
+            etag: normalizeEtag(item.etag ?? ""),
+            ics: item.calendarData,
+          });
+        }
+      }
+    }
 
-/**
- * Create or update an event on the CalDAV server
- */
-export async function pushEventToServer(
-  client: any,
-  calendarUrl: string,
-  icsData: string,
-  eventUrl?: string,
-): Promise<{ url: string; etag: string }> {
-  if (eventUrl) {
-    // Update existing event
-    const result = await client.updateCalendarObject({
-      calendar: { url: calendarUrl },
-      filename: eventUrl.split("/").pop() || `${crypto.randomUUID()}.ics`,
-      iCalString: icsData,
-    });
-    return { url: eventUrl, etag: (result as any)?.etag || "" };
+    return results;
   }
 
-  // Create new event
-  const filename = `${crypto.randomUUID()}.ics`;
-  const result = await client.createCalendarObject({
-    calendar: { url: calendarUrl },
-    filename,
-    iCalString: icsData,
-  });
+  async function getObject(href: string): Promise<CalDavObject> {
+    const res = await sendRequest(href, "GET", "get");
+    const ics = await res.text();
+    return {
+      href: normalizeDavHref(href),
+      etag: normalizeEtag(res.headers.get("etag") ?? ""),
+      ics,
+      lastModified: res.headers.get("last-modified") ?? undefined,
+    };
+  }
 
   return {
-    url: `${calendarUrl}/${filename}`,
-    etag: (result as any)?.etag || "",
+    async fetchCollectionMeta(collectionPath: string): Promise<CollectionMeta> {
+      const res = await sendRequest(collectionPath, "PROPFIND", "meta", {
+        headers: { Depth: "0" },
+        body: buildPropfindCollectionMetaXml(),
+      });
+      const xml = await res.text();
+      const [first] = parseMultiStatus(xml);
+      return {
+        ctag: first?.ctag,
+        syncToken: first?.syncToken ?? parseSyncCollectionToken(xml),
+      };
+    },
+
+    async syncCollection(
+      collectionPath: string,
+      syncToken: string,
+    ): Promise<SyncCollectionResult> {
+      try {
+        const res = await sendRequest(
+          collectionPath,
+          "REPORT",
+          "sync-collection",
+          {
+            body: buildSyncCollectionReportXml(syncToken),
+          },
+        );
+        const xml = await res.text();
+        const responses = parseMultiStatus(xml);
+        const items: CalDavObject[] = [];
+        const deletedHrefs: string[] = [];
+
+        for (const item of responses) {
+          const normalized = normalizeDavHref(item.href);
+          if (item.status === 404) {
+            deletedHrefs.push(normalized);
+          } else if (
+            item.status >= 200 &&
+            item.status < 300 &&
+            item.calendarData
+          ) {
+            items.push({
+              href: normalized,
+              etag: normalizeEtag(item.etag ?? ""),
+              ics: item.calendarData,
+            });
+          }
+        }
+
+        return {
+          items,
+          deletedHrefs,
+          syncToken: parseSyncCollectionToken(xml) ?? syncToken,
+          fallbackUsed: false,
+        };
+      } catch (err) {
+        if (
+          err instanceof CalDavSyncError &&
+          shouldFallbackFromSyncCollection(err)
+        ) {
+          const { hrefs, syncToken: nextToken } = await propfindObjectEtags(
+            collectionPath,
+            true,
+          );
+          const items = await multigetObjects(collectionPath, hrefs, true);
+          return {
+            items,
+            deletedHrefs: [],
+            syncToken: nextToken,
+            fallbackUsed: true,
+          };
+        }
+        throw err;
+      }
+    },
+
+    async queryCollection(
+      collectionPath: string,
+      componentType: "VEVENT" | "VTODO",
+      timeRange?: { start: string; end: string },
+    ): Promise<QueryCollectionResult> {
+      if (timeRange && componentType === "VEVENT") {
+        try {
+          const res = await sendRequest(collectionPath, "REPORT", "query", {
+            headers: { Depth: "1" },
+            body: buildCalendarQueryXml(componentType, timeRange),
+          });
+          const xml = await res.text();
+          const items = parseMultiStatus(xml)
+            .filter(
+              (item) =>
+                item.status >= 200 && item.status < 300 && item.calendarData,
+            )
+            .map((item) => ({
+              href: normalizeDavHref(item.href),
+              etag: normalizeEtag(item.etag ?? ""),
+              ics: item.calendarData ?? "",
+            }));
+          return {
+            items,
+            syncToken: parseSyncCollectionToken(xml),
+          };
+        } catch (err) {
+          if (!(
+            err instanceof CalDavSyncError &&
+            (err.code === "METHOD_NOT_SUPPORTED" || err.code === "FORBIDDEN")
+          )) {
+            throw err;
+          }
+        }
+      }
+
+      const { hrefs, syncToken } = await propfindObjectEtags(collectionPath);
+      const items = await multigetObjects(collectionPath, hrefs);
+      return { items, syncToken };
+    },
+
+    getObject,
+
+    async putObject(
+      href: string,
+      ics: string,
+      precondition?: PutObjectPrecondition,
+    ): Promise<PutObjectResult> {
+      const headers: Record<string, string> = {
+        "Content-Type": "text/calendar; charset=utf-8",
+      };
+      if (precondition?.ifMatch) {
+        headers["If-Match"] = formatIfMatchHeader(precondition.ifMatch);
+      } else if (precondition?.ifNoneMatch === "*") {
+        headers["If-None-Match"] = "*";
+      }
+
+      const res = await sendRequest(href, "PUT", "put", { headers, body: ics });
+      const normalizedHref = normalizeDavHref(href);
+      let etag = normalizeEtag(res.headers.get("etag") ?? "");
+
+      // iCloud often omits ETag on PUT 201/204; follow up with HEAD then GET.
+      if (!etag) {
+        try {
+          const headRes = await sendRequest(href, "HEAD", "put");
+          etag = normalizeEtag(headRes.headers.get("etag") ?? "");
+        } catch {
+          // Fall through to GET fallback below.
+        }
+      }
+
+      if (!etag) {
+        const fetched = await getObject(href);
+        etag = fetched.etag;
+      }
+
+      return { href: normalizedHref, etag };
+    },
+
+    async deleteObject(href: string, ifMatch?: string): Promise<void> {
+      const headers: Record<string, string> = {};
+      if (ifMatch) {
+        headers["If-Match"] = formatIfMatchHeader(ifMatch);
+      }
+      await sendRequest(href, "DELETE", "delete", { headers });
+    },
   };
 }
 
 /**
- * Delete an event from the CalDAV server
+ * Builds the canonical CalDAV object URL for an ICS UID within a collection.
  */
-export async function deleteEventFromServer(
-  client: any,
-  eventUrl: string,
-): Promise<void> {
-  await client.deleteCalendarObject({
-    calendarObject: { url: eventUrl },
-  });
+export function buildCalDavObjectUrl(
+  calendarUrl: string,
+  icsUid: string,
+): string {
+  const base = calendarUrl.endsWith("/") ? calendarUrl : `${calendarUrl}/`;
+  return `${base}${encodeURIComponent(icsUid)}.ics`;
 }

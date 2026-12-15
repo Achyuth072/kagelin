@@ -21,6 +21,7 @@ import {
   Loader2,
   Calendars,
   ArrowLeft,
+  Server,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -48,6 +49,12 @@ import { notify } from "@/lib/notify";
 import { connectCalendars } from "@/lib/mutations/external-calendar";
 import { getDeploymentPolicy } from "@/lib/data";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { useOptionalAuth } from "@/components/AuthProvider";
+import {
+  useDisconnectCalDavCollection,
+  useExternalCalendars,
+} from "@/lib/hooks/useExternalCalendars";
+import { CalDavConnectForm } from "./CalDavConnectForm";
 
 interface ConnectCalendarDialogProps {
   onSuccess?: () => void;
@@ -72,15 +79,27 @@ export function ConnectCalendarDialog({
     },
     [isControlled, onOpenChange],
   );
-  const [step, setStep] = useState<"select" | "pick_calendars">("select");
+  const [step, setStep] = useState<"select" | "pick_calendars" | "caldav">(
+    "select",
+  );
+  const isGuestMode = useOptionalAuth()?.isGuestMode ?? false;
+  const policy = getDeploymentPolicy(isGuestMode);
   const { data: connectedState } = useConnectedCalendarProviders();
   const connectedProviders = connectedState?.providers ?? [];
+  const { data: externalCalendars = [] } = useExternalCalendars();
+  const disconnectCalDavCollection = useDisconnectCalDavCollection();
+  const caldavCalendars = externalCalendars.filter((c) =>
+    CALDAV_PROVIDERS.includes(c.provider),
+  );
   const disconnect = useDisconnectCalendarProvider();
   const queryClient = useQueryClient();
   const [selectedProvider, setSelectedProvider] =
     useState<CalendarProvider | null>(null);
   const [providerToDisconnect, setProviderToDisconnect] = useState<
     string | null
+  >(null);
+  const [caldavToDisconnect, setCaldavToDisconnect] = useState<
+    (typeof caldavCalendars)[number] | null
   >(null);
   const [isDisconnecting, setIsDisconnecting] = useState<string | null>(null);
 
@@ -186,7 +205,8 @@ export function ConnectCalendarDialog({
   const isMobile = useMediaQuery("(max-width: 640px)");
   const Trigger = isMobile ? DrawerTrigger : DialogTrigger;
 
-  if (!getDeploymentPolicy().oauthCalendarEnabled) {
+  const isUnavailable = !policy.caldavEnabled && !policy.oauthCalendarEnabled;
+  if (isUnavailable && !isControlled && !trigger) {
     return null;
   }
 
@@ -217,148 +237,247 @@ export function ConnectCalendarDialog({
           <ResponsiveDialogTitle className="text-xl font-semibold tracking-tight capitalize">
             {step === "select" && "Connect Calendar"}
             {step === "pick_calendars" && `${selectedProvider} Calendars`}
+            {step === "caldav" && "Connect CalDAV"}
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription className="text-sm text-muted-foreground mt-1">
-            {step === "select" && "Sync your events from external providers."}
+            {step === "select" &&
+              (isUnavailable
+                ? "External calendar & CalDAV sync is unavailable in Guest mode."
+                : "Sync your events and tasks from external providers.")}
             {step === "pick_calendars" &&
               "Choose which calendars to sync with Kagelin."}
+            {step === "caldav" &&
+              "Connect iCloud, Fastmail, Nextcloud, Radicale, or any CalDAV server."}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
-        {step === "select" && connectedProviders.length > 0 && (
-          <div className="px-4 pt-4 sm:px-6 space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Connected
-            </p>
-            {connectedProviders.map((p) => (
-              <div
-                key={p}
-                className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
-              >
-                <div className="flex items-center gap-2">
-                  <CheckCircle2
-                    className="w-4 h-4 text-emerald-700 dark:text-emerald-400"
-                    strokeWidth={2.25}
-                  />
-                  <span className="text-sm font-medium capitalize">{p}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    title={`Choose ${p} calendars`}
-                    disabled={isDisconnecting !== null}
-                    onClick={() => openCalendarPicker(p as CalendarProvider)}
-                  >
-                    <Calendars className="w-3.5 h-3.5" strokeWidth={2.25} />
-                    Calendars
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
-                    title={`Disconnect ${p}`}
-                    aria-label={`Disconnect ${p}`}
-                    disabled={isDisconnecting !== null}
-                    aria-busy={isDisconnecting === p}
-                    onClick={() => setProviderToDisconnect(p)}
-                  >
-                    {isDisconnecting === p ? (
-                      <Loader2
-                        className="w-3.5 h-3.5 animate-spin"
-                        strokeWidth={2.25}
+        {isUnavailable ? (
+          <div className="px-4 py-6 sm:px-6 text-sm text-muted-foreground">
+            Calendar and CalDAV sync require a Cloud account or a Self-Hosted
+            instance. Sign in to connect iCloud, Fastmail, Nextcloud, Radicale,
+            Google, or Outlook.
+          </div>
+        ) : (
+          <>
+            {step === "select" && (
+              <div className="flex-1 min-h-0 overflow-y-auto">
+                {(connectedProviders.length > 0 ||
+                  caldavCalendars.length > 0) && (
+                  <div className="px-4 pt-4 sm:px-6 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Connected
+                    </p>
+                    {connectedProviders.map((p) => (
+                      <div
+                        key={p}
+                        className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2
+                            className="w-4 h-4 text-emerald-700 dark:text-emerald-400"
+                            strokeWidth={2.25}
+                          />
+                          <span className="text-sm font-medium capitalize">
+                            {p}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            title={`Choose ${p} calendars`}
+                            disabled={isDisconnecting !== null}
+                            onClick={() =>
+                              openCalendarPicker(p as CalendarProvider)
+                            }
+                          >
+                            <Calendars
+                              className="w-3.5 h-3.5"
+                              strokeWidth={2.25}
+                            />
+                            Calendars
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
+                            title={`Disconnect ${p}`}
+                            aria-label={`Disconnect ${p}`}
+                            disabled={isDisconnecting !== null}
+                            aria-busy={isDisconnecting === p}
+                            onClick={() => setProviderToDisconnect(p)}
+                          >
+                            {isDisconnecting === p ? (
+                              <Loader2
+                                className="w-3.5 h-3.5 animate-spin"
+                                strokeWidth={2.25}
+                              />
+                            ) : (
+                              <Trash2
+                                className="w-3.5 h-3.5"
+                                strokeWidth={2.25}
+                              />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    {caldavCalendars.map((cal) => (
+                      <div
+                        key={cal.id}
+                        className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CheckCircle2
+                            className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                            strokeWidth={2.25}
+                          />
+                          <span className="text-sm font-medium truncate">
+                            {cal.name ?? cal.provider}
+                          </span>
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground shrink-0">
+                            {cal.component_type === "vtodo"
+                              ? "VTODO"
+                              : "VEVENT"}
+                          </span>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
+                          title={`Disconnect ${cal.name ?? cal.provider}`}
+                          aria-label={`Disconnect ${cal.name ?? cal.provider}`}
+                          disabled={isDisconnecting !== null}
+                          aria-busy={isDisconnecting === cal.id}
+                          onClick={() => setCaldavToDisconnect(cal)}
+                        >
+                          {isDisconnecting === cal.id ? (
+                            <Loader2
+                              className="w-3.5 h-3.5 animate-spin"
+                              strokeWidth={2.25}
+                            />
+                          ) : (
+                            <Trash2
+                              className="w-3.5 h-3.5"
+                              strokeWidth={2.25}
+                            />
+                          )}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 px-4 py-6 sm:px-6">
+                  {policy.oauthCalendarEnabled && (
+                    <>
+                      <ProviderButton
+                        name="Google"
+                        icon={
+                          <svg viewBox="0 0 24 24" className="w-full h-full">
+                            <path
+                              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                              fill="#4285F4"
+                            />
+                            <path
+                              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                              fill="#34A853"
+                            />
+                            <path
+                              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+                              fill="#FBBC05"
+                            />
+                            <path
+                              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                              fill="#EA4335"
+                            />
+                          </svg>
+                        }
+                        onClick={() => handleProviderSelect("google")}
                       />
-                    ) : (
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={2.25} />
-                    )}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {step === "select" && (
-          <div className="grid grid-cols-2 gap-4 px-4 py-6 sm:px-6">
-            <ProviderButton
-              name="Google"
-              icon={
-                <svg viewBox="0 0 24 24" className="w-full h-full">
-                  <path
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                    fill="#4285F4"
-                  />
-                  <path
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                    fill="#34A853"
-                  />
-                  <path
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
-                    fill="#FBBC05"
-                  />
-                  <path
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                    fill="#EA4335"
-                  />
-                </svg>
-              }
-              onClick={() => handleProviderSelect("google")}
-            />
-            <ProviderButton
-              name="Outlook"
-              icon={
-                <svg viewBox="0 0 24 24" className="w-full h-full">
-                  <path
-                    d="M11.4 12L0 12V0l11.4 0v12zM0 24l11.4 0V12.6L0 12.6V24zM12.6 0v11.4L24 11.4V0H12.6zM12.6 24H24V12.6l-11.4 0V24z"
-                    fill="#0078D4"
-                  />
-                </svg>
-              }
-              onClick={() => handleProviderSelect("outlook")}
-            />
-          </div>
-        )}
-
-        {step === "pick_calendars" && (
-          <div className="px-4 py-6 sm:px-6 space-y-4">
-            {pickerLoading ? (
-              <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} />
-                Loading calendars…
-              </div>
-            ) : pickerError ? (
-              <p className="text-sm text-destructive py-4">{pickerError}</p>
-            ) : pickerCalendars.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-4">
-                No calendars found for this account.
-              </p>
-            ) : (
-              <div className="space-y-1 max-h-[320px] overflow-y-auto">
-                {pickerCalendars.map((cal) => (
-                  <label
-                    key={cal.url}
-                    className="flex items-center gap-3 rounded-lg border border-border/80 bg-secondary/30 px-3 py-2.5 cursor-pointer hover:bg-secondary/50"
-                  >
-                    <Checkbox
-                      checked={pickerSelected.has(cal.url)}
-                      onCheckedChange={() => togglePick(cal.url)}
+                      <ProviderButton
+                        name="Outlook"
+                        icon={
+                          <svg viewBox="0 0 24 24" className="w-full h-full">
+                            <path
+                              d="M11.4 12L0 12V0l11.4 0v12zM0 24l11.4 0V12.6L0 12.6V24zM12.6 0v11.4L24 11.4V0H12.6zM12.6 24H24V12.6l-11.4 0V24z"
+                              fill="#0078D4"
+                            />
+                          </svg>
+                        }
+                        onClick={() => handleProviderSelect("outlook")}
+                      />
+                    </>
+                  )}
+                  {policy.caldavEnabled && (
+                    <ProviderButton
+                      name="CalDAV"
+                      subtitle="iCloud, Fastmail, Nextcloud, Radicale"
+                      icon={<Server strokeWidth={2.25} />}
+                      onClick={() => setStep("caldav")}
                     />
-                    {cal.color && (
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: cal.color }}
-                      />
-                    )}
-                    <span className="text-sm font-medium truncate">
-                      {cal.displayName}
-                    </span>
-                  </label>
-                ))}
+                  )}
+                </div>
               </div>
             )}
 
-            <div className="flex justify-between items-center pt-2">
+            {step === "caldav" && (
+              <CalDavConnectForm
+                onBack={() => setStep("select")}
+                onSuccess={() => {
+                  setOpen(false);
+                  onSuccess?.();
+                }}
+              />
+            )}
+          </>
+        )}
+
+        {step === "pick_calendars" && (
+          <div className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-6 sm:px-6 space-y-4">
+              {pickerLoading ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                  <Loader2
+                    className="w-4 h-4 animate-spin"
+                    strokeWidth={2.25}
+                  />
+                  Loading calendars…
+                </div>
+              ) : pickerError ? (
+                <p className="text-sm text-destructive py-4">{pickerError}</p>
+              ) : pickerCalendars.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4">
+                  No calendars found for this account.
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {pickerCalendars.map((cal) => (
+                    <label
+                      key={cal.url}
+                      className="flex items-center gap-3 rounded-lg border border-border/80 bg-secondary/30 px-3 py-2.5 cursor-pointer hover:bg-secondary/50"
+                    >
+                      <Checkbox
+                        checked={pickerSelected.has(cal.url)}
+                        onCheckedChange={() => togglePick(cal.url)}
+                      />
+                      {cal.color && (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: cal.color }}
+                        />
+                      )}
+                      <span className="text-sm font-medium truncate">
+                        {cal.displayName}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="shrink-0 flex justify-between items-center gap-3 px-4 py-3 sm:px-6 border-t border-border/80 bg-background pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
               <Button
                 type="button"
                 variant="ghost"
@@ -375,7 +494,7 @@ export function ConnectCalendarDialog({
                   pickerSaving || pickerLoading || pickerSelected.size === 0
                 }
                 onClick={saveCalendarPicks}
-                className="bg-brand text-white shadow-brand/10 hover:bg-brand/90"
+                className="bg-brand text-brand-foreground shadow-brand/10 hover:bg-brand/90"
               >
                 {pickerSaving ? (
                   <>
@@ -428,6 +547,88 @@ export function ConnectCalendarDialog({
                   setProviderToDisconnect(null);
                 } catch {
                   notify.error(`Failed to disconnect ${capitalize(p)}`);
+                } finally {
+                  setIsDisconnecting(null);
+                }
+              }}
+            >
+              {isDisconnecting ? (
+                <>
+                  <Loader2
+                    className="w-4 h-4 mr-2 animate-spin"
+                    strokeWidth={2.25}
+                  />
+                  Disconnecting...
+                </>
+              ) : (
+                "Disconnect"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={caldavToDisconnect !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && isDisconnecting === null) {
+            setCaldavToDisconnect(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Disconnect{" "}
+              {caldavToDisconnect
+                ? (caldavToDisconnect.name ??
+                  capitalize(caldavToDisconnect.provider))
+                : ""}
+              ?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {caldavToDisconnect?.component_type === "vtodo"
+                ? "Your tasks will remain locally in Kagelin, but two-way CalDAV sync will stop."
+                : "Your synced events will no longer be refreshed."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDisconnecting !== null}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDisconnecting !== null}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!caldavToDisconnect) return;
+                const cal = caldavToDisconnect;
+                setIsDisconnecting(cal.id);
+                try {
+                  const remainingForConnection = cal.connection_id
+                    ? caldavCalendars.filter(
+                        (other) =>
+                          other.id !== cal.id &&
+                          other.connection_id === cal.connection_id,
+                      ).length
+                    : 0;
+                  await disconnectCalDavCollection.mutateAsync({
+                    calendar: cal,
+                    remainingForConnection,
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["external-calendars"],
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["calendar-events"],
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["tasks"],
+                  });
+                  notify.success("CalDAV collection disconnected");
+                  setCaldavToDisconnect(null);
+                } catch {
+                  notify.error("Failed to disconnect CalDAV collection");
                 } finally {
                   setIsDisconnecting(null);
                 }
