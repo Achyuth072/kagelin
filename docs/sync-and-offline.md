@@ -18,7 +18,8 @@ Kagelin is **offline-first** for single-device continuity and **zero-knowledge**
 - **Guest Mode (`networkMode: "always"`):** Runs without an account (`?start=guest`) directly against `localStorage` (`mockStore`). Nothing leaves the browser unless you export a backup or configure WebDAV.
 - **Offline Cache & Persisted Mutation Queue (`QueryProvider`):** Authenticated sessions use TanStack Query's `PersistQueryClientProvider` backed by IndexedDB (`idb-keyval` under `REACT_QUERY_OFFLINE_CACHE`, 7-day `maxAge` and `gcTime`).
   - **Queries** use `networkMode: "offlineFirst"` (`staleTime: 5 min`, `retry: 2`), so cached tasks, habits, projects, and calendar events remain readable offline.
-  - **Mutations** use `networkMode: "online"`, pausing in the `MutationCache` when offline and persisting to IndexedDB.
+  - **Mutations** use `networkMode: "online"`, pausing in the `MutationCache` when offline and persisting to IndexedDB (`retry: 1`, skipping `CONTENT_KEY_UNAVAILABLE_CODE`).
+  - **7-day retention applies to both queries and queued mutations:** `PersistQueryClientProvider` uses a single 7-day `maxAge` for the persisted IndexedDB payload, so a persisted offline mutation queue older than 7 days is dropped at restore.
   - **Scoped Sequential Replay:** Mutations for `tasks`, `habits`, and `calendar-events` are registered with per-entity `scope` IDs (`projects` and `logFocusSession` are unscoped) so queued writes replay in order on reconnect via `resumePausedMutations()`.
   - **Pending Counter:** The sidebar displays `Offline · N queued`, counted from pending/paused entries in the `MutationCache`.
 - **Zero-Knowledge E2EE Write Path (`wrapSupabaseClient`):** For E2EE-enabled cloud accounts, `libsodium` encrypts content fields (`tasks.content`/`description`, `habits.name`/`description`/`question`, `projects.name`, `labels.name`, `calendar_events.title`/`description`/`location`/`category`/`metadata`, `habit_entries.notes`, `external_calendars.name`/`username`, `habit_imports.raw`/`file_name`) on the client before any `.from(...)` write leaves the browser. Structural metadata (dates, priorities, completion state, IDs) stays readable for filtering, sorting, and server-scheduled reminders.
@@ -32,7 +33,8 @@ Optimistic UI updates capture pre-edit cache snapshots inside each React hook's 
 
 - Those snapshots live **in memory only**, not inside the persisted IndexedDB mutation payload.
 - If you edit items offline, **reload or close and reopen the app**, and a resumed mutation is then rejected by the server on reconnect (for example, a validation or auth error), there is no persisted pre-edit snapshot or inverse edit to deterministically revert the local cache.
-- The stale optimistic state can remain visible locally until a subsequent query refetch overwrites it.
+- **Symptom:** After a reload, the rejected edit stays visible on screen with no error and no way to retry until a subsequent query refetch overwrites it.
+- **Retry & duplicate-create behavior:** Mutations retry once (`failureCount < 1`). `createTask`, `createTasks`, `createHabit`, and `createCalendarEvent` attach a client-generated `_clientId` UUID in `onMutate` and reuse it as the row `id`, so a retry cannot insert a duplicate if the first request landed and only the response was lost (Postgres rejects the primary-key conflict on `.insert(...)`, surfacing an error instead of inserting a second row). `createProject` is an exception: `projectMutations.create` generates `crypto.randomUUID()` inside `mutationFn`, so a retried project create can insert a duplicate.
 
 ### 2. Multi-device conflicts under E2EE (last-write-wins)
 
@@ -48,6 +50,8 @@ Tapping **Done** or **Skip** on a Habit push notification writes directly to an 
 ### 4. Signed-out reloads purge the local cache
 
 After IndexedDB hydration completes, if no active session (or Guest Mode flag) is present, `purgeDeviceContent` clears the persisted query and mutation cache so encrypted or user data is not retained on shared devices.
+
+- **Interaction with offline queues (Gap 1):** If your session expires while writes are queued offline, the next reload sees no active session and purges the persisted `MutationCache` before `resumePausedMutations()` ever runs—so the queued writes are silently deleted rather than replayed or reported.
 
 ## What Is Planned
 
