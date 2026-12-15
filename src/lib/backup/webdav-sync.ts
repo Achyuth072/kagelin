@@ -3,17 +3,6 @@ import { parseBackupZip } from "./export-import";
 import { isFetchFailureMessage } from "@/lib/utils/network-error";
 import { getDataAdapter } from "@/lib/data";
 
-export function stripCalDavSyncState<T extends Record<string, unknown>>(
-  row: T,
-): T {
-  const copy = { ...row };
-  delete copy.remote_calendar_id;
-  delete copy.remote_id;
-  delete copy.etag;
-  delete copy.sync_state;
-  return copy;
-}
-
 export interface WebDAVCredentials {
   serverUrl: string;
   username: string;

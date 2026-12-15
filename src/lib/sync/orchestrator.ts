@@ -94,6 +94,7 @@ export async function syncExternalCalendar(
       let remoteEvents: RemoteEvent[] = [];
       let deletedRemoteIds: string[] = [];
       let newSyncToken = "";
+      let fallbackUsed = false;
 
       if (calendar.sync_token) {
         try {
@@ -101,6 +102,7 @@ export async function syncExternalCalendar(
           remoteEvents = [...delta.created, ...delta.updated];
           deletedRemoteIds = delta.deleted;
           newSyncToken = delta.newSyncToken;
+          fallbackUsed = Boolean(delta.fallbackUsed);
         } catch (e: unknown) {
           if (e instanceof Error && e.message === "SYNC_TOKEN_EXPIRED") {
             const full = await adapter.fullSync();
@@ -119,6 +121,23 @@ export async function syncExternalCalendar(
       // Fetch all rows: computePullMutations keys by remote_id, so omitted rows would duplicate.
       const localEvents =
         await dataAdapter.calendar.listEventsByRemoteCalendar(calendarId);
+
+      if (fallbackUsed) {
+        const presentRemoteIds = new Set(remoteEvents.map((r) => r.remoteId));
+        const deletedSet = new Set(deletedRemoteIds);
+        for (const local of localEvents) {
+          if (
+            local.remote_id &&
+            !local.is_archived &&
+            local.sync_state !== "pending_create" &&
+            !presentRemoteIds.has(local.remote_id) &&
+            !deletedSet.has(local.remote_id)
+          ) {
+            deletedRemoteIds.push(local.remote_id);
+            deletedSet.add(local.remote_id);
+          }
+        }
+      }
 
       const incoming = remoteEvents
         .map((remote) => {
@@ -155,7 +174,7 @@ export async function syncExternalCalendar(
       result.newSyncToken = newSyncToken;
       await updateCalendarStatus(calendarId, {
         sync_status: result.errors.length > 0 ? "error" : "success",
-        sync_error: result.errors.length > 0 ? result.errors[0] : undefined,
+        sync_error: result.errors.length > 0 ? result.errors[0] : null,
         ...(result.errors.length === 0 ? { sync_token: newSyncToken } : {}),
         last_sync_at: new Date().toISOString(),
       });
@@ -218,6 +237,25 @@ export async function pushPendingEvents(
           event.remote_id!,
           event,
         );
+        if (updated.remoteDeleted) {
+          await dataAdapter.calendar.deleteEvent(event.id);
+          result.pushed++;
+          continue;
+        }
+        if (updated.remoteEvent) {
+          await dataAdapter.calendar.updateEvent(event.id, {
+            title: updated.remoteEvent.title,
+            description: updated.remoteEvent.description ?? null,
+            location: updated.remoteEvent.location ?? null,
+            start_time: updated.remoteEvent.start_time,
+            end_time: updated.remoteEvent.end_time,
+            all_day: updated.remoteEvent.all_day ?? false,
+            etag: updated.etag,
+            sync_state: null,
+          });
+          result.pushed++;
+          continue;
+        }
         etag = updated.etag;
       }
 

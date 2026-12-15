@@ -27,7 +27,7 @@ import {
   useExternalCalendars,
   useUpsertExternalCalendar,
 } from "@/lib/hooks/useExternalCalendars";
-import { projectMutations } from "@/lib/mutations/project";
+import { useCreateProject } from "@/lib/hooks/useProjectMutations";
 import { notify } from "@/lib/notify";
 import type {
   CalendarProvider,
@@ -122,6 +122,7 @@ export function CalDavConnectForm({
   const { data: projects = [] } = useProjects();
   const { data: externalCalendars = [] } = useExternalCalendars();
   const upsertExternalCalendar = useUpsertExternalCalendar();
+  const createProject = useCreateProject();
   const alreadyBoundProjectIds = new Set(
     externalCalendars
       .filter((c) => c.component_type === "vtodo" && c.linked_project_id)
@@ -179,11 +180,15 @@ export function CalDavConnectForm({
       const payload = (await res.json().catch(() => ({}))) as {
         connectionId?: string;
         collections?: DiscoveredCalendar[];
-        error?: string;
+        error?: string | { code?: string; message?: string };
       };
 
       if (!res.ok || !payload.connectionId) {
-        throw new Error(payload.error || "Failed to connect to CalDAV server");
+        const errorMessage =
+          typeof payload.error === "string"
+            ? payload.error
+            : payload.error?.message;
+        throw new Error(errorMessage || "Failed to connect to CalDAV server");
       }
 
       const discovered = payload.collections ?? [];
@@ -259,7 +264,7 @@ export function CalDavConnectForm({
         if (sel.syncTasks) {
           let linkedProjectId = sel.projectBinding;
           if (linkedProjectId === "new") {
-            const created = await projectMutations.create({
+            const created = await createProject.mutateAsync({
               name: col.displayName,
               color: col.color ?? "#4B6CB7",
             });
@@ -283,9 +288,7 @@ export function CalDavConnectForm({
         }
       }
 
-      queryClient.invalidateQueries({ queryKey: ["external-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       notify.success("CalDAV collections saved — run Sync to pull items");
       onSuccess();

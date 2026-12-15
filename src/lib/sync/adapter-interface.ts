@@ -47,6 +47,7 @@ export interface SyncDelta {
   updated: RemoteEvent[];
   deleted: string[]; // Remote IDs of deleted events
   newSyncToken: string;
+  fallbackUsed?: boolean;
 }
 
 export interface SyncAdapter {
@@ -74,7 +75,11 @@ export interface SyncAdapter {
   updateRemoteEvent(
     remoteId: string,
     event: CalendarEvent,
-  ): Promise<{ etag: string }>;
+  ): Promise<{
+    etag: string;
+    remoteDeleted?: boolean;
+    remoteEvent?: CreateCalendarEventInput;
+  }>;
 
   deleteRemoteEvent(remoteId: string): Promise<void>;
 

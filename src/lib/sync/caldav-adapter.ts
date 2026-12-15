@@ -54,9 +54,10 @@ export class CalDAVAdapter implements SyncAdapter {
   async initialize(config: SyncAdapterConfig): Promise<void> {
     const { externalCalendar } = config;
     if (!externalCalendar.connection_id) {
-      throw new Error(
-        "CalDAV adapter requires connection_id on externalCalendar",
-      );
+      throw new CalDavSyncError({
+        code: "AUTH_FAILED",
+        message: "CalDAV connection requires reconnecting",
+      });
     }
     if (!externalCalendar.calendar_url) {
       throw new Error(
@@ -164,6 +165,7 @@ export class CalDAVAdapter implements SyncAdapter {
       deleted: result.deletedHrefs,
       newSyncToken:
         result.syncToken ?? meta.syncToken ?? meta.ctag ?? syncToken,
+      fallbackUsed: result.fallbackUsed,
     };
   }
 
@@ -200,7 +202,11 @@ export class CalDAVAdapter implements SyncAdapter {
   async updateRemoteEvent(
     remoteId: string,
     event: CalendarEvent,
-  ): Promise<{ etag: string }> {
+  ): Promise<{
+    etag: string;
+    remoteDeleted?: boolean;
+    remoteEvent?: CreateCalendarEventInput;
+  }> {
     const { transport } = this.requireInitialized();
     const icsUid = event.ics_uid ?? event.id;
     let baseIcs = event.etag ? await rawIcsCache.get(icsUid, event.etag) : null;
@@ -226,7 +232,18 @@ export class CalDAVAdapter implements SyncAdapter {
         err instanceof CalDavSyncError &&
         err.code === "PRECONDITION_FAILED"
       ) {
-        const latest = await transport.getObject(remoteId);
+        let latest: { ics: string; etag: string };
+        try {
+          latest = await transport.getObject(remoteId);
+        } catch (getErr) {
+          if (
+            getErr instanceof CalDavSyncError &&
+            (getErr.httpStatus === 404 || getErr.code === "NOT_FOUND")
+          ) {
+            return { etag: "", remoteDeleted: true };
+          }
+          throw getErr;
+        }
         const lastModMatch = latest.ics.match(/LAST-MODIFIED:(\S+)/i);
         const remoteUpdatedAt = lastModMatch
           ? new Date(
@@ -257,7 +274,8 @@ export class CalDAVAdapter implements SyncAdapter {
         if (latest.etag) {
           await rawIcsCache.set(icsUid, latest.etag, latest.ics);
         }
-        return { etag: latest.etag };
+        const remoteEvent = parseICS(latest.ics).events[0] ?? undefined;
+        return { etag: latest.etag, remoteEvent };
       }
       throw err;
     }

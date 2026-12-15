@@ -51,11 +51,18 @@ export function CalendarReconnectBanner() {
     string,
     { connectionId: string; label: string; calendarIds: string[] }
   >();
+  const caldavLegacyReconnect: Array<{ id: string; label: string }> = [];
   if (policy.caldavEnabled) {
     for (const cal of externalCalendars) {
+      if (!CALDAV_PROVIDERS.includes(cal.provider)) continue;
+      if (!cal.connection_id) {
+        caldavLegacyReconnect.push({
+          id: cal.id,
+          label: cal.name ?? capitalize(cal.provider),
+        });
+        continue;
+      }
       if (
-        CALDAV_PROVIDERS.includes(cal.provider) &&
-        cal.connection_id &&
         cal.sync_status === "error" &&
         cal.sync_error?.includes("AUTH_FAILED")
       ) {
@@ -75,7 +82,9 @@ export function CalendarReconnectBanner() {
 
   if (
     (!policy.caldavEnabled && !policy.oauthCalendarEnabled) ||
-    (needsReconnect.length === 0 && caldavAuthFailed.size === 0)
+    (needsReconnect.length === 0 &&
+      caldavAuthFailed.size === 0 &&
+      caldavLegacyReconnect.length === 0)
   ) {
     return null;
   }
@@ -101,9 +110,11 @@ export function CalendarReconnectBanner() {
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
-          error?: string;
+          error?: string | { code?: string; message?: string };
         };
-        throw new Error(body.error || "Failed to verify credentials");
+        const errorMessage =
+          typeof body.error === "string" ? body.error : body.error?.message;
+        throw new Error(errorMessage || "Failed to verify credentials");
       }
 
       const affected = caldavAuthFailed.get(editingConnectionId);
@@ -114,7 +125,7 @@ export function CalendarReconnectBanner() {
               id,
               updates: {
                 sync_status: "pending",
-                sync_error: undefined,
+                sync_error: null,
               },
             }),
           ),
@@ -174,6 +185,23 @@ export function CalendarReconnectBanner() {
             setEditingLabel(conn.label);
             setError(null);
             setPassword("");
+          }}
+        />
+      ))}
+
+      {caldavLegacyReconnect.map((cal) => (
+        <DestructiveAlertBanner
+          key={`legacy-${cal.id}`}
+          message={
+            <>
+              <span className="font-medium">{cal.label}</span> (CalDAV) needs
+              reconnecting — sync is paused with local data preserved.
+            </>
+          }
+          actionLabel="Reconnect"
+          actionIcon={RefreshCw}
+          onAction={() => {
+            window.location.href = "/settings?tab=calendars";
           }}
         />
       ))}

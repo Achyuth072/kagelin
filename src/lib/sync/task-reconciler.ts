@@ -159,7 +159,22 @@ export async function reconcileBoundProject(
           externalCalendar.sync_token,
         );
         remoteObjects = delta.items;
-        deletedHrefs = delta.deletedHrefs;
+        deletedHrefs = [...delta.deletedHrefs];
+        if (delta.fallbackUsed) {
+          const presentHrefs = new Set(remoteObjects.map((o) => o.href));
+          const deletedSet = new Set(deletedHrefs);
+          for (const local of localTasks) {
+            if (
+              local.remote_id &&
+              local.sync_state !== "pending_create" &&
+              !presentHrefs.has(local.remote_id) &&
+              !deletedSet.has(local.remote_id)
+            ) {
+              deletedHrefs.push(local.remote_id);
+              deletedSet.add(local.remote_id);
+            }
+          }
+        }
         nextSyncToken =
           delta.syncToken ??
           meta.syncToken ??
@@ -377,7 +392,7 @@ export async function reconcileBoundProject(
       sync_token: nextSyncToken ?? undefined,
       last_sync_at: new Date().toISOString(),
       sync_status: "success",
-      sync_error: undefined,
+      sync_error: null,
     });
 
     return result;

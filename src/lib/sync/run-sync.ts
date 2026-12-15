@@ -1,5 +1,5 @@
 import { CalDavSyncError } from "@/lib/caldav/errors";
-import { getDataAdapter } from "@/lib/data";
+import { getDataAdapter, getDeploymentPolicy } from "@/lib/data";
 import type { DataAdapter } from "@/lib/data/types";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import { describeError } from "@/lib/errors/describeError";
@@ -184,11 +184,7 @@ export async function runCalendarSync(options?: {
   if (!list.length) return summary;
 
   const tokens = await mintTokens(list.map((c) => c.provider));
-  const concurrency = dataAdapter.profile
-    .getCalDavProxyBasePath()
-    .startsWith("/api/v1")
-    ? 2
-    : 3;
+  const concurrency = getDeploymentPolicy().isSelfHosted ? 2 : 3;
 
   const results = await runWithConcurrency(list, concurrency, async (cal) => {
     try {
@@ -260,11 +256,7 @@ export async function runCalendarPush(): Promise<RunSyncSummary> {
   if (!list.length) return summary;
 
   const tokens = await mintTokens(list.map((c) => c.provider));
-  const concurrency = dataAdapter.profile
-    .getCalDavProxyBasePath()
-    .startsWith("/api/v1")
-    ? 2
-    : 3;
+  const concurrency = getDeploymentPolicy().isSelfHosted ? 2 : 3;
 
   const results = await runWithConcurrency(list, concurrency, async (cal) => {
     try {

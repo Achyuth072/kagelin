@@ -96,7 +96,7 @@ describe("CalDAVAdapter", () => {
       adapter.initialize({
         externalCalendar: { ...baseCal, connection_id: null },
       }),
-    ).rejects.toThrow("connection_id");
+    ).rejects.toThrow("AUTH_FAILED");
   });
 
   it("pushes new event with If-None-Match: * and recovers on 412", async () => {

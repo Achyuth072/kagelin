@@ -98,6 +98,9 @@ export function ConnectCalendarDialog({
   const [providerToDisconnect, setProviderToDisconnect] = useState<
     string | null
   >(null);
+  const [caldavToDisconnect, setCaldavToDisconnect] = useState<
+    (typeof caldavCalendars)[number] | null
+  >(null);
   const [isDisconnecting, setIsDisconnecting] = useState<string | null>(null);
 
   const [pickerCalendars, setPickerCalendars] = useState<DiscoveredCalendar[]>(
@@ -346,38 +349,8 @@ export function ConnectCalendarDialog({
                           title={`Disconnect ${cal.name ?? cal.provider}`}
                           aria-label={`Disconnect ${cal.name ?? cal.provider}`}
                           disabled={isDisconnecting !== null}
-                          onClick={async () => {
-                            setIsDisconnecting(cal.id);
-                            try {
-                              const remainingForConnection = cal.connection_id
-                                ? caldavCalendars.filter(
-                                    (other) =>
-                                      other.id !== cal.id &&
-                                      other.connection_id === cal.connection_id,
-                                  ).length
-                                : 0;
-                              await disconnectCalDavCollection.mutateAsync({
-                                calendar: cal,
-                                remainingForConnection,
-                              });
-                              queryClient.invalidateQueries({
-                                queryKey: ["external-calendars"],
-                              });
-                              queryClient.invalidateQueries({
-                                queryKey: ["calendar-events"],
-                              });
-                              queryClient.invalidateQueries({
-                                queryKey: ["tasks"],
-                              });
-                              notify.success("CalDAV collection disconnected");
-                            } catch {
-                              notify.error(
-                                "Failed to disconnect CalDAV collection",
-                              );
-                            } finally {
-                              setIsDisconnecting(null);
-                            }
-                          }}
+                          aria-busy={isDisconnecting === cal.id}
+                          onClick={() => setCaldavToDisconnect(cal)}
                         >
                           {isDisconnecting === cal.id ? (
                             <Loader2
@@ -574,6 +547,88 @@ export function ConnectCalendarDialog({
                   setProviderToDisconnect(null);
                 } catch {
                   notify.error(`Failed to disconnect ${capitalize(p)}`);
+                } finally {
+                  setIsDisconnecting(null);
+                }
+              }}
+            >
+              {isDisconnecting ? (
+                <>
+                  <Loader2
+                    className="w-4 h-4 mr-2 animate-spin"
+                    strokeWidth={2.25}
+                  />
+                  Disconnecting...
+                </>
+              ) : (
+                "Disconnect"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={caldavToDisconnect !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && isDisconnecting === null) {
+            setCaldavToDisconnect(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Disconnect{" "}
+              {caldavToDisconnect
+                ? (caldavToDisconnect.name ??
+                  capitalize(caldavToDisconnect.provider))
+                : ""}
+              ?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {caldavToDisconnect?.component_type === "vtodo"
+                ? "Your tasks will remain locally in Kagelin, but two-way CalDAV sync will stop."
+                : "Your synced events will no longer be refreshed."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDisconnecting !== null}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDisconnecting !== null}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!caldavToDisconnect) return;
+                const cal = caldavToDisconnect;
+                setIsDisconnecting(cal.id);
+                try {
+                  const remainingForConnection = cal.connection_id
+                    ? caldavCalendars.filter(
+                        (other) =>
+                          other.id !== cal.id &&
+                          other.connection_id === cal.connection_id,
+                      ).length
+                    : 0;
+                  await disconnectCalDavCollection.mutateAsync({
+                    calendar: cal,
+                    remainingForConnection,
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["external-calendars"],
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["calendar-events"],
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["tasks"],
+                  });
+                  notify.success("CalDAV collection disconnected");
+                  setCaldavToDisconnect(null);
+                } catch {
+                  notify.error("Failed to disconnect CalDAV collection");
                 } finally {
                   setIsDisconnecting(null);
                 }

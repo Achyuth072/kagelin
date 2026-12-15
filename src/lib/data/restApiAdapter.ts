@@ -9,7 +9,11 @@ import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { ExternalCalendar } from "@/lib/types/external-calendar";
 import type { FocusLog } from "@/lib/types/focus";
 import type { Profile } from "@/lib/types/profile";
-import { pickBackupProfile, type BackupData } from "@/lib/backup/types";
+import {
+  pickBackupProfile,
+  stripCalDavSyncState,
+  type BackupData,
+} from "@/lib/backup/types";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type {
   AuthErrorLike,
@@ -1057,14 +1061,7 @@ export function createRestApiAdapter(
           [
             "tasks",
             mapUser(data.tasks as unknown as Record<string, unknown>[]).map(
-              (r) => {
-                const copy = { ...r };
-                delete copy.remote_calendar_id;
-                delete copy.remote_id;
-                delete copy.etag;
-                delete copy.sync_state;
-                return copy;
-              },
+              stripCalDavSyncState,
             ),
           ],
           [
@@ -1085,7 +1082,9 @@ export function createRestApiAdapter(
           ],
           [
             "calendar_events",
-            mapUser(data.events as unknown as Record<string, unknown>[]),
+            mapUser(data.events as unknown as Record<string, unknown>[]).map(
+              stripCalDavSyncState,
+            ),
           ],
         ];
 

@@ -61,7 +61,7 @@ export interface UpdateExternalCalendarInput {
   sync_token?: string;
   last_sync_at?: string;
   sync_status?: SyncStatus;
-  sync_error?: string;
+  sync_error?: string | null;
   calendar_url?: string;
   principal_url?: string;
   remote_calendar_id?: string;

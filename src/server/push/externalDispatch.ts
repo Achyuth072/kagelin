@@ -15,7 +15,9 @@ const NTFY_EVENT_TAGS: Record<string, string> = {
   habit_reminder: "repeat",
   timer_end: "alarm_clock",
   morning_briefing: "sunrise",
+  briefing: "sunrise",
   evening_plan: "moon",
+  evening: "moon",
 };
 
 export type ExternalPushFetch = (

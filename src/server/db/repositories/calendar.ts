@@ -485,7 +485,7 @@ export function createCalendarRepo(db: DatabaseSync) {
         options?.offset,
       );
       const pendingClause = options?.pendingOnly
-        ? "AND sync_state IN ('pending_create', 'pending_update')"
+        ? "AND sync_state IS NOT NULL"
         : "";
       const rows = db
         .prepare(
