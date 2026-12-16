@@ -46,6 +46,7 @@ import {
   Keyboard,
   ShieldCheck,
   HardDrive,
+  AlertTriangle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
@@ -58,6 +59,7 @@ import { useCompletedTasks } from "@/components/CompletedTasksProvider";
 import { useProjects } from "@/lib/hooks/useProjects";
 import { useProjectActions } from "@/components/ProjectActionsProvider";
 import { useUiStore } from "@/lib/store/uiStore";
+import { useConflictCopies } from "@/lib/sync/conflict-copies";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { runAfterModalBack } from "@/lib/hooks/useBackNavigation";
 import {
@@ -173,6 +175,10 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
   const setShortcutsHelpOpen = useUiStore(
     (state) => state.setShortcutsHelpOpen,
   );
+  const setConflictReviewOpen = useUiStore(
+    (state) => state.setConflictReviewOpen,
+  );
+  const conflictCount = useConflictCopies().length;
   const { trigger } = useHaptic();
   const searchKey = useSyncExternalStore(
     subscribeNever,
@@ -624,6 +630,38 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                     <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-brand animate-pulse motion-reduce:animate-none" />
                   </div>
                   <span>What&apos;s New</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          )}
+
+          {conflictCount > 0 && (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => {
+                    trigger("toggle");
+                    if (isMobile) {
+                      setOpenMobile(false);
+                      runAfterModalBack(() => setConflictReviewOpen(true));
+                    } else {
+                      setConflictReviewOpen(true);
+                    }
+                  }}
+                  tooltip={`${conflictCount} ${conflictCount === 1 ? "conflict" : "conflicts"}`}
+                  aria-label={`Review ${conflictCount} ${conflictCount === 1 ? "conflict" : "conflicts"}`}
+                  className="text-foreground/80 bg-muted/60 hover:bg-muted"
+                >
+                  <div className="flex items-center justify-center w-5 h-5 shrink-0">
+                    <AlertTriangle
+                      className="h-4 w-4 text-destructive"
+                      strokeWidth={2.25}
+                    />
+                  </div>
+                  <span className="truncate">
+                    {conflictCount}{" "}
+                    {conflictCount === 1 ? "conflict" : "conflicts"}
+                  </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

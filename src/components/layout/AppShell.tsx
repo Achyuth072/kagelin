@@ -130,6 +130,13 @@ const TelemetryConsentPrompt = dynamic(
     ),
   { ssr: false },
 );
+const ConflictReviewDialog = dynamic(
+  () =>
+    import("@/components/sync/ConflictReviewDialog").then(
+      (mod) => mod.ConflictReviewDialog,
+    ),
+  { ssr: false },
+);
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -259,6 +266,7 @@ const GlobalOverlays = React.memo(function GlobalOverlays({
         open={isArchivedProjectsOpen}
         onOpenChange={setArchivedProjectsOpen}
       />
+      <ConflictReviewDialog />
       <FloatingTimer />
       <ChangelogPopupWatcher />
       <ChangelogManualTrigger />
