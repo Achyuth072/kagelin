@@ -107,6 +107,12 @@ function ConflictItemCard({
         setServerState({ status: "deleted" });
       } else if (result.status === "error") {
         notify.error(result.message);
+        const refreshed = await resolveServerRecord(queryClient, copy, {
+          forceFetch: true,
+        });
+        if (refreshed.status === "found") {
+          setServerState(refreshed);
+        }
       }
     } finally {
       setIsApplying(false);
@@ -169,7 +175,7 @@ function ConflictItemCard({
       {serverState.status === "deleted" && (
         <div className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-foreground">
           <AlertTriangle
-            className="h-4 w-4 shrink-0 text-destructive"
+            className="h-4 w-4 shrink-0 text-muted-foreground"
             strokeWidth={2.25}
           />
           <span>This item was deleted on another device</span>

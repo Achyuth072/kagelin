@@ -302,6 +302,7 @@ export function formatConflictTextForClipboard(copy: ConflictCopy): string {
 }
 
 async function replayMutation(
+  queryClient: QueryClient,
   copy: ConflictCopy,
   serverVersion: number | null,
 ): Promise<void> {
@@ -333,6 +334,7 @@ async function replayMutation(
             { is_completed: isCompleted },
             nextVersion,
           );
+          invalidateEntityQueries(queryClient, "task");
           await taskMutations.toggle({
             id: copy.entityId,
             is_completed: isCompleted,
@@ -416,7 +418,7 @@ export async function applyConflictCopy(
   serverVersion: number | null,
 ): Promise<ApplyConflictResult> {
   try {
-    await replayMutation(copy, serverVersion);
+    await replayMutation(queryClient, copy, serverVersion);
     await conflictCopyStore.remove(copy.entityType, copy.entityId);
     invalidateEntityQueries(queryClient, copy.entityType);
     return { status: "applied" };

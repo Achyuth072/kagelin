@@ -654,7 +654,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                 >
                   <div className="flex items-center justify-center w-5 h-5 shrink-0">
                     <AlertTriangle
-                      className="h-4 w-4 text-destructive"
+                      className="h-4 w-4 text-foreground/70"
                       strokeWidth={2.25}
                     />
                   </div>
