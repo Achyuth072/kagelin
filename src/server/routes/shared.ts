@@ -1,5 +1,10 @@
 import type { Context } from "hono";
 import type { DatabaseSync } from "node:sqlite";
+import {
+  CrossUserConflictError,
+  RecordNotFoundError,
+  VersionConflictError,
+} from "@/lib/data/errors";
 import { getClientIp } from "@/lib/rate-limit";
 import {
   getSessionByToken,
@@ -31,6 +36,48 @@ export function apiError(
   message: string,
 ): Response {
   return Response.json({ error: { code, message } }, { status });
+}
+
+export function parseIfMatchHeader(
+  header: string | null | undefined,
+): number | undefined | Response {
+  if (header === null || header === undefined) return undefined;
+  const trimmed = header.trim();
+  const unquoted =
+    trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2
+      ? trimmed.slice(1, -1)
+      : trimmed;
+  if (!/^[1-9]\d*$/.test(unquoted)) {
+    return apiError(400, "INVALID_IF_MATCH", "Malformed If-Match header");
+  }
+  const parsed = Number(unquoted);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    return apiError(400, "INVALID_IF_MATCH", "Malformed If-Match header");
+  }
+  return parsed;
+}
+
+export function handleRepoMutationError(err: unknown): Response | null {
+  if (err instanceof VersionConflictError) {
+    return Response.json(
+      {
+        error: {
+          code: "VERSION_CONFLICT",
+          message: err.message,
+          expectedVersion: err.expectedVersion,
+          actualVersion: err.actualVersion,
+        },
+      },
+      { status: 412 },
+    );
+  }
+  if (err instanceof RecordNotFoundError) {
+    return apiError(404, "NOT_FOUND", err.message);
+  }
+  if (err instanceof CrossUserConflictError) {
+    return apiError(409, "CONFLICT", err.message);
+  }
+  return null;
 }
 
 export async function readJsonBody(request: Request): Promise<unknown> {

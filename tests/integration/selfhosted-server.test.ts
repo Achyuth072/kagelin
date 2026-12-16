@@ -483,7 +483,7 @@ describe("Self-Hosted Hono Server Integration", () => {
     );
     expect(
       ((await taskGet.json()) as { data: { content: string } }).data.content,
-    ).toBe("Updated via upsert");
+    ).toBe("Original");
 
     // Task-labels DELETE by (task_id, label_id)
     const label1 = (

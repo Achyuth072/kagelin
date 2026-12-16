@@ -1,4 +1,9 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import {
+  CrossUserConflictError,
+  RecordNotFoundError,
+  VersionConflictError,
+} from "@/lib/data/errors";
 import type {
   CalDavPendingDelete,
   Project,
@@ -30,6 +35,7 @@ function mapProject(row: Record<string, unknown>): Project {
     view_style: (row.view_style as "list" | "board") ?? "list",
     is_inbox: toBool(row.is_inbox),
     is_archived: toBool(row.is_archived),
+    version: Number(row.version ?? 1),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -65,6 +71,7 @@ function mapTask(
     etag: (row.etag as string | null) ?? null,
     ics_uid: (row.ics_uid as string | null) ?? null,
     sync_state: (row.sync_state as Task["sync_state"]) ?? null,
+    version: Number(row.version ?? 1),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -127,7 +134,8 @@ export function createTasksRepo(db: DatabaseSync) {
       const updatedAt = (input.updated_at as string | undefined) ?? now;
       db.prepare(
         `INSERT INTO projects (id, user_id, name, color, view_style, is_inbox, is_archived, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
       ).run(
         id,
         userId,
@@ -140,17 +148,21 @@ export function createTasksRepo(db: DatabaseSync) {
         createdAt,
         updatedAt,
       );
-      return this.getProject(userId, id)!;
+      const project = this.getProject(userId, id);
+      if (!project) {
+        throw new CrossUserConflictError(
+          `Project ${id} belongs to another user`,
+        );
+      }
+      return project;
     },
 
     updateProject(
       userId: string,
       id: string,
       updates: Record<string, unknown>,
+      expectedVersion?: number,
     ): Project | null {
-      const existing = this.getProject(userId, id);
-      if (!existing) return null;
-
       const fields: string[] = [];
       const values: SQLInputValue[] = [];
       const allowed = [
@@ -175,13 +187,47 @@ export function createTasksRepo(db: DatabaseSync) {
 
       fields.push("updated_at = ?");
       values.push((updates.updated_at as string | undefined) ?? nowIso());
+      fields.push("version = version + 1");
+
+      if (expectedVersion !== undefined) {
+        values.push(id, userId, expectedVersion);
+        const row = db
+          .prepare(
+            `UPDATE projects SET ${fields.join(", ")} WHERE id = ? AND user_id = ? AND version = ? RETURNING *`,
+          )
+          .get(...values) as Record<string, unknown> | undefined;
+
+        if (!row) {
+          const current = db
+            .prepare(
+              "SELECT version FROM projects WHERE id = ? AND user_id = ?",
+            )
+            .get(id, userId) as { version: number } | undefined;
+          if (current) {
+            throw new VersionConflictError({
+              entityType: "project",
+              entityId: id,
+              expectedVersion,
+              actualVersion: Number(current.version),
+            });
+          }
+          throw new RecordNotFoundError({
+            entityType: "project",
+            entityId: id,
+          });
+        }
+
+        return mapProject(row);
+      }
+
       values.push(id, userId);
+      const row = db
+        .prepare(
+          `UPDATE projects SET ${fields.join(", ")} WHERE id = ? AND user_id = ? RETURNING *`,
+        )
+        .get(...values) as Record<string, unknown> | undefined;
 
-      db.prepare(
-        `UPDATE projects SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`,
-      ).run(...values);
-
-      return this.getProject(userId, id);
+      return row ? mapProject(row) : null;
     },
 
     deleteProject(userId: string, id: string): boolean {
@@ -399,105 +445,18 @@ export function createTasksRepo(db: DatabaseSync) {
         const dueDate = (input.due_date as string | null | undefined) ?? null;
         const doDate = (input.do_date as string | null | undefined) ?? null;
 
-        db.prepare(
-          `INSERT INTO tasks (
-             id, user_id, project_id, parent_id, content, description, priority,
-             due_date, do_date, is_evening, is_completed, completed_at, day_order,
-             recurrence, recurrence_settings, recurring_series_id, reminder_days,
-             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
-             ics_uid, sync_state, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          id,
-          userId,
-          (input.project_id as string | null | undefined) ?? null,
-          (input.parent_id as string | null | undefined) ?? null,
-          content,
-          (input.description as string | null | undefined) ?? null,
-          Number(input.priority ?? 4),
-          dueDate,
-          doDate,
-          fromBool(input.is_evening ?? false),
-          fromBool(isCompleted),
-          (input.completed_at as string | null | undefined) ?? null,
-          Number(input.day_order ?? 0),
-          stringifyJson(input.recurrence),
-          stringifyJson(input.recurrence_settings),
-          (input.recurring_series_id as string | null | undefined) ?? null,
-          Number(input.reminder_days ?? 127),
-          (input.google_event_id as string | null | undefined) ?? null,
-          (input.google_etag as string | null | undefined) ?? null,
-          (input.remote_calendar_id as string | null | undefined) ?? null,
-          (input.remote_id as string | null | undefined) ?? null,
-          (input.etag as string | null | undefined) ?? null,
-          (input.ics_uid as string | null | undefined) ?? null,
-          (input.sync_state as string | null | undefined) ?? null,
-          createdAt,
-          updatedAt,
-        );
-
-        syncTaskNotifications(db, userId, {
-          id,
-          content,
-          due_date: dueDate,
-          do_date: doDate,
-          is_completed: isCompleted,
-        });
-
-        return this.getTask(userId, id)!;
-      });
-    },
-
-    createTasks(userId: string, inputs: Record<string, unknown>[]): Task[] {
-      if (inputs.length === 0) return [];
-      return withImmediateTx(db, () => {
-        const created: Task[] = [];
-        const insert = db.prepare(
-          `INSERT INTO tasks (
-             id, user_id, project_id, parent_id, content, description, priority,
-             due_date, do_date, is_evening, is_completed, completed_at, day_order,
-             recurrence, recurrence_settings, recurring_series_id, reminder_days,
-             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
-             ics_uid, sync_state, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET
-             project_id = excluded.project_id,
-             parent_id = excluded.parent_id,
-             content = excluded.content,
-             description = excluded.description,
-             priority = excluded.priority,
-             due_date = excluded.due_date,
-             do_date = excluded.do_date,
-             is_evening = excluded.is_evening,
-             is_completed = excluded.is_completed,
-             completed_at = excluded.completed_at,
-             day_order = excluded.day_order,
-             recurrence = excluded.recurrence,
-             recurrence_settings = excluded.recurrence_settings,
-             recurring_series_id = excluded.recurring_series_id,
-             reminder_days = excluded.reminder_days,
-             google_event_id = excluded.google_event_id,
-             google_etag = excluded.google_etag,
-             remote_calendar_id = excluded.remote_calendar_id,
-             remote_id = excluded.remote_id,
-             etag = excluded.etag,
-             ics_uid = excluded.ics_uid,
-             sync_state = excluded.sync_state,
-             updated_at = excluded.updated_at
-           WHERE tasks.user_id = excluded.user_id`,
-        );
-
-        for (const input of inputs) {
-          const id = (input.id as string | undefined) ?? newId();
-          const now = nowIso();
-          const createdAt = (input.created_at as string | undefined) ?? now;
-          const updatedAt = (input.updated_at as string | undefined) ?? now;
-          const isCompleted = Boolean(input.is_completed ?? false);
-          const content = String(input.content ?? "");
-          const dueDate = (input.due_date as string | null | undefined) ?? null;
-          const doDate = (input.do_date as string | null | undefined) ?? null;
-
-          insert.run(
+        const res = db
+          .prepare(
+            `INSERT INTO tasks (
+               id, user_id, project_id, parent_id, content, description, priority,
+               due_date, do_date, is_evening, is_completed, completed_at, day_order,
+               recurrence, recurrence_settings, recurring_series_id, reminder_days,
+               google_event_id, google_etag, remote_calendar_id, remote_id, etag,
+               ics_uid, sync_state, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO NOTHING`,
+          )
+          .run(
             id,
             userId,
             (input.project_id as string | null | undefined) ?? null,
@@ -526,6 +485,14 @@ export function createTasksRepo(db: DatabaseSync) {
             updatedAt,
           );
 
+        const task = this.getTask(userId, id);
+        if (!task) {
+          throw new CrossUserConflictError(
+            `Task ${id} belongs to another user`,
+          );
+        }
+
+        if (Number(res.changes) > 0) {
           syncTaskNotifications(db, userId, {
             id,
             content,
@@ -533,8 +500,84 @@ export function createTasksRepo(db: DatabaseSync) {
             do_date: doDate,
             is_completed: isCompleted,
           });
+        }
 
-          created.push(this.getTask(userId, id)!);
+        return task;
+      });
+    },
+
+    createTasks(userId: string, inputs: Record<string, unknown>[]): Task[] {
+      if (inputs.length === 0) return [];
+      return withImmediateTx(db, () => {
+        const created: Task[] = [];
+        const insert = db.prepare(
+          `INSERT INTO tasks (
+             id, user_id, project_id, parent_id, content, description, priority,
+             due_date, do_date, is_evening, is_completed, completed_at, day_order,
+             recurrence, recurrence_settings, recurring_series_id, reminder_days,
+             google_event_id, google_etag, remote_calendar_id, remote_id, etag,
+             ics_uid, sync_state, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO NOTHING`,
+        );
+
+        for (const input of inputs) {
+          const id = (input.id as string | undefined) ?? newId();
+          const now = nowIso();
+          const createdAt = (input.created_at as string | undefined) ?? now;
+          const updatedAt = (input.updated_at as string | undefined) ?? now;
+          const isCompleted = Boolean(input.is_completed ?? false);
+          const content = String(input.content ?? "");
+          const dueDate = (input.due_date as string | null | undefined) ?? null;
+          const doDate = (input.do_date as string | null | undefined) ?? null;
+
+          const res = insert.run(
+            id,
+            userId,
+            (input.project_id as string | null | undefined) ?? null,
+            (input.parent_id as string | null | undefined) ?? null,
+            content,
+            (input.description as string | null | undefined) ?? null,
+            Number(input.priority ?? 4),
+            dueDate,
+            doDate,
+            fromBool(input.is_evening ?? false),
+            fromBool(isCompleted),
+            (input.completed_at as string | null | undefined) ?? null,
+            Number(input.day_order ?? 0),
+            stringifyJson(input.recurrence),
+            stringifyJson(input.recurrence_settings),
+            (input.recurring_series_id as string | null | undefined) ?? null,
+            Number(input.reminder_days ?? 127),
+            (input.google_event_id as string | null | undefined) ?? null,
+            (input.google_etag as string | null | undefined) ?? null,
+            (input.remote_calendar_id as string | null | undefined) ?? null,
+            (input.remote_id as string | null | undefined) ?? null,
+            (input.etag as string | null | undefined) ?? null,
+            (input.ics_uid as string | null | undefined) ?? null,
+            (input.sync_state as string | null | undefined) ?? null,
+            createdAt,
+            updatedAt,
+          );
+
+          const task = this.getTask(userId, id);
+          if (!task) {
+            throw new CrossUserConflictError(
+              `Task ${id} belongs to another user`,
+            );
+          }
+
+          if (Number(res.changes) > 0) {
+            syncTaskNotifications(db, userId, {
+              id,
+              content,
+              due_date: dueDate,
+              do_date: doDate,
+              is_completed: isCompleted,
+            });
+          }
+
+          created.push(task);
         }
 
         return created;
@@ -545,11 +588,9 @@ export function createTasksRepo(db: DatabaseSync) {
       userId: string,
       id: string,
       updates: Record<string, unknown>,
+      expectedVersion?: number,
     ): Task | null {
       return withImmediateTx(db, () => {
-        const existing = this.getTask(userId, id);
-        if (!existing) return null;
-
         const fields: string[] = [];
         const values: SQLInputValue[] = [];
         const scalarKeys = [
@@ -600,13 +641,43 @@ export function createTasksRepo(db: DatabaseSync) {
 
         fields.push("updated_at = ?");
         values.push((updates.updated_at as string | undefined) ?? nowIso());
-        values.push(id, userId);
+        fields.push("version = version + 1");
 
-        db.prepare(
-          `UPDATE tasks SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`,
-        ).run(...values);
+        let updatedRow: Record<string, unknown> | undefined;
+        if (expectedVersion !== undefined) {
+          values.push(id, userId, expectedVersion);
+          updatedRow = db
+            .prepare(
+              `UPDATE tasks SET ${fields.join(", ")} WHERE id = ? AND user_id = ? AND version = ? RETURNING *`,
+            )
+            .get(...values) as Record<string, unknown> | undefined;
 
-        const updated = this.getTask(userId, id)!;
+          if (!updatedRow) {
+            const current = db
+              .prepare("SELECT version FROM tasks WHERE id = ? AND user_id = ?")
+              .get(id, userId) as { version: number } | undefined;
+            if (current) {
+              throw new VersionConflictError({
+                entityType: "task",
+                entityId: id,
+                expectedVersion,
+                actualVersion: Number(current.version),
+              });
+            }
+            throw new RecordNotFoundError({ entityType: "task", entityId: id });
+          }
+        } else {
+          values.push(id, userId);
+          updatedRow = db
+            .prepare(
+              `UPDATE tasks SET ${fields.join(", ")} WHERE id = ? AND user_id = ? RETURNING *`,
+            )
+            .get(...values) as Record<string, unknown> | undefined;
+
+          if (!updatedRow) return null;
+        }
+
+        const updated = mapTask(updatedRow);
         if (
           "due_date" in updates ||
           "do_date" in updates ||
