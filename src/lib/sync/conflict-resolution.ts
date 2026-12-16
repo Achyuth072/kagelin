@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { format, isValid, parseISO } from "date-fns";
 import { isUnreadable, type MaybeUnreadable } from "@/lib/crypto/unreadable";
 import { getDataAdapter } from "@/lib/data";
 import {
@@ -14,10 +15,14 @@ import {
 } from "@/lib/mutations/project";
 import { taskMutations } from "@/lib/mutations/task";
 import type { UpdateTaskInput } from "@/lib/types/task";
-import { invalidateEntityQueries } from "@/lib/query-mutation-cache";
+import {
+  findVersionedRecordInQueryCache,
+  invalidateEntityQueries,
+} from "@/lib/query-mutation-cache";
 import { isContentKeyUnavailableError } from "@/lib/supabase/wrapClient";
 import {
   conflictCopyStore,
+  VERSIONED_ENTITY_META,
   type ConflictCopy,
 } from "@/lib/sync/conflict-copies";
 import type { UpdateCalendarEventInput } from "@/lib/types/calendar-event";
@@ -47,12 +52,16 @@ export type ApplyConflictResult =
   | { status: "content_key_unavailable" }
   | { status: "error"; message: string };
 
-const ENTITY_QUERY_PREFIXES: Record<VersionedEntityType, string[]> = {
-  task: ["tasks", "task", "subtasks", "calendar-tasks", "focus-tasks"],
-  habit: ["habits"],
-  project: ["projects"],
-  event: ["calendar-events", "calendar-tasks"],
-};
+const DATE_FIELDS = new Set([
+  "due_date",
+  "do_date",
+  "start_time",
+  "end_time",
+  "completed_at",
+  "archived_at",
+]);
+
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const TEXT_FIELDS = new Set([
   "content",
@@ -99,46 +108,6 @@ const FIELD_LABELS: Record<string, string> = {
   recurrence_rule: "Recurrence",
 };
 
-function getTitleField(entityType: VersionedEntityType): string {
-  switch (entityType) {
-    case "task":
-      return "content";
-    case "event":
-      return "title";
-    case "habit":
-    case "project":
-      return "name";
-  }
-}
-
-function findRecordInQueryCache(
-  queryClient: QueryClient,
-  entityType: VersionedEntityType,
-  entityId: string,
-): Record<string, unknown> | null {
-  for (const prefix of ENTITY_QUERY_PREFIXES[entityType]) {
-    const snapshots = queryClient.getQueriesData({ queryKey: [prefix] });
-    for (const [, data] of snapshots) {
-      if (Array.isArray(data)) {
-        const match = data.find(
-          (item): item is Record<string, unknown> =>
-            typeof item === "object" &&
-            item !== null &&
-            (item as { id?: unknown }).id === entityId,
-        );
-        if (match) return match;
-      } else if (
-        typeof data === "object" &&
-        data !== null &&
-        (data as { id?: unknown }).id === entityId
-      ) {
-        return data as Record<string, unknown>;
-      }
-    }
-  }
-  return null;
-}
-
 async function fetchRecordFromAdapter(
   entityType: VersionedEntityType,
   entityId: string,
@@ -178,9 +147,22 @@ export async function resolveServerRecord(
   options?: { forceFetch?: boolean },
 ): Promise<ResolvedServerRecord> {
   try {
-    const cached = options?.forceFetch
+    const rawCached = options?.forceFetch
       ? null
-      : findRecordInQueryCache(queryClient, copy.entityType, copy.entityId);
+      : findVersionedRecordInQueryCache(
+          queryClient,
+          copy.entityType,
+          copy.entityId,
+        );
+    // Reject cached rows whose version lags behind the server version observed
+    // during the 412 rejection so we never display or replay against stale data.
+    const cached =
+      rawCached &&
+      (copy.actualVersion === null ||
+        (typeof rawCached.version === "number" &&
+          rawCached.version >= copy.actualVersion))
+        ? rawCached
+        : null;
     const record =
       cached ?? (await fetchRecordFromAdapter(copy.entityType, copy.entityId));
 
@@ -196,7 +178,7 @@ export async function resolveServerRecord(
       return { status: "deleted" };
     }
 
-    const titleField = getTitleField(copy.entityType);
+    const titleField = VERSIONED_ENTITY_META[copy.entityType].titleField;
     const rawTitle = record[titleField];
     const title = isUnreadable(record as MaybeUnreadable, titleField)
       ? copy.displayTitle || "Can't be read"
@@ -243,6 +225,14 @@ function formatFieldValue(field: string, value: unknown): string {
   }
   if (typeof value === "boolean") {
     return value ? "Yes" : "No";
+  }
+  if (DATE_FIELDS.has(field) && typeof value === "string") {
+    const parsed = parseISO(value);
+    if (isValid(parsed)) {
+      return DATE_ONLY_PATTERN.test(value.trim())
+        ? format(parsed, "MMM d, yyyy")
+        : format(parsed, "MMM d, yyyy, p");
+    }
   }
   if (typeof value === "string" || typeof value === "number") {
     return String(value);

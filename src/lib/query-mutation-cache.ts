@@ -5,7 +5,10 @@ import {
   type VersionedEntityType,
 } from "@/lib/data/errors";
 import { notify, type NotifyAction } from "@/lib/notify";
-import { conflictCopyStore } from "@/lib/sync/conflict-copies";
+import {
+  conflictCopyStore,
+  VERSIONED_ENTITY_META,
+} from "@/lib/sync/conflict-copies";
 import { useUiStore } from "@/lib/store/uiStore";
 
 const TOAST_DEDUPE_WINDOW_MS = 3000;
@@ -116,31 +119,40 @@ export function invalidateEntityQueries(
   }
 }
 
-const ENTITY_QUERY_PREFIXES: Record<VersionedEntityType, string[]> = {
-  task: ["tasks", "task", "subtasks", "calendar-tasks", "focus-tasks"],
-  habit: ["habits"],
-  project: ["projects"],
-  event: ["calendar-events", "calendar-tasks"],
-};
-
-const ENTITY_FALLBACK_LABELS: Record<VersionedEntityType, string> = {
-  task: "Task",
-  habit: "Habit",
-  project: "Project",
-  event: "Event",
-};
-
 function extractTitleFromRecord(
   entityType: VersionedEntityType,
   record: Record<string, unknown>,
 ): string | null {
-  const raw =
-    entityType === "task"
-      ? record.content
-      : entityType === "event"
-        ? record.title
-        : record.name;
+  const raw = record[VERSIONED_ENTITY_META[entityType].titleField];
   return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+export function findVersionedRecordInQueryCache(
+  queryClient: QueryClient,
+  entityType: VersionedEntityType,
+  entityId: string,
+): Record<string, unknown> | null {
+  for (const prefix of VERSIONED_ENTITY_META[entityType].queryPrefixes) {
+    const snapshots = queryClient.getQueriesData({ queryKey: [prefix] });
+    for (const [, data] of snapshots) {
+      if (Array.isArray(data)) {
+        const match = data.find(
+          (item): item is Record<string, unknown> =>
+            typeof item === "object" &&
+            item !== null &&
+            (item as { id?: unknown }).id === entityId,
+        );
+        if (match) return match;
+      } else if (
+        typeof data === "object" &&
+        data !== null &&
+        (data as { id?: unknown }).id === entityId
+      ) {
+        return data as Record<string, unknown>;
+      }
+    }
+  }
+  return null;
 }
 
 function extractLosingPatch(
@@ -159,8 +171,14 @@ function extractLosingPatch(
     _clientId: _clientId,
     ...rest
   } = variables as Record<string, unknown>;
+  const losingPatch: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(rest)) {
+    if (value !== undefined) {
+      losingPatch[field] = value;
+    }
+  }
   return {
-    losingPatch: rest,
+    losingPatch,
     includesToggle: keyName === "toggleTask",
   };
 }
@@ -174,35 +192,17 @@ function resolveDisplayTitle(
   const fromPatch = extractTitleFromRecord(entityType, losingPatch);
   if (fromPatch) return fromPatch;
 
-  for (const prefix of ENTITY_QUERY_PREFIXES[entityType]) {
-    const snapshots = queryClient.getQueriesData({ queryKey: [prefix] });
-    for (const [, data] of snapshots) {
-      if (Array.isArray(data)) {
-        const match = data.find(
-          (item): item is Record<string, unknown> =>
-            typeof item === "object" &&
-            item !== null &&
-            (item as { id?: unknown }).id === entityId,
-        );
-        if (match) {
-          const title = extractTitleFromRecord(entityType, match);
-          if (title) return title;
-        }
-      } else if (
-        typeof data === "object" &&
-        data !== null &&
-        (data as { id?: unknown }).id === entityId
-      ) {
-        const title = extractTitleFromRecord(
-          entityType,
-          data as Record<string, unknown>,
-        );
-        if (title) return title;
-      }
-    }
+  const cached = findVersionedRecordInQueryCache(
+    queryClient,
+    entityType,
+    entityId,
+  );
+  if (cached) {
+    const title = extractTitleFromRecord(entityType, cached);
+    if (title) return title;
   }
 
-  return ENTITY_FALLBACK_LABELS[entityType];
+  return VERSIONED_ENTITY_META[entityType].label;
 }
 
 export function createAppMutationCache(

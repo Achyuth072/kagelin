@@ -1085,4 +1085,83 @@ describe("offline concurrency queue & MutationCache", () => {
       actualVersion: 3,
     });
   });
+
+  it("strips undefined fields from losingPatch so optional fields do not leak or clobber coalesced edits", async () => {
+    const event: CalendarEvent = {
+      id: "e-undef",
+      user_id: "user-1",
+      title: "Standup",
+      description: null,
+      location: null,
+      start_time: "2026-12-16T10:00:00Z",
+      end_time: "2026-12-16T11:00:00Z",
+      all_day: false,
+      color: "#4B6CB7",
+      category: null,
+      recurrence_rule: null,
+      ics_uid: null,
+      remote_calendar_id: null,
+      remote_id: null,
+      etag: null,
+      sync_state: null,
+      reminder_minutes: null,
+      metadata: {},
+      is_archived: false,
+      version: 1,
+      created_at: "2026-12-16T00:00:00Z",
+      updated_at: "2026-12-16T00:00:00Z",
+    };
+    queryClient.setQueryData<CalendarEvent[]>(["calendar-events"], [event]);
+    onlineManager.setOnline(true);
+
+    mockAdapter.calendar.updateEvent
+      .mockRejectedValueOnce(
+        new VersionConflictError({
+          entityType: "event",
+          entityId: "e-undef",
+          expectedVersion: 1,
+          actualVersion: 2,
+        }),
+      )
+      .mockRejectedValueOnce(
+        new VersionConflictError({
+          entityType: "event",
+          entityId: "e-undef",
+          expectedVersion: 1,
+          actualVersion: 3,
+        }),
+      );
+
+    const wrapper = makeWrapper(queryClient);
+    const { result: updateEvent } = renderHook(() => useUpdateCalendarEvent(), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await updateEvent.current
+        .mutateAsync({
+          id: "e-undef",
+          description: "Keep this note",
+          location: undefined,
+          expectedVersion: 1,
+        })
+        .catch(() => {});
+      await updateEvent.current
+        .mutateAsync({
+          id: "e-undef",
+          title: "Standup (renamed)",
+          description: undefined,
+          expectedVersion: 1,
+        })
+        .catch(() => {});
+    });
+
+    const copies = conflictCopyStore.getSnapshot();
+    expect(copies).toHaveLength(1);
+    expect(copies[0].losingPatch).toEqual({
+      description: "Keep this note",
+      title: "Standup (renamed)",
+    });
+    expect("location" in copies[0].losingPatch).toBe(false);
+  });
 });

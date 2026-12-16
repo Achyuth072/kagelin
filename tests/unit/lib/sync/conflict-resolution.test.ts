@@ -405,4 +405,62 @@ describe("conflict-resolution", () => {
       expect(resLocked).toEqual({ status: "content_key_unavailable" });
     });
   });
+
+  describe("review fix regressions", () => {
+    it("falls back to adapter fetch when cached record version lags behind actualVersion", async () => {
+      queryClient.setQueryData(
+        ["tasks", {}],
+        [{ id: "t-1", content: "Stale cached title", version: 1 }],
+      );
+      mockAdapter.tasks.getTask.mockResolvedValueOnce({
+        id: "t-1",
+        content: "Fresh server title",
+        version: 3,
+      });
+
+      const resolved = await resolveServerRecord(
+        queryClient,
+        makeCopy({ expectedVersion: 1, actualVersion: 3 }),
+      );
+
+      expect(mockAdapter.tasks.getTask).toHaveBeenCalledWith("t-1");
+      expect(resolved).toEqual({
+        status: "found",
+        record: { id: "t-1", content: "Fresh server title", version: 3 },
+        version: 3,
+        title: "Fresh server title",
+      });
+    });
+
+    it("formats date-only and ISO datetime fields into human-readable dates", () => {
+      const copy = makeCopy({
+        losingPatch: {
+          due_date: "2026-06-15",
+          start_time: "2026-06-15T14:30:00",
+        },
+      });
+      const diffs = buildConflictFieldDiffs(copy, {
+        id: "t-1",
+        due_date: "2026-06-20",
+        start_time: "2026-06-20T09:00:00",
+      });
+
+      expect(diffs).toEqual([
+        {
+          field: "due_date",
+          label: "Due date",
+          serverValue: "Jun 20, 2026",
+          yoursValue: "Jun 15, 2026",
+          isTextField: false,
+        },
+        {
+          field: "start_time",
+          label: "Start time",
+          serverValue: "Jun 20, 2026, 9:00 AM",
+          yoursValue: "Jun 15, 2026, 2:30 PM",
+          isTextField: false,
+        },
+      ]);
+    });
+  });
 });

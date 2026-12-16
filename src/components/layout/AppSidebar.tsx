@@ -650,7 +650,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                   }}
                   tooltip={`${conflictCount} ${conflictCount === 1 ? "conflict" : "conflicts"}`}
                   aria-label={`Review ${conflictCount} ${conflictCount === 1 ? "conflict" : "conflicts"}`}
-                  className="text-foreground/80 bg-muted/60 hover:bg-muted"
+                  className="text-foreground/80 bg-muted hover:bg-muted/90"
                 >
                   <div className="flex items-center justify-center w-5 h-5 shrink-0">
                     <AlertTriangle

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -24,6 +24,7 @@ import { useUiStore } from "@/lib/store/uiStore";
 import {
   conflictCopyStore,
   useConflictCopies,
+  VERSIONED_ENTITY_META,
   type ConflictCopy,
 } from "@/lib/sync/conflict-copies";
 import {
@@ -33,13 +34,6 @@ import {
   resolveServerRecord,
   type ResolvedServerRecord,
 } from "@/lib/sync/conflict-resolution";
-
-const ENTITY_LABELS: Record<ConflictCopy["entityType"], string> = {
-  task: "Task",
-  habit: "Habit",
-  project: "Project",
-  event: "Event",
-};
 
 type ServerLoadState = { status: "loading" } | ResolvedServerRecord;
 
@@ -57,28 +51,41 @@ function ConflictItemCard({
     status: "loading",
   });
   const [isApplying, setIsApplying] = useState(false);
+  const loadSeqRef = useRef(0);
+  const latestCopyRef = useRef(copy);
+
+  useEffect(() => {
+    latestCopyRef.current = copy;
+  }, [copy]);
 
   const loadServerRecord = useCallback(
     async (forceFetch = false) => {
+      const seq = ++loadSeqRef.current;
       setServerState({ status: "loading" });
-      const resolved = await resolveServerRecord(queryClient, copy, {
-        forceFetch,
-      });
-      setServerState(resolved);
+      const resolved = await resolveServerRecord(
+        queryClient,
+        latestCopyRef.current,
+        { forceFetch },
+      );
+      if (seq === loadSeqRef.current) {
+        setServerState(resolved);
+      }
     },
-    [copy, queryClient],
+    [queryClient],
   );
 
   useEffect(() => {
     if (!dialogOpen) return;
-    let active = true;
-    resolveServerRecord(queryClient, copy).then((resolved) => {
-      if (active) setServerState(resolved);
+    const seq = ++loadSeqRef.current;
+    resolveServerRecord(queryClient, latestCopyRef.current).then((resolved) => {
+      if (seq === loadSeqRef.current) {
+        setServerState(resolved);
+      }
     });
     return () => {
-      active = false;
+      loadSeqRef.current += 1;
     };
-  }, [copy, dialogOpen, queryClient]);
+  }, [copy.key, dialogOpen, queryClient]);
 
   const title =
     serverState.status === "found" ? serverState.title : copy.displayTitle;
@@ -142,7 +149,7 @@ function ConflictItemCard({
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-              {ENTITY_LABELS[copy.entityType]}
+              {VERSIONED_ENTITY_META[copy.entityType].label}
             </span>
             <h3 className="truncate text-sm font-medium text-foreground">
               {title}
@@ -238,7 +245,7 @@ function ConflictItemCard({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="destructive"
           size="sm"
           onClick={handleDiscard}
           disabled={isApplying}

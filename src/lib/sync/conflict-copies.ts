@@ -40,6 +40,38 @@ let snapshot: ConflictCopy[] = EMPTY_SNAPSHOT;
 let writeQueue: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
 
+export const VERSIONED_ENTITY_META: Record<
+  VersionedEntityType,
+  { label: string; titleField: string; queryPrefixes: string[] }
+> = {
+  task: {
+    label: "Task",
+    titleField: "content",
+    queryPrefixes: [
+      "tasks",
+      "task",
+      "subtasks",
+      "calendar-tasks",
+      "focus-tasks",
+    ],
+  },
+  habit: {
+    label: "Habit",
+    titleField: "name",
+    queryPrefixes: ["habits"],
+  },
+  project: {
+    label: "Project",
+    titleField: "name",
+    queryPrefixes: ["projects"],
+  },
+  event: {
+    label: "Event",
+    titleField: "title",
+    queryPrefixes: ["calendar-events", "calendar-tasks"],
+  },
+};
+
 export function buildConflictCopyKey(
   entityType: VersionedEntityType,
   entityId: string,
@@ -51,12 +83,7 @@ function extractDisplayTitleFromPatch(
   entityType: VersionedEntityType,
   patch: Record<string, unknown>,
 ): string | null {
-  const candidate =
-    entityType === "task"
-      ? patch.content
-      : entityType === "event"
-        ? patch.title
-        : patch.name;
+  const candidate = patch[VERSIONED_ENTITY_META[entityType].titleField];
   if (typeof candidate === "string" && candidate.trim().length > 0) {
     return candidate.trim();
   }
@@ -147,6 +174,21 @@ async function ensureHydratedInternal(capturedEpoch: number): Promise<void> {
   }
 }
 
+function enqueueWrite(mutate: () => boolean): Promise<void> {
+  const capturedEpoch = purgeEpoch;
+  return enqueue(async () => {
+    if (capturedEpoch !== purgeEpoch) return;
+    await ensureHydratedInternal(capturedEpoch);
+    if (capturedEpoch !== purgeEpoch) return;
+
+    if (!mutate()) return;
+
+    rebuildSnapshot();
+    notifyListeners();
+    await persistCurrentMap(capturedEpoch);
+  });
+}
+
 export const conflictCopyStore = {
   hydrate(): Promise<void> {
     const capturedEpoch = purgeEpoch;
@@ -154,12 +196,7 @@ export const conflictCopyStore = {
   },
 
   record(input: RecordConflictCopyInput): Promise<void> {
-    const capturedEpoch = purgeEpoch;
-    return enqueue(async () => {
-      if (capturedEpoch !== purgeEpoch) return;
-      await ensureHydratedInternal(capturedEpoch);
-      if (capturedEpoch !== purgeEpoch) return;
-
+    return enqueueWrite(() => {
       const key = buildConflictCopyKey(input.entityType, input.entityId);
       const now = Date.now();
       const existing = memoryMap.get(key);
@@ -197,9 +234,7 @@ export const conflictCopyStore = {
         });
       }
 
-      rebuildSnapshot();
-      notifyListeners();
-      await persistCurrentMap(capturedEpoch);
+      return true;
     });
   },
 
@@ -209,15 +244,10 @@ export const conflictCopyStore = {
     nextPatch: Record<string, unknown>,
     nextActualVersion?: number | null,
   ): Promise<void> {
-    const capturedEpoch = purgeEpoch;
-    return enqueue(async () => {
-      if (capturedEpoch !== purgeEpoch) return;
-      await ensureHydratedInternal(capturedEpoch);
-      if (capturedEpoch !== purgeEpoch) return;
-
+    return enqueueWrite(() => {
       const key = buildConflictCopyKey(entityType, entityId);
       const existing = memoryMap.get(key);
-      if (!existing) return;
+      if (!existing) return false;
 
       memoryMap.set(key, {
         ...existing,
@@ -229,25 +259,14 @@ export const conflictCopyStore = {
         updatedAt: Date.now(),
       });
 
-      rebuildSnapshot();
-      notifyListeners();
-      await persistCurrentMap(capturedEpoch);
+      return true;
     });
   },
 
   remove(entityType: VersionedEntityType, entityId: string): Promise<void> {
-    const capturedEpoch = purgeEpoch;
-    return enqueue(async () => {
-      if (capturedEpoch !== purgeEpoch) return;
-      await ensureHydratedInternal(capturedEpoch);
-      if (capturedEpoch !== purgeEpoch) return;
-
+    return enqueueWrite(() => {
       const key = buildConflictCopyKey(entityType, entityId);
-      if (!memoryMap.delete(key)) return;
-
-      rebuildSnapshot();
-      notifyListeners();
-      await persistCurrentMap(capturedEpoch);
+      return memoryMap.delete(key);
     });
   },
 
