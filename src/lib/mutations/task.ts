@@ -431,7 +431,12 @@ export const taskMutations = {
     }
 
     const adapter = getDataAdapter();
-    const current = await adapter.tasks.getTask?.(id);
+    const current = adapter.tasks.getTask
+      ? await adapter.tasks.getTask(id)
+      : undefined;
+    if (current === null) {
+      throw new RecordNotFoundError({ entityType: "task", entityId: id });
+    }
 
     if (current?.sync_state === "readonly_recurring") {
       throw new Error("Recurring CalDAV tasks are read-only in Kagelin");

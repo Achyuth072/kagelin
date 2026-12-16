@@ -289,7 +289,7 @@ export const supabaseAdapter: DataAdapter = {
         .from("tasks")
         .select("*")
         .eq("id", id)
-        .single();
+        .maybeSingle();
       return unwrap<Task | null>(res);
     },
 
