@@ -4,6 +4,10 @@ import {
   isContentKeyUnavailableError,
   type ServerKeySignal,
 } from "@/lib/supabase/wrapClient";
+import {
+  isRecordNotFoundError,
+  isVersionConflictError,
+} from "@/lib/data/errors";
 
 let updateToastShown = false;
 
@@ -20,6 +24,9 @@ export function handleServerKeySignal(signal: ServerKeySignal) {
 export function handleMutationError(err: unknown) {
   // The gate locks the device and its unlock screen explains why.
   if (isContentKeyRetiredError(err)) return;
+
+  // MutationCache.onError handles cache invalidation and deduplicated warning toasts.
+  if (isVersionConflictError(err) || isRecordNotFoundError(err)) return;
 
   if (isContentKeyUnavailableError(err)) {
     notify.error("Content is locked — unlock the app to save changes.");

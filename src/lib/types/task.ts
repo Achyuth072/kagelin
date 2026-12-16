@@ -89,6 +89,7 @@ export interface UpdateTaskInput {
   etag?: string | null;
   ics_uid?: string | null;
   sync_state?: TaskSyncState | null;
+  expectedVersion?: number;
 }
 
 export interface CalDavPendingDelete {

@@ -53,6 +53,7 @@ export interface UpdateCalendarEventInput {
   is_archived?: boolean;
   reminder_minutes?: number | null;
   metadata?: Record<string, unknown>;
+  expectedVersion?: number;
 }
 
 export interface CalendarEventUI extends MaybeUnreadable {

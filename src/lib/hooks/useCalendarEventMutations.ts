@@ -89,6 +89,7 @@ export function useCreateCalendarEvent() {
         is_archived: false,
         reminder_minutes: input.reminder_minutes ?? null,
         metadata: input.metadata ?? {},
+        version: 1,
         created_at: now,
         updated_at: now,
       };
@@ -135,7 +136,15 @@ export function useUpdateCalendarEvent() {
       calendarEventMutations.update(input),
     onMutate: async (input: UpdateCalendarEventInput) => {
       const context = await prepareCalendarSnapshot(queryClient);
-      const { id, ...updates } = input;
+      if (input.expectedVersion === undefined) {
+        const cachedEvent = context.snapshot
+          .flatMap(([, data]) => data ?? [])
+          .find((e) => e.id === input.id);
+        if (typeof cachedEvent?.version === "number") {
+          input.expectedVersion = cachedEvent.version;
+        }
+      }
+      const { id, expectedVersion: _expectedVersion, ...updates } = input;
 
       context.snapshot.forEach(([key]) => {
         queryClient.setQueryData<CalendarEvent[]>(key, (old) =>
@@ -149,6 +158,10 @@ export function useUpdateCalendarEvent() {
       return context;
     },
     onSuccess: (data: CalendarEvent) => {
+      queryClient.setQueriesData<CalendarEvent[]>(
+        { queryKey: ["calendar-events"] },
+        (old) => old?.map((e) => (e.id === data.id ? data : e)),
+      );
       useCalendarStore.getState().updateEvent(data.id, toCalendarEventUI(data));
       notifyLocalEdit();
     },

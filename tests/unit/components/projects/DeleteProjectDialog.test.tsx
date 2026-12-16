@@ -130,7 +130,7 @@ describe("DeleteProjectDialog", () => {
     });
 
     expect(mockMoveTasksMutateAsync).toHaveBeenCalledWith("test-proj-1");
-    expect(mockArchiveMutateAsync).toHaveBeenCalledWith("test-proj-1");
+    expect(mockArchiveMutateAsync).toHaveBeenCalledWith({ id: "test-proj-1" });
   });
 
   it("calls deleteProjectTasks and archive when 'Delete All Tasks' is clicked", async () => {
@@ -162,7 +162,7 @@ describe("DeleteProjectDialog", () => {
 
     expect(mockMoveTasksMutateAsync).not.toHaveBeenCalled();
     expect(mockDeleteTasksMutateAsync).not.toHaveBeenCalled();
-    expect(mockArchiveMutateAsync).toHaveBeenCalledWith("test-proj-1");
+    expect(mockArchiveMutateAsync).toHaveBeenCalledWith({ id: "test-proj-1" });
   });
 
   it("calls onOpenChange with false when cancel button is clicked", () => {

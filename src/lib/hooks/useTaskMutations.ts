@@ -197,6 +197,64 @@ function reconcileTempTaskId(
   });
 }
 
+function findCachedTaskVersion(
+  snapshot: TasksSnapshot,
+  id: string,
+): number | undefined {
+  for (const [, data] of [...snapshot.tasks, ...snapshot.subtasks]) {
+    const found = data?.find((t) => t.id === id);
+    if (found && typeof found.version === "number") return found.version;
+  }
+  for (const [, task] of snapshot.singleTasks) {
+    if (task?.id === id && typeof task.version === "number") {
+      return task.version;
+    }
+  }
+  return undefined;
+}
+
+function writeServerTaskToCache(
+  queryClient: QueryClient,
+  serverTask: Task | undefined,
+): void {
+  if (!serverTask) return;
+
+  queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (old) =>
+    old?.map((task) => {
+      if (task.id === serverTask.id) {
+        return {
+          ...serverTask,
+          subtasks: serverTask.subtasks ?? task.subtasks,
+        };
+      }
+      if (
+        serverTask.parent_id === task.id &&
+        task.subtasks?.some((st) => st.id === serverTask.id)
+      ) {
+        return {
+          ...task,
+          subtasks: task.subtasks.map((st) =>
+            st.id === serverTask.id
+              ? { id: serverTask.id, is_completed: serverTask.is_completed }
+              : st,
+          ),
+        };
+      }
+      return task;
+    }),
+  );
+
+  queryClient.setQueriesData<Task[]>({ queryKey: ["subtasks"] }, (old) =>
+    old?.map((task) => (task.id === serverTask.id ? serverTask : task)),
+  );
+
+  queryClient.setQueriesData<Task | null>({ queryKey: ["task"] }, (old) =>
+    old && old.id === serverTask.id
+      ? { ...serverTask, subtasks: serverTask.subtasks ?? old.subtasks }
+      : old,
+  );
+}
+
 function buildOptimisticTask(
   newTask: CreateTaskInput,
   clientId: string,
@@ -223,6 +281,7 @@ function buildOptimisticTask(
     reminder_days: newTask.reminder_days ?? 127,
     google_event_id: null,
     google_etag: null,
+    version: 1,
     created_at: now,
     updated_at: now,
     subtasks: [],
@@ -355,8 +414,19 @@ export function useToggleTask() {
     mutationKey: ["toggleTask"],
     scope: { id: "tasks" },
     mutationFn: taskMutations.toggle,
-    onMutate: async ({ id, is_completed }) => {
+    onMutate: async (variables: {
+      id: string;
+      is_completed: boolean;
+      expectedVersion?: number;
+    }) => {
+      const { id, is_completed } = variables;
       const snapshot = await prepareTasksSnapshot(queryClient);
+      if (variables.expectedVersion === undefined) {
+        const cachedVersion = findCachedTaskVersion(snapshot, id);
+        if (cachedVersion !== undefined) {
+          variables.expectedVersion = cachedVersion;
+        }
+      }
       const completed_at = is_completed ? new Date().toISOString() : null;
 
       const patch = (old: Task[] | undefined) =>
@@ -397,7 +467,8 @@ export function useToggleTask() {
 
       return { snapshot };
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      writeServerTaskToCache(queryClient, data?.task);
       markFirstAction();
 
       // Guests get a year of pre-seeded demo tasks; interacting with them
@@ -426,7 +497,13 @@ export function useUpdateTask() {
     mutationFn: taskMutations.update,
     onMutate: async (updates) => {
       const snapshot = await prepareTasksSnapshot(queryClient);
-      const { id, ...rest } = updates;
+      if (updates.expectedVersion === undefined) {
+        const cachedVersion = findCachedTaskVersion(snapshot, updates.id);
+        if (cachedVersion !== undefined) {
+          updates.expectedVersion = cachedVersion;
+        }
+      }
+      const { id, expectedVersion: _expectedVersion, ...rest } = updates;
 
       snapshot.tasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
@@ -467,6 +544,9 @@ export function useUpdateTask() {
       });
 
       return { snapshot };
+    },
+    onSuccess: (updatedTask) => {
+      writeServerTaskToCache(queryClient, updatedTask);
     },
     onError: (err, _vars, context) => {
       rollbackTasksSnapshot(queryClient, context?.snapshot, err);
@@ -729,6 +809,7 @@ export function useDuplicateTask() {
         ...sourceTask,
         id: tempId,
         user_id: isGuestMode ? "guest" : sourceTask.user_id,
+        version: 1,
         created_at: now,
         updated_at: now,
         ...overrides,

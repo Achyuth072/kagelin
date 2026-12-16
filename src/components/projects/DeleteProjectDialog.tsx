@@ -114,14 +114,14 @@ export function DeleteProjectDialog({
 
   const handleKeepArchived = async () => {
     setActiveAction("keep");
-    await archiveProject.mutateAsync(project.id);
+    await archiveProject.mutateAsync({ id: project.id });
     trigger("success");
   };
 
   const handleInbox = async () => {
     setActiveAction("inbox");
     await moveTasksToInbox.mutateAsync(project.id);
-    await archiveProject.mutateAsync(project.id);
+    await archiveProject.mutateAsync({ id: project.id });
     trigger("success");
   };
 

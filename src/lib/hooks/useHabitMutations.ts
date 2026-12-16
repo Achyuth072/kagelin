@@ -69,6 +69,7 @@ export function useCreateHabit() {
         reminder_time: input.reminder_time ?? null,
         reminder_days: input.reminder_days ?? REMINDER_EVERY_DAY,
         source_uuid: input.source_uuid ?? null,
+        version: 1,
         created_at: now,
         updated_at: now,
         entries: [],
@@ -86,8 +87,19 @@ export function useCreateHabit() {
 
       return { snapshot, tempId };
     },
-    onSuccess: () => {
+    onSuccess: (createdHabit, _input, context) => {
       markFirstAction();
+      if (createdHabit) {
+        queryClient.setQueriesData<HabitWithEntries[]>(
+          { queryKey: ["habits"] },
+          (old) =>
+            old?.map((h) =>
+              h.id === (context?.tempId ?? createdHabit.id)
+                ? { ...createdHabit, entries: h.entries }
+                : h,
+            ),
+        );
+      }
     },
     onError: (err, _input, context) => {
       rollBack(queryClient, context?.snapshot);
@@ -113,7 +125,16 @@ export function useUpdateHabit() {
         queryKey: ["habits"],
       });
 
-      const { id, ...updates } = input;
+      if (input.expectedVersion === undefined) {
+        const cachedHabit = snapshot
+          .flatMap(([, data]) => data ?? [])
+          .find((h) => h.id === input.id);
+        if (typeof cachedHabit?.version === "number") {
+          input.expectedVersion = cachedHabit.version;
+        }
+      }
+
+      const { id, expectedVersion: _expectedVersion, ...updates } = input;
       snapshot.forEach(([key]) => {
         queryClient.setQueryData<HabitWithEntries[]>(key, (old) =>
           old?.map((h) => (h.id === id ? applyReadableUpdate(h, updates) : h)),
@@ -121,6 +142,18 @@ export function useUpdateHabit() {
       });
 
       return { snapshot };
+    },
+    onSuccess: (updatedHabit) => {
+      if (!updatedHabit) return;
+      queryClient.setQueriesData<HabitWithEntries[]>(
+        { queryKey: ["habits"] },
+        (old) =>
+          old?.map((h) =>
+            h.id === updatedHabit.id
+              ? { ...updatedHabit, entries: h.entries }
+              : h,
+          ),
+      );
     },
     onError: (err, _input, context) => {
       rollBack(queryClient, context?.snapshot);
