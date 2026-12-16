@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 
-interface NotifyAction {
+export interface NotifyAction {
   label: string;
   onClick: () => void | Promise<void>;
 }
@@ -33,7 +33,10 @@ function error(
   return toast.error(message, opts);
 }
 
-function warning(message: string, opts?: NotifyIdOption) {
+function warning(
+  message: string,
+  opts?: NotifyIdOption & { action?: NotifyAction },
+) {
   return toast.warning(message, opts);
 }
 

@@ -234,6 +234,8 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         sortBy: "custom",
         groupBy: "none",
         viewMode: "board",
+        isConflictReviewOpen: false,
+        setConflictReviewOpen: vi.fn(),
         setSortBy: vi.fn(),
         setGroupBy: vi.fn(),
         setViewMode: vi.fn(),

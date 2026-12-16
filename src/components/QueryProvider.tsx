@@ -22,6 +22,7 @@ import {
   isVersionConflictError,
 } from "@/lib/data/errors";
 import { createAppMutationCache } from "@/lib/query-mutation-cache";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
 
@@ -184,6 +185,9 @@ export default function QueryProvider({
           .auth.getSession()
           .then((session) => {
             const user = session?.user;
+            if (user) {
+              void conflictCopyStore.hydrate();
+            }
             if (user || isGuest) {
               queryClient.resumePausedMutations();
             } else {

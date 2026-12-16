@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { keyStore } from "@/lib/crypto/keyStore";
 import { purgePersistedQueryCache } from "@/lib/query-cache-purge";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 
 // Notifications in the OS tray retain decrypted plaintext until dismissed or closed.
 async function closeDisplayedNotifications(): Promise<void> {
@@ -20,6 +21,7 @@ export async function purgeDeviceContent(
   await Promise.all([
     keyStore.clear(),
     purgePersistedQueryCache(queryClient),
+    conflictCopyStore.clear(),
     closeDisplayedNotifications(),
   ]);
 }

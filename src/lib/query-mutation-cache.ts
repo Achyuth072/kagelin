@@ -4,7 +4,9 @@ import {
   isVersionConflictError,
   type VersionedEntityType,
 } from "@/lib/data/errors";
-import { notify } from "@/lib/notify";
+import { notify, type NotifyAction } from "@/lib/notify";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
+import { useUiStore } from "@/lib/store/uiStore";
 
 const TOAST_DEDUPE_WINDOW_MS = 3000;
 
@@ -114,19 +116,115 @@ export function invalidateEntityQueries(
   }
 }
 
+const ENTITY_QUERY_PREFIXES: Record<VersionedEntityType, string[]> = {
+  task: ["tasks", "task", "subtasks", "calendar-tasks", "focus-tasks"],
+  habit: ["habits"],
+  project: ["projects"],
+  event: ["calendar-events", "calendar-tasks"],
+};
+
+const ENTITY_FALLBACK_LABELS: Record<VersionedEntityType, string> = {
+  task: "Task",
+  habit: "Habit",
+  project: "Project",
+  event: "Event",
+};
+
+function extractTitleFromRecord(
+  entityType: VersionedEntityType,
+  record: Record<string, unknown>,
+): string | null {
+  const raw =
+    entityType === "task"
+      ? record.content
+      : entityType === "event"
+        ? record.title
+        : record.name;
+  return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+function extractLosingPatch(
+  keyName: string | undefined,
+  variables: unknown,
+): { losingPatch: Record<string, unknown>; includesToggle: boolean } {
+  if (keyName === "archiveProject") {
+    return { losingPatch: { is_archived: true }, includesToggle: false };
+  }
+  if (typeof variables !== "object" || variables === null) {
+    return { losingPatch: {}, includesToggle: false };
+  }
+  const {
+    id: _id,
+    expectedVersion: _expectedVersion,
+    _clientId: _clientId,
+    ...rest
+  } = variables as Record<string, unknown>;
+  return {
+    losingPatch: rest,
+    includesToggle: keyName === "toggleTask",
+  };
+}
+
+function resolveDisplayTitle(
+  queryClient: QueryClient,
+  entityType: VersionedEntityType,
+  entityId: string,
+  losingPatch: Record<string, unknown>,
+): string {
+  const fromPatch = extractTitleFromRecord(entityType, losingPatch);
+  if (fromPatch) return fromPatch;
+
+  for (const prefix of ENTITY_QUERY_PREFIXES[entityType]) {
+    const snapshots = queryClient.getQueriesData({ queryKey: [prefix] });
+    for (const [, data] of snapshots) {
+      if (Array.isArray(data)) {
+        const match = data.find(
+          (item): item is Record<string, unknown> =>
+            typeof item === "object" &&
+            item !== null &&
+            (item as { id?: unknown }).id === entityId,
+        );
+        if (match) {
+          const title = extractTitleFromRecord(entityType, match);
+          if (title) return title;
+        }
+      } else if (
+        typeof data === "object" &&
+        data !== null &&
+        (data as { id?: unknown }).id === entityId
+      ) {
+        const title = extractTitleFromRecord(
+          entityType,
+          data as Record<string, unknown>,
+        );
+        if (title) return title;
+      }
+    }
+  }
+
+  return ENTITY_FALLBACK_LABELS[entityType];
+}
+
 export function createAppMutationCache(
   getQueryClient: () => QueryClient,
 ): MutationCache {
   const recentToasts = new Map<string, number>();
 
-  const emitDeduplicatedWarning = (dedupeKey: string, message: string) => {
+  const emitDeduplicatedWarning = (
+    dedupeKey: string,
+    message: string,
+    action?: NotifyAction,
+  ) => {
     const now = Date.now();
     const lastShown = recentToasts.get(dedupeKey);
     if (lastShown !== undefined && now - lastShown < TOAST_DEDUPE_WINDOW_MS) {
       return;
     }
     recentToasts.set(dedupeKey, now);
-    notify.warning(message, { id: dedupeKey });
+    notify.warning(
+      message,
+      action ? { id: dedupeKey, action } : { id: dedupeKey },
+    );
   };
 
   const cache = new MutationCache({
@@ -179,12 +277,41 @@ export function createAppMutationCache(
       }
     },
 
-    onError: (error) => {
+    onError: (error, variables, _context, mutation) => {
       if (isVersionConflictError(error)) {
-        invalidateEntityQueries(getQueryClient(), error.entityType);
+        const queryClient = getQueryClient();
+        const keyName = getMutationKeyName(mutation.options.mutationKey);
+        const { losingPatch, includesToggle } = extractLosingPatch(
+          keyName,
+          variables,
+        );
+        const displayTitle = resolveDisplayTitle(
+          queryClient,
+          error.entityType,
+          error.entityId,
+          losingPatch,
+        );
+
+        void conflictCopyStore.record({
+          entityType: error.entityType,
+          entityId: error.entityId,
+          displayTitle,
+          losingPatch,
+          includesToggle,
+          expectedVersion: error.expectedVersion,
+          actualVersion: error.actualVersion,
+        });
+
+        invalidateEntityQueries(queryClient, error.entityType);
         emitDeduplicatedWarning(
           `concurrency:conflict:${error.entityType}:${error.entityId}`,
           "Updated on another device — showing the latest version",
+          {
+            label: "Review",
+            onClick: () => {
+              useUiStore.getState().setConflictReviewOpen(true);
+            },
+          },
         );
         return;
       }

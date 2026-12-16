@@ -162,7 +162,7 @@ export const supabaseAdapter: DataAdapter = {
         .from("projects")
         .select("*")
         .eq("id", id)
-        .single();
+        .maybeSingle();
       return unwrap<Project | null>(res);
     },
 
@@ -289,7 +289,7 @@ export const supabaseAdapter: DataAdapter = {
         .from("tasks")
         .select("*")
         .eq("id", id)
-        .single();
+        .maybeSingle();
       return unwrap<Task | null>(res);
     },
 
@@ -785,12 +785,12 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     async getEvent(id) {
-      const { data } = await createClient()
+      const res = await createClient()
         .from("calendar_events")
         .select("*")
         .eq("id", id)
-        .single();
-      return (data as CalendarEvent | null) ?? null;
+        .maybeSingle();
+      return unwrap<CalendarEvent | null>(res);
     },
 
     async createEvent(input) {

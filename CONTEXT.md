@@ -112,13 +112,23 @@ it rejects the write without overwriting the newer state.
 
 A rejected write caused by another device advancing a record's **Record
 version** before the local edit reached the server. The losing write is not
-retried; the device refreshes to show the latest server state (and in a future
-slice will preserve the losing edit as a conflict copy).
+retried; the device refreshes to show the latest server state and preserves the
+losing edit locally as a **Conflict copy**.
 
 _Not to be confused with_ a **Stale device**: a **Version conflict** affects a
 single record whose content changed elsewhere while the device's **content key**
 is still current; a **Stale device** holds a retired **content key** and is
 **Locked** across the whole account.
+
+### Conflict copy
+
+A rejected local edit preserved on the losing device after a **Version
+conflict** so user work is never silently dropped. It is local-only — never
+auto-created as a duplicate server record — and holds the user's losing changes
+for review against the current server state until the user applies them, copies
+their text, or discards them. Because it contains decrypted user
+content, it follows the same on-device privacy rules as cached content and is
+cleared when the device is **Locked** or **Signed out**.
 
 ---
 
