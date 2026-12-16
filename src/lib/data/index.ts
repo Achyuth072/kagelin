@@ -4,6 +4,13 @@ import { restApiAdapter } from "./restApiAdapter";
 import { getDeploymentPolicy, type DeploymentPolicy } from "./policy";
 
 export { getDeploymentPolicy, type DeploymentPolicy };
+export {
+  RecordNotFoundError,
+  VersionConflictError,
+  isRecordNotFoundError,
+  isVersionConflictError,
+  type VersionedEntityType,
+} from "./errors";
 
 export type {
   AuthErrorLike,
@@ -21,6 +28,7 @@ export type {
   TaskLabelLink,
   TaskListFilter,
   TasksRepository,
+  UpdateConcurrencyOptions,
   UserTimerStateRow,
 } from "./types";
 

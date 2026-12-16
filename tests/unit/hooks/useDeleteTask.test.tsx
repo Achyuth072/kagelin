@@ -39,6 +39,13 @@ vi.mock("@/lib/supabase/client", () => ({
           : supabaseState.parentInsertError;
         return Promise.resolve({ error });
       },
+      upsert: (payload: unknown) => {
+        supabaseState.insertedPayloads.push(payload);
+        const error = Array.isArray(payload)
+          ? supabaseState.subtaskInsertError
+          : supabaseState.parentInsertError;
+        return Promise.resolve({ error });
+      },
     }),
   }),
 }));

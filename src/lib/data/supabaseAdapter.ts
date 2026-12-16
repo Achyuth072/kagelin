@@ -15,6 +15,11 @@ import {
   collectCloudBackup,
   replaceCloudBackup,
 } from "@/lib/backup/cloud-data";
+import {
+  RecordNotFoundError,
+  VersionConflictError,
+  type VersionedEntityType,
+} from "./errors";
 import type {
   AuthSession,
   CalendarTaskRow,
@@ -23,6 +28,7 @@ import type {
   LabelRecord,
   SendPushResult,
   TaskLabelLink,
+  UpdateConcurrencyOptions,
   UserTimerStateRow,
 } from "./types";
 import pkg from "../../../package.json";
@@ -65,6 +71,78 @@ function unwrapVoid(result: { error: AdapterSourceError | null }): void {
   if (result.error) throw toAdapterError(result.error);
 }
 
+type VersionedTable = "projects" | "tasks" | "habits" | "calendar_events";
+
+async function insertVersionedRecord<T>(
+  table: VersionedTable,
+  input: Record<string, unknown>,
+): Promise<T> {
+  const res = await createClient().from(table).insert(input).select().single();
+  if (
+    res.error?.code === "23505" &&
+    typeof input.id === "string" &&
+    input.id.length > 0
+  ) {
+    const existing = await createClient()
+      .from(table)
+      .select("*")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (!existing.error && existing.data) {
+      return existing.data as T;
+    }
+  }
+  return unwrap<T>(res);
+}
+
+async function updateVersionedRecord<T>(
+  table: VersionedTable,
+  entityType: VersionedEntityType,
+  id: string,
+  updates: Record<string, unknown>,
+  options?: UpdateConcurrencyOptions,
+): Promise<T> {
+  const cleanUpdates = { ...updates };
+  delete cleanUpdates.version;
+
+  if (options?.expectedVersion !== undefined) {
+    const res = await createClient()
+      .from(table)
+      .update(cleanUpdates)
+      .eq("id", id)
+      .eq("version", options.expectedVersion)
+      .select()
+      .maybeSingle();
+    if (res.error) throw toAdapterError(res.error);
+    if (res.data) return res.data as T;
+
+    const lookup = await createClient()
+      .from(table)
+      .select("id, version")
+      .eq("id", id)
+      .maybeSingle();
+    if (lookup.error) throw toAdapterError(lookup.error);
+    if (lookup.data) {
+      const rawVersion = (lookup.data as { version?: unknown }).version;
+      throw new VersionConflictError({
+        entityType,
+        entityId: id,
+        expectedVersion: options.expectedVersion,
+        actualVersion: typeof rawVersion === "number" ? rawVersion : null,
+      });
+    }
+    throw new RecordNotFoundError({ entityType, entityId: id });
+  }
+
+  const res = await createClient()
+    .from(table)
+    .update(cleanUpdates)
+    .eq("id", id)
+    .select()
+    .single();
+  return unwrap<T>(res);
+}
+
 export const supabaseAdapter: DataAdapter = {
   getCapabilities: async () => CLOUD_CAPABILITIES,
 
@@ -98,22 +176,17 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     async createProject(input) {
-      const res = await createClient()
-        .from("projects")
-        .insert(input)
-        .select()
-        .single();
-      return unwrap<Project>(res);
+      return insertVersionedRecord<Project>("projects", input);
     },
 
-    async updateProject(id, updates) {
-      const res = await createClient()
-        .from("projects")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
-      return unwrap<Project>(res);
+    async updateProject(id, updates, options) {
+      return updateVersionedRecord<Project>(
+        "projects",
+        "project",
+        id,
+        updates,
+        options,
+      );
     },
 
     async deleteProject(id) {
@@ -268,15 +341,26 @@ export const supabaseAdapter: DataAdapter = {
     ): Promise<Task & void> {
       if (options?.returning === false) {
         const res = await createClient().from("tasks").insert(input);
+        if (
+          res.error?.code === "23505" &&
+          typeof input.id === "string" &&
+          input.id.length > 0
+        ) {
+          const existing = await createClient()
+            .from("tasks")
+            .select("id")
+            .eq("id", input.id)
+            .maybeSingle();
+          if (!existing.error && existing.data) {
+            return undefined as unknown as Task & void;
+          }
+        }
         unwrapVoid(res);
         return undefined as unknown as Task & void;
       }
-      const res = await createClient()
-        .from("tasks")
-        .insert(input)
-        .select()
-        .single();
-      return unwrap<Task>(res) as Task & void;
+      return insertVersionedRecord<Task>("tasks", input) as Promise<
+        Task & void
+      >;
     },
 
     async createTasks(
@@ -284,23 +368,51 @@ export const supabaseAdapter: DataAdapter = {
       options?: { returning?: boolean },
     ): Promise<Task[] & void> {
       if (inputs.length === 0) return [] as unknown as Task[] & void;
+      const allHaveIds = inputs.every(
+        (row) => typeof row.id === "string" && row.id.length > 0,
+      );
+
       if (options?.returning === false) {
-        const res = await createClient().from("tasks").insert(inputs);
+        const res = allHaveIds
+          ? await createClient()
+              .from("tasks")
+              .upsert(inputs, { onConflict: "id", ignoreDuplicates: true })
+          : await createClient().from("tasks").insert(inputs);
         unwrapVoid(res);
         return undefined as unknown as Task[] & void;
       }
-      const res = await createClient().from("tasks").insert(inputs).select();
-      return unwrap<Task[]>(res) as Task[] & void;
-    },
 
-    async updateTask(id, updates) {
+      if (!allHaveIds) {
+        const res = await createClient().from("tasks").insert(inputs).select();
+        return unwrap<Task[]>(res) as Task[] & void;
+      }
+
+      const uniqueIds = Array.from(new Set(inputs.map((r) => r.id as string)));
       const res = await createClient()
         .from("tasks")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
-      return unwrap<Task>(res);
+        .upsert(inputs, { onConflict: "id", ignoreDuplicates: true })
+        .select();
+      const inserted = unwrap<Task[]>(res);
+      if (inserted.length < uniqueIds.length) {
+        const fetched = await createClient()
+          .from("tasks")
+          .select("*")
+          .in("id", uniqueIds)
+          .limit(uniqueIds.length);
+        const rows = unwrap<Task[]>(fetched);
+        if (rows.length !== uniqueIds.length) {
+          throw toAdapterError({
+            message: `createTasks conflict check failed: expected ${uniqueIds.length} visible tasks, found ${rows.length}`,
+            code: "23505",
+          });
+        }
+        return rows as Task[] & void;
+      }
+      return inserted as Task[] & void;
+    },
+
+    async updateTask(id, updates, options) {
+      return updateVersionedRecord<Task>("tasks", "task", id, updates, options);
     },
 
     async updateTasks(ids, updates) {
@@ -515,22 +627,17 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     async createHabit(input) {
-      const res = await createClient()
-        .from("habits")
-        .insert(input)
-        .select()
-        .single();
-      return unwrap<Habit>(res);
+      return insertVersionedRecord<Habit>("habits", input);
     },
 
-    async updateHabit(id, updates) {
-      const res = await createClient()
-        .from("habits")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
-      return unwrap<Habit>(res);
+    async updateHabit(id, updates, options) {
+      return updateVersionedRecord<Habit>(
+        "habits",
+        "habit",
+        id,
+        updates,
+        options,
+      );
     },
 
     async deleteHabit(id) {
@@ -666,22 +773,17 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     async createEvent(input) {
-      const res = await createClient()
-        .from("calendar_events")
-        .insert(input)
-        .select()
-        .single();
-      return unwrap<CalendarEvent>(res);
+      return insertVersionedRecord<CalendarEvent>("calendar_events", input);
     },
 
-    async updateEvent(id, updates) {
-      const res = await createClient()
-        .from("calendar_events")
-        .update(updates)
-        .eq("id", id)
-        .select()
-        .single();
-      return unwrap<CalendarEvent>(res);
+    async updateEvent(id, updates, options) {
+      return updateVersionedRecord<CalendarEvent>(
+        "calendar_events",
+        "event",
+        id,
+        updates,
+        options,
+      );
     },
 
     async deleteEvent(id) {
