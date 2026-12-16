@@ -954,3 +954,218 @@ describe("SupabaseAdapter optimistic concurrency & idempotent creates", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("RestApiAdapter (SQLite + Hono) optimistic concurrency & idempotent creates", () => {
+  async function createRestHarness() {
+    const kagelinDb: KagelinDatabase = await openDatabase({
+      dbPath: ":memory:",
+      skipCheckpointTimer: true,
+    });
+    const secrets = loadOrCreateSecrets(":memory:");
+    const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+    const app = createSelfHostedApp({
+      db: kagelinDb.db,
+      secrets,
+      pushScheduler,
+      walMode: kagelinDb.walMode,
+    });
+    const jarFetch = createCookieJarFetch(app);
+    const adapter = createRestApiAdapter({
+      baseUrl: "http://localhost",
+      fetchImpl: jarFetch,
+    });
+    const setupRes = await adapter.auth.setupOwner!(
+      "owner@test.local",
+      "correct-horse-battery-staple",
+    );
+    if (setupRes.error) throw setupRes.error;
+    return { kagelinDb, app, jarFetch, adapter };
+  }
+
+  it("enforces expectedVersion on Project, Task, Habit, and CalendarEvent updates", async () => {
+    const { kagelinDb, adapter } = await createRestHarness();
+    try {
+      const proj = await adapter.tasks.createProject({ name: "P1" });
+      expect(proj.version).toBe(1);
+      const projV2 = await adapter.tasks.updateProject(
+        proj.id,
+        { name: "P1-v2", version: 999 } as Partial<typeof proj>,
+        { expectedVersion: 1 },
+      );
+      expect(projV2.version).toBe(2);
+      await expect(
+        adapter.tasks.updateProject(
+          proj.id,
+          { name: "stale" },
+          { expectedVersion: 1 },
+        ),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          isVersionConflictError(err) &&
+          err.expectedVersion === 1 &&
+          err.actualVersion === 2,
+      );
+
+      const task = await adapter.tasks.createTask({ content: "T1" });
+      expect(task.version).toBe(1);
+      const taskV2 = await adapter.tasks.updateTask(
+        task.id,
+        { content: "T1-v2" },
+        { expectedVersion: 1 },
+      );
+      expect(taskV2.version).toBe(2);
+      await expect(
+        adapter.tasks.updateTask(
+          task.id,
+          { content: "stale" },
+          { expectedVersion: 1 },
+        ),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          isVersionConflictError(err) &&
+          err.expectedVersion === 1 &&
+          err.actualVersion === 2,
+      );
+
+      const habit = await adapter.habits.createHabit({ name: "H1" });
+      expect(habit.version).toBe(1);
+      const habitV2 = await adapter.habits.updateHabit(
+        habit.id,
+        { name: "H1-v2" },
+        { expectedVersion: 1 },
+      );
+      expect(habitV2.version).toBe(2);
+      await expect(
+        adapter.habits.updateHabit(
+          habit.id,
+          { name: "stale" },
+          { expectedVersion: 1 },
+        ),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          isVersionConflictError(err) &&
+          err.expectedVersion === 1 &&
+          err.actualVersion === 2,
+      );
+
+      const ev = await adapter.calendar.createEvent({
+        title: "E1",
+        start_time: "2026-12-16T10:00:00.000Z",
+        end_time: "2026-12-16T11:00:00.000Z",
+      });
+      expect(ev.version).toBe(1);
+      const evV2 = await adapter.calendar.updateEvent(
+        ev.id,
+        { title: "E1-v2" },
+        { expectedVersion: 1 },
+      );
+      expect(evV2.version).toBe(2);
+      await expect(
+        adapter.calendar.updateEvent(
+          ev.id,
+          { title: "stale" },
+          { expectedVersion: 1 },
+        ),
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          isVersionConflictError(err) &&
+          err.expectedVersion === 1 &&
+          err.actualVersion === 2,
+      );
+    } finally {
+      kagelinDb.close();
+    }
+  });
+
+  it("throws RecordNotFoundError (404) when expectedVersion update targets a deleted row and 400 on malformed If-Match", async () => {
+    const { kagelinDb, jarFetch, adapter } = await createRestHarness();
+    try {
+      const task = await adapter.tasks.createTask({ content: "To delete" });
+      await adapter.tasks.deleteTask(task.id);
+      await expect(
+        adapter.tasks.updateTask(
+          task.id,
+          { content: "nope" },
+          { expectedVersion: 1 },
+        ),
+      ).rejects.toSatisfy((err: unknown) => isRecordNotFoundError(err));
+
+      const badRes = await jarFetch(
+        `http://localhost/api/v1/tasks/${task.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "If-Match": '"not-a-number"',
+          },
+          body: JSON.stringify({ content: "nope" }),
+        },
+      );
+      expect(badRes.status).toBe(400);
+    } finally {
+      kagelinDb.close();
+    }
+  });
+
+  it("treats retried single-row and batch creates as idempotent and returns 409 on cross-user collision", async () => {
+    const { kagelinDb, jarFetch, adapter } = await createRestHarness();
+    try {
+      const t1 = await adapter.tasks.createTask({
+        id: "idem-task-1",
+        content: "Original",
+        due_date: "2026-12-20T09:00:00.000Z",
+      });
+      await adapter.tasks.updateTask(t1.id, { content: "Edited" });
+
+      const retried = await adapter.tasks.createTask({
+        id: "idem-task-1",
+        content: "Stale retry",
+        due_date: "2026-12-21T09:00:00.000Z",
+      });
+      expect(retried.content).toBe("Edited");
+      expect(retried.version).toBe(2);
+
+      const batchRetried = await adapter.tasks.createTasks([
+        { id: "idem-task-1", content: "Batch stale" },
+        { id: "idem-task-2", content: "New batch task" },
+      ]);
+      expect(batchRetried).toHaveLength(2);
+      expect(batchRetried[0].content).toBe("Edited");
+      expect(batchRetried[1].content).toBe("New batch task");
+
+      // Cross-user PK collision -> 409 Conflict
+      kagelinDb.db
+        .prepare(
+          "INSERT INTO users (id, email, password_hash, password_salt, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .run(
+          "other-user",
+          "other@test.local",
+          "hash",
+          "salt",
+          "2026-01-01T00:00:00.000Z",
+          "2026-01-01T00:00:00.000Z",
+        );
+      kagelinDb.db
+        .prepare(
+          "INSERT INTO tasks (id, user_id, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .run(
+          "other-user-task",
+          "other-user",
+          "Secret",
+          "2026-01-01T00:00:00.000Z",
+          "2026-01-01T00:00:00.000Z",
+        );
+
+      const conflictRes = await jarFetch("http://localhost/api/v1/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: "other-user-task", content: "Hijack" }),
+      });
+      expect(conflictRes.status).toBe(409);
+    } finally {
+      kagelinDb.close();
+    }
+  });
+});

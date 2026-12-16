@@ -1,4 +1,9 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import {
+  CrossUserConflictError,
+  RecordNotFoundError,
+  VersionConflictError,
+} from "@/lib/data/errors";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type {
   CalendarProvider,
@@ -47,6 +52,7 @@ function mapEvent(row: Record<string, unknown>): CalendarEvent {
         ? Number(row.reminder_minutes)
         : null,
     metadata: parseJson(row.metadata, null),
+    version: Number(row.version ?? 1),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -186,47 +192,59 @@ export function createCalendarRepo(db: DatabaseSync) {
         const recurrenceRule =
           (input.recurrence_rule as string | null | undefined) ?? null;
 
-        db.prepare(
-          `INSERT INTO calendar_events (
-             id, user_id, title, description, location, start_time, end_time,
-             all_day, reminder_minutes, color, category, recurrence_rule,
-             remote_id, remote_calendar_id, etag, ics_uid, sync_state,
-             is_archived, metadata, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          id,
-          userId,
-          title,
-          (input.description as string | null | undefined) ?? null,
-          (input.location as string | null | undefined) ?? null,
-          startTime,
-          endTime,
-          fromBool(input.all_day ?? false),
-          reminderMinutes,
-          String(input.color ?? "#4B6CB7"),
-          (input.category as string | null | undefined) ?? null,
-          recurrenceRule,
-          (input.remote_id as string | null | undefined) ?? null,
-          (input.remote_calendar_id as string | null | undefined) ?? null,
-          (input.etag as string | null | undefined) ?? null,
-          (input.ics_uid as string | null | undefined) ?? null,
-          (input.sync_state as string | null | undefined) ?? null,
-          fromBool(isArchived),
-          stringifyJson(input.metadata) ?? "{}",
-          createdAt,
-          updatedAt,
-        );
+        const res = db
+          .prepare(
+            `INSERT INTO calendar_events (
+               id, user_id, title, description, location, start_time, end_time,
+               all_day, reminder_minutes, color, category, recurrence_rule,
+               remote_id, remote_calendar_id, etag, ics_uid, sync_state,
+               is_archived, metadata, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO NOTHING`,
+          )
+          .run(
+            id,
+            userId,
+            title,
+            (input.description as string | null | undefined) ?? null,
+            (input.location as string | null | undefined) ?? null,
+            startTime,
+            endTime,
+            fromBool(input.all_day ?? false),
+            reminderMinutes,
+            String(input.color ?? "#4B6CB7"),
+            (input.category as string | null | undefined) ?? null,
+            recurrenceRule,
+            (input.remote_id as string | null | undefined) ?? null,
+            (input.remote_calendar_id as string | null | undefined) ?? null,
+            (input.etag as string | null | undefined) ?? null,
+            (input.ics_uid as string | null | undefined) ?? null,
+            (input.sync_state as string | null | undefined) ?? null,
+            fromBool(isArchived),
+            stringifyJson(input.metadata) ?? "{}",
+            createdAt,
+            updatedAt,
+          );
 
-        syncEventNotifications(db, userId, {
-          id,
-          title,
-          start_time: startTime,
-          reminder_minutes: reminderMinutes,
-          recurrence_rule: recurrenceRule,
-          is_archived: isArchived,
-        });
+        const event = this.getEvent(userId, id);
+        if (!event) {
+          throw new CrossUserConflictError(
+            `Event ${id} belongs to another user`,
+          );
+        }
 
-        return this.getEvent(userId, id)!;
+        if (Number(res.changes) > 0) {
+          syncEventNotifications(db, userId, {
+            id,
+            title,
+            start_time: startTime,
+            reminder_minutes: reminderMinutes,
+            recurrence_rule: recurrenceRule,
+            is_archived: isArchived,
+          });
+        }
+
+        return event;
       });
     },
 
@@ -234,11 +252,9 @@ export function createCalendarRepo(db: DatabaseSync) {
       userId: string,
       id: string,
       updates: Record<string, unknown>,
+      expectedVersion?: number,
     ): CalendarEvent | null {
       return withImmediateTx(db, () => {
-        const existing = this.getEvent(userId, id);
-        if (!existing) return null;
-
         const fields: string[] = [];
         const values: SQLInputValue[] = [];
         const scalarKeys = [
@@ -282,13 +298,48 @@ export function createCalendarRepo(db: DatabaseSync) {
 
         fields.push("updated_at = ?");
         values.push((updates.updated_at as string | undefined) ?? nowIso());
-        values.push(id, userId);
+        fields.push("version = version + 1");
 
-        db.prepare(
-          `UPDATE calendar_events SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`,
-        ).run(...values);
+        let updatedRow: Record<string, unknown> | undefined;
+        if (expectedVersion !== undefined) {
+          values.push(id, userId, expectedVersion);
+          updatedRow = db
+            .prepare(
+              `UPDATE calendar_events SET ${fields.join(", ")} WHERE id = ? AND user_id = ? AND version = ? RETURNING *`,
+            )
+            .get(...values) as Record<string, unknown> | undefined;
 
-        const updated = this.getEvent(userId, id)!;
+          if (!updatedRow) {
+            const current = db
+              .prepare(
+                "SELECT version FROM calendar_events WHERE id = ? AND user_id = ?",
+              )
+              .get(id, userId) as { version: number } | undefined;
+            if (current) {
+              throw new VersionConflictError({
+                entityType: "event",
+                entityId: id,
+                expectedVersion,
+                actualVersion: Number(current.version),
+              });
+            }
+            throw new RecordNotFoundError({
+              entityType: "event",
+              entityId: id,
+            });
+          }
+        } else {
+          values.push(id, userId);
+          updatedRow = db
+            .prepare(
+              `UPDATE calendar_events SET ${fields.join(", ")} WHERE id = ? AND user_id = ? RETURNING *`,
+            )
+            .get(...values) as Record<string, unknown> | undefined;
+
+          if (!updatedRow) return null;
+        }
+
+        const updated = mapEvent(updatedRow);
         if (
           "start_time" in updates ||
           "reminder_minutes" in updates ||

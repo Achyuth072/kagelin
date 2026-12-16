@@ -47,6 +47,16 @@ export class RecordNotFoundError extends Error {
   }
 }
 
+export class CrossUserConflictError extends Error {
+  readonly status = 409 as const;
+  readonly code = "CONFLICT" as const;
+
+  constructor(message = "Resource already exists for another user") {
+    super(message);
+    this.name = "CrossUserConflictError";
+  }
+}
+
 export function isVersionConflictError(
   error: unknown,
 ): error is VersionConflictError {

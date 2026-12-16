@@ -1,3 +1,8 @@
+import {
+  RecordNotFoundError,
+  VersionConflictError,
+  type VersionedEntityType,
+} from "./errors";
 import type {
   CalDavPendingDelete,
   Project,
@@ -86,20 +91,33 @@ export function createRestApiAdapter(
     if (!res.ok) {
       let errMsg = `Request failed (${res.status})`;
       let code: string | undefined;
+      let expectedVersion: number | undefined;
+      let actualVersion: number | null | undefined;
       try {
         const body = (await res.json()) as {
-          error?: { code?: string; message?: string } | string;
+          error?:
+            | {
+                code?: string;
+                message?: string;
+                expectedVersion?: number;
+                actualVersion?: number | null;
+              }
+            | string;
         };
         if (typeof body.error === "string") {
           errMsg = body.error;
         } else if (body.error?.message) {
           errMsg = body.error.message;
           code = body.error.code;
+          expectedVersion = body.error.expectedVersion;
+          actualVersion = body.error.actualVersion;
         }
       } catch {}
       throw Object.assign(new Error(errMsg), {
         status: res.status,
         ...(code ? { code } : {}),
+        ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+        ...(actualVersion !== undefined ? { actualVersion } : {}),
       });
     }
 
@@ -108,6 +126,54 @@ export function createRestApiAdapter(
     }
 
     return (await res.json()) as T;
+  }
+
+  async function patchVersioned<T>(
+    entityType: VersionedEntityType,
+    path: string,
+    id: string,
+    updates: unknown,
+    expectedVersion?: number,
+  ): Promise<T> {
+    try {
+      const res = await requestJson<{ data: T }>(path, {
+        method: "PATCH",
+        ...(expectedVersion !== undefined
+          ? { headers: { "If-Match": `"${expectedVersion}"` } }
+          : {}),
+        body: JSON.stringify(updates),
+      });
+      return res.data;
+    } catch (err) {
+      const e = err as {
+        status?: number;
+        code?: string;
+        message?: string;
+        expectedVersion?: number;
+        actualVersion?: number | null;
+      };
+      if (e.status === 412 && e.code === "VERSION_CONFLICT") {
+        throw new VersionConflictError({
+          entityType,
+          entityId: id,
+          expectedVersion: e.expectedVersion ?? expectedVersion ?? 0,
+          actualVersion: e.actualVersion ?? null,
+          message: e.message,
+        });
+      }
+      if (
+        e.status === 404 &&
+        e.code === "NOT_FOUND" &&
+        expectedVersion !== undefined
+      ) {
+        throw new RecordNotFoundError({
+          entityType,
+          entityId: id,
+          message: e.message,
+        });
+      }
+      throw err;
+    }
   }
 
   async function fetchAllPaginated<T>(
@@ -187,15 +253,14 @@ export function createRestApiAdapter(
         return res.data;
       },
 
-      async updateProject(id, updates) {
-        const res = await requestJson<{ data: Project }>(
+      async updateProject(id, updates, options) {
+        return patchVersioned<Project>(
+          "project",
           `/api/v1/projects/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            body: JSON.stringify(updates),
-          },
+          id,
+          updates,
+          options?.expectedVersion,
         );
-        return res.data;
       },
 
       async deleteProject(id) {
@@ -302,15 +367,14 @@ export function createRestApiAdapter(
         return res.data as Task[] & void;
       },
 
-      async updateTask(id, updates) {
-        const res = await requestJson<{ data: Task }>(
+      async updateTask(id, updates, options) {
+        return patchVersioned<Task>(
+          "task",
           `/api/v1/tasks/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            body: JSON.stringify(updates),
-          },
+          id,
+          updates,
+          options?.expectedVersion,
         );
-        return res.data;
       },
 
       async updateTasks(ids, updates) {
@@ -506,15 +570,14 @@ export function createRestApiAdapter(
         return res.data;
       },
 
-      async updateHabit(id, updates) {
-        const res = await requestJson<{ data: Habit }>(
+      async updateHabit(id, updates, options) {
+        return patchVersioned<Habit>(
+          "habit",
           `/api/v1/habits/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            body: JSON.stringify(updates),
-          },
+          id,
+          updates,
+          options?.expectedVersion,
         );
-        return res.data;
       },
 
       async deleteHabit(id) {
@@ -655,15 +718,14 @@ export function createRestApiAdapter(
         return res.data;
       },
 
-      async updateEvent(id, updates) {
-        const res = await requestJson<{ data: CalendarEvent }>(
+      async updateEvent(id, updates, options) {
+        return patchVersioned<CalendarEvent>(
+          "event",
           `/api/v1/events/${encodeURIComponent(id)}`,
-          {
-            method: "PATCH",
-            body: JSON.stringify(updates),
-          },
+          id,
+          updates,
+          options?.expectedVersion,
         );
-        return res.data;
       },
 
       async deleteEvent(id) {

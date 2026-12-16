@@ -1,5 +1,11 @@
 import { Hono } from "hono";
-import { apiError, readJsonBody, type RouteDeps } from "./shared";
+import {
+  apiError,
+  handleRepoMutationError,
+  parseIfMatchHeader,
+  readJsonBody,
+  type RouteDeps,
+} from "./shared";
 
 export function createCalendarRoutes(deps: RouteDeps): Hono {
   const { calendarRepo, requireUser } = deps;
@@ -62,20 +68,35 @@ export function createCalendarRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    return c.json({ data: calendarRepo.createEvent(auth.userId, body) }, 201);
+    try {
+      return c.json({ data: calendarRepo.createEvent(auth.userId, body) }, 201);
+    } catch (err) {
+      const res = handleRepoMutationError(err);
+      if (res) return res;
+      throw err;
+    }
   });
 
   router.patch("/events/:id", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
+    if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    const updated = calendarRepo.updateEvent(
-      auth.userId,
-      c.req.param("id"),
-      body,
-    );
-    if (!updated) return apiError(404, "NOT_FOUND", "Event not found");
-    return c.json({ data: updated });
+    try {
+      const updated = calendarRepo.updateEvent(
+        auth.userId,
+        c.req.param("id"),
+        body,
+        expectedVersion,
+      );
+      if (!updated) return apiError(404, "NOT_FOUND", "Event not found");
+      return c.json({ data: updated });
+    } catch (err) {
+      const res = handleRepoMutationError(err);
+      if (res) return res;
+      throw err;
+    }
   });
 
   router.delete("/events/:id", (c) => {
