@@ -23,6 +23,11 @@ import {
 import { useUpdateHabit } from "@/lib/hooks/useHabitMutations";
 import { useUpdateCalendarEvent } from "@/lib/hooks/useCalendarEventMutations";
 import { taskMutations } from "@/lib/mutations/task";
+import { habitMutations } from "@/lib/mutations/habit";
+import { projectMutations } from "@/lib/mutations/project";
+import { calendarEventMutations } from "@/lib/mutations/calendar-event";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
+import { useUiStore } from "@/lib/store/uiStore";
 import { mockStore } from "@/lib/mock/mock-store";
 import { notify } from "@/lib/notify";
 import type { Task, Project } from "@/lib/types/task";
@@ -31,35 +36,37 @@ import type { CalendarEvent } from "@/lib/types/calendar-event";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-const { mockAdapter, mockNotifyWarning, mockNotifyError } = vi.hoisted(() => ({
-  mockAdapter: {
-    auth: {
-      getUserId: vi.fn().mockResolvedValue("user-1"),
-      getSession: vi.fn().mockResolvedValue({ user: { id: "user-1" } }),
+const { idbStore, mockAdapter, mockNotifyWarning, mockNotifyError } =
+  vi.hoisted(() => ({
+    idbStore: new Map<string, unknown>(),
+    mockAdapter: {
+      auth: {
+        getUserId: vi.fn().mockResolvedValue("user-1"),
+        getSession: vi.fn().mockResolvedValue({ user: { id: "user-1" } }),
+      },
+      tasks: {
+        getTask: vi.fn(),
+        getMaxDayOrder: vi.fn().mockResolvedValue(0),
+        createTasks: vi.fn(),
+        createTask: vi.fn(),
+        updateTask: vi.fn(),
+        createProject: vi.fn(),
+        updateProject: vi.fn(),
+        enqueuePendingDeletes: vi.fn().mockResolvedValue(undefined),
+        findOpenRecurringDuplicates: vi.fn().mockResolvedValue([]),
+      },
+      habits: {
+        updateHabit: vi.fn(),
+      },
+      calendar: {
+        listExternalCalendars: vi.fn().mockResolvedValue([]),
+        getEvent: vi.fn().mockResolvedValue(null),
+        updateEvent: vi.fn(),
+      },
     },
-    tasks: {
-      getTask: vi.fn(),
-      getMaxDayOrder: vi.fn().mockResolvedValue(0),
-      createTasks: vi.fn(),
-      createTask: vi.fn(),
-      updateTask: vi.fn(),
-      createProject: vi.fn(),
-      updateProject: vi.fn(),
-      enqueuePendingDeletes: vi.fn().mockResolvedValue(undefined),
-      findOpenRecurringDuplicates: vi.fn().mockResolvedValue([]),
-    },
-    habits: {
-      updateHabit: vi.fn(),
-    },
-    calendar: {
-      listExternalCalendars: vi.fn().mockResolvedValue([]),
-      getEvent: vi.fn().mockResolvedValue(null),
-      updateEvent: vi.fn(),
-    },
-  },
-  mockNotifyWarning: vi.fn(),
-  mockNotifyError: vi.fn(),
-}));
+    mockNotifyWarning: vi.fn(),
+    mockNotifyError: vi.fn(),
+  }));
 
 vi.mock("@/lib/data", () => ({
   getDataAdapter: () => mockAdapter,
@@ -91,9 +98,13 @@ vi.mock("@/lib/sync/sync-scheduler", () => ({
 }));
 
 vi.mock("idb-keyval", () => ({
-  get: vi.fn().mockResolvedValue(undefined),
-  set: vi.fn().mockResolvedValue(undefined),
-  del: vi.fn().mockResolvedValue(undefined),
+  get: vi.fn(async (key: string) => idbStore.get(key)),
+  set: vi.fn(async (key: string, value: unknown) => {
+    idbStore.set(key, value);
+  }),
+  del: vi.fn(async (key: string) => {
+    idbStore.delete(key);
+  }),
 }));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -127,6 +138,22 @@ function createTestQueryClient(): QueryClient {
   client.setMutationDefaults(["toggleTask"], {
     mutationFn: taskMutations.toggle,
     scope: { id: "tasks" },
+  });
+  client.setMutationDefaults(["updateHabit"], {
+    mutationFn: habitMutations.update,
+    scope: { id: "habits" },
+  });
+  client.setMutationDefaults(["updateProject"], {
+    mutationFn: projectMutations.update,
+    scope: { id: "projects" },
+  });
+  client.setMutationDefaults(["archiveProject"], {
+    mutationFn: projectMutations.archive,
+    scope: { id: "projects" },
+  });
+  client.setMutationDefaults(["updateCalendarEvent"], {
+    mutationFn: calendarEventMutations.update,
+    scope: { id: "calendar-events" },
   });
   return client;
 }
@@ -185,8 +212,10 @@ function makeProject(overrides: Partial<Project> = {}): Project {
 describe("offline concurrency queue & MutationCache", () => {
   let queryClient: QueryClient;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    idbStore.clear();
+    await conflictCopyStore.clear();
     localStorage.clear();
     onlineManager.setOnline(false);
     queryClient = createTestQueryClient();
@@ -819,5 +848,241 @@ describe("offline concurrency queue & MutationCache", () => {
       name: "Edited",
     });
     expect(updatedProject?.version).toBe(2);
+  });
+
+  it("captures Conflict copies on 412 for all six guarded mutations and wires Review toast action", async () => {
+    const task = makeTask({ id: "t-1", content: "Cached Task", version: 1 });
+    const project = makeProject({
+      id: "p-1",
+      name: "Cached Project",
+      version: 1,
+    });
+    const habit: HabitWithEntries = {
+      id: "h-1",
+      user_id: "user-1",
+      name: "Cached Habit",
+      description: null,
+      color: "#4B6CB7",
+      icon: null,
+      archived_at: null,
+      start_date: null,
+      sort_order: 0,
+      version: 1,
+      created_at: "2026-12-16T00:00:00Z",
+      updated_at: "2026-12-16T00:00:00Z",
+      entries: [],
+    };
+    const event: CalendarEvent = {
+      id: "e-1",
+      user_id: "user-1",
+      title: "Cached Event",
+      description: null,
+      location: null,
+      start_time: "2026-12-16T10:00:00Z",
+      end_time: "2026-12-16T11:00:00Z",
+      all_day: false,
+      color: "#4B6CB7",
+      category: null,
+      recurrence_rule: null,
+      ics_uid: null,
+      remote_calendar_id: null,
+      remote_id: null,
+      etag: null,
+      sync_state: null,
+      reminder_minutes: null,
+      metadata: {},
+      is_archived: false,
+      version: 1,
+      created_at: "2026-12-16T00:00:00Z",
+      updated_at: "2026-12-16T00:00:00Z",
+    };
+
+    queryClient.setQueryData<Task[]>(["tasks", {}], [task]);
+    queryClient.setQueryData<Project[]>(["projects", {}], [project]);
+    queryClient.setQueryData<HabitWithEntries[]>(["habits", {}], [habit]);
+    queryClient.setQueryData<CalendarEvent[]>(["calendar-events", {}], [event]);
+
+    mockAdapter.tasks.getTask.mockResolvedValue(task);
+    mockAdapter.tasks.updateTask.mockRejectedValue(
+      new VersionConflictError({
+        entityType: "task",
+        entityId: "t-1",
+        expectedVersion: 1,
+        actualVersion: 2,
+      }),
+    );
+    mockAdapter.habits.updateHabit.mockRejectedValue(
+      new VersionConflictError({
+        entityType: "habit",
+        entityId: "h-1",
+        expectedVersion: 1,
+        actualVersion: 2,
+      }),
+    );
+    mockAdapter.tasks.updateProject.mockRejectedValue(
+      new VersionConflictError({
+        entityType: "project",
+        entityId: "p-1",
+        expectedVersion: 1,
+        actualVersion: 2,
+      }),
+    );
+    mockAdapter.calendar.getEvent.mockResolvedValue(event);
+    mockAdapter.calendar.updateEvent.mockRejectedValue(
+      new VersionConflictError({
+        entityType: "event",
+        entityId: "e-1",
+        expectedVersion: 1,
+        actualVersion: 2,
+      }),
+    );
+
+    const wrapper = makeWrapper(queryClient);
+    const { result: updateTaskHook } = renderHook(() => useUpdateTask(), {
+      wrapper,
+    });
+    const { result: toggleTaskHook } = renderHook(() => useToggleTask(), {
+      wrapper,
+    });
+    const { result: updateHabitHook } = renderHook(() => useUpdateHabit(), {
+      wrapper,
+    });
+    const { result: updateProjectHook } = renderHook(() => useUpdateProject(), {
+      wrapper,
+    });
+    const { result: archiveProjectHook } = renderHook(
+      () => useArchiveProject(),
+      { wrapper },
+    );
+    const { result: updateEventHook } = renderHook(
+      () => useUpdateCalendarEvent(),
+      { wrapper },
+    );
+
+    onlineManager.setOnline(true);
+
+    // 1. updateTask + 2. toggleTask -> coalesce on task:t-1
+    await act(async () => {
+      updateTaskHook.current.mutate({ id: "t-1", priority: 1 });
+    });
+    await act(async () => {
+      toggleTaskHook.current.mutate({ id: "t-1", is_completed: true });
+    });
+    // 3. updateHabit
+    await act(async () => {
+      updateHabitHook.current.mutate({ id: "h-1", name: "Habit Renamed" });
+    });
+    // 4. updateProject + 5. archiveProject -> coalesce on project:p-1 with { is_archived: true }
+    await act(async () => {
+      updateProjectHook.current.mutate({ id: "p-1", color: "#000000" });
+    });
+    await act(async () => {
+      archiveProjectHook.current.mutate("p-1");
+    });
+    // 6. updateCalendarEvent
+    await act(async () => {
+      updateEventHook.current.mutate({ id: "e-1", location: "Room B" });
+    });
+
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+    });
+
+    const copies = conflictCopyStore.getSnapshot();
+    expect(copies).toHaveLength(4);
+
+    const taskCopy = copies.find((c) => c.key === "task:t-1");
+    expect(taskCopy).toMatchObject({
+      displayTitle: "Cached Task",
+      losingPatch: { priority: 1, is_completed: true },
+      includesToggle: true,
+      expectedVersion: 1,
+      actualVersion: 2,
+    });
+
+    const habitCopy = copies.find((c) => c.key === "habit:h-1");
+    expect(habitCopy).toMatchObject({
+      displayTitle: "Habit Renamed",
+      losingPatch: { name: "Habit Renamed" },
+      includesToggle: false,
+    });
+
+    const projectCopy = copies.find((c) => c.key === "project:p-1");
+    expect(projectCopy).toMatchObject({
+      displayTitle: "Cached Project",
+      losingPatch: { color: "#000000", is_archived: true },
+      includesToggle: false,
+    });
+
+    const eventCopy = copies.find((c) => c.key === "event:e-1");
+    expect(eventCopy).toMatchObject({
+      displayTitle: "Cached Event",
+      losingPatch: { location: "Room B" },
+      includesToggle: false,
+    });
+
+    // Review action on warning toast opens Conflict Review dialog
+    const firstWarningOpts = mockNotifyWarning.mock.calls[0]?.[1] as {
+      action?: { label: string; onClick: () => void };
+    };
+    expect(firstWarningOpts?.action?.label).toBe("Review");
+    firstWarningOpts.action?.onClick();
+    expect(useUiStore.getState().isConflictReviewOpen).toBe(true);
+  });
+
+  it("captures Conflict copy post-reload when no hook is mounted", async () => {
+    const project = makeProject({
+      id: "p-reload",
+      name: "Reload Project",
+      version: 1,
+    });
+    queryClient.setQueryData<Project[]>(["projects", {}], [project]);
+
+    const wrapper = makeWrapper(queryClient);
+    const { result: archiveHook, unmount } = renderHook(
+      () => useArchiveProject(),
+      { wrapper },
+    );
+
+    await act(async () => {
+      archiveHook.current.mutate({ id: "p-reload", expectedVersion: 1 });
+    });
+
+    const dehydrated = dehydrate(queryClient);
+    unmount();
+
+    const freshClient = createTestQueryClient();
+    hydrate(freshClient, dehydrated);
+
+    mockAdapter.tasks.updateProject.mockRejectedValueOnce(
+      new VersionConflictError({
+        entityType: "project",
+        entityId: "p-reload",
+        expectedVersion: 1,
+        actualVersion: 3,
+      }),
+    );
+
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await freshClient.resumePausedMutations();
+    });
+
+    await waitFor(() => {
+      expect(freshClient.isMutating()).toBe(0);
+    });
+
+    const copies = conflictCopyStore.getSnapshot();
+    expect(copies).toHaveLength(1);
+    expect(copies[0]).toMatchObject({
+      key: "project:p-reload",
+      entityType: "project",
+      entityId: "p-reload",
+      displayTitle: "Reload Project",
+      losingPatch: { is_archived: true },
+      includesToggle: false,
+      expectedVersion: 1,
+      actualVersion: 3,
+    });
   });
 });

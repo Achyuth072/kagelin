@@ -14,14 +14,28 @@ vi.mock("idb-keyval", () => ({
 
 import { purgeDeviceContent } from "@/lib/crypto/purge";
 import { keyStore } from "@/lib/crypto/keyStore";
+import {
+  CONFLICT_COPIES_IDB_KEY,
+  conflictCopyStore,
+} from "@/lib/sync/conflict-copies";
+import { useUiStore } from "@/lib/store/uiStore";
 
 describe("purgeDeviceContent", () => {
   beforeEach(() => {
     idbStore.clear();
   });
 
-  it("leaves no key and no persisted query cache behind after purging", async () => {
+  it("leaves no key, persisted query cache, or conflict copies behind after purging", async () => {
     await keyStore.save("user-a", new Uint8Array([1, 2, 3, 4]));
+    await conflictCopyStore.record({
+      entityType: "task",
+      entityId: "task-1",
+      displayTitle: "Secret task",
+      losingPatch: { content: "Secret task" },
+      expectedVersion: 1,
+      actualVersion: 2,
+    });
+    useUiStore.getState().setConflictReviewOpen(true);
 
     const queryClient = new QueryClient();
     queryClient.setQueryData(["tasks"], [{ id: "1", content: "Buy milk" }]);
@@ -38,6 +52,9 @@ describe("purgeDeviceContent", () => {
     expect(await keyStore.load()).toBeNull();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(idbStore.has("REACT_QUERY_OFFLINE_CACHE")).toBe(false);
+    expect(idbStore.has(CONFLICT_COPIES_IDB_KEY)).toBe(false);
+    expect(conflictCopyStore.getSnapshot()).toEqual([]);
+    expect(useUiStore.getState().isConflictReviewOpen).toBe(false);
     expect(JSON.stringify([...idbStore.values()])).not.toContain("content");
   });
 

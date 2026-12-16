@@ -125,6 +125,9 @@ interface UiState {
   isArchivedProjectsOpen: boolean;
   setArchivedProjectsOpen: (open: boolean) => void;
 
+  isConflictReviewOpen: boolean;
+  setConflictReviewOpen: (open: boolean) => void;
+
   dayCutOpen: boolean;
   setDayCutOpen: (open: boolean) => void;
 
@@ -302,6 +305,9 @@ export const useUiStore = create<UiState>()(
       isArchivedProjectsOpen: false,
       setArchivedProjectsOpen: (open) => set({ isArchivedProjectsOpen: open }),
 
+      isConflictReviewOpen: false,
+      setConflictReviewOpen: (open) => set({ isConflictReviewOpen: open }),
+
       dayCutOpen: false,
       setDayCutOpen: (open) => set({ dayCutOpen: open }),
 
@@ -416,6 +422,8 @@ export const useUiStore = create<UiState>()(
           setShortcutsHelpOpen: _setShortcutsHelpOpen,
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           setArchivedProjectsOpen: _setArchivedProjectsOpen,
+          isConflictReviewOpen: _isConflictReviewOpen,
+          setConflictReviewOpen: _setConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
           setDayCutOpen: _setDayCutOpen,
           isChangelogOpen: _isChangelogOpen,
@@ -449,6 +457,7 @@ export const useUiStore = create<UiState>()(
         const {
           isShortcutsHelpOpen: _isShortcutsHelpOpen,
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
+          isConflictReviewOpen: _isConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
           isChangelogOpen: _isChangelogOpen,
           quietChrome: _quietChrome,
