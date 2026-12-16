@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.59.0-preview.1",
+    "date": "2026-12-16",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add conflict review dialog, replay resolution, and sidebar indicator (#319)",
+        "Preserve 412 version conflict edits in local conflict copy store (#318)"
+      ],
+      "Fixed": [
+        "Guard stale cache reads, format conflict dates, and strip undefined patches"
+      ]
+    }
+  },
+  {
     "version": "1.59.0-preview.0",
     "date": "2026-12-16",
     "channel": "preview",
@@ -904,27 +918,6 @@
       "Fixed": [
         "Board view horizontal wheel scroll, scrollbar affordance, and dnd auto-scroll",
         "Hydrate ?task= deep links on all tiers and preserve unsaved editor drafts"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.4",
-    "date": "2026-10-31",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Finalize 3-column contextual rail layout in settings"
-      ],
-      "Improved": [
-        "Standardize tabs dimensions, icons, and text sizing across mobile and desktop",
-        "Standardize segmented controls and legacy tabs to card variant",
-        "Default tabs to card variant and migrate header and stats switchers",
-        "Standardize tabs component variants and migrate mobile settings tab strip",
-        "Overhaul entire settings page with collapsible accordion layout"
-      ],
-      "Fixed": [
-        "Prevent tab overflow, standardize active text styling, and add sheet tab icons",
-        "Prevent tab strip shrinking and desktop icon border shift in settings"
       ]
     }
   }
