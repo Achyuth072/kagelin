@@ -21,6 +21,7 @@ const mockUseSidebar = vi.fn(() => ({
   setOpenMobile: vi.fn(),
 }));
 const mockOwnershipInspector = vi.fn((_props: { open: boolean }) => null);
+const mockUseConflictCopies = vi.fn(() => [] as Array<{ key: string }>);
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -68,6 +69,10 @@ vi.mock("@/components/ProjectActionsProvider", () => ({
     openEditProject: vi.fn(),
     openDeleteProject: vi.fn(),
   }),
+}));
+
+vi.mock("@/lib/sync/conflict-copies", () => ({
+  useConflictCopies: () => mockUseConflictCopies(),
 }));
 
 vi.mock("@/components/layout/OwnershipInspectorDialog", () => ({
@@ -295,5 +300,27 @@ describe("AppSidebar offline queue counter", () => {
         ]?.[0];
       expect(lastCallAfterPop?.open).toBe(true);
     });
+  });
+
+  it("renders conflict indicator in footer when conflicts exist and opens ConflictReviewDialog on click", async () => {
+    const { useUiStore } = await import("@/lib/store/uiStore");
+    useUiStore.getState().setConflictReviewOpen(false);
+    mockUseConflictCopies.mockReturnValue([{ key: "task:t-1" }]);
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const conflictBtn = screen.getByRole("button", {
+      name: /Review 1 conflict/i,
+    });
+    expect(conflictBtn).toHaveTextContent("1 conflict");
+
+    fireEvent.click(conflictBtn);
+    expect(useUiStore.getState().isConflictReviewOpen).toBe(true);
+    mockUseConflictCopies.mockReturnValue([]);
   });
 });
