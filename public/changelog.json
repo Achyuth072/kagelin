@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.59.0-preview.0",
+    "date": "2026-12-16",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add client concurrency guard, mutation rebasing, and project queue (#317)",
+        "Add sqlite record version, if-match concurrency, and idempotent creates (#316)",
+        "Add record version schema, concurrency errors, and supabase adapter guard (#315)"
+      ],
+      "Fixed": [
+        "Prevent retried create rebasing, enforce batch RLS check, and centralize Hono mutation errors",
+        "Pass --yes to supabase functions deploy in prod workflow"
+      ]
+    }
+  },
+  {
     "version": "1.58.1",
     "date": "2026-12-15",
     "channel": "stable",
@@ -909,19 +925,6 @@
       "Fixed": [
         "Prevent tab overflow, standardize active text styling, and add sheet tab icons",
         "Prevent tab strip shrinking and desktop icon border shift in settings"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.3",
-    "date": "2026-10-29",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add @shadcn/lint skeleton and enforce matte surfaces over glassmorphism"
-      ],
-      "Fixed": [
-        "Deduplicate close action, prevent bundle layout jump, and enhance a11y"
       ]
     }
   }
