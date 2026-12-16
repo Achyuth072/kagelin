@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import {
   apiError,
-  handleRepoMutationError,
   parseIfMatchHeader,
   readJsonBody,
   type RouteDeps,
@@ -85,13 +84,7 @@ export function createHabitRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    try {
-      return c.json({ data: habitsRepo.createHabit(auth.userId, body) }, 201);
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    return c.json({ data: habitsRepo.createHabit(auth.userId, body) }, 201);
   });
 
   router.patch("/habits/:id", async (c) => {
@@ -100,20 +93,14 @@ export function createHabitRoutes(deps: RouteDeps): Hono {
     const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
     if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    try {
-      const updated = habitsRepo.updateHabit(
-        auth.userId,
-        c.req.param("id"),
-        body,
-        expectedVersion,
-      );
-      if (!updated) return apiError(404, "NOT_FOUND", "Habit not found");
-      return c.json({ data: updated });
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    const updated = habitsRepo.updateHabit(
+      auth.userId,
+      c.req.param("id"),
+      body,
+      expectedVersion,
+    );
+    if (!updated) return apiError(404, "NOT_FOUND", "Habit not found");
+    return c.json({ data: updated });
   });
 
   router.delete("/habits/:id", (c) => {

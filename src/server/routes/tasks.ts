@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import {
   apiError,
-  handleRepoMutationError,
   parseIfMatchHeader,
   readJsonBody,
   type RouteDeps,
@@ -43,14 +42,8 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    try {
-      const project = tasksRepo.createProject(auth.userId, body);
-      return c.json({ data: project }, 201);
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    const project = tasksRepo.createProject(auth.userId, body);
+    return c.json({ data: project }, 201);
   });
 
   router.post("/projects/batch-delete", async (c) => {
@@ -67,20 +60,14 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
     if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    try {
-      const updated = tasksRepo.updateProject(
-        auth.userId,
-        c.req.param("id"),
-        body,
-        expectedVersion,
-      );
-      if (!updated) return apiError(404, "NOT_FOUND", "Project not found");
-      return c.json({ data: updated });
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    const updated = tasksRepo.updateProject(
+      auth.userId,
+      c.req.param("id"),
+      body,
+      expectedVersion,
+    );
+    if (!updated) return apiError(404, "NOT_FOUND", "Project not found");
+    return c.json({ data: updated });
   });
 
   router.delete("/projects/:id", (c) => {
@@ -240,14 +227,8 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     const body = (await readJsonBody(c.req.raw)) as {
       tasks?: Record<string, unknown>[];
     };
-    try {
-      const created = tasksRepo.createTasks(auth.userId, body.tasks ?? []);
-      return c.json({ data: created }, 201);
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    const created = tasksRepo.createTasks(auth.userId, body.tasks ?? []);
+    return c.json({ data: created }, 201);
   });
 
   router.post("/tasks/batch-update", async (c) => {
@@ -332,14 +313,8 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    try {
-      const created = tasksRepo.createTask(auth.userId, body);
-      return c.json({ data: created }, 201);
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    const created = tasksRepo.createTask(auth.userId, body);
+    return c.json({ data: created }, 201);
   });
 
   router.patch("/tasks/:id", async (c) => {
@@ -348,20 +323,14 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
     const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
     if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    try {
-      const updated = tasksRepo.updateTask(
-        auth.userId,
-        c.req.param("id"),
-        body,
-        expectedVersion,
-      );
-      if (!updated) return apiError(404, "NOT_FOUND", "Task not found");
-      return c.json({ data: updated });
-    } catch (err) {
-      const res = handleRepoMutationError(err);
-      if (res) return res;
-      throw err;
-    }
+    const updated = tasksRepo.updateTask(
+      auth.userId,
+      c.req.param("id"),
+      body,
+      expectedVersion,
+    );
+    if (!updated) return apiError(404, "NOT_FOUND", "Task not found");
+    return c.json({ data: updated });
   });
 
   router.delete("/tasks/:id", (c) => {

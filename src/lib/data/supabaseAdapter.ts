@@ -373,12 +373,33 @@ export const supabaseAdapter: DataAdapter = {
       );
 
       if (options?.returning === false) {
-        const res = allHaveIds
-          ? await createClient()
-              .from("tasks")
-              .upsert(inputs, { onConflict: "id", ignoreDuplicates: true })
-          : await createClient().from("tasks").insert(inputs);
-        unwrapVoid(res);
+        if (!allHaveIds) {
+          const res = await createClient().from("tasks").insert(inputs);
+          unwrapVoid(res);
+          return undefined as unknown as Task[] & void;
+        }
+        const uniqueIds = Array.from(
+          new Set(inputs.map((r) => r.id as string)),
+        );
+        const res = await createClient()
+          .from("tasks")
+          .upsert(inputs, { onConflict: "id", ignoreDuplicates: true })
+          .select("id");
+        const inserted = unwrap<Array<{ id: string }>>(res);
+        if (inserted.length < uniqueIds.length) {
+          const fetched = await createClient()
+            .from("tasks")
+            .select("id")
+            .in("id", uniqueIds)
+            .limit(uniqueIds.length);
+          const rows = unwrap<Array<{ id: string }>>(fetched);
+          if (rows.length !== uniqueIds.length) {
+            throw toAdapterError({
+              message: `createTasks conflict check failed: expected ${uniqueIds.length} visible tasks, found ${rows.length}`,
+              code: "23505",
+            });
+          }
+        }
         return undefined as unknown as Task[] & void;
       }
 

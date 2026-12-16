@@ -8,23 +8,12 @@ import { notify } from "@/lib/notify";
 
 const TOAST_DEDUPE_WINDOW_MS = 3000;
 
-const CREATE_KEYS = new Set([
-  "createTask",
-  "createHabit",
-  "createProject",
-  "createCalendarEvent",
-]);
-
-const MUTATION_KEY_ENTITY: Record<string, VersionedEntityType> = {
-  createTask: "task",
+const GUARDED_UPDATE_KEY_ENTITY: Record<string, VersionedEntityType> = {
   updateTask: "task",
   toggleTask: "task",
-  createHabit: "habit",
   updateHabit: "habit",
-  createProject: "project",
   updateProject: "project",
   archiveProject: "project",
-  createCalendarEvent: "event",
   updateCalendarEvent: "event",
 };
 
@@ -145,7 +134,7 @@ export function createAppMutationCache(
       const keyName = getMutationKeyName(mutation.options.mutationKey);
       if (!keyName) return;
 
-      const entityType = MUTATION_KEY_ENTITY[keyName];
+      const entityType = GUARDED_UPDATE_KEY_ENTITY[keyName];
       if (!entityType) return;
 
       const { entityId, version: returnedVersion } = extractReturnedRowMeta(
@@ -155,10 +144,9 @@ export function createAppMutationCache(
       );
       if (!entityId || typeof returnedVersion !== "number") return;
 
-      const prevVersion = CREATE_KEYS.has(keyName)
-        ? 1
-        : typeof (variables as { expectedVersion?: unknown } | null)
-              ?.expectedVersion === "number"
+      const prevVersion =
+        typeof (variables as { expectedVersion?: unknown } | null)
+          ?.expectedVersion === "number"
           ? (variables as { expectedVersion: number }).expectedVersion
           : undefined;
 
@@ -172,7 +160,10 @@ export function createAppMutationCache(
           continue;
 
         const pendingKey = getMutationKeyName(pending.options.mutationKey);
-        if (!pendingKey || MUTATION_KEY_ENTITY[pendingKey] !== entityType) {
+        if (
+          !pendingKey ||
+          GUARDED_UPDATE_KEY_ENTITY[pendingKey] !== entityType
+        ) {
           continue;
         }
 

@@ -23,6 +23,7 @@ import type { PushDispatcher, PushScheduler } from "./scheduler/pushScheduler";
 import {
   apiError,
   createSessionHelpers,
+  handleRepoMutationError,
   InvalidJsonError,
   type RouteDeps,
 } from "./routes/shared";
@@ -189,11 +190,13 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   const app = new Hono();
   const selfHostedCsp = contentSecurityPolicyHeader({ selfHosted: true });
 
-  // Global error handler: malformed JSON -> 400 on every route
+  // Global error handler: malformed JSON -> 400 and repo concurrency/conflict errors
   app.onError((err) => {
     if (err instanceof InvalidJsonError) {
       return apiError(400, "BAD_REQUEST", "Malformed JSON body");
     }
+    const repoErr = handleRepoMutationError(err);
+    if (repoErr) return repoErr;
     console.error("[selfhosted] Unhandled route error:", err);
     return apiError(500, "INTERNAL_ERROR", "Internal server error");
   });

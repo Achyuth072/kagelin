@@ -311,6 +311,78 @@ describe("offline concurrency queue & MutationCache", () => {
     );
   });
 
+  it("does not rebase queued offline edit past remote modifications when a retried create returns version > 1", async () => {
+    queryClient.setQueryData<Task[]>(["tasks", {}], []);
+
+    // Simulate a retried create whose original write landed and was then edited on another device (version 3)
+    mockAdapter.tasks.createTasks.mockImplementation(async (rows) => [
+      {
+        ...makeTask({
+          id: rows[0].id,
+          content: "Edited on another device",
+          version: 3,
+        }),
+      },
+    ]);
+    mockAdapter.tasks.getTask.mockImplementation(async (id) =>
+      makeTask({ id, content: "Edited on another device", version: 3 }),
+    );
+    mockAdapter.tasks.updateTask.mockImplementation(
+      async (id, _updates, options) => {
+        if (options?.expectedVersion !== 3) {
+          throw new VersionConflictError({
+            entityType: "task",
+            entityId: id,
+            expectedVersion: options?.expectedVersion ?? 0,
+            actualVersion: 3,
+          });
+        }
+        return makeTask({ id, content: "Clobbered", version: 4 });
+      },
+    );
+
+    const wrapper = makeWrapper(queryClient);
+    const { result: createHook } = renderHook(() => useCreateTask(), {
+      wrapper,
+    });
+    const { result: updateHook } = renderHook(() => useUpdateTask(), {
+      wrapper,
+    });
+
+    await act(async () => {
+      createHook.current.mutate({ content: "Created offline" });
+    });
+    const createdId =
+      queryClient.getQueryData<Task[]>(["tasks", {}])?.[0]?.id ?? "";
+
+    await act(async () => {
+      updateHook.current.mutate({
+        id: createdId,
+        content: "Stale offline edit",
+      });
+    });
+
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await queryClient.resumePausedMutations();
+    });
+
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+    });
+
+    // Queued edit must keep expectedVersion: 1 and hit 412 instead of rebasing to 3
+    expect(mockAdapter.tasks.updateTask).toHaveBeenCalledWith(
+      createdId,
+      expect.objectContaining({ content: "Stale offline edit" }),
+      { expectedVersion: 1 },
+    );
+    expect(mockNotifyWarning).toHaveBeenCalledWith(
+      "Updated on another device — showing the latest version",
+      expect.any(Object),
+    );
+  });
+
   it("handles 412 VersionConflictError in-session: skips retry, rolls back, invalidates, and deduplicates toast", async () => {
     const initial = makeTask({ id: "task-1", version: 1, content: "Original" });
     queryClient.setQueryData<Task[]>(["tasks", {}], [initial]);

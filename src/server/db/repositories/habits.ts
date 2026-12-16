@@ -185,7 +185,12 @@ export function createHabitsRepo(db: DatabaseSync) {
       expectedVersion?: number,
     ): Habit | null {
       const existing = this.getHabit(userId, id);
-      if (!existing) return null;
+      if (!existing) {
+        if (expectedVersion !== undefined) {
+          throw new RecordNotFoundError({ entityType: "habit", entityId: id });
+        }
+        return null;
+      }
 
       const resolvedUpdates = { ...updates };
       if (
