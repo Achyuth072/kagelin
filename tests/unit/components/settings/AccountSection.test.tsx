@@ -56,6 +56,8 @@ describe("AccountSection", () => {
       session: null,
       loading: false,
       isGuestMode,
+      offlineSessionUnverified: false,
+      recheckSession: vi.fn(),
       signInWithOAuth: vi.fn(),
       signInWithMagicLink: vi.fn(),
       signUpWithPassword: vi.fn(),

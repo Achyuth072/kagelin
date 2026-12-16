@@ -1200,7 +1200,10 @@ export const supabaseAdapter: DataAdapter = {
 
   auth: {
     async getSession() {
-      const { data } = await createClient().auth.getSession();
+      const { data, error } = await createClient().auth.getSession();
+      if (error && typeof navigator !== "undefined" && !navigator.onLine) {
+        throw error;
+      }
       return (data.session as AuthSession | null) ?? null;
     },
 

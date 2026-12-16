@@ -139,6 +139,8 @@ describe("useMigrationStrategy", () => {
     vi.mocked(useAuth).mockReturnValue({
       user: mockUser,
       isGuestMode: false,
+      offlineSessionUnverified: false,
+      recheckSession: vi.fn(),
       signOut: vi.fn(),
       signOutAllDevices: vi.fn(),
       session: null,
@@ -171,6 +173,8 @@ describe("useMigrationStrategy", () => {
     vi.mocked(useAuth).mockReturnValue({
       user: mockUser,
       isGuestMode: false,
+      offlineSessionUnverified: false,
+      recheckSession: vi.fn(),
       signOut: vi.fn(),
       signOutAllDevices: vi.fn(),
       session: null,
@@ -291,6 +295,8 @@ describe("useMigrationStrategy", () => {
     vi.mocked(useAuth).mockReturnValue({
       user: mockUser,
       isGuestMode: false,
+      offlineSessionUnverified: false,
+      recheckSession: vi.fn(),
       signOut: vi.fn(),
       signOutAllDevices: vi.fn(),
       session: null,
@@ -358,6 +364,8 @@ describe("useMigrationStrategy", () => {
     vi.mocked(useAuth).mockReturnValue({
       user: mockUser,
       isGuestMode: false,
+      offlineSessionUnverified: false,
+      recheckSession: vi.fn(),
       signOut: vi.fn(),
       signOutAllDevices: vi.fn(),
       session: null,

@@ -94,6 +94,40 @@ describe("QueryProvider", () => {
     });
   });
 
+  it("leaves the persisted cache alone when offline getSession throws a network error", async () => {
+    localStorage.removeItem("kanso_guest_mode");
+    seedPersistedCache();
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+    vi.mocked(createClient).mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({
+          data: { session: null },
+          error: new Error("Failed to fetch"),
+        }),
+      },
+    } as unknown as ReturnType<typeof createClient>);
+
+    render(
+      <QueryProvider>
+        <TaskContent />
+      </QueryProvider>,
+    );
+
+    await waitFor(() => {
+      expect(createClient).toHaveBeenCalled();
+    });
+    expect(idbStore.has("REACT_QUERY_OFFLINE_CACHE")).toBe(true);
+
+    Object.defineProperty(navigator, "onLine", {
+      value: originalOnLine,
+      configurable: true,
+    });
+  });
+
   it("leaves the persisted cache alone in guest mode", async () => {
     localStorage.setItem("kanso_guest_mode", "true");
     seedPersistedCache();

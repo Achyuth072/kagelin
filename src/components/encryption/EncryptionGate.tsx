@@ -1,8 +1,11 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+import { QueryClientContext, useIsRestoring } from "@tanstack/react-query";
 import { CloudOff } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { recordDiagnosticError } from "@/lib/errors/diagnostics";
+import { restoreParkedQueue } from "@/lib/sync/parked-queue";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
@@ -35,6 +38,9 @@ export function useEncryptionGateActions(): EncryptionGateActions {
 
 export function EncryptionGate({ children }: { children: React.ReactNode }) {
   const { user, isGuestMode } = useAuth();
+  const queryClient = useContext(QueryClientContext);
+  const isRestoring = useIsRestoring();
+  const restoredForUserRef = useRef<string | null>(null);
   const {
     status,
     recheck,
@@ -46,6 +52,38 @@ export function EncryptionGate({ children }: { children: React.ReactNode }) {
     lockReason,
     holdForRecoveryCode,
   } = useEncryptionGate();
+
+  useEffect(() => {
+    if (
+      !queryClient ||
+      !user ||
+      isGuestMode ||
+      isRestoring ||
+      status !== "unlocked"
+    ) {
+      if (status !== "unlocked") {
+        restoredForUserRef.current = null;
+      }
+      return;
+    }
+    if (restoredForUserRef.current === user.id) return;
+    restoredForUserRef.current = user.id;
+
+    let cancelled = false;
+    restoreParkedQueue(queryClient, user.id)
+      .then(() => {
+        if (!cancelled) {
+          void queryClient.resumePausedMutations();
+        }
+      })
+      .catch((err) => {
+        void recordDiagnosticError(err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [queryClient, user, isGuestMode, isRestoring, status]);
 
   if (!user || isGuestMode || status === "not-applicable") {
     return <>{children}</>;

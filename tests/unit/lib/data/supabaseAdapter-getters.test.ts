@@ -1,16 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockMaybeSingle, mockFrom } = vi.hoisted(() => {
+const { mockMaybeSingle, mockFrom, mockGetSession } = vi.hoisted(() => {
   const mockMaybeSingle = vi.fn();
   const mockEq = vi.fn(() => ({ maybeSingle: mockMaybeSingle }));
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
   const mockFrom = vi.fn(() => ({ select: mockSelect }));
-  return { mockMaybeSingle, mockFrom };
+  const mockGetSession = vi.fn();
+  return { mockMaybeSingle, mockFrom, mockGetSession };
 });
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     from: mockFrom,
+    auth: {
+      getSession: mockGetSession,
+    },
   }),
 }));
 
@@ -64,5 +68,37 @@ describe("supabaseAdapter single-record getters", () => {
     await expect(supabaseAdapter.calendar.getEvent("err-1")).rejects.toThrow(
       "decryption failure",
     );
+  });
+
+  it("auth.getSession throws offline network errors when !navigator.onLine and returns null when online", async () => {
+    const originalOnLine = navigator.onLine;
+    const netErr = new Error("Failed to fetch");
+
+    Object.defineProperty(navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: netErr,
+    });
+    await expect(supabaseAdapter.auth.getSession()).rejects.toThrow(
+      "Failed to fetch",
+    );
+
+    Object.defineProperty(navigator, "onLine", {
+      value: true,
+      configurable: true,
+    });
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: netErr,
+    });
+    await expect(supabaseAdapter.auth.getSession()).resolves.toBeNull();
+
+    Object.defineProperty(navigator, "onLine", {
+      value: originalOnLine,
+      configurable: true,
+    });
   });
 });

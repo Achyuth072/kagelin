@@ -4,14 +4,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, useEffect } from "react";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { getDataAdapter } from "@/lib/data";
+import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import { taskMutations } from "@/lib/mutations/task";
 import { habitMutations } from "@/lib/mutations/habit";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
 import { projectMutations } from "@/lib/mutations/project";
 import { focusMutations } from "@/lib/mutations/focus";
 import { asyncStoragePersister } from "@/lib/query-cache-purge";
-import { purgeDeviceContent } from "@/lib/crypto/purge";
 import { HABIT_ENTRY_UPDATED } from "@/lib/habit-links";
 import {
   isContentKeyUnavailableError,
@@ -23,6 +22,10 @@ import {
 } from "@/lib/data/errors";
 import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
+import {
+  parkAndPurgeOnExpiredSession,
+  restoreParkedQueue,
+} from "@/lib/sync/parked-queue";
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
 
@@ -187,14 +190,30 @@ export default function QueryProvider({
             const user = session?.user;
             if (user) {
               void conflictCopyStore.hydrate();
-            }
-            if (user || isGuest) {
+              // Cloud E2EE gates both restoreParkedQueue and resumePausedMutations on EncryptionGate unlock.
+              if (isSelfHostedMode()) {
+                restoreParkedQueue(queryClient, user.id)
+                  .then(() => {
+                    void queryClient.resumePausedMutations();
+                  })
+                  .catch((err) => recordDiagnosticError(err));
+              } else if (isGuest) {
+                queryClient.resumePausedMutations();
+              }
+            } else if (isGuest) {
               queryClient.resumePausedMutations();
             } else {
-              purgeDeviceContent(queryClient).catch((err) =>
+              parkAndPurgeOnExpiredSession(queryClient).catch((err) =>
                 recordDiagnosticError(err),
               );
             }
+          })
+          .catch((err) => {
+            // Never purge cached data or parked queue when offline prevents verifying the session.
+            if (typeof navigator !== "undefined" && !navigator.onLine) {
+              return;
+            }
+            recordDiagnosticError(err);
           });
       }}
     >
