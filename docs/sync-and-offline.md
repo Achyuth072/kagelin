@@ -4,23 +4,25 @@ Kagelin is **offline-first** for single-device continuity and **zero-knowledge**
 
 ## At a Glance
 
-| Area                            | Current Behavior                                                                                                              | Limit / Caveat                                                            |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| **Guest Mode**                  | Local-only in `localStorage` (`kanso_guest_data_v11`)                                                                         | No multi-device sync; export or WebDAV backup only                        |
-| **Offline Reads & Queue**       | IndexedDB cache + persisted `MutationCache` (7-day retention)                                                                 | Scoped replay on reconnect; **post-reload rollback is not deterministic** |
-| **Cloud E2EE Writes**           | Client-side `libsodium` encryption on content fields                                                                          | **Last-write-wins** on multi-device conflicts; no field-level merge       |
-| **Push Notification Actions**   | Direct API write from service worker ([ADR 0020](adr/0020-reminder-actions-write-through-api-route-without-offline-queue.md)) | **Not queued offline**; shows a failure notification instead              |
-| **CalDAV (`VEVENT` / `VTODO`)** | ETag (`If-Match`) + `412` detection                                                                                           | LWW reconciliation; plaintext at the CalDAV provider                      |
-| **WebDAV**                      | Snapshot upload ([ADR 0015](adr/0015-webdav-is-backup-not-sync.md))                                                           | **Backup, not sync**; each upload replaces the previous file              |
+| Area                            | Current Behavior                                                                                                              | Limit / Caveat                                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Guest Mode**                  | Local-only in `localStorage` (`kanso_guest_data_v11`)                                                                         | No multi-device sync; export or WebDAV backup only                                                       |
+| **Offline Reads & Queue**       | IndexedDB cache + persisted `MutationCache` (7-day retention)                                                                 | Scoped replay on reconnect; **post-reload rollback is not deterministic**                                |
+| **Cloud E2EE Writes**           | Client-side `libsodium` encryption + per-record `version` / `If-Match` guard                                                  | **Stale writes are rejected (`412`)** and refreshed to server state; conflict copies planned for Slice 2 |
+| **Push Notification Actions**   | Direct API write from service worker ([ADR 0020](adr/0020-reminder-actions-write-through-api-route-without-offline-queue.md)) | **Not queued offline**; shows a failure notification instead                                             |
+| **CalDAV (`VEVENT` / `VTODO`)** | ETag (`If-Match`) + `412` detection                                                                                           | LWW reconciliation; plaintext at the CalDAV provider                                                     |
+| **WebDAV**                      | Snapshot upload ([ADR 0015](adr/0015-webdav-is-backup-not-sync.md))                                                           | **Backup, not sync**; each upload replaces the previous file                                             |
 
 ## What Is in Place Today
 
 - **Guest Mode (`networkMode: "always"`):** Runs without an account (`?start=guest`) directly against `localStorage` (`mockStore`). Nothing leaves the browser unless you export a backup or configure WebDAV.
 - **Offline Cache & Persisted Mutation Queue (`QueryProvider`):** Authenticated sessions use TanStack Query's `PersistQueryClientProvider` backed by IndexedDB (`idb-keyval` under `REACT_QUERY_OFFLINE_CACHE`, 7-day `maxAge` and `gcTime`).
   - **Queries** use `networkMode: "offlineFirst"` (`staleTime: 5 min`, `retry: 2`), so cached tasks, habits, projects, and calendar events remain readable offline.
-  - **Mutations** use `networkMode: "online"`, pausing in the `MutationCache` when offline and persisting to IndexedDB (`retry: 1`, skipping `CONTENT_KEY_UNAVAILABLE_CODE`).
+  - **Mutations** use `networkMode: "online"`, pausing in the `MutationCache` when offline and persisting to IndexedDB (`retry: 1`, skipping `CONTENT_KEY_UNAVAILABLE_CODE`, `VersionConflictError`, and `RecordNotFoundError`).
   - **7-day retention applies to both queries and queued mutations:** `PersistQueryClientProvider` uses a single 7-day `maxAge` for the persisted IndexedDB payload, so a persisted offline mutation queue older than 7 days is dropped at restore.
-  - **Scoped Sequential Replay:** Mutations for `tasks`, `habits`, and `calendar-events` are registered with per-entity `scope` IDs (`projects` and `logFocusSession` are unscoped) so queued writes replay in order on reconnect via `resumePausedMutations()`.
+  - **Scoped Sequential Replay & Version Rebasing:** Mutations for `tasks`, `habits`, `projects`, and `calendar-events` are registered with per-entity `scope` IDs (`logFocusSession` is unscoped) so queued writes replay in order on reconnect via `resumePausedMutations()`. As each guarded update succeeds, `MutationCache.onSuccess` rebases `expectedVersion` on remaining queued edits for the same record to prevent self-conflicts.
+  - **Optimistic Concurrency Guard (`version` / `If-Match`):** Single-record updates for tasks, habits, projects, and calendar events attach `expectedVersion` (via Supabase `.eq("version", ...)` and Self-Hosted REST `If-Match`). On `412 VersionConflictError` or `404 RecordNotFoundError`, `MutationCache.onError` refreshes the affected entity queries and emits a deduplicated warning toast (both in-session and post-reload).
+  - **Idempotent Creates:** `createTask`, `createTasks`, `createHabit`, `createProject`, and `createCalendarEvent` stamp a client-generated `_clientId` UUID in `onMutate` and reuse it as the row `id`; both Postgres and SQLite treat a primary-key conflict on the same user's row as idempotent success.
   - **Pending Counter:** The sidebar displays `Offline · N queued`, counted from pending/paused entries in the `MutationCache`.
 - **Zero-Knowledge E2EE Write Path (`wrapSupabaseClient`):** For E2EE-enabled cloud accounts, `libsodium` encrypts content fields (`tasks.content`/`description`, `habits.name`/`description`/`question`, `projects.name`, `labels.name`, `calendar_events.title`/`description`/`location`/`category`/`metadata`, `habit_entries.notes`, `external_calendars.name`/`username`, `habit_imports.raw`/`file_name`) on the client before any `.from(...)` write leaves the browser. Structural metadata (dates, priorities, completion state, IDs) stays readable for filtering, sorting, and server-scheduled reminders.
   - If the device is **Locked** or the content key is retired (`content_key_retired`), writes fail immediately (`retry` skips `CONTENT_KEY_UNAVAILABLE_CODE`) without sending plaintext or stale-key ciphertext.
@@ -34,14 +36,14 @@ Optimistic UI updates capture pre-edit cache snapshots inside each React hook's 
 - Those snapshots live **in memory only**, not inside the persisted IndexedDB mutation payload.
 - If you edit items offline, **reload or close and reopen the app**, and a resumed mutation is then rejected by the server on reconnect (for example, a validation or auth error), there is no persisted pre-edit snapshot or inverse edit to deterministically revert the local cache.
 - **Symptom:** After a reload, the rejected edit stays visible on screen with no error and no way to retry until a subsequent query refetch overwrites it.
-- **Retry & duplicate-create behavior:** Mutations retry once (`failureCount < 1`). `createTask`, `createTasks`, `createHabit`, and `createCalendarEvent` attach a client-generated `_clientId` UUID in `onMutate` and reuse it as the row `id`, so a retry cannot insert a duplicate if the first request landed and only the response was lost (Postgres rejects the primary-key conflict on `.insert(...)`, surfacing an error instead of inserting a second row). `createProject` is an exception: `projectMutations.create` generates `crypto.randomUUID()` inside `mutationFn`, so a retried project create can insert a duplicate.
+- **Retry & idempotent-create behavior:** Mutations retry once (`failureCount < 1`, skipping `CONTENT_KEY_UNAVAILABLE_CODE`, `412`, and `404`). `createTask`, `createTasks`, `createHabit`, `createProject`, and `createCalendarEvent` all attach a client-generated `_clientId` UUID in `onMutate` and reuse it as the row `id`, with idempotent conflict handling on the server so a retried create never inserts a duplicate or rolls back a landed write.
 
-### 2. Multi-device conflicts under E2EE (last-write-wins)
+### 2. Multi-device conflicts under E2EE (no conflict copies or merge UI yet)
 
-Standard user writes (`supabaseAdapter` `.update(...).eq("id", id)` and `restApiAdapter` `PATCH`) do not send a per-record `version` or `if-match` precondition. Because content fields are end-to-end encrypted per row on the client, the server cannot inspect or merge field-level diffs.
+Standard single-record user updates enforce a plaintext per-record `version` / `If-Match` precondition ([ADR 0029](adr/0029-plaintext-record-version-for-optimistic-concurrency.md)), so stale writes are rejected (`412`) rather than silently overwriting newer edits. However, because content fields are end-to-end encrypted per row on the client, the server cannot inspect or merge field-level diffs.
 
-- If two devices edit the same task, habit, project, or event while offline or concurrently, **whichever write reaches the server last silently overwrites the other's row (last-write-wins)**.
-- There is no conflict detection, merge UI, or conflict copy today. _(By contrast, CalDAV sync uses `If-Match` ETags and `412` recovery, though its conflict policy is also LWW.)_
+- If two devices edit the same task, habit, project, or event while offline or concurrently, **the second device's stale write is rejected, the app refreshes to show the winning server state, and a warning toast is shown**.
+- Rejected losing writes are **not** preserved as visible conflict copies or offered in a merge UI yet (planned for Slice 2). _(CalDAV sync also uses `If-Match` ETags and `412` recovery, though its conflict policy remains LWW.)_
 
 ### 3. Service worker notification actions are not queued
 
@@ -55,5 +57,4 @@ After IndexedDB hydration completes, if no active session (or Guest Mode flag) i
 
 ## What Is Planned
 
-1. **Per-record `version` / `if-match` guard (first slice):** Add a plaintext `version` (or `updated_at`) precondition on updates so the server rejects stale writes without reading ciphertext, preventing silent last-write-wins overwrites.
-2. **Conflict copies & persisted queue as source of truth:** Preserve rejected losing writes as visible conflict copies instead of dropping them, and store inverse edits or pre-edit field values per queued mutation in IndexedDB so post-reload rollbacks are deterministic and pending counts derive directly from the persisted queue.
+1. **Conflict copies & persisted queue as source of truth (Slice 2):** Preserve rejected losing writes as visible conflict copies instead of dropping them, store inverse edits or pre-edit field values per queued mutation in IndexedDB so post-reload rollbacks are deterministic, protect persisted offline queues across session-expired reloads, and derive pending counts directly from the persisted queue.

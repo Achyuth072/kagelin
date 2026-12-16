@@ -3,21 +3,27 @@ import { mockStore } from "@/lib/mock/mock-store";
 import type { Project } from "@/lib/types/task";
 import { enqueueTaskTombstones } from "./task";
 
-interface CreateProjectInput {
+export interface CreateProjectInput {
   name: string;
   color: string;
   viewStyle?: "list" | "board";
 }
 
-interface UpdateProjectInput {
+export interface UpdateProjectInput {
   id: string;
   name?: string;
   color?: string;
   is_archived?: boolean;
+  expectedVersion?: number;
 }
 
+export type ArchiveProjectInput =
+  { id: string; expectedVersion?: number } | string;
+
 export const projectMutations = {
-  create: async (input: CreateProjectInput): Promise<Project> => {
+  create: async (
+    input: CreateProjectInput & { _clientId?: string },
+  ): Promise<Project> => {
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
@@ -26,6 +32,7 @@ export const projectMutations = {
 
     if (isGuest) {
       return mockStore.addProject({
+        id: input._clientId,
         name: input.name,
         color: input.color,
         view_style: viewStyle,
@@ -39,7 +46,7 @@ export const projectMutations = {
     if (!userId) throw new Error("Not authenticated");
 
     return adapter.tasks.createProject({
-      id: crypto.randomUUID(),
+      id: input._clientId || crypto.randomUUID(),
       user_id: userId,
       name: input.name,
       color: input.color,
@@ -53,7 +60,7 @@ export const projectMutations = {
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
-    const { id, ...updates } = input;
+    const { id, expectedVersion, ...updates } = input;
 
     if (isGuest) {
       const updatedProject = mockStore.updateProject(id, updates);
@@ -61,10 +68,15 @@ export const projectMutations = {
       return updatedProject;
     }
 
-    return getDataAdapter().tasks.updateProject(id, updates);
+    return expectedVersion !== undefined
+      ? getDataAdapter().tasks.updateProject(id, updates, { expectedVersion })
+      : getDataAdapter().tasks.updateProject(id, updates);
   },
 
-  archive: async (id: string): Promise<Project> => {
+  archive: async (input: ArchiveProjectInput): Promise<Project> => {
+    const id = typeof input === "string" ? input : input.id;
+    const expectedVersion =
+      typeof input === "string" ? undefined : input.expectedVersion;
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
@@ -75,7 +87,13 @@ export const projectMutations = {
       return project;
     }
 
-    return getDataAdapter().tasks.updateProject(id, { is_archived: true });
+    return expectedVersion !== undefined
+      ? getDataAdapter().tasks.updateProject(
+          id,
+          { is_archived: true },
+          { expectedVersion },
+        )
+      : getDataAdapter().tasks.updateProject(id, { is_archived: true });
   },
 
   moveTasksToInbox: async (projectId: string): Promise<void> => {

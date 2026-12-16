@@ -17,6 +17,11 @@ import {
   isContentKeyUnavailableError,
   onServerKeySignal,
 } from "@/lib/supabase/wrapClient";
+import {
+  isRecordNotFoundError,
+  isVersionConflictError,
+} from "@/lib/data/errors";
+import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
 
@@ -41,7 +46,8 @@ export default function QueryProvider({
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
 
-    const client = new QueryClient({
+    const client: QueryClient = new QueryClient({
+      mutationCache: createAppMutationCache(() => client),
       defaultOptions: {
         queries: {
           staleTime: 1000 * 60 * 5,
@@ -54,7 +60,10 @@ export default function QueryProvider({
           networkMode: initialIsGuest ? "always" : "online",
           // A purge does not stop a pending retry, which would reseal a discarded change after unlock.
           retry: (failureCount, error) =>
-            failureCount < 1 && !isContentKeyUnavailableError(error),
+            failureCount < 1 &&
+            !isContentKeyUnavailableError(error) &&
+            !isVersionConflictError(error) &&
+            !isRecordNotFoundError(error),
         },
       },
     });
@@ -120,12 +129,15 @@ export default function QueryProvider({
 
     client.setMutationDefaults(["createProject"], {
       mutationFn: projectMutations.create,
+      scope: { id: "projects" },
     });
     client.setMutationDefaults(["updateProject"], {
       mutationFn: projectMutations.update,
+      scope: { id: "projects" },
     });
     client.setMutationDefaults(["archiveProject"], {
       mutationFn: projectMutations.archive,
+      scope: { id: "projects" },
     });
 
     client.setMutationDefaults(["logFocusSession"], {

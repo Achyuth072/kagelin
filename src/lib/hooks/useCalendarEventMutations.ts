@@ -6,6 +6,7 @@ import { calendarEventMutations } from "@/lib/mutations/calendar-event";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
 import { toCalendarEventUI } from "@/lib/types/calendar-event";
 import type {
@@ -89,6 +90,7 @@ export function useCreateCalendarEvent() {
         is_archived: false,
         reminder_minutes: input.reminder_minutes ?? null,
         metadata: input.metadata ?? {},
+        version: 1,
         created_at: now,
         updated_at: now,
       };
@@ -135,7 +137,16 @@ export function useUpdateCalendarEvent() {
       calendarEventMutations.update(input),
     onMutate: async (input: UpdateCalendarEventInput) => {
       const context = await prepareCalendarSnapshot(queryClient);
-      const { id, ...updates } = input;
+      if (input.expectedVersion === undefined) {
+        const cachedVersion = findCachedEntityVersion(
+          context.snapshot,
+          input.id,
+        );
+        if (cachedVersion !== undefined) {
+          input.expectedVersion = cachedVersion;
+        }
+      }
+      const { id, expectedVersion: _expectedVersion, ...updates } = input;
 
       context.snapshot.forEach(([key]) => {
         queryClient.setQueryData<CalendarEvent[]>(key, (old) =>
@@ -149,6 +160,10 @@ export function useUpdateCalendarEvent() {
       return context;
     },
     onSuccess: (data: CalendarEvent) => {
+      queryClient.setQueriesData<CalendarEvent[]>(
+        { queryKey: ["calendar-events"] },
+        (old) => old?.map((e) => (e.id === data.id ? data : e)),
+      );
       useCalendarStore.getState().updateEvent(data.id, toCalendarEventUI(data));
       notifyLocalEdit();
     },

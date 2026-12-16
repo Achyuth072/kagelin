@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/AuthProvider";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
 import type { HabitEntry, HabitWithEntries } from "@/lib/types/habit";
 import { REMINDER_EVERY_DAY, ENTRY_VALUE_REST } from "@/lib/types/habit";
@@ -69,6 +70,7 @@ export function useCreateHabit() {
         reminder_time: input.reminder_time ?? null,
         reminder_days: input.reminder_days ?? REMINDER_EVERY_DAY,
         source_uuid: input.source_uuid ?? null,
+        version: 1,
         created_at: now,
         updated_at: now,
         entries: [],
@@ -86,8 +88,19 @@ export function useCreateHabit() {
 
       return { snapshot, tempId };
     },
-    onSuccess: () => {
+    onSuccess: (createdHabit, _input, context) => {
       markFirstAction();
+      if (createdHabit) {
+        queryClient.setQueriesData<HabitWithEntries[]>(
+          { queryKey: ["habits"] },
+          (old) =>
+            old?.map((h) =>
+              h.id === (context?.tempId ?? createdHabit.id)
+                ? { ...createdHabit, entries: h.entries }
+                : h,
+            ),
+        );
+      }
     },
     onError: (err, _input, context) => {
       rollBack(queryClient, context?.snapshot);
@@ -113,7 +126,14 @@ export function useUpdateHabit() {
         queryKey: ["habits"],
       });
 
-      const { id, ...updates } = input;
+      if (input.expectedVersion === undefined) {
+        const cachedVersion = findCachedEntityVersion(snapshot, input.id);
+        if (cachedVersion !== undefined) {
+          input.expectedVersion = cachedVersion;
+        }
+      }
+
+      const { id, expectedVersion: _expectedVersion, ...updates } = input;
       snapshot.forEach(([key]) => {
         queryClient.setQueryData<HabitWithEntries[]>(key, (old) =>
           old?.map((h) => (h.id === id ? applyReadableUpdate(h, updates) : h)),
@@ -121,6 +141,18 @@ export function useUpdateHabit() {
       });
 
       return { snapshot };
+    },
+    onSuccess: (updatedHabit) => {
+      if (!updatedHabit) return;
+      queryClient.setQueriesData<HabitWithEntries[]>(
+        { queryKey: ["habits"] },
+        (old) =>
+          old?.map((h) =>
+            h.id === updatedHabit.id
+              ? { ...updatedHabit, entries: h.entries }
+              : h,
+          ),
+      );
     },
     onError: (err, _input, context) => {
       rollBack(queryClient, context?.snapshot);

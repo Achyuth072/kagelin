@@ -82,7 +82,7 @@ export const calendarEventMutations = {
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
-    const { id, ...updates } = input;
+    const { id, expectedVersion, ...updates } = input;
 
     if (isGuest) {
       const updated = mockStore.updateEvent(id, updates);
@@ -98,7 +98,13 @@ export const calendarEventMutations = {
       ? { sync_state: applyCrudTransition(current.sync_state, "edit").newState }
       : {};
 
-    return adapter.calendar.updateEvent(id, { ...updates, ...syncUpdate });
+    return expectedVersion !== undefined
+      ? adapter.calendar.updateEvent(
+          id,
+          { ...updates, ...syncUpdate },
+          { expectedVersion },
+        )
+      : adapter.calendar.updateEvent(id, { ...updates, ...syncUpdate });
   },
 
   delete: async (id: string): Promise<void> => {

@@ -693,6 +693,7 @@ class MockStore {
         task.id ||
         `guest-task-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
       user_id: "guest",
+      version: task.version ?? 1,
       created_at: task.created_at || now,
       updated_at: now,
     }));
@@ -725,9 +726,11 @@ class MockStore {
     if (index === -1) return null;
 
     const updatedTasks = [...this.data.tasks];
+    const current = updatedTasks[index];
     updatedTasks[index] = {
-      ...updatedTasks[index],
+      ...current,
       ...updates,
+      version: (current.version ?? 1) + 1,
       updated_at: new Date().toISOString(),
     };
     this.data.tasks = updatedTasks;
@@ -747,6 +750,7 @@ class MockStore {
         const updated: Task = {
           ...task,
           ...updates,
+          version: (task.version ?? 1) + 1,
           updated_at: now,
         };
         if (
@@ -786,15 +790,20 @@ class MockStore {
   }
 
   addProject(
-    project: Omit<Project, "id" | "user_id" | "created_at" | "updated_at">,
+    project: Omit<Project, "id" | "user_id" | "created_at" | "updated_at"> & {
+      id?: string;
+    },
   ): Project {
     const now = new Date().toISOString();
     const newProject: Project = {
       ...project,
-      id: `guest-project-${Date.now()}-${Math.random()
-        .toString(36)
-        .substr(2, 9)}`,
+      id:
+        project.id ??
+        `guest-project-${Date.now()}-${Math.random()
+          .toString(36)
+          .substr(2, 9)}`,
       user_id: "guest",
+      version: project.version ?? 1,
       created_at: now,
       updated_at: now,
     };
@@ -809,9 +818,11 @@ class MockStore {
     if (index === -1) return null;
 
     const updatedProjects = [...this.data.projects];
+    const current = updatedProjects[index];
     updatedProjects[index] = {
-      ...updatedProjects[index],
+      ...current,
       ...updates,
+      version: (current.version ?? 1) + 1,
       updated_at: new Date().toISOString(),
     };
     this.data.projects = updatedProjects;
@@ -918,7 +929,9 @@ class MockStore {
     habit: Omit<
       Habit,
       "id" | "user_id" | "created_at" | "updated_at" | "sort_order"
-    >,
+    > & {
+      id?: string;
+    },
   ): Habit {
     const now = new Date().toISOString();
     const newHabit: Habit = {
@@ -926,8 +939,11 @@ class MockStore {
       question: habit.question ?? null,
       reminder_time: habit.reminder_time ?? null,
       reminder_days: habit.reminder_days ?? REMINDER_EVERY_DAY,
-      id: `guest-habit-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      id:
+        habit.id ??
+        `guest-habit-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       user_id: "guest",
+      version: habit.version ?? 1,
       created_at: now,
       updated_at: now,
       start_date: habit.start_date || now.split("T")[0],
@@ -945,9 +961,11 @@ class MockStore {
     if (index === -1) return null;
 
     const updatedHabits = [...this.data.habits];
+    const current = updatedHabits[index];
     updatedHabits[index] = {
-      ...updatedHabits[index],
+      ...current,
       ...updates,
+      version: (current.version ?? 1) + 1,
       updated_at: new Date().toISOString(),
     };
     this.data.habits = updatedHabits;
@@ -1035,6 +1053,7 @@ class MockStore {
         event.id ??
         `guest-event-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       user_id: "guest",
+      version: event.version ?? 1,
       created_at: now,
       updated_at: now,
     };
@@ -1053,9 +1072,11 @@ class MockStore {
     if (index === -1) return null;
 
     const updatedEvents = [...this.data.events];
+    const current = updatedEvents[index];
     updatedEvents[index] = {
-      ...updatedEvents[index],
+      ...current,
       ...updates,
+      version: (current.version ?? 1) + 1,
       updated_at: new Date().toISOString(),
     };
     this.data.events = updatedEvents;

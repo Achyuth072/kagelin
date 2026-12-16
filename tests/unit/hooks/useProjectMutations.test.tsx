@@ -66,7 +66,7 @@ describe("useArchiveProject", () => {
       wrapper: createWrapper(queryClient),
     });
 
-    result.current.mutate("1");
+    result.current.mutate({ id: "1" });
 
     await waitFor(() => {
       const cached = queryClient.getQueryData<Partial<Project>[]>([
@@ -93,7 +93,7 @@ describe("useArchiveProject", () => {
       wrapper: createWrapper(queryClient),
     });
 
-    result.current.mutate("1");
+    result.current.mutate({ id: "1" });
 
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
@@ -105,5 +105,27 @@ describe("useArchiveProject", () => {
     ]);
     expect(cached?.length).toBe(1);
     expect(cached?.[0]?.id).toBe("1");
+  });
+
+  it("tolerates legacy bare-string variables persisted from v1.58", async () => {
+    const { projectMutations } = await import("@/lib/mutations/project");
+    const initialProjects: Partial<Project>[] = [
+      { id: "1", name: "Project A", is_archived: false, version: 2 },
+    ];
+    queryClient.setQueryData(["projects", false], initialProjects);
+
+    const { result } = renderHook(() => useArchiveProject(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    result.current.mutate("1");
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(projectMutations.archive).toHaveBeenCalledWith(
+      "1",
+      expect.anything(),
+    );
   });
 });

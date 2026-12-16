@@ -95,7 +95,7 @@ export function EditProjectDialog({
   const handleArchive = () => {
     if (!project) return;
     trigger("thud");
-    archiveProject.mutate(project.id);
+    archiveProject.mutate({ id: project.id });
     onOpenChange(false);
   };
 

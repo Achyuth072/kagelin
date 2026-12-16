@@ -3,8 +3,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/AuthProvider";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
+import { applyReadableUpdate } from "@/lib/crypto/unreadable";
 import type { Project } from "@/lib/types/task";
-import { projectMutations } from "@/lib/mutations/project";
+import {
+  projectMutations,
+  type ArchiveProjectInput,
+  type CreateProjectInput,
+  type UpdateProjectInput,
+} from "@/lib/mutations/project";
 
 export function useCreateProject() {
   const queryClient = useQueryClient();
@@ -12,8 +19,11 @@ export function useCreateProject() {
 
   return useMutation({
     mutationKey: ["createProject"],
+    scope: { id: "projects" },
     mutationFn: projectMutations.create,
-    onMutate: async (newProject) => {
+    onMutate: async (
+      newProject: CreateProjectInput & { _clientId?: string },
+    ) => {
       await queryClient.cancelQueries({ queryKey: ["projects"] });
 
       const previousProjects = queryClient.getQueryData<Project[]>([
@@ -21,16 +31,21 @@ export function useCreateProject() {
         isGuestMode,
       ]);
 
+      const clientId = newProject._clientId || crypto.randomUUID();
+      newProject._clientId = clientId;
+      const now = new Date().toISOString();
+
       const optimisticProject: Project = {
-        id: crypto.randomUUID(),
-        user_id: "",
+        id: clientId,
+        user_id: isGuestMode ? "guest" : "",
         name: newProject.name,
         color: newProject.color,
         view_style: newProject.viewStyle ?? "list",
         is_inbox: false,
         is_archived: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        version: 1,
+        created_at: now,
+        updated_at: now,
       };
 
       queryClient.setQueryData<Project[]>(["projects", isGuestMode], (old) => [
@@ -38,7 +53,15 @@ export function useCreateProject() {
         optimisticProject,
       ]);
 
-      return { previousProjects };
+      return { previousProjects, tempId: clientId };
+    },
+    onSuccess: (createdProject, _newProject, context) => {
+      if (!createdProject) return;
+      queryClient.setQueryData<Project[]>(["projects", isGuestMode], (old) =>
+        old?.map((p) =>
+          p.id === (context?.tempId ?? createdProject.id) ? createdProject : p,
+        ),
+      );
     },
     onError: (err, _newProject, context) => {
       if (context?.previousProjects) {
@@ -60,8 +83,41 @@ export function useUpdateProject() {
 
   return useMutation({
     mutationKey: ["updateProject"],
+    scope: { id: "projects" },
     mutationFn: projectMutations.update,
-    onError: (err) => {
+    onMutate: async (input: UpdateProjectInput) => {
+      await queryClient.cancelQueries({ queryKey: ["projects"] });
+
+      const snapshot = queryClient.getQueriesData<Project[]>({
+        queryKey: ["projects"],
+      });
+
+      if (input.expectedVersion === undefined) {
+        const cachedVersion = findCachedEntityVersion(snapshot, input.id);
+        if (cachedVersion !== undefined) {
+          input.expectedVersion = cachedVersion;
+        }
+      }
+
+      const { id, expectedVersion: _expectedVersion, ...updates } = input;
+      snapshot.forEach(([key]) => {
+        queryClient.setQueryData<Project[]>(key, (old) =>
+          old?.map((p) => (p.id === id ? applyReadableUpdate(p, updates) : p)),
+        );
+      });
+
+      return { snapshot };
+    },
+    onSuccess: (updatedProject) => {
+      if (!updatedProject) return;
+      queryClient.setQueriesData<Project[]>({ queryKey: ["projects"] }, (old) =>
+        old?.map((p) => (p.id === updatedProject.id ? updatedProject : p)),
+      );
+    },
+    onError: (err, _vars, context) => {
+      context?.snapshot.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
       handleMutationError(err);
     },
     onSettled: () => {
@@ -76,9 +132,26 @@ export function useArchiveProject() {
 
   return useMutation({
     mutationKey: ["archiveProject"],
+    scope: { id: "projects" },
     mutationFn: projectMutations.archive,
-    onMutate: async (id) => {
+    onMutate: async (input: ArchiveProjectInput) => {
       await queryClient.cancelQueries({ queryKey: ["projects"] });
+
+      const id = typeof input === "string" ? input : input.id;
+      const allSnapshots = queryClient.getQueriesData<Project[]>({
+        queryKey: ["projects"],
+      });
+
+      if (
+        typeof input === "object" &&
+        input !== null &&
+        input.expectedVersion === undefined
+      ) {
+        const cachedVersion = findCachedEntityVersion(allSnapshots, id);
+        if (cachedVersion !== undefined) {
+          input.expectedVersion = cachedVersion;
+        }
+      }
 
       const previousProjects = queryClient.getQueryData<Project[]>([
         "projects",
@@ -91,7 +164,13 @@ export function useArchiveProject() {
 
       return { previousProjects };
     },
-    onError: (err, _id, context) => {
+    onSuccess: (archivedProject) => {
+      if (!archivedProject) return;
+      queryClient.setQueriesData<Project[]>({ queryKey: ["projects"] }, (old) =>
+        old?.map((p) => (p.id === archivedProject.id ? archivedProject : p)),
+      );
+    },
+    onError: (err, _vars, context) => {
       if (context?.previousProjects) {
         queryClient.setQueryData(
           ["projects", isGuestMode],
