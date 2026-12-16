@@ -332,28 +332,18 @@ export const taskMutations = {
       shouldNotifySync = true;
     }
 
+    const togglePayload = {
+      is_completed,
+      completed_at: is_completed ? new Date().toISOString() : null,
+      ...(seriesId && !currentTask.recurring_series_id
+        ? { recurring_series_id: seriesId }
+        : {}),
+      ...syncUpdates,
+    };
     const updatedTask =
       expectedVersion !== undefined
-        ? await adapter.tasks.updateTask(
-            id,
-            {
-              is_completed,
-              completed_at: is_completed ? new Date().toISOString() : null,
-              ...(seriesId && !currentTask.recurring_series_id
-                ? { recurring_series_id: seriesId }
-                : {}),
-              ...syncUpdates,
-            },
-            { expectedVersion },
-          )
-        : await adapter.tasks.updateTask(id, {
-            is_completed,
-            completed_at: is_completed ? new Date().toISOString() : null,
-            ...(seriesId && !currentTask.recurring_series_id
-              ? { recurring_series_id: seriesId }
-              : {}),
-            ...syncUpdates,
-          });
+        ? await adapter.tasks.updateTask(id, togglePayload, { expectedVersion })
+        : await adapter.tasks.updateTask(id, togglePayload);
     if (shouldNotifySync) notifyLocalEdit();
     let newRecurringTask: Task | undefined;
 

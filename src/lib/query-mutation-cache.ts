@@ -73,6 +73,19 @@ function extractReturnedRowMeta(
   };
 }
 
+export function findCachedEntityVersion<
+  T extends { id: string; version?: number },
+>(
+  snapshots: Array<[readonly unknown[], T[] | undefined]>,
+  id: string,
+): number | undefined {
+  for (const [, list] of snapshots) {
+    const found = list?.find((item) => item.id === id);
+    if (found && typeof found.version === "number") return found.version;
+  }
+  return undefined;
+}
+
 export function invalidateEntityQueries(
   queryClient: QueryClient,
   entityType: VersionedEntityType,

@@ -40,7 +40,7 @@ Optimistic UI updates capture pre-edit cache snapshots inside each React hook's 
 
 ### 2. Multi-device conflicts under E2EE (no conflict copies or merge UI yet)
 
-Standard single-record user updates enforce a plaintext per-record `version` / `If-Match` precondition ([ADR 0029](adr/0029-optimistic-concurrency-guard-and-idempotent-creates.md)), so stale writes are rejected (`412`) rather than silently overwriting newer edits. However, because content fields are end-to-end encrypted per row on the client, the server cannot inspect or merge field-level diffs.
+Standard single-record user updates enforce a plaintext per-record `version` / `If-Match` precondition ([ADR 0029](adr/0029-plaintext-record-version-for-optimistic-concurrency.md)), so stale writes are rejected (`412`) rather than silently overwriting newer edits. However, because content fields are end-to-end encrypted per row on the client, the server cannot inspect or merge field-level diffs.
 
 - If two devices edit the same task, habit, project, or event while offline or concurrently, **the second device's stale write is rejected, the app refreshes to show the winning server state, and a warning toast is shown**.
 - Rejected losing writes are **not** preserved as visible conflict copies or offered in a merge UI yet (planned for Slice 2). _(CalDAV sync also uses `If-Match` ETags and `412` recovery, though its conflict policy remains LWW.)_

@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/AuthProvider";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
 import type { Project } from "@/lib/types/task";
 import {
@@ -11,17 +12,6 @@ import {
   type CreateProjectInput,
   type UpdateProjectInput,
 } from "@/lib/mutations/project";
-
-function findCachedProjectVersion(
-  snapshot: [readonly unknown[], Project[] | undefined][],
-  id: string,
-): number | undefined {
-  for (const [, projects] of snapshot) {
-    const found = projects?.find((p) => p.id === id);
-    if (found && typeof found.version === "number") return found.version;
-  }
-  return undefined;
-}
 
 export function useCreateProject() {
   const queryClient = useQueryClient();
@@ -103,7 +93,7 @@ export function useUpdateProject() {
       });
 
       if (input.expectedVersion === undefined) {
-        const cachedVersion = findCachedProjectVersion(snapshot, input.id);
+        const cachedVersion = findCachedEntityVersion(snapshot, input.id);
         if (cachedVersion !== undefined) {
           input.expectedVersion = cachedVersion;
         }
@@ -157,7 +147,7 @@ export function useArchiveProject() {
         input !== null &&
         input.expectedVersion === undefined
       ) {
-        const cachedVersion = findCachedProjectVersion(allSnapshots, id);
+        const cachedVersion = findCachedEntityVersion(allSnapshots, id);
         if (cachedVersion !== undefined) {
           input.expectedVersion = cachedVersion;
         }

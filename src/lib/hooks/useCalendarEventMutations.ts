@@ -6,6 +6,7 @@ import { calendarEventMutations } from "@/lib/mutations/calendar-event";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
 import { toCalendarEventUI } from "@/lib/types/calendar-event";
 import type {
@@ -137,11 +138,12 @@ export function useUpdateCalendarEvent() {
     onMutate: async (input: UpdateCalendarEventInput) => {
       const context = await prepareCalendarSnapshot(queryClient);
       if (input.expectedVersion === undefined) {
-        const cachedEvent = context.snapshot
-          .flatMap(([, data]) => data ?? [])
-          .find((e) => e.id === input.id);
-        if (typeof cachedEvent?.version === "number") {
-          input.expectedVersion = cachedEvent.version;
+        const cachedVersion = findCachedEntityVersion(
+          context.snapshot,
+          input.id,
+        );
+        if (cachedVersion !== undefined) {
+          input.expectedVersion = cachedVersion;
         }
       }
       const { id, expectedVersion: _expectedVersion, ...updates } = input;

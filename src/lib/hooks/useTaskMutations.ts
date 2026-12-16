@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import type { Task, CreateTaskInput } from "@/lib/types/task";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { notify } from "@/lib/notify";
 
 import { taskMutations } from "@/lib/mutations/task";
@@ -201,10 +202,11 @@ function findCachedTaskVersion(
   snapshot: TasksSnapshot,
   id: string,
 ): number | undefined {
-  for (const [, data] of [...snapshot.tasks, ...snapshot.subtasks]) {
-    const found = data?.find((t) => t.id === id);
-    if (found && typeof found.version === "number") return found.version;
-  }
+  const fromList = findCachedEntityVersion(
+    [...snapshot.tasks, ...snapshot.subtasks],
+    id,
+  );
+  if (fromList !== undefined) return fromList;
   for (const [, task] of snapshot.singleTasks) {
     if (task?.id === id && typeof task.version === "number") {
       return task.version;
