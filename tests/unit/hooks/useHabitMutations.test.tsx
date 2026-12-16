@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import {
   useCreateHabit,
   useUpdateHabit,
@@ -42,6 +43,7 @@ describe("useHabitMutations", () => {
     localStorage.clear();
     resetTelemetryConsentCache();
     queryClient = new QueryClient({
+      mutationCache: createAppMutationCache(() => queryClient),
       defaultOptions: {
         mutations: { retry: false },
         queries: { retry: false },
@@ -427,8 +429,8 @@ describe("useHabitMutations", () => {
     describe("TC-N-03: Delete habit with optimistic update", () => {
       it("should remove from cache and delete from DB", async () => {
         const existingHabits = [
-          { id: "habit-1", name: "Habit 1", entries: [] },
-          { id: "habit-2", name: "Habit 2", entries: [] },
+          { id: "habit-1", name: "Habit 1", sort_order: 0, entries: [] },
+          { id: "habit-2", name: "Habit 2", sort_order: 1, entries: [] },
         ];
 
         queryClient.setQueryData(
@@ -465,8 +467,8 @@ describe("useHabitMutations", () => {
     describe("TC-E-02: Delete with rollback on error", () => {
       it("should revert cache on error", async () => {
         const existingHabits = [
-          { id: "habit-1", name: "Habit 1", entries: [] },
-          { id: "habit-2", name: "Habit 2", entries: [] },
+          { id: "habit-1", name: "Habit 1", sort_order: 0, entries: [] },
+          { id: "habit-2", name: "Habit 2", sort_order: 1, entries: [] },
         ];
 
         queryClient.setQueryData(

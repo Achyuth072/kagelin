@@ -130,6 +130,24 @@ their text, or discards them. Because it contains decrypted user
 content, it follows the same on-device privacy rules as cached content and is
 cleared when the device is **Locked** or **Signed out**.
 
+### Parked queue
+
+Queued offline edits preserved across a passive session-expired reload so
+unsynced work is not silently lost before the user can sign back in. It is
+account-scoped, device-local, and automatically expires after 7 days. On
+Kagelin Cloud, a **Parked queue** is sealed under the account's current
+**content key** before the device purges cached reads and keys, leaving no
+plaintext on disk while signed out; on **Self-Hosted** instances, it is tagged
+to the account with an explicit discard option on the sign-in screen. Explicit
+**Signed out** actions, **Locked** transitions, **Stale device** key
+retirements, and signing in as a different **Account** always wipe it
+immediately.
+
+_Not to be confused with_ a **Conflict copy**: a **Parked queue** holds
+unsent offline edits waiting for re-authentication before replay; a
+**Conflict copy** holds a write the server already rejected with a **Version
+conflict**.
+
 ---
 
 ## Accounts and sign-in

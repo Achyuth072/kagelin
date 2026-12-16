@@ -5,6 +5,10 @@ import { useAuth } from "@/components/AuthProvider";
 import { handleMutationError } from "@/lib/utils/mutation-error";
 import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
+import {
+  capturePreviousFields,
+  type RollbackDescriptor,
+} from "@/lib/sync/mutation-rollback";
 import type { Project } from "@/lib/types/task";
 import {
   projectMutations,
@@ -25,11 +29,6 @@ export function useCreateProject() {
       newProject: CreateProjectInput & { _clientId?: string },
     ) => {
       await queryClient.cancelQueries({ queryKey: ["projects"] });
-
-      const previousProjects = queryClient.getQueryData<Project[]>([
-        "projects",
-        isGuestMode,
-      ]);
 
       const clientId = newProject._clientId || crypto.randomUUID();
       newProject._clientId = clientId;
@@ -53,7 +52,13 @@ export function useCreateProject() {
         optimisticProject,
       ]);
 
-      return { previousProjects, tempId: clientId };
+      return {
+        rollback: {
+          kind: "createProject",
+          clientId,
+        } satisfies RollbackDescriptor,
+        tempId: clientId,
+      };
     },
     onSuccess: (createdProject, _newProject, context) => {
       if (!createdProject) return;
@@ -62,15 +67,6 @@ export function useCreateProject() {
           p.id === (context?.tempId ?? createdProject.id) ? createdProject : p,
         ),
       );
-    },
-    onError: (err, _newProject, context) => {
-      if (context?.previousProjects) {
-        queryClient.setQueryData(
-          ["projects", isGuestMode],
-          context.previousProjects,
-        );
-      }
-      handleMutationError(err);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -100,25 +96,30 @@ export function useUpdateProject() {
       }
 
       const { id, expectedVersion: _expectedVersion, ...updates } = input;
+      const existing = snapshot
+        .flatMap(([, list]) => list ?? [])
+        .find((p) => p.id === id);
+      const previousFields = capturePreviousFields(existing, updates);
+
       snapshot.forEach(([key]) => {
         queryClient.setQueryData<Project[]>(key, (old) =>
           old?.map((p) => (p.id === id ? applyReadableUpdate(p, updates) : p)),
         );
       });
 
-      return { snapshot };
+      return {
+        rollback: {
+          kind: "patchProject",
+          id,
+          previousFields,
+        } satisfies RollbackDescriptor,
+      };
     },
     onSuccess: (updatedProject) => {
       if (!updatedProject) return;
       queryClient.setQueriesData<Project[]>({ queryKey: ["projects"] }, (old) =>
         old?.map((p) => (p.id === updatedProject.id ? updatedProject : p)),
       );
-    },
-    onError: (err, _vars, context) => {
-      context?.snapshot.forEach(([key, data]) => {
-        queryClient.setQueryData(key, data);
-      });
-      handleMutationError(err);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -157,27 +158,28 @@ export function useArchiveProject() {
         "projects",
         isGuestMode,
       ]);
+      const existing =
+        previousProjects?.find((p) => p.id === id) ??
+        allSnapshots.flatMap(([, list]) => list ?? []).find((p) => p.id === id);
 
       queryClient.setQueryData<Project[]>(["projects", isGuestMode], (old) =>
         old?.filter((project) => project.id !== id),
       );
 
-      return { previousProjects };
+      return existing
+        ? {
+            rollback: {
+              kind: "archiveProject",
+              project: existing,
+            } satisfies RollbackDescriptor,
+          }
+        : {};
     },
     onSuccess: (archivedProject) => {
       if (!archivedProject) return;
       queryClient.setQueriesData<Project[]>({ queryKey: ["projects"] }, (old) =>
         old?.map((p) => (p.id === archivedProject.id ? archivedProject : p)),
       );
-    },
-    onError: (err, _vars, context) => {
-      if (context?.previousProjects) {
-        queryClient.setQueryData(
-          ["projects", isGuestMode],
-          context.previousProjects,
-        );
-      }
-      handleMutationError(err);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });

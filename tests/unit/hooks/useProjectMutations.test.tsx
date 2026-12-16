@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import { useArchiveProject } from "@/lib/hooks/useProjectMutations";
 import type { Project } from "@/lib/types/task";
 import React from "react";
@@ -47,6 +48,7 @@ describe("useArchiveProject", () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({
+      mutationCache: createAppMutationCache(() => queryClient),
       defaultOptions: {
         queries: { retry: false },
         mutations: { retry: false },

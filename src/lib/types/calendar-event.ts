@@ -88,3 +88,28 @@ export function toCalendarEventUI(event: CalendarEvent): CalendarEventUI {
     ...(event.unreadable && { unreadable: event.unreadable }),
   };
 }
+
+export function toPartialCalendarEventUI(
+  fields: Partial<CalendarEvent>,
+): Partial<CalendarEventUI> {
+  const result: Partial<CalendarEventUI> = {};
+  if (fields.title !== undefined) result.title = fields.title;
+  if (fields.start_time !== undefined) {
+    result.start = new Date(fields.start_time);
+  }
+  if (fields.end_time !== undefined) result.end = new Date(fields.end_time);
+  if (fields.all_day !== undefined) result.allDay = fields.all_day;
+  if (fields.color !== undefined) result.color = fields.color;
+  if (fields.description !== undefined) result.description = fields.description;
+  if (fields.location !== undefined) result.location = fields.location;
+  if (fields.category !== undefined) result.category = fields.category;
+  if (fields.is_archived !== undefined) result.isArchived = fields.is_archived;
+  if (fields.reminder_minutes !== undefined) {
+    result.reminderMinutes = fields.reminder_minutes;
+  }
+  if (fields.metadata !== undefined) {
+    result.metadata = fields.metadata ?? undefined;
+  }
+  if ("unreadable" in fields) result.unreadable = fields.unreadable;
+  return result;
+}

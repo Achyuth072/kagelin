@@ -9,6 +9,13 @@ import {
   conflictCopyStore,
   VERSIONED_ENTITY_META,
 } from "@/lib/sync/conflict-copies";
+import {
+  applyRollback,
+  rebasePendingRollbackFields,
+  ROLLBACK_MUTATION_KEYS,
+  type RollbackDescriptor,
+} from "@/lib/sync/mutation-rollback";
+import { handleMutationError } from "@/lib/utils/mutation-error";
 import { useUiStore } from "@/lib/store/uiStore";
 
 const TOAST_DEDUPE_WINDOW_MS = 3000;
@@ -277,10 +284,20 @@ export function createAppMutationCache(
       }
     },
 
-    onError: (error, variables, _context, mutation) => {
+    onError: (error, variables, context, mutation) => {
+      const queryClient = getQueryClient();
+      const keyName = getMutationKeyName(mutation.options.mutationKey);
+      const rollback = (
+        context as { rollback?: RollbackDescriptor } | undefined
+      )?.rollback;
+
+      const runRollback = () => {
+        if (!rollback) return;
+        applyRollback(queryClient, rollback);
+        rebasePendingRollbackFields(cache, mutation, rollback);
+      };
+
       if (isVersionConflictError(error)) {
-        const queryClient = getQueryClient();
-        const keyName = getMutationKeyName(mutation.options.mutationKey);
         const { losingPatch, includesToggle } = extractLosingPatch(
           keyName,
           variables,
@@ -302,6 +319,7 @@ export function createAppMutationCache(
           actualVersion: error.actualVersion,
         });
 
+        runRollback();
         invalidateEntityQueries(queryClient, error.entityType);
         emitDeduplicatedWarning(
           `concurrency:conflict:${error.entityType}:${error.entityId}`,
@@ -317,11 +335,35 @@ export function createAppMutationCache(
       }
 
       if (isRecordNotFoundError(error)) {
-        invalidateEntityQueries(getQueryClient(), error.entityType);
+        runRollback();
+        invalidateEntityQueries(queryClient, error.entityType);
         emitDeduplicatedWarning(
           `concurrency:not-found:${error.entityType}:${error.entityId}`,
           "Item was deleted on another device",
         );
+        return;
+      }
+
+      const coveredEntity = keyName
+        ? ROLLBACK_MUTATION_KEYS[keyName]
+        : undefined;
+      if (!coveredEntity && !rollback) return;
+
+      runRollback();
+      if (coveredEntity) {
+        invalidateEntityQueries(queryClient, coveredEntity);
+      }
+
+      const message = error instanceof Error ? error.message : String(error);
+      const dedupeKey = `mutation-error:${message}`;
+      const now = Date.now();
+      const lastShown = recentToasts.get(dedupeKey);
+      if (
+        lastShown === undefined ||
+        now - lastShown >= TOAST_DEDUPE_WINDOW_MS
+      ) {
+        recentToasts.set(dedupeKey, now);
+        handleMutationError(error);
       }
     },
   });

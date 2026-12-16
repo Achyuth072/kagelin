@@ -31,6 +31,7 @@ export function applyReadableUpdate<T extends object>(
 ): T {
   const { unreadable, ...rest } = row as T & MaybeUnreadable;
   const merged = { ...rest, ...updates } as T;
+  if ("unreadable" in updates) return merged;
   const fields = updates as Record<string, unknown>;
   const remaining = unreadable?.filter(
     (column) => fields[column] === undefined,

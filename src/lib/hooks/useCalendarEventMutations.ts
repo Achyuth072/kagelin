@@ -5,53 +5,21 @@ import { useAuth } from "@/components/AuthProvider";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
-import { handleMutationError } from "@/lib/utils/mutation-error";
 import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
-import { toCalendarEventUI } from "@/lib/types/calendar-event";
+import {
+  capturePreviousFields,
+  type RollbackDescriptor,
+} from "@/lib/sync/mutation-rollback";
+import {
+  toCalendarEventUI,
+  toPartialCalendarEventUI,
+} from "@/lib/types/calendar-event";
 import type {
   CreateCalendarEventInput,
   UpdateCalendarEventInput,
   CalendarEvent,
-  CalendarEventUI,
 } from "@/lib/types/calendar-event";
-
-type CalendarEventsSnapshot = [
-  readonly unknown[],
-  CalendarEvent[] | undefined,
-][];
-
-interface CalendarMutationContext {
-  snapshot: CalendarEventsSnapshot;
-  previousStoreEvents: CalendarEventUI[];
-  tempId?: string;
-}
-
-async function prepareCalendarSnapshot(
-  queryClient: ReturnType<typeof useQueryClient>,
-): Promise<CalendarMutationContext> {
-  await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
-  return {
-    snapshot: queryClient.getQueriesData<CalendarEvent[]>({
-      queryKey: ["calendar-events"],
-    }),
-    previousStoreEvents: useCalendarStore.getState().events,
-  };
-}
-
-function restoreCalendarSnapshot(
-  queryClient: ReturnType<typeof useQueryClient>,
-  context?: CalendarMutationContext,
-  err?: unknown,
-) {
-  context?.snapshot.forEach(([key, data]) =>
-    queryClient.setQueryData(key, data),
-  );
-  if (context?.previousStoreEvents) {
-    useCalendarStore.setState({ events: context.previousStoreEvents });
-  }
-  if (err) handleMutationError(err);
-}
 
 export function useCreateCalendarEvent() {
   const queryClient = useQueryClient();
@@ -65,7 +33,7 @@ export function useCreateCalendarEvent() {
     onMutate: async (
       input: CreateCalendarEventInput & { _clientId?: string },
     ) => {
-      const context = await prepareCalendarSnapshot(queryClient);
+      await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
       const tempId = input._clientId || crypto.randomUUID();
       input._clientId = tempId;
       const now = new Date().toISOString();
@@ -95,31 +63,32 @@ export function useCreateCalendarEvent() {
         updated_at: now,
       };
 
-      context.snapshot.forEach(([key, data]) => {
-        queryClient.setQueryData<CalendarEvent[]>(key, [
-          ...(data ?? []),
-          optimisticEvent,
-        ]);
-      });
+      queryClient.setQueriesData<CalendarEvent[]>(
+        { queryKey: ["calendar-events"] },
+        (old) => [...(old ?? []), optimisticEvent],
+      );
       useCalendarStore.getState().addEvent(toCalendarEventUI(optimisticEvent));
 
-      return { ...context, tempId };
+      return {
+        rollback: {
+          kind: "createCalendarEvent",
+          clientId: tempId,
+        } satisfies RollbackDescriptor,
+        tempId,
+      };
     },
     onSuccess: (data: CalendarEvent, _input, context) => {
       if (context?.tempId && data.id !== context.tempId) {
-        context.snapshot.forEach(([key]) => {
-          queryClient.setQueryData<CalendarEvent[]>(key, (old) =>
-            old?.map((e) => (e.id === context.tempId ? data : e)),
-          );
-        });
+        queryClient.setQueriesData<CalendarEvent[]>(
+          { queryKey: ["calendar-events"] },
+          (old) => old?.map((e) => (e.id === context.tempId ? data : e)),
+        );
         useCalendarStore
           .getState()
           .updateEvent(context.tempId, toCalendarEventUI(data));
       }
       notifyLocalEdit();
     },
-    onError: (err, _input, context) =>
-      restoreCalendarSnapshot(queryClient, context, err),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
       queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
@@ -136,28 +105,38 @@ export function useUpdateCalendarEvent() {
     mutationFn: (input: UpdateCalendarEventInput) =>
       calendarEventMutations.update(input),
     onMutate: async (input: UpdateCalendarEventInput) => {
-      const context = await prepareCalendarSnapshot(queryClient);
+      await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
+      const snapshots = queryClient.getQueriesData<CalendarEvent[]>({
+        queryKey: ["calendar-events"],
+      });
       if (input.expectedVersion === undefined) {
-        const cachedVersion = findCachedEntityVersion(
-          context.snapshot,
-          input.id,
-        );
+        const cachedVersion = findCachedEntityVersion(snapshots, input.id);
         if (cachedVersion !== undefined) {
           input.expectedVersion = cachedVersion;
         }
       }
       const { id, expectedVersion: _expectedVersion, ...updates } = input;
+      const existing = snapshots
+        .flatMap(([, list]) => list ?? [])
+        .find((e) => e.id === id);
+      const previousFields = capturePreviousFields(existing, updates);
 
-      context.snapshot.forEach(([key]) => {
-        queryClient.setQueryData<CalendarEvent[]>(key, (old) =>
+      queryClient.setQueriesData<CalendarEvent[]>(
+        { queryKey: ["calendar-events"] },
+        (old) =>
           old?.map((e) => (e.id === id ? applyReadableUpdate(e, updates) : e)),
-        );
-      });
+      );
       useCalendarStore
         .getState()
-        .updateEvent(id, updates as Partial<CalendarEventUI>);
+        .updateEvent(id, toPartialCalendarEventUI(updates));
 
-      return context;
+      return {
+        rollback: {
+          kind: "patchCalendarEvent",
+          id,
+          previousFields,
+        } satisfies RollbackDescriptor,
+      };
     },
     onSuccess: (data: CalendarEvent) => {
       queryClient.setQueriesData<CalendarEvent[]>(
@@ -167,8 +146,6 @@ export function useUpdateCalendarEvent() {
       useCalendarStore.getState().updateEvent(data.id, toCalendarEventUI(data));
       notifyLocalEdit();
     },
-    onError: (err, _input, context) =>
-      restoreCalendarSnapshot(queryClient, context, err),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
     },
@@ -183,20 +160,30 @@ export function useDeleteCalendarEvent() {
     scope: { id: "calendar-events" },
     mutationFn: (id: string) => calendarEventMutations.delete(id),
     onMutate: async (id: string) => {
-      const context = await prepareCalendarSnapshot(queryClient);
-
-      context.snapshot.forEach(([key]) => {
-        queryClient.setQueryData<CalendarEvent[]>(key, (old) =>
-          old?.filter((e) => e.id !== id),
-        );
+      await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
+      const snapshots = queryClient.getQueriesData<CalendarEvent[]>({
+        queryKey: ["calendar-events"],
       });
+      const existing = snapshots
+        .flatMap(([, list]) => list ?? [])
+        .find((e) => e.id === id);
+
+      queryClient.setQueriesData<CalendarEvent[]>(
+        { queryKey: ["calendar-events"] },
+        (old) => old?.filter((e) => e.id !== id),
+      );
       useCalendarStore.getState().deleteEvent(id);
 
-      return context;
+      return existing
+        ? {
+            rollback: {
+              kind: "deleteCalendarEvent",
+              event: existing,
+            } satisfies RollbackDescriptor,
+          }
+        : {};
     },
     onSuccess: () => notifyLocalEdit(),
-    onError: (err, _id, context) =>
-      restoreCalendarSnapshot(queryClient, context, err),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
     },
