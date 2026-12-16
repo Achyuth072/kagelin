@@ -247,6 +247,73 @@ describe("AppSidebar offline queue counter", () => {
     });
   });
 
+  it("shows Syncing · N queued while draining online and returns to Encrypted once drained", async () => {
+    setNavigatorOnline(false);
+    const queryClient = createTestQueryClient();
+    const resolvers: Array<() => void> = [];
+
+    function ControlledMutator() {
+      const { mutate } = useMutation({
+        mutationKey: ["createTask"],
+        mutationFn: () =>
+          new Promise<string>((resolve) => {
+            resolvers.push(() => resolve("ok"));
+          }),
+      });
+      return (
+        <button type="button" onClick={() => mutate()}>
+          Queue Controlled
+        </button>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ControlledMutator />
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const queueBtn = screen.getByRole("button", { name: "Queue Controlled" });
+    fireEvent.click(queueBtn);
+    fireEvent.click(queueBtn);
+
+    const btn = screen.getByRole("button", {
+      name: /Data & Ownership/i,
+    });
+
+    await waitFor(() => {
+      expect(btn).toHaveTextContent("Offline");
+      expect(btn).toHaveTextContent("2 queued");
+      expect(btn).toHaveAttribute("data-tooltip", "Offline · 2 queued");
+    });
+
+    act(() => {
+      setNavigatorOnline(true);
+    });
+
+    await waitFor(() => {
+      expect(btn).toHaveTextContent("Syncing");
+      expect(btn).toHaveTextContent("2 queued");
+      expect(btn).toHaveAttribute("data-tooltip", "Syncing · 2 queued");
+    });
+
+    await act(async () => {
+      while (resolvers.length > 0) {
+        resolvers.shift()?.();
+      }
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(btn).toHaveTextContent("Encrypted");
+      expect(btn).toHaveAttribute(
+        "data-tooltip",
+        "Encrypted · Cloud-persisted",
+      );
+    });
+  });
+
   it("shows Offline · Local for Guests while offline even if mutations exist", () => {
     mockUseAuth.mockReturnValue({ isGuestMode: true });
     mockUseEncryptionGate.mockReturnValue({ status: "not-applicable" });

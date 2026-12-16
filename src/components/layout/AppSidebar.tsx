@@ -5,7 +5,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
-import { useMutationState } from "@tanstack/react-query";
 import packageJson from "../../../package.json";
 const { version } = packageJson;
 import type { Project } from "@/lib/types/task";
@@ -47,10 +46,12 @@ import {
   ShieldCheck,
   HardDrive,
   AlertTriangle,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
 import { useIsOnline } from "@/lib/hooks/useIsOnline";
+import { usePendingMutationCount } from "@/lib/hooks/usePendingMutationCount";
 import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
 import { isSelfHostedMode } from "@/lib/data";
 import { formatModChord } from "@/lib/utils/platform";
@@ -194,42 +195,43 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
   const { status: encryptionStatus } = useEncryptionGate();
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const isOnline = useIsOnline();
-  const pendingMutations = useMutationState({
-    filters: { status: "pending" },
-  });
-  const pendingMutationCount = pendingMutations.length;
-  const hasQueuedOfflineMutations =
-    !isOnline && !isGuestMode && pendingMutationCount > 0;
+  const pendingMutationCount = usePendingMutationCount();
+  const hasQueuedMutations = !isGuestMode && pendingMutationCount > 0;
 
   const ownershipMeta = !isOnline
     ? {
         icon: HardDrive,
         iconClass: "text-muted-foreground",
         label: "Offline",
-        status: hasQueuedOfflineMutations
-          ? `${pendingMutationCount} queued`
-          : "Local",
+        status: hasQueuedMutations ? `${pendingMutationCount} queued` : "Local",
       }
-    : isSelfHostedMode() && !isGuestMode
+    : hasQueuedMutations
       ? {
-          icon: HardDrive,
+          icon: RefreshCw,
           iconClass: "text-muted-foreground",
-          label: "Self-hosted",
-          status: "Server-persisted",
+          label: "Syncing",
+          status: `${pendingMutationCount} queued`,
         }
-      : isGuestMode || encryptionStatus === "not-applicable"
+      : isSelfHostedMode() && !isGuestMode
         ? {
             icon: HardDrive,
             iconClass: "text-muted-foreground",
-            label: "Local data",
-            status: "On device",
+            label: "Self-hosted",
+            status: "Server-persisted",
           }
-        : {
-            icon: ShieldCheck,
-            iconClass: "text-muted-foreground",
-            label: "Encrypted",
-            status: "Cloud-persisted",
-          };
+        : isGuestMode || encryptionStatus === "not-applicable"
+          ? {
+              icon: HardDrive,
+              iconClass: "text-muted-foreground",
+              label: "Local data",
+              status: "On device",
+            }
+          : {
+              icon: ShieldCheck,
+              iconClass: "text-muted-foreground",
+              label: "Encrypted",
+              status: "Cloud-persisted",
+            };
 
   const OwnershipIcon = ownershipMeta.icon;
 
@@ -691,7 +693,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                 </div>
                 <span className="truncate">
                   {ownershipMeta.label}
-                  {hasQueuedOfflineMutations && (
+                  {hasQueuedMutations && (
                     <span className="text-muted-foreground">
                       {" · "}
                       {ownershipMeta.status}
