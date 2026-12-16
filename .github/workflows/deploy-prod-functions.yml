@@ -23,4 +23,4 @@ jobs:
 
       - run: supabase link --project-ref "$PROJECT_ID"
 
-      - run: supabase functions deploy
+      - run: supabase functions deploy --yes
