@@ -93,6 +93,33 @@ Backup cannot overwrite a live provider.
 _Not to be confused with_ realtime cross-device mirroring: nothing propagates
 until a person presses a button.
 
+### Record version
+
+A monotonically increasing integer (`1, 2, 3, …`) attached to each user-editable
+**Task**, **Habit**, **Project**, and **Calendar Event**. It lives in plaintext
+metadata alongside the record so the server can detect concurrent writes without
+reading encrypted content. Re-sealing a record's ciphertext during key rotation
+does not advance its **Record version**.
+
+### Optimistic concurrency guard
+
+A precondition attached to a single-record edit stating the **Record version**
+the editing device last observed. The server accepts the write — and advances
+the **Record version** — only when the stored version still matches; otherwise
+it rejects the write without overwriting the newer state.
+
+### Version conflict
+
+A rejected write caused by another device advancing a record's **Record
+version** before the local edit reached the server. The losing write is not
+retried; the device refreshes to show the latest server state (and in a future
+slice will preserve the losing edit as a conflict copy).
+
+_Not to be confused with_ a **Stale device**: a **Version conflict** affects a
+single record whose content changed elsewhere while the device's **content key**
+is still current; a **Stale device** holds a retired **content key** and is
+**Locked** across the whole account.
+
 ---
 
 ## Accounts and sign-in

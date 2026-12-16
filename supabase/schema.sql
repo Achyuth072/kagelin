@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS projects (
   view_style TEXT DEFAULT 'list' CHECK (view_style IN ('list', 'board')),
   is_inbox BOOLEAN DEFAULT false,
   is_archived BOOLEAN DEFAULT false,
+  version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   etag TEXT,
   ics_uid TEXT,
   sync_state TEXT CHECK (sync_state IN ('pending_create', 'pending_update', 'readonly_recurring')),
+  version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
@@ -193,6 +195,32 @@ CREATE TRIGGER projects_updated_at
 CREATE TRIGGER tasks_updated_at
   BEFORE UPDATE ON tasks
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+-- Auto-increment plaintext record version on non-reseal updates (ADR 0029).
+CREATE OR REPLACE FUNCTION public.increment_record_version()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NULLIF(current_setting('request.headers', true), '')::json->>'x-kagelin-reseal' = '1' THEN
+    NEW.version := OLD.version;
+  ELSE
+    NEW.version := OLD.version + 1;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.increment_record_version() TO authenticated, service_role;
+
+CREATE TRIGGER projects_increment_version
+  BEFORE UPDATE ON projects
+  FOR EACH ROW EXECUTE FUNCTION public.increment_record_version();
+
+CREATE TRIGGER tasks_increment_version
+  BEFORE UPDATE ON tasks
+  FOR EACH ROW EXECUTE FUNCTION public.increment_record_version();
 
 CREATE TRIGGER push_subscriptions_updated_at
   BEFORE UPDATE ON push_subscriptions
@@ -967,6 +995,7 @@ CREATE TABLE IF NOT EXISTS public.habits (
   icon TEXT,
   start_date DATE,
   sort_order INT NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   archived_at TIMESTAMPTZ,
@@ -989,6 +1018,10 @@ CREATE INDEX IF NOT EXISTS habits_user_sort_idx ON public.habits (user_id, sort_
 CREATE TRIGGER habits_updated_at
   BEFORE UPDATE ON public.habits
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER habits_increment_version
+  BEFORE UPDATE ON public.habits
+  FOR EACH ROW EXECUTE FUNCTION public.increment_record_version();
 
 -- Pre-ADR-0019 clients update only frequency_period; keep frequency_days in sync.
 CREATE OR REPLACE FUNCTION public.sync_habit_frequency_days()
@@ -1230,6 +1263,7 @@ CREATE TABLE IF NOT EXISTS public.calendar_events (
   metadata JSONB DEFAULT '{}',
   
   -- Timestamps
+  version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   
@@ -1247,6 +1281,10 @@ CREATE INDEX IF NOT EXISTS calendar_events_sync_state_idx ON public.calendar_eve
 CREATE TRIGGER calendar_events_updated_at
   BEFORE UPDATE ON public.calendar_events
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+CREATE TRIGGER calendar_events_increment_version
+  BEFORE UPDATE ON public.calendar_events
+  FOR EACH ROW EXECUTE FUNCTION public.increment_record_version();
 
 CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_event_pending_dedup_idx
   ON public.notification_queue (user_id, type, scheduled_at, reference_id)

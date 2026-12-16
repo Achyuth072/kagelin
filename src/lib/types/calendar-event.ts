@@ -19,6 +19,7 @@ export interface CalendarEvent extends MaybeUnreadable {
   is_archived: boolean;
   reminder_minutes?: number | null;
   metadata: Record<string, unknown> | null;
+  version?: number;
   created_at: string;
   updated_at: string;
 }

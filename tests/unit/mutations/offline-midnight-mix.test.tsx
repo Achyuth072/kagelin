@@ -152,26 +152,41 @@ vi.mock("@/lib/supabase/client", () => ({
           }),
         }),
 
-        upsert: (payload: Record<string, unknown>) => {
-          const row: Row = {
-            ...payload,
-            id: (payload.id as string) || crypto.randomUUID(),
-          };
-          const existingIdx = rows.findIndex(
-            (r) => r.habit_id === row.habit_id && r.date === row.date,
-          );
-          if (existingIdx >= 0) {
-            rows[existingIdx] = { ...rows[existingIdx], ...row };
-          } else {
-            rows.push(row);
+        upsert: (
+          payload: Record<string, unknown> | Record<string, unknown>[],
+          opts?: { onConflict?: string; ignoreDuplicates?: boolean },
+        ) => {
+          const items = Array.isArray(payload) ? payload : [payload];
+          const conflictCols = (opts?.onConflict ?? "habit_id,date")
+            .split(",")
+            .map((s) => s.trim());
+          const upserted: Row[] = [];
+          for (const item of items) {
+            const row: Row = {
+              ...item,
+              id: (item.id as string) || crypto.randomUUID(),
+            };
+            const existingIdx = rows.findIndex((r) =>
+              conflictCols.every((c) => r[c] !== undefined && r[c] === row[c]),
+            );
+            if (existingIdx >= 0) {
+              if (opts?.ignoreDuplicates) continue;
+              rows[existingIdx] = { ...rows[existingIdx], ...row };
+              upserted.push(rows[existingIdx]);
+            } else {
+              rows.push(row);
+              upserted.push(row);
+            }
           }
           return {
             select: () => ({
               single: () =>
                 Promise.resolve({
-                  data: existingIdx >= 0 ? rows[existingIdx] : row,
+                  data: upserted[0] ?? null,
                   error: null,
                 }),
+              then: (resolve: (res: { data: Row[]; error: null }) => void) =>
+                resolve({ data: upserted, error: null }),
             }),
           };
         },

@@ -5,7 +5,20 @@ import { loadOrCreateSecrets } from "@/server/auth/secrets";
 import { createPushScheduler } from "@/server/scheduler/pushScheduler";
 import { createSelfHostedApp } from "@/server/app";
 import { createRestApiAdapter } from "@/lib/data/restApiAdapter";
+import {
+  RecordNotFoundError,
+  VersionConflictError,
+  isRecordNotFoundError,
+  isVersionConflictError,
+} from "@/lib/data/errors";
 import type { DataAdapter } from "@/lib/data/types";
+
+const VERSIONED_TABLES = new Set([
+  "projects",
+  "tasks",
+  "habits",
+  "calendar_events",
+]);
 
 // Lightweight in-memory Supabase query-contract mock for parity testing
 const mockTables = new Map<string, Record<string, unknown>[]>();
@@ -51,7 +64,11 @@ function makeQueryBuilder(table: string) {
     "select";
   let payloadData: unknown = null;
   let upsertConflict: string | undefined;
+  let upsertIgnoreDuplicates = false;
   let singleMode: "none" | "single" | "maybe" = "none";
+
+  const isVisibleUnderRls = (row: Record<string, unknown>) =>
+    row.user_id === undefined || row.user_id === mockUserId;
 
   const execute = async () => {
     const rows = mockTables.get(table) ?? [];
@@ -61,12 +78,29 @@ function makeQueryBuilder(table: string) {
         Array.isArray(payloadData) ? payloadData : [payloadData]
       ) as Record<string, unknown>[];
       const now = new Date().toISOString();
-      const inserted = items.map((item) => ({
-        id: item.id ?? crypto.randomUUID(),
-        created_at: item.created_at ?? now,
-        updated_at: item.updated_at ?? now,
-        ...item,
-      }));
+      const inserted: Record<string, unknown>[] = [];
+      for (const item of items) {
+        if (
+          item.id !== undefined &&
+          (rows.some((r) => r.id === item.id) ||
+            inserted.some((r) => r.id === item.id))
+        ) {
+          return {
+            data: null,
+            error: {
+              message: "duplicate key value violates unique constraint",
+              code: "23505",
+            },
+          };
+        }
+        inserted.push({
+          id: item.id ?? crypto.randomUUID(),
+          created_at: item.created_at ?? now,
+          updated_at: item.updated_at ?? now,
+          ...(VERSIONED_TABLES.has(table) ? { version: 1 } : {}),
+          ...item,
+        });
+      }
       rows.push(...inserted);
       mockTables.set(table, rows);
       const out = singleMode !== "none" ? (inserted[0] ?? null) : inserted;
@@ -87,6 +121,9 @@ function makeQueryBuilder(table: string) {
           conflictCols.every((c) => r[c] === item[c]),
         );
         if (existingIdx >= 0) {
+          if (upsertIgnoreDuplicates) {
+            continue;
+          }
           const merged = {
             ...rows[existingIdx],
             ...item,
@@ -103,6 +140,7 @@ function makeQueryBuilder(table: string) {
                   id: item.id ?? crypto.randomUUID(),
                   created_at: item.created_at ?? now,
                   updated_at: item.updated_at ?? now,
+                  ...(VERSIONED_TABLES.has(table) ? { version: 1 } : {}),
                   ...item,
                 };
           rows.push(created);
@@ -117,10 +155,16 @@ function makeQueryBuilder(table: string) {
       const updates = payloadData as Record<string, unknown>;
       const matched: Record<string, unknown>[] = [];
       for (let i = 0; i < rows.length; i++) {
-        if (filters.every((f) => f(rows[i]))) {
+        if (isVisibleUnderRls(rows[i]) && filters.every((f) => f(rows[i]))) {
+          const nextVersion = VERSIONED_TABLES.has(table)
+            ? typeof rows[i].version === "number"
+              ? (rows[i].version as number) + 1
+              : 2
+            : rows[i].version;
           rows[i] = {
             ...rows[i],
             ...updates,
+            ...(VERSIONED_TABLES.has(table) ? { version: nextVersion } : {}),
             updated_at: updates.updated_at ?? new Date().toISOString(),
           };
           matched.push(rows[i]);
@@ -131,12 +175,16 @@ function makeQueryBuilder(table: string) {
     }
 
     if (pendingOp === "delete") {
-      const kept = rows.filter((r) => !filters.every((f) => f(r)));
+      const kept = rows.filter(
+        (r) => !(isVisibleUnderRls(r) && filters.every((f) => f(r))),
+      );
       mockTables.set(table, kept);
       return { data: null, error: null };
     }
 
-    let result = rows.filter((r) => filters.every((f) => f(r)));
+    let result = rows.filter(
+      (r) => isVisibleUnderRls(r) && filters.every((f) => f(r)),
+    );
     for (const ord of [...orders].reverse()) {
       result = [...result].sort((a, b) => {
         const av = a[ord.col];
@@ -164,10 +212,14 @@ function makeQueryBuilder(table: string) {
       payloadData = data;
       return builder;
     },
-    upsert: (data: unknown, opts?: { onConflict?: string }) => {
+    upsert: (
+      data: unknown,
+      opts?: { onConflict?: string; ignoreDuplicates?: boolean },
+    ) => {
       pendingOp = "upsert";
       payloadData = data;
       upsertConflict = opts?.onConflict;
+      upsertIgnoreDuplicates = opts?.ignoreDuplicates === true;
       return builder;
     },
     update: (data: unknown) => {
@@ -622,4 +674,283 @@ runAdapterContractSuite("RestApiAdapter (SQLite + Hono)", async () => {
       kagelinDb.close();
     },
   };
+});
+
+describe("SupabaseAdapter optimistic concurrency & idempotent creates", () => {
+  beforeEach(() => {
+    resetMockTables();
+  });
+
+  it("exposes VersionConflictError and RecordNotFoundError with type guards", () => {
+    const conflict = new VersionConflictError({
+      entityType: "task",
+      entityId: "t1",
+      expectedVersion: 1,
+      actualVersion: 3,
+    });
+    expect(conflict.status).toBe(412);
+    expect(conflict.code).toBe("VERSION_CONFLICT");
+    expect(conflict.entityType).toBe("task");
+    expect(conflict.entityId).toBe("t1");
+    expect(conflict.expectedVersion).toBe(1);
+    expect(conflict.actualVersion).toBe(3);
+    expect(isVersionConflictError(conflict)).toBe(true);
+    expect(isRecordNotFoundError(conflict)).toBe(false);
+
+    const notFound = new RecordNotFoundError({
+      entityType: "habit",
+      entityId: "h1",
+    });
+    expect(notFound.status).toBe(404);
+    expect(notFound.code).toBe("NOT_FOUND");
+    expect(notFound.entityType).toBe("habit");
+    expect(notFound.entityId).toBe("h1");
+    expect(isRecordNotFoundError(notFound)).toBe(true);
+    expect(isVersionConflictError(notFound)).toBe(false);
+  });
+
+  it("enforces expectedVersion on Project, Task, Habit, and CalendarEvent updates", async () => {
+    const project = await supabaseAdapter.tasks.createProject({
+      user_id: mockUserId,
+      name: "Work",
+      color: "#D0BCFF",
+    });
+    expect(project.version).toBe(1);
+    const updatedProject = await supabaseAdapter.tasks.updateProject(
+      project.id,
+      { name: "Work v2", version: 99 },
+      { expectedVersion: 1 },
+    );
+    expect(updatedProject.version).toBe(2);
+
+    await expect(
+      supabaseAdapter.tasks.updateProject(
+        project.id,
+        { name: "Stale" },
+        { expectedVersion: 1 },
+      ),
+    ).rejects.toMatchObject({
+      status: 412,
+      code: "VERSION_CONFLICT",
+      entityType: "project",
+      entityId: project.id,
+      expectedVersion: 1,
+      actualVersion: 2,
+    });
+
+    const task = await supabaseAdapter.tasks.createTask({
+      user_id: mockUserId,
+      project_id: project.id,
+      content: "Task 1",
+    });
+    expect(task.version).toBe(1);
+    const updatedTask = await supabaseAdapter.tasks.updateTask(
+      task.id,
+      { content: "Task 2" },
+      { expectedVersion: 1 },
+    );
+    expect(updatedTask.version).toBe(2);
+    await expect(
+      supabaseAdapter.tasks.updateTask(
+        task.id,
+        { content: "Stale task" },
+        { expectedVersion: 1 },
+      ),
+    ).rejects.toBeInstanceOf(VersionConflictError);
+
+    const habit = await supabaseAdapter.habits.createHabit({
+      user_id: mockUserId,
+      name: "Run",
+      color: "#4B6CB7",
+    });
+    expect(habit.version).toBe(1);
+    const updatedHabit = await supabaseAdapter.habits.updateHabit(
+      habit.id,
+      { name: "Run 5k" },
+      { expectedVersion: 1 },
+    );
+    expect(updatedHabit.version).toBe(2);
+    await expect(
+      supabaseAdapter.habits.updateHabit(
+        habit.id,
+        { name: "Stale habit" },
+        { expectedVersion: 1 },
+      ),
+    ).rejects.toBeInstanceOf(VersionConflictError);
+
+    const event = await supabaseAdapter.calendar.createEvent({
+      user_id: mockUserId,
+      title: "Standup",
+      start_time: "2026-04-10T09:00:00.000Z",
+      end_time: "2026-04-10T09:30:00.000Z",
+    });
+    expect(event.version).toBe(1);
+    const updatedEvent = await supabaseAdapter.calendar.updateEvent(
+      event.id,
+      { title: "Standup v2" },
+      { expectedVersion: 1 },
+    );
+    expect(updatedEvent.version).toBe(2);
+    await expect(
+      supabaseAdapter.calendar.updateEvent(
+        event.id,
+        { title: "Stale event" },
+        { expectedVersion: 1 },
+      ),
+    ).rejects.toBeInstanceOf(VersionConflictError);
+  });
+
+  it("throws RecordNotFoundError (404) when expectedVersion update targets a deleted row", async () => {
+    const task = await supabaseAdapter.tasks.createTask({
+      user_id: mockUserId,
+      content: "Soon deleted",
+    });
+    await supabaseAdapter.tasks.deleteTask(task.id);
+
+    await expect(
+      supabaseAdapter.tasks.updateTask(
+        task.id,
+        { content: "Ghost edit" },
+        { expectedVersion: 1 },
+      ),
+    ).rejects.toMatchObject({
+      status: 404,
+      code: "NOT_FOUND",
+      entityType: "task",
+      entityId: task.id,
+    });
+  });
+
+  it("allows unconditional updates when expectedVersion is omitted and still bumps version", async () => {
+    const task = await supabaseAdapter.tasks.createTask({
+      user_id: mockUserId,
+      content: "Initial",
+    });
+    const updated = await supabaseAdapter.tasks.updateTask(task.id, {
+      content: "Unconditional",
+    });
+    expect(updated.version).toBe(2);
+  });
+
+  it("treats retried single-row creates with explicit id as idempotent without overwriting newer edits", async () => {
+    const pId = "11111111-1111-4111-8111-111111111111";
+    await supabaseAdapter.tasks.createProject({
+      id: pId,
+      user_id: mockUserId,
+      name: "Original Project",
+      color: "#D0BCFF",
+    });
+    await supabaseAdapter.tasks.updateProject(pId, { name: "Edited Project" });
+    const retriedProject = await supabaseAdapter.tasks.createProject({
+      id: pId,
+      user_id: mockUserId,
+      name: "Original Project",
+      color: "#D0BCFF",
+    });
+    expect(retriedProject.name).toBe("Edited Project");
+    expect(retriedProject.version).toBe(2);
+
+    const tId = "22222222-2222-4222-8222-222222222222";
+    await supabaseAdapter.tasks.createTask({
+      id: tId,
+      user_id: mockUserId,
+      content: "Original Task",
+    });
+    await supabaseAdapter.tasks.updateTask(tId, { content: "Edited Task" });
+    const retriedTask = await supabaseAdapter.tasks.createTask({
+      id: tId,
+      user_id: mockUserId,
+      content: "Original Task",
+    });
+    expect(retriedTask.content).toBe("Edited Task");
+    expect(retriedTask.version).toBe(2);
+
+    const hId = "33333333-3333-4333-8333-333333333333";
+    await supabaseAdapter.habits.createHabit({
+      id: hId,
+      user_id: mockUserId,
+      name: "Original Habit",
+      color: "#4B6CB7",
+    });
+    await supabaseAdapter.habits.updateHabit(hId, { name: "Edited Habit" });
+    const retriedHabit = await supabaseAdapter.habits.createHabit({
+      id: hId,
+      user_id: mockUserId,
+      name: "Original Habit",
+      color: "#4B6CB7",
+    });
+    expect(retriedHabit.name).toBe("Edited Habit");
+    expect(retriedHabit.version).toBe(2);
+
+    const eId = "44444444-4444-4444-8444-444444444444";
+    await supabaseAdapter.calendar.createEvent({
+      id: eId,
+      user_id: mockUserId,
+      title: "Original Event",
+      start_time: "2026-04-10T09:00:00.000Z",
+      end_time: "2026-04-10T09:30:00.000Z",
+    });
+    await supabaseAdapter.calendar.updateEvent(eId, { title: "Edited Event" });
+    const retriedEvent = await supabaseAdapter.calendar.createEvent({
+      id: eId,
+      user_id: mockUserId,
+      title: "Original Event",
+      start_time: "2026-04-10T09:00:00.000Z",
+      end_time: "2026-04-10T09:30:00.000Z",
+    });
+    expect(retriedEvent.title).toBe("Edited Event");
+    expect(retriedEvent.version).toBe(2);
+  });
+
+  it("rethrows 23505 on single-row create when colliding row is not visible under RLS", async () => {
+    const foreignId = "55555555-5555-4555-8555-555555555555";
+    mockTables.get("tasks")!.push({
+      id: foreignId,
+      user_id: "00000000-0000-0000-0000-000000000099",
+      content: "Foreign",
+      version: 1,
+    });
+
+    await expect(
+      supabaseAdapter.tasks.createTask({
+        id: foreignId,
+        user_id: mockUserId,
+        content: "Mine",
+      }),
+    ).rejects.toMatchObject({ code: "23505" });
+  });
+
+  it("handles idempotent batch createTasks with ignoreDuplicates and rejects cross-user collisions", async () => {
+    const t1 = "66666666-6666-4666-8666-666666666661";
+    const t2 = "66666666-6666-4666-8666-666666666662";
+
+    await supabaseAdapter.tasks.createTask({
+      id: t1,
+      user_id: mockUserId,
+      content: "First",
+    });
+    await supabaseAdapter.tasks.updateTask(t1, { content: "First edited" });
+
+    const batch = await supabaseAdapter.tasks.createTasks([
+      { id: t1, user_id: mockUserId, content: "First" },
+      { id: t2, user_id: mockUserId, content: "Second" },
+    ]);
+    expect(batch).toHaveLength(2);
+    expect(batch.find((t) => t.id === t1)?.content).toBe("First edited");
+    expect(batch.find((t) => t.id === t2)?.content).toBe("Second");
+
+    const foreignId = "77777777-7777-4777-8777-777777777777";
+    mockTables.get("tasks")!.push({
+      id: foreignId,
+      user_id: "00000000-0000-0000-0000-000000000099",
+      content: "Foreign",
+      version: 1,
+    });
+
+    await expect(
+      supabaseAdapter.tasks.createTasks([
+        { id: foreignId, user_id: mockUserId, content: "Collision" },
+      ]),
+    ).rejects.toThrow();
+  });
 });
