@@ -380,6 +380,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
   );
   const showDailyBrief = useUiStore((state) => state.showDailyBrief);
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
+  const todayLimit = useUiStore((state) => state.todayLimit);
+  const setTodayLimit = useUiStore((state) => state.setTodayLimit);
   const goals = useUiStore((state) => state.goals);
   const setGoals = useUiStore((state) => state.setGoals);
   const { user, signOut, signOutAllDevices, isGuestMode } = useAuth();
@@ -946,6 +948,46 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   setShowDailyBrief(checked);
                 }}
               />
+
+              <div className="flex items-center justify-between gap-4 py-1">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Sliders
+                    className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="today-limit-input"
+                      className="text-sm font-medium text-foreground block"
+                    >
+                      Today Limit
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Soft ceiling for active tasks on Today (0 turns off)
+                    </p>
+                  </div>
+                </div>
+                <Input
+                  id="today-limit-input"
+                  type="number"
+                  min={0}
+                  value={todayLimit}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === "") {
+                      setTodayLimit(0);
+                      return;
+                    }
+                    const parsed = Number(raw);
+                    if (Number.isFinite(parsed)) {
+                      setTodayLimit(parsed);
+                    }
+                  }}
+                  aria-label="Today Limit"
+                  className="w-20 h-9 md:h-8 text-right font-mono tabular-nums text-base md:text-sm shrink-0"
+                />
+              </div>
             </div>
           </CollapsibleSection>
 

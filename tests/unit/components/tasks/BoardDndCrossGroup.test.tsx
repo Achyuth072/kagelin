@@ -245,6 +245,8 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         setHabitViewMode: vi.fn(),
         showDailyBrief: true,
         setShowDailyBrief: vi.fn(),
+        todayLimit: 5,
+        setTodayLimit: vi.fn(),
         statsPeriod: "30d",
         setStatsPeriod: vi.fn(),
         isProjectsOpen: true,

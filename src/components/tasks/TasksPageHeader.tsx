@@ -11,6 +11,7 @@ import {
   SquareStack,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LogWinPopover } from "@/components/tasks/LogWinPopover";
 import { useCompletedTasks } from "@/components/CompletedTasksProvider";
 import {
   DropdownMenu,
@@ -267,6 +268,8 @@ function TasksPageHeaderBase({
           </div>
         )}
       </div>
+
+      <LogWinPopover align="end" />
 
       <Button
         variant="ghost"

@@ -1173,7 +1173,7 @@ function TaskListBase({
               >
                 <TasksDayContextRail
                   tasks={tasks}
-                  completedCount={processedTasks.completed.length}
+                  completedCount={tasks.filter((t) => t.is_completed).length}
                 />
               </div>
 
@@ -1220,7 +1220,7 @@ function TaskListBase({
           {isBoardOverlay && !quietChrome && groupBy === "none" && (
             <TasksDayContextRail
               tasks={tasks}
-              completedCount={processedTasks.completed.length}
+              completedCount={tasks.filter((t) => t.is_completed).length}
             />
           )}
 

@@ -164,4 +164,26 @@ describe("CommandMenuVerbs", () => {
     expect(handleOpenChange).not.toHaveBeenCalled();
     expect(screen.getByPlaceholderText(/Type a command/i)).toBeInTheDocument();
   });
+
+  it("Log a Win action captures a completed task for today and closes the menu", () => {
+    const handleOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={handleOpenChange} />);
+
+    const logWinItem = screen.getByText("Log a Win").closest("[cmdk-item]")!;
+    fireEvent.click(logWinItem);
+
+    const winInput = screen.getByPlaceholderText("What did you finish today?");
+    fireEvent.change(winInput, { target: { value: "Reviewed PR" } });
+
+    const submitItem = screen.getByText(/Log win:/i).closest("[cmdk-item]")!;
+    fireEvent.click(submitItem);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledTimes(1);
+    const payload = mockCreateTaskMutate.mock.calls[0][0];
+    expect(payload.content).toBe("Reviewed PR");
+    expect(payload.is_completed).toBe(true);
+    expect(payload.do_date).toBeDefined();
+    expect(payload.completed_at).toBeTruthy();
+    expect(handleOpenChange).toHaveBeenCalledWith(false);
+  });
 });

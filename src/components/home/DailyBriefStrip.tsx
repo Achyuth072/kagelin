@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/popover";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 import { getLingeringTasks } from "@/lib/utils/day-cut";
+import { formatTodayLimitLabel } from "@/lib/utils/dayContext";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 import { useTodayFocusSessions } from "@/lib/hooks/useTodayFocusSessions";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
@@ -108,6 +109,7 @@ function DailyBriefStripView({
   const { trigger } = useHaptic();
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
+  const todayLimit = useUiStore((state) => state.todayLimit);
   const now = useCurrentTime(60_000);
   const { formatTime } = useTimeFormat();
 
@@ -120,7 +122,7 @@ function DailyBriefStripView({
   let todayCount = 0;
   let overdueCount = 0;
   for (const task of tasks) {
-    if (task.is_completed) continue;
+    if (task.is_completed || task.parent_id) continue;
     const category = categorizeTaskSchedule(task, now);
     if (category === "planned_today" || category === "due_today") {
       todayCount += 1;
@@ -128,6 +130,7 @@ function DailyBriefStripView({
       overdueCount += 1;
     }
   }
+  const todayLimitLabel = formatTodayLimitLabel(todayCount, todayLimit);
 
   const nextEvent = events
     .filter((e) => !e.is_archived && e.start_time)
@@ -174,6 +177,15 @@ function DailyBriefStripView({
               <span className="text-muted-foreground">
                 {" "}
                 · {overdueCount} overdue
+              </span>
+            )}
+            {todayLimitLabel && (
+              <span
+                data-testid="today-limit-indicator"
+                className="text-warning-surface-foreground"
+              >
+                {" "}
+                · {todayLimitLabel}
               </span>
             )}
           </span>

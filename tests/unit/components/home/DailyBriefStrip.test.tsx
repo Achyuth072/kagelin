@@ -307,4 +307,82 @@ describe("DailyBriefStrip", () => {
       value: ENTRY_VALUE_DONE,
     });
   });
+
+  it("shows calm Today Limit indicator only when active top-level Today tasks exceed todayLimit", () => {
+    const todayKey = format(new Date(), "yyyy-MM-dd");
+    const makeActive = (id: string, overrides: Partial<Task> = {}): Task => ({
+      id,
+      user_id: "u1",
+      content: `Task ${id}`,
+      description: null,
+      priority: 4,
+      project_id: null,
+      parent_id: null,
+      do_date: todayKey,
+      due_date: null,
+      is_evening: false,
+      is_completed: false,
+      completed_at: null,
+      day_order: 0,
+      recurrence: null,
+      recurring_series_id: null,
+      google_event_id: null,
+      google_etag: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      subtasks: [],
+      ...overrides,
+    });
+
+    // 5 active top-level + 2 steps + 1 completed win = 5 active (within default limit 5)
+    mockTasks = [
+      makeActive("t1"),
+      makeActive("t2"),
+      makeActive("t3"),
+      makeActive("t4"),
+      makeActive("t5"),
+      makeActive("s1", { parent_id: "t1" }),
+      makeActive("s2", { parent_id: "t2" }),
+      makeActive("w1", {
+        is_completed: true,
+        completed_at: new Date().toISOString(),
+      }),
+    ];
+
+    useUiStore.setState({ todayLimit: 5 });
+    const { rerender } = renderWithQuery(<DailyBriefStrip />);
+    expect(
+      screen.queryByTestId("today-limit-indicator"),
+    ).not.toBeInTheDocument();
+
+    // 6th active top-level task triggers 6 / 5 active
+    mockTasks = [...mockTasks, makeActive("t6")];
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId("today-limit-indicator")).toHaveTextContent(
+      "6 / 5 active",
+    );
+
+    // todayLimit = 0 disables indicator
+    useUiStore.setState({ todayLimit: 0 });
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.queryByTestId("today-limit-indicator"),
+    ).not.toBeInTheDocument();
+  });
 });

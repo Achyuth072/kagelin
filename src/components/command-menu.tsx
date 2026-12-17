@@ -35,7 +35,9 @@ import {
   ArrowRight,
   Scissors,
   SlidersHorizontal,
+  Award,
 } from "lucide-react";
+import { buildLogWinInput } from "@/components/tasks/LogWinPopover";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 import {
@@ -293,6 +295,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const [actionTargetTask, setActionTargetTask] = React.useState<Task | null>(
     null,
   );
+  const [isLogWinMode, setIsLogWinMode] = React.useState(false);
   const [stagedBulkPaste, setStagedBulkPaste] =
     React.useState<StagedBulkPaste | null>(null);
 
@@ -306,6 +309,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   React.useEffect(() => {
     if (!open) {
       setActionTargetTask(null);
+      setIsLogWinMode(false);
       setStagedBulkPaste(null);
       setSearch("");
       setSelectedValue("");
@@ -313,7 +317,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   }, [open]);
 
   const trimmedStart = search.trimStart();
-  const isQuickCapture = !actionTargetTask && trimmedStart.startsWith(">");
+  const isQuickCapture =
+    !actionTargetTask && !isLogWinMode && trimmedStart.startsWith(">");
   const rawQuickCapture = isQuickCapture
     ? trimmedStart.slice(1).trimStart()
     : "";
@@ -325,10 +330,21 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const lowerSearch = trimmedSearch.toLowerCase();
   const showFallbackCreate =
     !actionTargetTask &&
+    !isLogWinMode &&
     !isQuickCapture &&
     trimmedSearch.length > 0 &&
     !lowerSearch.startsWith("h:") &&
     !lowerSearch.startsWith("e:");
+
+  const handleLogWin = (content: string) => {
+    const trimmed = content.trim();
+    if (!trimmed) return;
+    createTask.mutate(buildLogWinInput(trimmed));
+    notify.success("Win logged");
+    setIsLogWinMode(false);
+    setSearch("");
+    onOpenChange(false);
+  };
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -485,6 +501,12 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
           if (actionTargetTask) {
             e.preventDefault();
             setActionTargetTask(null);
+            return;
+          }
+          if (isLogWinMode) {
+            e.preventDefault();
+            setIsLogWinMode(false);
+            setSearch("");
           }
         }}
       >
@@ -514,13 +536,36 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               </button>
             </div>
           )}
+          {isLogWinMode && (
+            <div className="flex items-center justify-between border-b border-border bg-secondary px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Award
+                  className="h-3.5 w-3.5 shrink-0 text-brand"
+                  strokeWidth={2.25}
+                />
+                <span className="truncate font-medium">Log a Win</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogWinMode(false);
+                  setSearch("");
+                }}
+                className="shrink-0 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                Esc back
+              </button>
+            </div>
+          )}
           <CommandInput
             placeholder={
               actionTargetTask
                 ? "Filter task actions..."
-                : isMobile
-                  ? "Type a command or search..."
-                  : "Type a command or search, > to add task, or t:, h:, e:..."
+                : isLogWinMode
+                  ? "What did you finish today?"
+                  : isMobile
+                    ? "Type a command or search..."
+                    : "Type a command or search, > to add task, or t:, h:, e:..."
             }
             value={search}
             onValueChange={handleSearchChange}
@@ -613,6 +658,19 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   <span>Delete task</span>
                 </CommandItem>
               </CommandGroup>
+            ) : isLogWinMode ? (
+              trimmedSearch ? (
+                <CommandGroup heading="Log a Win">
+                  <CommandItem
+                    forceMount
+                    value={`log-win-${trimmedSearch}`}
+                    onSelect={() => handleLogWin(trimmedSearch)}
+                  >
+                    <Award className="text-brand" strokeWidth={2.25} />
+                    <span>Log win: &ldquo;{trimmedSearch}&rdquo;</span>
+                  </CommandItem>
+                </CommandGroup>
+              ) : null
             ) : (
               <>
                 {isQuickCapture && (
@@ -722,6 +780,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <PlusIcon strokeWidth={2.25} />
                     <span>New Task</span>
                     <CommandShortcut>N</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["win", "accomplishment", "done", "completed"]}
+                    onSelect={() => {
+                      setIsLogWinMode(true);
+                      setSearch("");
+                    }}
+                  >
+                    <Award strokeWidth={2.25} />
+                    <span>Log a Win</span>
                   </CommandItem>
                   <CommandItem
                     onSelect={() => runCommand(() => openAddHabit())}

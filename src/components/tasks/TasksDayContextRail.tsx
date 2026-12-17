@@ -4,13 +4,15 @@ import { useContext } from "react";
 import Link from "next/link";
 import { QueryClientContext } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
-import { Calendar, Clock, Play, ArrowUpRight } from "lucide-react";
+import { Calendar, Clock, Play, ArrowUpRight, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
 import {
   deriveDayContextSummary,
   formatFocusMinutes,
+  formatTodayLimitLabel,
 } from "@/lib/utils/dayContext";
+import { useUiStore } from "@/lib/store/uiStore";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 import { useTodayFocusTotalSeconds } from "@/lib/hooks/useTodayFocusSessions";
@@ -18,6 +20,7 @@ import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useHabits } from "@/lib/hooks/useHabits";
 import { HabitsTodayModule } from "@/components/habits/HabitsTodayModule";
+import { LogWinPopover } from "@/components/tasks/LogWinPopover";
 import { ReadableText } from "@/components/encryption/ReadableText";
 
 function HabitsTodayRailSection() {
@@ -47,9 +50,11 @@ export function TasksDayContextRail({
   const { formatTime } = useTimeFormat();
   const { data: events = [] } = useDedicatedCalendarEventsQuery(true);
   const { data: todayFocusSeconds = 0 } = useTodayFocusTotalSeconds();
+  const todayLimit = useUiStore((state) => state.todayLimit);
 
   const { overdueCount, todayCount, upcomingTodayEvents } =
     deriveDayContextSummary(tasks, events, currentTime);
+  const todayLimitLabel = formatTodayLimitLabel(todayCount, todayLimit);
 
   const handleStartFocus = () => {
     startFocus();
@@ -70,9 +75,18 @@ export function TasksDayContextRail({
           <h2 className="type-ui font-medium text-foreground">
             {format(currentTime, "EEEE, MMM d")}
           </h2>
-          <span className="type-micro font-mono uppercase tracking-wider text-muted-foreground">
-            TODAY
-          </span>
+          {todayLimitLabel ? (
+            <span
+              data-testid="context-rail-today-limit"
+              className="type-micro font-mono tabular-nums text-warning-surface-foreground"
+            >
+              {todayLimitLabel}
+            </span>
+          ) : (
+            <span className="type-micro font-mono uppercase tracking-wider text-muted-foreground">
+              TODAY
+            </span>
+          )}
         </div>
 
         <dl className="grid grid-cols-3 rounded-lg bg-secondary/30 border border-border/50 divide-x divide-border/40 text-center">
@@ -109,6 +123,24 @@ export function TasksDayContextRail({
             <dt className="type-micro text-muted-foreground mt-1">Done</dt>
           </div>
         </dl>
+
+        <LogWinPopover
+          align="end"
+          trigger={
+            <button
+              type="button"
+              aria-label="Log a Win"
+              className="w-full h-8 rounded-lg border border-border/80 bg-secondary/70 hover:bg-accent text-foreground text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Award
+                className="h-3.5 w-3.5 text-brand"
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+              <span>Log a Win</span>
+            </button>
+          }
+        />
       </section>
 
       {/* Habits Today */}

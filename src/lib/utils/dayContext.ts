@@ -42,7 +42,8 @@ export function deriveDayContextSummary(
   maxUpcomingEvents = 3,
 ): DayContextSummary {
   const todayStart = startOfDay(currentTime);
-  const activeTasks = tasks.filter((t) => !t.is_completed);
+  // Exclude completed tasks and Steps (parent_id !== null).
+  const activeTasks = tasks.filter((t) => !t.is_completed && !t.parent_id);
 
   const overdueCount = activeTasks.filter(isTaskOverdue).length;
   const todayCount = activeTasks.filter((t) =>
@@ -67,6 +68,14 @@ export function deriveDayContextSummary(
     todayCount,
     upcomingTodayEvents,
   };
+}
+
+export function formatTodayLimitLabel(
+  activeTodayCount: number,
+  todayLimit: number,
+): string | null {
+  if (todayLimit <= 0 || activeTodayCount <= todayLimit) return null;
+  return `${activeTodayCount} / ${todayLimit} active`;
 }
 
 export function formatFocusMinutes(totalSeconds: number): string {

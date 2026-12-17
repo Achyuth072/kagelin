@@ -1,0 +1,129 @@
+"use client";
+
+import { useContext, useState, type FormEvent, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { Award } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { useCreateTask } from "@/lib/hooks/useTaskMutations";
+import { useHaptic } from "@/lib/hooks/useHaptic";
+import type { CreateTaskInput } from "@/lib/types/task";
+
+/**
+ * Builds the CreateTaskInput for an unplanned win so it counts toward
+ * Today's Done tally and /stats without entering the active list.
+ */
+export function buildLogWinInput(
+  content: string,
+  now: Date = new Date(),
+): CreateTaskInput {
+  return {
+    content: content.trim(),
+    is_completed: true,
+    completed_at: now.toISOString(),
+    do_date: format(now, "yyyy-MM-dd"),
+  };
+}
+
+interface LogWinPopoverProps {
+  trigger?: ReactNode;
+  align?: "start" | "center" | "end";
+}
+
+export function LogWinPopover(props: LogWinPopoverProps) {
+  const queryClient = useContext(QueryClientContext);
+  if (!queryClient) {
+    return <LogWinPopoverView {...props} onSubmitWin={() => {}} />;
+  }
+  return <LogWinPopoverConnected {...props} />;
+}
+
+function LogWinPopoverConnected(props: LogWinPopoverProps) {
+  const createTask = useCreateTask();
+  return (
+    <LogWinPopoverView
+      {...props}
+      onSubmitWin={(content) => {
+        createTask.mutate(buildLogWinInput(content));
+      }}
+    />
+  );
+}
+
+interface LogWinPopoverViewProps extends LogWinPopoverProps {
+  onSubmitWin: (content: string) => void;
+}
+
+function LogWinPopoverView({
+  trigger,
+  align = "end",
+  onSubmitWin,
+}: LogWinPopoverViewProps) {
+  const [open, setOpen] = useState(false);
+  const [content, setContent] = useState("");
+  const { trigger: triggerHaptic } = useHaptic();
+
+  const trimmed = content.trim();
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!trimmed) return;
+    triggerHaptic("toggle");
+    onSubmitWin(trimmed);
+    setContent("");
+    setOpen(false);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        {trigger ?? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Log a Win"
+            className="h-9 items-center gap-1.5 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 text-xs font-medium"
+          >
+            <Award className="h-3.5 w-3.5 text-brand" strokeWidth={2.25} />
+            <span>Log a Win</span>
+          </Button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent align={align} className="w-72 p-3">
+        <form onSubmit={handleSubmit} className="space-y-2.5">
+          <div>
+            <p className="text-xs font-medium text-foreground">Log a Win</p>
+            <p className="type-micro text-muted-foreground mt-0.5">
+              Record something you already finished today.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="What did you finish?"
+              aria-label="Win description"
+              autoFocus
+              className="h-8 text-xs"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!trimmed}
+              className="h-8 px-2.5 text-xs shrink-0"
+            >
+              Log
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}

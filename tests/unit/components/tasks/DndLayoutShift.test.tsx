@@ -192,6 +192,8 @@ describe("TaskList DnD layout shift protection", () => {
         setHabitViewMode: vi.fn(),
         showDailyBrief: true,
         setShowDailyBrief: vi.fn(),
+        todayLimit: 5,
+        setTodayLimit: vi.fn(),
         statsPeriod: "30d",
         setStatsPeriod: vi.fn(),
         timeFormat: "system",

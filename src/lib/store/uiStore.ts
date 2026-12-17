@@ -68,6 +68,10 @@ interface UiState {
   showDailyBrief: boolean;
   setShowDailyBrief: (show: boolean) => void;
 
+  // Soft active-task ceiling on Today (0 disables the indicator).
+  todayLimit: number;
+  setTodayLimit: (limit: number) => void;
+
   statsPeriod: StatsPeriod;
   setStatsPeriod: (period: StatsPeriod) => void;
   timeFormat: "12h" | "24h" | "system";
@@ -201,6 +205,14 @@ export const useUiStore = create<UiState>()(
 
       showDailyBrief: true,
       setShowDailyBrief: (show) => set({ showDailyBrief: show }),
+
+      todayLimit: 5,
+      setTodayLimit: (limit) =>
+        set({
+          todayLimit: Number.isFinite(limit)
+            ? Math.max(0, Math.floor(limit))
+            : 5,
+        }),
 
       statsPeriod: "30d",
       setStatsPeriod: (period) => set({ statsPeriod: period }),

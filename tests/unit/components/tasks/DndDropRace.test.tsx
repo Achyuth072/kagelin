@@ -268,6 +268,8 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         setHabitViewMode: vi.fn(),
         showDailyBrief: true,
         setShowDailyBrief: vi.fn(),
+        todayLimit: 5,
+        setTodayLimit: vi.fn(),
         statsPeriod: "30d",
         setStatsPeriod: vi.fn(),
         timeFormat: "system",
