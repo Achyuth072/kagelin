@@ -283,4 +283,37 @@ describe("DayCutDialog", () => {
     fireEvent.keyDown(window, { key: "Enter" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("stops propagation of T, M, S, X so underlying document hotkey listeners do not fire while open, and restores them on close", () => {
+    mockTasksData = [
+      makeTask({ id: "t1", content: "Task 1", do_date: "2026-01-01" }),
+      makeTask({ id: "t2", content: "Task 2", do_date: "2026-01-02" }),
+      makeTask({ id: "t3", content: "Task 3", do_date: "2026-01-03" }),
+      makeTask({ id: "t4", content: "Task 4", do_date: "2026-01-04" }),
+    ];
+
+    const docKeyDown = vi.fn();
+    document.addEventListener("keydown", docKeyDown);
+
+    try {
+      const { rerender } = render(
+        <DayCutDialog open={true} onOpenChange={vi.fn()} />,
+      );
+
+      for (const key of ["t", "m", "s", "x"]) {
+        fireEvent.keyDown(document, { key });
+      }
+
+      expect(docKeyDown).not.toHaveBeenCalled();
+      expect(mockUpdateTaskMutate).toHaveBeenCalledTimes(3);
+      expect(mockDeleteTaskMutate).toHaveBeenCalledTimes(1);
+
+      rerender(<DayCutDialog open={false} onOpenChange={vi.fn()} />);
+
+      fireEvent.keyDown(document, { key: "t" });
+      expect(docKeyDown).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("keydown", docKeyDown);
+    }
+  });
 });

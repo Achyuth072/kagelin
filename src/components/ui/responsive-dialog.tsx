@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
+import { useDialogActive } from "@/lib/hooks/useDialogActive";
 import {
   Dialog,
   DialogClose,
@@ -69,6 +70,7 @@ export function ResponsiveDialog({
 }: ResponsiveDialogProps) {
   const isMobile = useMediaQuery("(max-width: 640px)");
 
+  useDialogActive(open);
   useBackNavigation(open, () => onOpenChange(false));
 
   if (isMobile) {

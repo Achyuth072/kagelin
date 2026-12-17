@@ -144,25 +144,31 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       if (remaining > 0 && currentTask) {
         if (key === "t") {
           e.preventDefault();
+          e.stopPropagation();
           handleScheduleDecision("today");
         } else if (key === "m") {
           e.preventDefault();
+          e.stopPropagation();
           handleScheduleDecision("tomorrow");
         } else if (key === "s") {
           e.preventDefault();
+          e.stopPropagation();
           handleScheduleDecision("someday");
         } else if (key === "x") {
           e.preventDefault();
+          e.stopPropagation();
           handleDrop();
         }
       } else if (remaining === 0 && e.key === "Enter") {
         e.preventDefault();
+        e.stopPropagation();
         onOpenChange(false);
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", handleKeyDown, { capture: true });
   }, [
     open,
     remaining,
