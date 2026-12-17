@@ -1,18 +1,30 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { addDays, format } from "date-fns";
 import { DayCutDialog } from "@/components/tasks/DayCutDialog";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { notify } from "@/lib/notify";
 import type { Project, Task } from "@/lib/types/task";
+import type { HabitWithEntries } from "@/lib/types/habit";
 
-const { mockUpdateTaskMutate, mockDeleteTaskMutate, mockBatchUpdateMutate } =
-  vi.hoisted(() => ({
-    mockUpdateTaskMutate: vi.fn(),
-    mockDeleteTaskMutate: vi.fn(),
-    mockBatchUpdateMutate: vi.fn(),
-  }));
+const {
+  mockUpdateTaskMutate,
+  mockDeleteTaskMutate,
+  mockBatchUpdateMutate,
+  mockCreateTaskMutate,
+  mockMarkHabitCompleteMutate,
+} = vi.hoisted(() => ({
+  mockUpdateTaskMutate: vi.fn(),
+  mockDeleteTaskMutate: vi.fn(),
+  mockBatchUpdateMutate: vi.fn(),
+  mockCreateTaskMutate: vi.fn(),
+  mockMarkHabitCompleteMutate: vi.fn(),
+}));
 
 let mockTasksData: Task[] = [];
+let mockHabitsData: HabitWithEntries[] = [];
+let mockFocusSeconds = 0;
+
 const mockProjectsData: Project[] = [
   {
     id: "proj-1",
@@ -35,10 +47,23 @@ vi.mock("@/lib/hooks/useProjects", () => ({
   useProjects: () => ({ data: mockProjectsData }),
 }));
 
+vi.mock("@/lib/hooks/useHabits", () => ({
+  useHabits: () => ({ data: mockHabitsData }),
+}));
+
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useMarkHabitComplete: () => ({ mutate: mockMarkHabitCompleteMutate }),
+}));
+
+vi.mock("@/lib/hooks/useTodayFocusSessions", () => ({
+  useTodayFocusTotalSeconds: () => ({ data: mockFocusSeconds }),
+}));
+
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useUpdateTask: () => ({ mutate: mockUpdateTaskMutate }),
   useDeleteTask: () => ({ mutate: mockDeleteTaskMutate }),
   useBatchUpdateTasks: () => ({ mutate: mockBatchUpdateMutate }),
+  useCreateTask: () => ({ mutate: mockCreateTaskMutate }),
 }));
 
 vi.mock("@/lib/notify", () => ({
@@ -75,12 +100,92 @@ function makeTask(overrides: Partial<Task>): Task {
   };
 }
 
-describe("DayCutDialog", () => {
+function makeHabit(
+  overrides: Partial<HabitWithEntries> = {},
+): HabitWithEntries {
+  return {
+    id: "habit-1",
+    user_id: "user-1",
+    name: "Evening Walk",
+    description: null,
+    color: "#3b82f6",
+    icon: null,
+    habit_type: "boolean",
+    target_value: null,
+    unit: null,
+    frequency_count: 1,
+    frequency_days: 1,
+    start_date: null,
+    reminder_time: null,
+    reminder_days: undefined,
+    sort_order: 0,
+    archived_at: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    entries: [],
+    ...overrides,
+  };
+}
+
+describe("DayCutDialog (Close the Day 3-step ritual)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockTasksData = [];
+    mockHabitsData = [];
+    mockFocusSeconds = 0;
   });
 
-  it("steps through lingering tasks using keyboard shortcuts T, M, S, and X", () => {
+  it("renders Step 1 with completed tasks, focus minutes, pending habits check-off, and inline Log a Win", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    mockFocusSeconds = 2700; // 45m
+    mockTasksData = [
+      makeTask({
+        id: "done-1",
+        content: "Shipped PR",
+        is_completed: true,
+        completed_at: new Date().toISOString(),
+        do_date: todayStr,
+      }),
+    ];
+    mockHabitsData = [makeHabit({ id: "h-1", name: "Read 10 pages" })];
+
+    render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText("CLOSE THE DAY · STEP 1 OF 3")).toBeInTheDocument();
+    expect(screen.getByText("1 completed")).toBeInTheDocument();
+    expect(screen.getByText("45m focus")).toBeInTheDocument();
+    expect(screen.getByText("Shipped PR")).toBeInTheDocument();
+    expect(screen.getByText("Read 10 pages")).toBeInTheDocument();
+
+    // Check off pending habit
+    fireEvent.click(
+      screen.getByRole("button", { name: /Check off Read 10 pages/i }),
+    );
+    expect(mockMarkHabitCompleteMutate).toHaveBeenCalledWith({
+      habitId: "h-1",
+      date: todayStr,
+      value: 1,
+    });
+
+    // Log a win inline
+    const winInput = screen.getByLabelText("Log a win");
+    fireEvent.change(winInput, { target: { value: "Fixed flaky test" } });
+    fireEvent.submit(winInput.closest("form")!);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Fixed flaky test",
+        is_completed: true,
+        do_date: todayStr,
+      }),
+    );
+
+    expect(document.body.textContent).not.toMatch(/day cut|streak/i);
+  });
+
+  it("steps through lingering and today tasks in Step 2 using T, M, S, X and preserves due_date on Someday", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
     mockTasksData = [
       makeTask({
         id: "t1",
@@ -94,144 +199,104 @@ describe("DayCutDialog", () => {
       }),
       makeTask({
         id: "t3",
-        content: "Third lingering task",
-        do_date: "2026-01-03",
+        content: "Task with hard deadline",
+        do_date: todayStr,
+        due_date: tomorrowStr,
       }),
       makeTask({
         id: "t4",
-        content: "Fourth lingering task",
-        do_date: "2026-01-04",
+        content: "Today remaining task",
+        do_date: todayStr,
       }),
     ];
 
     render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
 
-    // Lingering task 1: Press 'T' -> Today
-    expect(screen.getByText("DAY CUT · 4 REMAINING")).toBeInTheDocument();
+    // Advance Step 1 -> Step 2 with Enter
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByText("CLOSE THE DAY · STEP 2 OF 3")).toBeInTheDocument();
     expect(screen.getByText("First lingering task")).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "t" });
 
+    // T -> Today
+    fireEvent.keyDown(window, { key: "t" });
     expect(mockUpdateTaskMutate).toHaveBeenLastCalledWith({
       id: "t1",
       ...buildDayCutUpdate("today"),
     });
 
-    // Lingering task 2: Press 'M' -> Tomorrow
-    expect(screen.getByText("DAY CUT · 3 REMAINING")).toBeInTheDocument();
+    // M -> Tomorrow
     expect(screen.getByText("Second lingering task")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "m" });
-
     expect(mockUpdateTaskMutate).toHaveBeenLastCalledWith({
       id: "t2",
       ...buildDayCutUpdate("tomorrow"),
     });
 
-    // Lingering task 3: Press 'S' -> Someday
-    expect(screen.getByText("DAY CUT · 2 REMAINING")).toBeInTheDocument();
-    expect(screen.getByText("Third lingering task")).toBeInTheDocument();
+    // S -> Someday (clears do_date only and notes hard due_date remains)
+    expect(screen.getByText("Task with hard deadline")).toBeInTheDocument();
+    expect(
+      screen.getByText(/clears Do Date only.*Due Date/i),
+    ).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "s" });
-
     expect(mockUpdateTaskMutate).toHaveBeenLastCalledWith({
       id: "t3",
-      ...buildDayCutUpdate("someday"),
+      do_date: null,
     });
 
-    // Lingering task 4: Press 'X' -> Drop
-    expect(screen.getByText("DAY CUT · 1 REMAINING")).toBeInTheDocument();
-    expect(screen.getByText("Fourth lingering task")).toBeInTheDocument();
+    // X -> Drop
+    expect(screen.getByText("Today remaining task")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "x" });
-
     expect(mockDeleteTaskMutate).toHaveBeenLastCalledWith("t4");
 
-    // All tasks resolved -> "Yesterday is closed." summary state
-    expect(screen.getByText("Yesterday is closed.")).toBeInTheDocument();
+    // Summary in Step 2 before advancing to Step 3
     expect(
       screen.getByText("1 today · 1 tomorrow · 1 someday · 1 dropped"),
     ).toBeInTheDocument();
-    expect(screen.getByText("DAY CUT · COMPLETE")).toBeInTheDocument();
 
-    // Assert zero habit or streak terminology anywhere in the rendered dialog
-    expect(document.body.textContent).not.toMatch(/habit|streak/i);
+    // Enter advances to Step 3
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByText("CLOSE THE DAY · STEP 3 OF 3")).toBeInTheDocument();
   });
 
-  it("steps through lingering tasks using button clicks", () => {
+  it("shows inline 3x tally and Break into a Step action in Step 2 without stacking a modal", () => {
     mockTasksData = [
       makeTask({
-        id: "t1",
-        content: "Button lingering task 1",
+        id: "t-strike",
+        content: "Stuck proposal",
         do_date: "2026-01-01",
-      }),
-      makeTask({
-        id: "t2",
-        content: "Button lingering task 2",
-        do_date: "2026-01-02",
-      }),
-      makeTask({
-        id: "t3",
-        content: "Button lingering task 3",
-        do_date: "2026-01-03",
-      }),
-      makeTask({
-        id: "t4",
-        content: "Button lingering task 4",
-        do_date: "2026-01-04",
+        project_id: "proj-1",
+        postpone_count: 3,
       }),
     ];
 
     render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
 
-    // Step 1: Click Today
-    fireEvent.click(screen.getByRole("button", { name: /^Today/i }));
-    expect(mockUpdateTaskMutate).toHaveBeenCalledWith({
-      id: "t1",
-      ...buildDayCutUpdate("today"),
+    fireEvent.click(screen.getByRole("button", { name: /Continue/i }));
+
+    expect(screen.getByTestId("triage-postpone-tally")).toHaveTextContent("3×");
+    fireEvent.click(screen.getByRole("button", { name: "Break into a Step" }));
+
+    const stepInput = screen.getByLabelText("First step");
+    fireEvent.change(stepInput, { target: { value: "Draft outline" } });
+    fireEvent.submit(stepInput.closest("form")!);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledWith({
+      content: "Draft outline",
+      project_id: "proj-1",
+      parent_id: "t-strike",
+      priority: 4,
     });
-
-    // Step 2: Click Tomorrow
-    fireEvent.click(screen.getByRole("button", { name: /^Tomorrow/i }));
-    expect(mockUpdateTaskMutate).toHaveBeenCalledWith({
-      id: "t2",
-      ...buildDayCutUpdate("tomorrow"),
-    });
-
-    // Step 3: Click Someday
-    fireEvent.click(screen.getByRole("button", { name: /^Someday/i }));
-    expect(mockUpdateTaskMutate).toHaveBeenCalledWith({
-      id: "t3",
-      ...buildDayCutUpdate("someday"),
-    });
-
-    // Step 4: Click Drop
-    fireEvent.click(screen.getByRole("button", { name: /^Drop/i }));
-    expect(mockDeleteTaskMutate).toHaveBeenCalledWith("t4");
-
-    // Reached summary state
-    expect(screen.getByText("Yesterday is closed.")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/habit|streak/i);
   });
 
-  it("handles 'Move remaining to Today' batch action", () => {
+  it("handles 'Move remaining to Today' batch action in Step 2", () => {
     mockTasksData = [
-      makeTask({
-        id: "t1",
-        content: "Batch task 1",
-        do_date: "2026-01-01",
-      }),
-      makeTask({
-        id: "t2",
-        content: "Batch task 2",
-        do_date: "2026-01-02",
-      }),
-      makeTask({
-        id: "t3",
-        content: "Batch task 3",
-        do_date: "2026-01-03",
-      }),
+      makeTask({ id: "t1", content: "Batch task 1", do_date: "2026-01-01" }),
+      makeTask({ id: "t2", content: "Batch task 2", do_date: "2026-01-02" }),
+      makeTask({ id: "t3", content: "Batch task 3", do_date: "2026-01-03" }),
     ];
 
     render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
-
-    expect(screen.getByText("DAY CUT · 3 REMAINING")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/i }));
 
     const batchButton = screen.getByRole("button", {
       name: "Move remaining (3) to Today",
@@ -245,46 +310,59 @@ describe("DayCutDialog", () => {
     expect(notify.success).toHaveBeenCalledWith(
       "Moved 3 remaining tasks to today",
     );
-
-    // Transitions to completed state with summary
-    expect(screen.getByText("Yesterday is closed.")).toBeInTheDocument();
     expect(screen.getByText("3 today")).toBeInTheDocument();
-
-    // Assert zero habit or streak terminology
-    expect(document.body.textContent).not.toMatch(/habit|streak/i);
   });
 
-  it("displays 'Nothing lingering.' when opened with no overdue tasks and contains zero habit/streak mentions", () => {
-    mockTasksData = [];
-
-    render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
-
-    expect(screen.getByText("Nothing lingering.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
-
-    // Assert zero habit/streak text
-    expect(document.body.textContent).not.toMatch(/habit|streak/i);
-  });
-
-  it("closes dialog when Done is clicked or Enter is pressed in summary state", () => {
-    mockTasksData = [];
+  it("promotes 1-3 tomorrow anchors in Step 3 and finishes on 'Day closed.'", () => {
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    mockTasksData = [
+      makeTask({
+        id: "tmw-1",
+        content: "Morning deep work",
+        do_date: tomorrowStr,
+        day_order: 5,
+      }),
+      makeTask({
+        id: "tmw-2",
+        content: "Review architecture",
+        do_date: tomorrowStr,
+        day_order: 6,
+      }),
+    ];
     const onOpenChange = vi.fn();
 
-    const { rerender } = render(
-      <DayCutDialog open={true} onOpenChange={onOpenChange} />,
-    );
+    render(<DayCutDialog open={true} onOpenChange={onOpenChange} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    // Step 1 -> Step 2 (empty) -> Step 3
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByText("CLOSE THE DAY · STEP 2 OF 3")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByText("CLOSE THE DAY · STEP 3 OF 3")).toBeInTheDocument();
 
-    onOpenChange.mockClear();
-    rerender(<DayCutDialog open={true} onOpenChange={onOpenChange} />);
+    expect(screen.getByText("Morning deep work")).toBeInTheDocument();
+    expect(screen.getByText("Review architecture")).toBeInTheDocument();
 
+    // Enter confirms anchors and moves to Day closed
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(mockUpdateTaskMutate).toHaveBeenCalledWith({
+      id: "tmw-1",
+      do_date: tomorrowStr,
+      day_order: 0,
+    });
+    expect(mockUpdateTaskMutate).toHaveBeenCalledWith({
+      id: "tmw-2",
+      do_date: tomorrowStr,
+      day_order: 1,
+    });
+    expect(screen.getByText("Day closed.")).toBeInTheDocument();
+    expect(screen.getByText("CLOSE THE DAY · COMPLETE")).toBeInTheDocument();
+
+    // Enter closes dialog
     fireEvent.keyDown(window, { key: "Enter" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("stops propagation of T, M, S, X so underlying document hotkey listeners do not fire while open, and restores them on close", () => {
+  it("stops propagation of T, M, S, X in Step 2 so underlying document hotkey listeners do not fire", () => {
     mockTasksData = [
       makeTask({ id: "t1", content: "Task 1", do_date: "2026-01-01" }),
       makeTask({ id: "t2", content: "Task 2", do_date: "2026-01-02" }),
@@ -299,6 +377,9 @@ describe("DayCutDialog", () => {
       const { rerender } = render(
         <DayCutDialog open={true} onOpenChange={vi.fn()} />,
       );
+
+      // Move to Step 2
+      fireEvent.keyDown(window, { key: "Enter" });
 
       for (const key of ["t", "m", "s", "x"]) {
         fireEvent.keyDown(document, { key });

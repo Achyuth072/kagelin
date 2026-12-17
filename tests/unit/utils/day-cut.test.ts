@@ -3,6 +3,9 @@ import { format, subDays, addDays } from "date-fns";
 import type { Task } from "@/lib/types/task";
 import {
   getLingeringTasks,
+  getCloseTheDayTriageQueue,
+  getCompletedTodayTasks,
+  getTomorrowAnchorCandidates,
   buildDayCutUpdate,
   buildSwipeDeferUpdate,
 } from "@/lib/utils/day-cut";
@@ -171,12 +174,12 @@ describe("day-cut utilities", () => {
       expect(result.due_date).toBeUndefined();
     });
 
-    it("builds the update patch for 'someday' decision", () => {
+    it("builds the update patch for 'someday' decision clearing do_date only", () => {
       const result = buildDayCutUpdate("someday", refDate);
       expect(result).toEqual({
         do_date: null,
-        due_date: null,
       });
+      expect("due_date" in result).toBe(false);
     });
 
     it("defaults today to current date when not provided", () => {
@@ -191,7 +194,6 @@ describe("day-cut utilities", () => {
       const resultSomeday = buildDayCutUpdate("someday");
       expect(resultSomeday).toEqual({
         do_date: null,
-        due_date: null,
       });
     });
   });
@@ -261,6 +263,83 @@ describe("day-cut utilities", () => {
         is_evening: false,
       });
       expect("due_date" in result).toBe(false);
+    });
+  });
+
+  describe("getCloseTheDayTriageQueue", () => {
+    it("queues lingering tasks first followed by today's remaining incomplete top-level tasks without duplicates", () => {
+      const yesterday = format(subDays(refDate, 1), "yyyy-MM-dd");
+      const todayStr = format(refDate, "yyyy-MM-dd");
+      const tomorrowStr = format(addDays(refDate, 1), "yyyy-MM-dd");
+
+      const tasks: Task[] = [
+        makeTask("today-2", { do_date: todayStr, day_order: 2 }),
+        makeTask("today-1", { do_date: todayStr, day_order: 1 }),
+        makeTask("lingering-1", { do_date: yesterday }),
+        makeTask("today-step", { do_date: todayStr, parent_id: "today-1" }),
+        makeTask("today-done", {
+          do_date: todayStr,
+          is_completed: true,
+          completed_at: refDate.toISOString(),
+        }),
+        makeTask("due-today-only", { due_date: todayStr, day_order: 0 }),
+        makeTask("tomorrow-1", { do_date: tomorrowStr }),
+      ];
+
+      const queue = getCloseTheDayTriageQueue(tasks, refDate);
+      expect(queue.map((t) => t.id)).toEqual([
+        "lingering-1",
+        "due-today-only",
+        "today-1",
+        "today-2",
+      ]);
+    });
+  });
+
+  describe("getCompletedTodayTasks", () => {
+    it("returns top-level tasks completed on the reference day", () => {
+      const yesterdayIso = subDays(refDate, 1).toISOString();
+      const tasks: Task[] = [
+        makeTask("done-today", {
+          is_completed: true,
+          completed_at: refDate.toISOString(),
+        }),
+        makeTask("done-step", {
+          parent_id: "done-today",
+          is_completed: true,
+          completed_at: refDate.toISOString(),
+        }),
+        makeTask("done-yesterday", {
+          is_completed: true,
+          completed_at: yesterdayIso,
+        }),
+        makeTask("incomplete", { is_completed: false }),
+      ];
+
+      expect(getCompletedTodayTasks(tasks, refDate).map((t) => t.id)).toEqual([
+        "done-today",
+      ]);
+    });
+  });
+
+  describe("getTomorrowAnchorCandidates", () => {
+    it("returns incomplete top-level tasks scheduled for tomorrow ordered by day_order then priority", () => {
+      const tomorrowStr = format(addDays(refDate, 1), "yyyy-MM-dd");
+      const todayStr = format(refDate, "yyyy-MM-dd");
+      const tasks: Task[] = [
+        makeTask("tmw-b", { do_date: tomorrowStr, day_order: 2, priority: 1 }),
+        makeTask("tmw-a", { do_date: tomorrowStr, day_order: 0, priority: 3 }),
+        makeTask("tmw-done", {
+          do_date: tomorrowStr,
+          is_completed: true,
+          completed_at: refDate.toISOString(),
+        }),
+        makeTask("today-task", { do_date: todayStr }),
+      ];
+
+      expect(
+        getTomorrowAnchorCandidates(tasks, refDate).map((t) => t.id),
+      ).toEqual(["tmw-a", "tmw-b"]);
     });
   });
 });

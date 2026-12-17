@@ -821,16 +821,18 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   </CommandItem>
                   <CommandItem
                     keywords={[
+                      "close the day",
                       "day cut",
                       "kire",
                       "rollover",
                       "overdue",
                       "triage",
+                      "shutdown",
                     ]}
                     onSelect={() => runCommand(() => setDayCutOpen(true))}
                   >
                     <Scissors strokeWidth={2.25} />
-                    <span>Day Cut — Close lingering tasks</span>
+                    <span>Close the Day</span>
                   </CommandItem>
                   <CommandItem
                     onSelect={() =>

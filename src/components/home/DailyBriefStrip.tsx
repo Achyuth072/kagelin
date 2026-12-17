@@ -192,22 +192,24 @@ function DailyBriefStripView({
         )}
       </button>
 
-      {lingeringCount > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            trigger("toggle");
-            setDayCutOpen(true);
-          }}
-          className={PILL_CLASS}
-        >
-          <Scissors
-            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-            strokeWidth={2.25}
-          />
-          <span>Day cut · {lingeringCount}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          trigger("toggle");
+          setDayCutOpen(true);
+        }}
+        className={PILL_CLASS}
+      >
+        <Scissors
+          className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+          strokeWidth={2.25}
+        />
+        <span>
+          {lingeringCount > 0
+            ? `Close the Day · ${lingeringCount}`
+            : "Close the Day"}
+        </span>
+      </button>
 
       {habitsTotal > 0 && (
         <Popover>

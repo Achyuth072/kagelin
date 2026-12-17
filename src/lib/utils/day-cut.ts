@@ -1,4 +1,4 @@
-import { addDays, format, parseISO, startOfDay } from "date-fns";
+import { addDays, format, isSameDay, parseISO, startOfDay } from "date-fns";
 import type { DayPart, Task } from "@/lib/types/task";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 
@@ -73,10 +73,10 @@ export function getLingeringTasks(
 }
 
 /**
- * Returns the exact do_date / due_date patch for a rollover decision.
+ * Returns the exact do_date patch for a Close the Day triage decision.
  * - "today": sets do_date to today's date string (clearing stale past time)
  * - "tomorrow": sets do_date to tomorrow's date string
- * - "someday": clears both do_date and due_date to null
+ * - "someday": clears do_date only so hard due_date deadlines remain intact
  */
 export function buildDayCutUpdate(
   decision: DayCutDecision,
@@ -94,9 +94,76 @@ export function buildDayCutUpdate(
     case "someday":
       return {
         do_date: null,
-        due_date: null,
       };
   }
+}
+
+/**
+ * Queues lingering past items (overdue + reschedule_needed) followed by
+ * Today's remaining incomplete top-level Tasks without duplicates.
+ */
+export function getCloseTheDayTriageQueue(
+  tasks: Task[],
+  today: Date = new Date(),
+): Task[] {
+  const lingering = getLingeringTasks(tasks, today);
+  const seen = new Set(lingering.map((task) => task.id));
+
+  const todayRemaining = tasks
+    .filter((task) => {
+      if (task.is_completed || task.parent_id || seen.has(task.id)) {
+        return false;
+      }
+      const category = categorizeTaskSchedule(task, today);
+      return category === "planned_today" || category === "due_today";
+    })
+    .sort((a, b) => {
+      const orderDiff = (a.day_order ?? 0) - (b.day_order ?? 0);
+      if (orderDiff !== 0) return orderDiff;
+      return (a.priority ?? 4) - (b.priority ?? 4);
+    });
+
+  return [...lingering, ...todayRemaining];
+}
+
+/**
+ * Returns top-level Tasks completed on the reference day.
+ */
+export function getCompletedTodayTasks(
+  tasks: Task[],
+  today: Date = new Date(),
+): Task[] {
+  return tasks.filter((task) => {
+    if (!task.is_completed || task.parent_id || !task.completed_at) {
+      return false;
+    }
+    const parsed = parseISO(task.completed_at);
+    return !Number.isNaN(parsed.getTime()) && isSameDay(parsed, today);
+  });
+}
+
+/**
+ * Returns incomplete top-level Tasks scheduled for tomorrow, ordered by
+ * day_order then priority.
+ */
+export function getTomorrowAnchorCandidates(
+  tasks: Task[],
+  today: Date = new Date(),
+): Task[] {
+  const tomorrow = addDays(today, 1);
+  return tasks
+    .filter((task) => {
+      if (task.is_completed || task.parent_id || !task.do_date) {
+        return false;
+      }
+      const parsed = parseISO(task.do_date);
+      return !Number.isNaN(parsed.getTime()) && isSameDay(parsed, tomorrow);
+    })
+    .sort((a, b) => {
+      const orderDiff = (a.day_order ?? 0) - (b.day_order ?? 0);
+      if (orderDiff !== 0) return orderDiff;
+      return (a.priority ?? 4) - (b.priority ?? 4);
+    });
 }
 
 export type SwipeDeferAction = "defer_tomorrow" | "defer_evening";
