@@ -17,7 +17,10 @@ import {
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { HabitWithEntries } from "@/lib/types/habit";
 import type { Project, Task } from "@/lib/types/task";
-import type { RollbackDescriptor } from "@/lib/sync/mutation-rollback";
+import {
+  capturePreviousFields,
+  type RollbackDescriptor,
+} from "@/lib/sync/mutation-rollback";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import { useUpdateTask, useDeleteTask } from "@/lib/hooks/useTaskMutations";
 import { useUpdateHabit } from "@/lib/hooks/useHabitMutations";
@@ -1346,6 +1349,114 @@ describe("persisted rollback & centralized MutationCache.onError", () => {
       updateHabitSpy.mockRestore();
       updateEventSpy.mockRestore();
       archiveProjectSpy.mockRestore();
+    });
+
+    it("reverts previously-undefined optional fields across JSON reload", async () => {
+      const task = makeTask({ id: "t-opt", content: "Original" });
+      delete task.reminder_days;
+
+      const client1 = makeTestClient();
+      const previousFields = capturePreviousFields(task, {
+        reminder_days: 3,
+      });
+      client1.setQueryData(
+        ["tasks", { projectId: "all" }],
+        [{ ...task, reminder_days: 3 }],
+      );
+
+      client1.getMutationCache().build(
+        client1,
+        { mutationKey: ["updateTask"] },
+        {
+          status: "pending",
+          isPaused: true,
+          variables: { id: "t-opt", reminder_days: 3 },
+          context: {
+            rollback: {
+              kind: "patchTask",
+              id: "t-opt",
+              parentId: null,
+              previousFields,
+            },
+          },
+          data: undefined,
+          error: null,
+          failureCount: 0,
+          failureReason: null,
+          submittedAt: Date.now(),
+        },
+      );
+
+      const dehydrated = JSON.parse(JSON.stringify(dehydrate(client1)));
+      const client2 = makeTestClient({
+        updateTask: async () => {
+          throw new Error("Validation error");
+        },
+      });
+      hydrate(client2, dehydrated);
+
+      await client2.resumePausedMutations();
+
+      const restored = client2.getQueryData<Task[]>([
+        "tasks",
+        { projectId: "all" },
+      ])?.[0];
+      expect(restored?.reminder_days).toBeUndefined();
+      expect("reminder_days" in (restored ?? {})).toBe(false);
+    });
+
+    it("removes rolled-back subtask from cached parent detail ['task', parentId].subtasks", async () => {
+      const parent = makeTask({
+        id: "parent-1",
+        content: "Parent",
+        subtasks: [{ id: "temp-sub", is_completed: false }],
+      });
+      const subtask = makeTask({
+        id: "temp-sub",
+        parent_id: "parent-1",
+        content: "New subtask",
+      });
+
+      const client1 = makeTestClient();
+      client1.setQueryData(["tasks", { projectId: "all" }], [parent]);
+      client1.setQueryData(["task", "parent-1"], parent);
+      client1.setQueryData(["subtasks", "parent-1"], [subtask]);
+
+      client1.getMutationCache().build(
+        client1,
+        { mutationKey: ["createTask"] },
+        {
+          status: "pending",
+          isPaused: true,
+          variables: { content: "New subtask", parent_id: "parent-1" },
+          context: {
+            rollback: {
+              kind: "createTask",
+              clientId: "temp-sub",
+              parentId: "parent-1",
+            },
+          },
+          data: undefined,
+          error: null,
+          failureCount: 0,
+          failureReason: null,
+          submittedAt: Date.now(),
+        },
+      );
+
+      const dehydrated = JSON.parse(JSON.stringify(dehydrate(client1)));
+      const client2 = makeTestClient({
+        createTask: async () => {
+          throw new Error("Server error");
+        },
+      });
+      hydrate(client2, dehydrated);
+
+      await client2.resumePausedMutations();
+
+      expect(
+        client2.getQueryData<Task>(["task", "parent-1"])?.subtasks,
+      ).toEqual([]);
     });
   });
 });

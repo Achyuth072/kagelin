@@ -24,7 +24,7 @@ import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import {
   parkAndPurgeOnExpiredSession,
-  restoreParkedQueue,
+  restoreAndResumeParkedQueue,
 } from "@/lib/sync/parked-queue";
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
@@ -192,11 +192,7 @@ export default function QueryProvider({
               void conflictCopyStore.hydrate();
               // Cloud E2EE gates both restoreParkedQueue and resumePausedMutations on EncryptionGate unlock.
               if (isSelfHostedMode()) {
-                restoreParkedQueue(queryClient, user.id)
-                  .then(() => {
-                    void queryClient.resumePausedMutations();
-                  })
-                  .catch((err) => recordDiagnosticError(err));
+                void restoreAndResumeParkedQueue(queryClient, user.id);
               } else if (isGuest) {
                 queryClient.resumePausedMutations();
               }

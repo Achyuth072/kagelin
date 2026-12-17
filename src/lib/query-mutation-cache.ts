@@ -217,17 +217,22 @@ export function createAppMutationCache(
 ): MutationCache {
   const recentToasts = new Map<string, number>();
 
+  const shouldEmitToast = (dedupeKey: string): boolean => {
+    const now = Date.now();
+    const lastShown = recentToasts.get(dedupeKey);
+    if (lastShown !== undefined && now - lastShown < TOAST_DEDUPE_WINDOW_MS) {
+      return false;
+    }
+    recentToasts.set(dedupeKey, now);
+    return true;
+  };
+
   const emitDeduplicatedWarning = (
     dedupeKey: string,
     message: string,
     action?: NotifyAction,
   ) => {
-    const now = Date.now();
-    const lastShown = recentToasts.get(dedupeKey);
-    if (lastShown !== undefined && now - lastShown < TOAST_DEDUPE_WINDOW_MS) {
-      return;
-    }
-    recentToasts.set(dedupeKey, now);
+    if (!shouldEmitToast(dedupeKey)) return;
     notify.warning(
       message,
       action ? { id: dedupeKey, action } : { id: dedupeKey },
@@ -355,14 +360,7 @@ export function createAppMutationCache(
       }
 
       const message = error instanceof Error ? error.message : String(error);
-      const dedupeKey = `mutation-error:${message}`;
-      const now = Date.now();
-      const lastShown = recentToasts.get(dedupeKey);
-      if (
-        lastShown === undefined ||
-        now - lastShown >= TOAST_DEDUPE_WINDOW_MS
-      ) {
-        recentToasts.set(dedupeKey, now);
+      if (shouldEmitToast(`mutation-error:${message}`)) {
         handleMutationError(error);
       }
     },

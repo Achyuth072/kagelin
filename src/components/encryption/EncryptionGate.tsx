@@ -4,8 +4,7 @@ import { createContext, useContext, useEffect, useRef } from "react";
 import { QueryClientContext, useIsRestoring } from "@tanstack/react-query";
 import { CloudOff } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { restoreParkedQueue } from "@/lib/sync/parked-queue";
+import { restoreAndResumeParkedQueue } from "@/lib/sync/parked-queue";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
@@ -70,15 +69,9 @@ export function EncryptionGate({ children }: { children: React.ReactNode }) {
     restoredForUserRef.current = user.id;
 
     let cancelled = false;
-    restoreParkedQueue(queryClient, user.id)
-      .then(() => {
-        if (!cancelled) {
-          void queryClient.resumePausedMutations();
-        }
-      })
-      .catch((err) => {
-        void recordDiagnosticError(err);
-      });
+    void restoreAndResumeParkedQueue(queryClient, user.id, {
+      isCancelled: () => cancelled,
+    });
 
     return () => {
       cancelled = true;

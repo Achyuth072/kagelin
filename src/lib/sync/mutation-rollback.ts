@@ -80,6 +80,8 @@ export const ROLLBACK_MUTATION_KEYS: Record<string, VersionedEntityType> = {
   archiveProject: "project",
 };
 
+const UNSET_FIELD_SENTINEL = "__kanso_unset__";
+
 export function capturePreviousFields<T extends object>(
   existing: (T & MaybeUnreadable) | undefined,
   updates: Partial<T>,
@@ -89,7 +91,10 @@ export function capturePreviousFields<T extends object>(
   const existingRecord = existing as Record<string, unknown>;
   for (const [key, value] of Object.entries(updates)) {
     if (value !== undefined) {
-      prev[key] = existingRecord[key];
+      prev[key] =
+        existingRecord[key] === undefined
+          ? UNSET_FIELD_SENTINEL
+          : existingRecord[key];
     }
   }
   if (existing.unreadable?.length) {
@@ -102,14 +107,25 @@ function mergePreviousFields<T extends object>(
   row: T,
   previousFields: Partial<T>,
 ): T {
-  const merged = { ...row, ...previousFields } as T & MaybeUnreadable;
-  if (
-    "unreadable" in previousFields &&
-    previousFields.unreadable === undefined
-  ) {
-    delete merged.unreadable;
+  const merged = { ...row } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(previousFields)) {
+    if (value === UNSET_FIELD_SENTINEL || value === undefined) {
+      delete merged[key];
+    } else {
+      merged[key] = value;
+    }
   }
   return merged as T;
+}
+
+function denormalizePreviousFields<T extends object>(
+  previousFields: Partial<T>,
+): Partial<T> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(previousFields)) {
+    result[key] = value === UNSET_FIELD_SENTINEL ? undefined : value;
+  }
+  return result as Partial<T>;
 }
 
 function removeTasksByClientIds(
@@ -141,9 +157,40 @@ function removeTasksByClientIds(
     old?.filter((task) => !clientIds.has(task.id)),
   );
 
-  queryClient.setQueriesData<Task | null>({ queryKey: ["task"] }, (old) =>
-    old && clientIds.has(old.id) ? null : old,
-  );
+  queryClient.setQueriesData<Task | null>({ queryKey: ["task"] }, (old) => {
+    if (!old) return old;
+    if (clientIds.has(old.id)) return null;
+    if (
+      parentIds.has(old.id) &&
+      old.subtasks?.some((st) => clientIds.has(st.id))
+    ) {
+      return {
+        ...old,
+        subtasks: old.subtasks.filter((st) => !clientIds.has(st.id)),
+      };
+    }
+    return old;
+  });
+}
+
+function syncParentSubtaskCompletion(
+  task: Task,
+  subtaskId: string,
+  parentId: string | null,
+  isCompleted: boolean,
+): Task {
+  if (
+    (parentId === null || task.id === parentId) &&
+    task.subtasks?.some((st) => st.id === subtaskId)
+  ) {
+    return {
+      ...task,
+      subtasks: task.subtasks.map((st) =>
+        st.id === subtaskId ? { ...st, is_completed: isCompleted } : st,
+      ),
+    };
+  }
+  return task;
 }
 
 function applyTaskPatch(
@@ -159,21 +206,14 @@ function applyTaskPatch(
       if (task.id === id) {
         return mergePreviousFields(task, previousFields);
       }
-      if (
-        hasCompletedField &&
-        (parentId === null || task.id === parentId) &&
-        task.subtasks?.some((st) => st.id === id)
-      ) {
-        return {
-          ...task,
-          subtasks: task.subtasks.map((st) =>
-            st.id === id
-              ? { ...st, is_completed: previousFields.is_completed! }
-              : st,
-          ),
-        };
-      }
-      return task;
+      return hasCompletedField
+        ? syncParentSubtaskCompletion(
+            task,
+            id,
+            parentId,
+            previousFields.is_completed!,
+          )
+        : task;
     }),
   );
 
@@ -186,21 +226,14 @@ function applyTaskPatch(
   queryClient.setQueriesData<Task | null>({ queryKey: ["task"] }, (old) => {
     if (!old) return old;
     if (old.id === id) return mergePreviousFields(old, previousFields);
-    if (
-      hasCompletedField &&
-      (parentId === null || old.id === parentId) &&
-      old.subtasks?.some((st) => st.id === id)
-    ) {
-      return {
-        ...old,
-        subtasks: old.subtasks.map((st) =>
-          st.id === id
-            ? { ...st, is_completed: previousFields.is_completed! }
-            : st,
-        ),
-      };
-    }
-    return old;
+    return hasCompletedField
+      ? syncParentSubtaskCompletion(
+          old,
+          id,
+          parentId,
+          previousFields.is_completed!,
+        )
+      : old;
   });
 }
 
@@ -427,7 +460,9 @@ export function applyRollback(
         .getState()
         .updateEvent(
           descriptor.id,
-          toPartialCalendarEventUI(descriptor.previousFields),
+          toPartialCalendarEventUI(
+            denormalizePreviousFields(descriptor.previousFields),
+          ),
         );
       break;
 

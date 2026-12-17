@@ -8,7 +8,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
 import type { EncryptionGateStatus } from "@/lib/hooks/useEncryptionGate";
-import { restoreParkedQueue } from "@/lib/sync/parked-queue";
+import { restoreAndResumeParkedQueue } from "@/lib/sync/parked-queue";
 
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock("@/lib/hooks/useEncryptionGate", () => ({
 }));
 
 vi.mock("@/lib/sync/parked-queue", () => ({
-  restoreParkedQueue: vi.fn().mockResolvedValue(false),
+  restoreAndResumeParkedQueue: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/components/encryption/EncryptionSetupScreen", () => ({
@@ -257,9 +257,6 @@ describe("EncryptionGate", () => {
 
   it("restores parked queue and resumes paused mutations once unlocked", async () => {
     const queryClient = new QueryClient();
-    const resumeSpy = vi
-      .spyOn(queryClient, "resumePausedMutations")
-      .mockResolvedValue(undefined);
     mockGate("unlocked");
 
     render(
@@ -271,8 +268,11 @@ describe("EncryptionGate", () => {
     );
 
     await waitFor(() => {
-      expect(restoreParkedQueue).toHaveBeenCalledWith(queryClient, "user-1");
-      expect(resumeSpy).toHaveBeenCalledTimes(1);
+      expect(restoreAndResumeParkedQueue).toHaveBeenCalledWith(
+        queryClient,
+        "user-1",
+        expect.objectContaining({ isCancelled: expect.any(Function) }),
+      );
     });
   });
 });

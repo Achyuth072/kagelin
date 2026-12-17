@@ -380,6 +380,11 @@ export async function restoreParkedQueue(
   userId: string,
 ): Promise<boolean> {
   const capturedEpoch = purgeEpoch;
+  const discardRecord = async () => {
+    await del(PARKED_QUEUE_IDB_KEY);
+    setSummary(EMPTY_SUMMARY);
+  };
+
   return enqueue(async () => {
     if (capturedEpoch !== purgeEpoch) return false;
 
@@ -391,15 +396,13 @@ export async function restoreParkedQueue(
     }
 
     if (record.userId !== userId) {
-      await del(PARKED_QUEUE_IDB_KEY);
-      setSummary(EMPTY_SUMMARY);
+      await discardRecord();
       return false;
     }
 
     if (record.mode === "sealed") {
       if (isSelfHostedMode()) {
-        await del(PARKED_QUEUE_IDB_KEY);
-        setSummary(EMPTY_SUMMARY);
+        await discardRecord();
         return false;
       }
 
@@ -411,8 +414,7 @@ export async function restoreParkedQueue(
         !record.ciphertext ||
         envelopeKeyId(record.ciphertext) !== keyring.keyId
       ) {
-        await del(PARKED_QUEUE_IDB_KEY);
-        setSummary(EMPTY_SUMMARY);
+        await discardRecord();
         notify.warning(
           "Your unsynced offline changes were discarded because your content key was rotated",
         );
@@ -434,12 +436,10 @@ export async function restoreParkedQueue(
           queries: [],
           mutations: parsed as DehydratedMutation[],
         });
-        await del(PARKED_QUEUE_IDB_KEY);
-        setSummary(EMPTY_SUMMARY);
+        await discardRecord();
         return parsed.length > 0;
       } catch (err) {
-        await del(PARKED_QUEUE_IDB_KEY);
-        setSummary(EMPTY_SUMMARY);
+        await discardRecord();
         void recordDiagnosticError(err, { context: "restoreParkedQueue" });
         notify.error("Could not restore your unsynced offline changes");
         return false;
@@ -448,14 +448,12 @@ export async function restoreParkedQueue(
 
     // Self-Hosted plain mode
     if (!isSelfHostedMode()) {
-      await del(PARKED_QUEUE_IDB_KEY);
-      setSummary(EMPTY_SUMMARY);
+      await discardRecord();
       return false;
     }
 
     if (!Array.isArray(record.mutations) || record.mutations.length === 0) {
-      await del(PARKED_QUEUE_IDB_KEY);
-      setSummary(EMPTY_SUMMARY);
+      await discardRecord();
       return false;
     }
 
@@ -463,8 +461,22 @@ export async function restoreParkedQueue(
       queries: [],
       mutations: record.mutations,
     });
-    await del(PARKED_QUEUE_IDB_KEY);
-    setSummary(EMPTY_SUMMARY);
+    await discardRecord();
     return true;
   });
+}
+
+export async function restoreAndResumeParkedQueue(
+  queryClient: QueryClient,
+  userId: string,
+  options?: { isCancelled?: () => boolean },
+): Promise<void> {
+  try {
+    await restoreParkedQueue(queryClient, userId);
+    if (!options?.isCancelled?.()) {
+      await queryClient.resumePausedMutations();
+    }
+  } catch (err) {
+    void recordDiagnosticError(err);
+  }
 }

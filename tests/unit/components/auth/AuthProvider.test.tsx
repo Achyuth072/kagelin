@@ -752,4 +752,54 @@ describe("AuthProvider", () => {
       configurable: true,
     });
   });
+
+  it("parks and purges when offline boot reconnects online to an expired session", async () => {
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+
+    const supabase = mockSupabase(null);
+    supabase.auth.getSession = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { session: null },
+        error: new Error("Failed to fetch"),
+      })
+      .mockResolvedValueOnce({
+        data: { session: null },
+        error: null,
+      });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.offlineSessionUnverified).toBe(true);
+    expect(parkAndPurgeOnExpiredSession).not.toHaveBeenCalled();
+
+    Object.defineProperty(navigator, "onLine", {
+      value: true,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() =>
+      expect(parkAndPurgeOnExpiredSession).toHaveBeenCalledTimes(1),
+    );
+    expect(result.current.offlineSessionUnverified).toBe(false);
+
+    Object.defineProperty(navigator, "onLine", {
+      value: originalOnLine,
+      configurable: true,
+    });
+  });
 });

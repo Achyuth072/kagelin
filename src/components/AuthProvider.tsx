@@ -18,7 +18,7 @@ import { purgeDeviceContent } from "@/lib/crypto/purge";
 import {
   getLastSessionUserId,
   parkAndPurgeOnExpiredSession,
-  restoreParkedQueue,
+  restoreAndResumeParkedQueue,
   setLastSessionUserId,
 } from "@/lib/sync/parked-queue";
 import { migrationIntent } from "@/lib/migration/intent";
@@ -136,12 +136,6 @@ export function AuthProvider({
   useEffect(() => {
     let cancelled = false;
 
-    const purge = () => {
-      purgeDeviceContent(queryClient).catch((err) =>
-        recordDiagnosticError(err),
-      );
-    };
-
     // A real session always wins — a stale guest flag must not shadow it.
     const applyRealSession = async (s: Session) => {
       setOfflineSessionUnverified(false);
@@ -178,13 +172,9 @@ export function AuthProvider({
       } else {
         // Startup unauthenticated park-or-purge is owned by QueryProvider.onSuccess after IDB restore settles.
         if (!isStartup && !explicitSignOutRef.current) {
-          if (lastRealUserIdRef.current) {
-            parkAndPurgeOnExpiredSession(queryClient).catch((err) =>
-              recordDiagnosticError(err),
-            );
-          } else {
-            purge();
-          }
+          parkAndPurgeOnExpiredSession(queryClient).catch((err) =>
+            recordDiagnosticError(err),
+          );
         }
         if (lastRealUserIdRef.current) {
           resetTelemetryConsent();
@@ -200,14 +190,14 @@ export function AuthProvider({
 
     const auth = getDataAdapter().auth;
 
-    const checkSession = async () => {
+    const checkSession = async ({ isStartup = true } = {}) => {
       try {
         const currentSession = await auth.getSession();
         if (cancelled) return;
         if (currentSession) {
           await applyRealSession(currentSession as unknown as Session);
         } else {
-          applyNoRealSession({ allowInitialGuest: true, isStartup: true });
+          applyNoRealSession({ allowInitialGuest: true, isStartup });
         }
       } catch (err) {
         if (cancelled) return;
@@ -215,7 +205,7 @@ export function AuthProvider({
           setOfflineSessionUnverified(true);
         } else {
           void recordDiagnosticError(err);
-          applyNoRealSession({ allowInitialGuest: true, isStartup: true });
+          applyNoRealSession({ allowInitialGuest: true, isStartup });
         }
       } finally {
         if (!cancelled) {
@@ -224,11 +214,11 @@ export function AuthProvider({
       }
     };
 
-    checkSessionRef.current = checkSession;
-    void checkSession();
+    checkSessionRef.current = () => checkSession({ isStartup: false });
+    void checkSession({ isStartup: true });
 
     const handleOnline = () => {
-      void checkSession();
+      void checkSession({ isStartup: false });
     };
     window.addEventListener("online", handleOnline);
 
@@ -256,15 +246,9 @@ export function AuthProvider({
   useEffect(() => {
     if (!isSelfHostedMode() || !user || isGuestMode || isRestoring) return;
     let cancelled = false;
-    restoreParkedQueue(queryClient, user.id)
-      .then(() => {
-        if (!cancelled) {
-          void queryClient.resumePausedMutations();
-        }
-      })
-      .catch((err) => {
-        void recordDiagnosticError(err);
-      });
+    void restoreAndResumeParkedQueue(queryClient, user.id, {
+      isCancelled: () => cancelled,
+    });
     return () => {
       cancelled = true;
     };
