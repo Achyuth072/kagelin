@@ -587,6 +587,16 @@ effective-dated**: it is a single current value, so editing it recomputes the
 _entire_ Frequency grid and streak history against the new target — accepted as a
 known tradeoff rather than snapshotting frequency per period.
 
+### Habit Block
+
+A virtual time slot projected onto the calendar from a **Habit** that has opted
+into calendar visibility and has a `reminder_time` set, appearing on its
+`reminder_days` weekdays for its configured duration. A Habit Block is derived
+purely from the Habit's own settings and never creates a Calendar Event or a
+Task. Its grid placement is read-only — selecting it opens the Habit for
+inspection or check-in rather than dragging an individual day's occurrence.
+_Avoid_: "habit event", "habit timeblock", "scheduled habit task".
+
 ---
 
 ## Goals
@@ -678,12 +688,61 @@ _Avoid_: task popup, edit modal.
 
 ### Defer
 
-Postponing when to work on a Task by moving its operational `Do Date` to a later
-slot — specifically **Evening** (same day at 6:00 PM local, rolling to tomorrow at
-6:00 PM if already past 6:00 PM, marked as evening) or **Tomorrow** (next day,
-preserving any existing time) — without altering the Task's `Due Date` deadline.
-Deferring is reversible via undo and never deletes or completes the Task.
+Postponing when to work on a Task by moving its operational `Do Date` or
+**Day Part** to a later slot — specifically **Evening** (setting its **Day Part**
+to Evening on Today, or Tomorrow if already past 6:00 PM local, without turning
+it into a timed **Timeblock**) or **Tomorrow** (next day, preserving any
+existing time) — without altering the Task's `Due Date` deadline. Deferring is
+reversible via undo and never deletes or completes the Task.
 _Avoid_: snooze (conflates with notification reminders), reschedule deadline.
+
+### Day Part
+
+An optional time-of-day rhythm label on a Task for Today — **Morning**,
+**Afternoon**, or **Evening** — or unset. Tasks without a Day Part stay in the
+main Today list, and empty Day Part sections are hidden so users who ignore Day
+Parts see no extra structure. Distinct from a **Timeblock**: assigning a Day
+Part organizes the Today list without occupying a specific hour on the calendar.
+
+### Postponement
+
+Moving an existing `Do Date` forward to a later calendar day — including rolling
+an expired past `Do Date` forward to Today or Tomorrow, Deferring to Tomorrow,
+or dragging to a later date bucket. Scheduling a Task for the first time, moving
+it earlier, changing its time or **Day Part** on the same day, or reverting via
+undo are **not** Postponements. Repeated Postponements (starting at 3, then
+every 3rd thereafter) trigger a gentle, non-blocking reflection prompt to break
+the Task into a concrete first **Step**, move it anyway, or set it aside.
+
+### Today Limit
+
+A soft, non-blocking daily capacity boundary on active (incomplete) top-level
+Tasks in Today (excluding **Steps**, **Habits**, and completed Tasks or logged
+wins). Exceeding the limit surfaces a calm visual cue rather than blocking task
+creation. _Avoid_: "daily goal" — **Goal** names only the global `/stats`
+aggregates.
+
+### Log a Win
+
+Capturing an unplanned accomplishment directly as a completed Task for today so
+ad-hoc work is credited in Today's done count and `/stats` without cluttering
+the active list.
+
+### Today Bar
+
+The compact, deterministic one-line summary strip at the top of Home showing
+today's Tasks, pending **Habits**, next Calendar Event, and Focus status at a
+glance. _Avoid_: calling this strip a **Briefing**, which names the server-sent
+push notification.
+
+### Close the Day
+
+The 3-step keyboard-first evening ritual for wrapping up Today cleanly:
+(1) review completed work, check off remaining today **Habits**, and optionally
+**Log a Win**; (2) triage lingering past items and Today's remaining incomplete
+Tasks (`Today`, `Tomorrow`, `Someday`, `Drop`), where `Someday` clears only
+`Do Date` and never silently erases a `Due Date` deadline; and (3) confirm or
+pick tomorrow's top anchor Tasks. _Avoid_: "Day cut" in user-facing copy.
 
 ### Timeblock
 
@@ -727,7 +786,7 @@ not encroach on Habits:
    Recurring tasks (`Series`) spawn discrete terminating occurrences upon completion; `Insights`
    on a task shows only completion logs and focus duration, never streaks or decay scores.
 2. A habit treated as a disposable item that disappears upon completion is masquerading as a Task.
-3. Day surfaces (Today view, Daily Briefing, Focus Picker) present Tasks and Habits in distinct
+3. Day surfaces (Today view, Today Bar, Focus Picker) present Tasks and Habits in distinct
    modules, never as a merged homogeneous checklist.
 4. Schema and types maintain zero bleed: no hybrid rows. Cross-domain conversion is _(deferred)_.
 
