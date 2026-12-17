@@ -6,6 +6,8 @@ import { HomeClient } from "@/components/home/HomeClient";
 import { useUiStore } from "@/lib/store/uiStore";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
+import { ENTRY_VALUE_DONE, type HabitWithEntries } from "@/lib/types/habit";
+import { format, subDays } from "date-fns";
 
 const mockPush = vi.fn();
 
@@ -27,11 +29,21 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
 }));
 
 let mockTasks: Task[] = [];
+let mockHabits: HabitWithEntries[] = [];
 let mockEvents: CalendarEvent[] = [];
 let mockFocusCount = 0;
+const mockMarkHabitComplete = vi.fn();
 
 vi.mock("@/lib/hooks/useTasks", () => ({
   useTasks: () => ({ data: mockTasks }),
+}));
+
+vi.mock("@/lib/hooks/useHabits", () => ({
+  useHabits: () => ({ data: mockHabits }),
+}));
+
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useMarkHabitComplete: () => ({ mutate: mockMarkHabitComplete }),
 }));
 
 vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
@@ -75,6 +87,7 @@ describe("DailyBriefStrip", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockTasks = [];
+    mockHabits = [];
     mockEvents = [];
     mockFocusCount = 0;
     useUiStore.setState({ showDailyBrief: true, timeFormat: "24h" });
@@ -188,5 +201,110 @@ describe("DailyBriefStrip", () => {
     renderWithQuery(<HomeClient />);
 
     expect(screen.queryByTestId("daily-brief-strip")).not.toBeInTheDocument();
+  });
+
+  it("renders {done}/{total} habits pill excluding satisfied multi-day habits and opens quick check-in popover", () => {
+    const now = new Date();
+    const todayKey = format(now, "yyyy-MM-dd");
+    const yesterdayKey = format(subDays(now, 1), "yyyy-MM-dd");
+
+    mockHabits = [
+      {
+        id: "h-done",
+        user_id: "u1",
+        name: "Morning stretch",
+        description: null,
+        color: "#4B6CB7",
+        icon: null,
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
+        archived_at: null,
+        start_date: "2026-01-01",
+        sort_order: 0,
+        habit_type: "boolean",
+        frequency_count: 1,
+        frequency_days: 1,
+        frequency_period: "day",
+        entries: [
+          {
+            id: "e-1",
+            habit_id: "h-done",
+            date: todayKey,
+            value: ENTRY_VALUE_DONE,
+            created_at: now.toISOString(),
+          },
+        ],
+      },
+      {
+        id: "h-pending",
+        user_id: "u1",
+        name: "Read 10 pages",
+        description: null,
+        color: "#2E8B57",
+        icon: null,
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
+        archived_at: null,
+        start_date: "2026-01-01",
+        sort_order: 1,
+        habit_type: "boolean",
+        frequency_count: 1,
+        frequency_days: 1,
+        frequency_period: "day",
+        entries: [],
+      },
+      {
+        id: "h-50-satisfied",
+        user_id: "u1",
+        name: "Descale machine",
+        description: null,
+        color: "#888888",
+        icon: null,
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
+        archived_at: null,
+        start_date: "2026-01-01",
+        sort_order: 2,
+        habit_type: "boolean",
+        frequency_count: 1,
+        frequency_days: 50,
+        frequency_period: null,
+        entries: [
+          {
+            id: "e-yest",
+            habit_id: "h-50-satisfied",
+            date: yesterdayKey,
+            value: ENTRY_VALUE_DONE,
+            created_at: now.toISOString(),
+          },
+        ],
+      },
+    ];
+
+    renderWithQuery(<DailyBriefStrip />);
+
+    const habitsPill = screen.getByRole("button", {
+      name: "Habits today: 1 of 2",
+    });
+    expect(habitsPill).toHaveTextContent("1/2 habits");
+
+    fireEvent.click(habitsPill);
+
+    expect(screen.getByText("Morning stretch")).toBeInTheDocument();
+    expect(screen.getByText("Read 10 pages")).toBeInTheDocument();
+    expect(screen.queryByText("Descale machine")).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", { name: "Mark Morning stretch incomplete" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Complete Read 10 pages" }),
+    );
+    expect(mockMarkHabitComplete).toHaveBeenCalledWith({
+      habitId: "h-pending",
+      date: todayKey,
+      value: ENTRY_VALUE_DONE,
+    });
   });
 });

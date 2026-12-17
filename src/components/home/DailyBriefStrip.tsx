@@ -4,9 +4,24 @@ import { useContext } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QueryClientContext } from "@tanstack/react-query";
-import { Calendar, CheckCircle2, Scissors, Timer, X } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  Repeat,
+  Scissors,
+  Timer,
+  X,
+} from "lucide-react";
 import { isBefore, isSameDay, parseISO } from "date-fns";
 import { useTasks } from "@/lib/hooks/useTasks";
+import { useHabits, type HabitWithEntries } from "@/lib/hooks/useHabits";
+import { selectHabitsToday } from "@/lib/utils/habits-today";
+import { HabitsTodayModule } from "@/components/habits/HabitsTodayModule";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 import { getLingeringTasks } from "@/lib/utils/day-cut";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
@@ -43,6 +58,7 @@ export function DailyBriefStrip({
         projectId={projectId}
         filter={filter}
         tasks={[]}
+        habits={[]}
         events={[]}
         focusCount={0}
       />
@@ -57,6 +73,7 @@ function DailyBriefStripConnected({
   filter,
 }: DailyBriefStripProps) {
   const { data: tasks = [] } = useTasks({ projectId: "all" });
+  const { data: habits = [] } = useHabits();
   const { data: events = [] } = useDedicatedCalendarEventsQuery();
   const { data: focusCount = 0 } = useTodayFocusSessions();
 
@@ -65,6 +82,7 @@ function DailyBriefStripConnected({
       projectId={projectId}
       filter={filter}
       tasks={tasks}
+      habits={habits}
       events={events}
       focusCount={focusCount}
     />
@@ -73,6 +91,7 @@ function DailyBriefStripConnected({
 
 interface DailyBriefStripViewProps extends DailyBriefStripProps {
   tasks: Task[];
+  habits: HabitWithEntries[];
   events: CalendarEvent[];
   focusCount: number;
 }
@@ -81,6 +100,7 @@ function DailyBriefStripView({
   projectId = "all",
   filter,
   tasks,
+  habits,
   events,
   focusCount,
 }: DailyBriefStripViewProps) {
@@ -92,6 +112,10 @@ function DailyBriefStripView({
   const { formatTime } = useTimeFormat();
 
   const lingeringCount = getLingeringTasks(tasks, now).length;
+  const { doneCount: habitsDone, totalCount: habitsTotal } = selectHabitsToday(
+    habits,
+    now,
+  );
 
   let todayCount = 0;
   let overdueCount = 0;
@@ -171,6 +195,30 @@ function DailyBriefStripView({
           />
           <span>Day cut · {lingeringCount}</span>
         </button>
+      )}
+
+      {habitsTotal > 0 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              onClick={() => trigger("toggle")}
+              className={PILL_CLASS}
+              aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
+            >
+              <Repeat
+                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                strokeWidth={2.25}
+              />
+              <span>
+                {habitsDone}/{habitsTotal} habits
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80 p-3">
+            <HabitsTodayModule habits={habits} variant="popover" />
+          </PopoverContent>
+        </Popover>
       )}
 
       <Link href="/calendar" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
