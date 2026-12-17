@@ -274,6 +274,8 @@ describe("useTaskViewData", () => {
     // Then: Returns empty buckets
     expect(result.current).toEqual({
       active: [],
+      morning: [],
+      afternoon: [],
       completed: [],
       evening: [],
       groups: null,

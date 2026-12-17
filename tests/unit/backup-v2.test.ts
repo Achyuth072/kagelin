@@ -548,6 +548,7 @@ describe("BackupData v2 portability", () => {
             postpone_count: 2,
             original_do_date: "2026-12-15",
             is_evening: false,
+            day_part: "morning",
             is_completed: false,
             completed_at: null,
             day_order: 1,
@@ -576,8 +577,56 @@ describe("BackupData v2 portability", () => {
       const exported = buildGuestBackupData();
       expect(exported.tasks[0].postpone_count).toBe(0);
       expect(exported.tasks[0].original_do_date).toBeNull();
+      expect(exported.tasks[0].day_part).toBeNull();
       expect(exported.tasks[1].postpone_count).toBe(2);
       expect(exported.tasks[1].original_do_date).toBe("2026-12-15");
+      expect(exported.tasks[1].day_part).toBe("morning");
+    });
+
+    it("restores older v2 backups with only is_evening: true into day_part: 'evening'", async () => {
+      const legacyEveningBackup = {
+        metadata: {
+          version: 2 as const,
+          appVersion: "1.55.0",
+          exportedAt: "2026-11-01T00:00:00.000Z",
+        },
+        tasks: [
+          {
+            id: "task-legacy-evening",
+            user_id: "guest",
+            project_id: null,
+            parent_id: null,
+            content: "Evening unwind",
+            description: null,
+            priority: 4 as const,
+            due_date: null,
+            do_date: "2026-12-17",
+            is_evening: true,
+            is_completed: false,
+            completed_at: null,
+            day_order: 0,
+            recurrence: null,
+            recurring_series_id: null,
+            google_event_id: null,
+            google_etag: null,
+            created_at: "2026-11-01T00:00:00.000Z",
+            updated_at: "2026-11-01T00:00:00.000Z",
+          },
+        ],
+        projects: [],
+        habits: [],
+        habit_entries: [],
+        focus_logs: [],
+        events: [],
+      };
+
+      const zip = await createBackupZip(legacyEveningBackup);
+      const parsed = await parseBackupZip(zip);
+      mockStore.restoreBackup(parsed);
+      const exported = buildGuestBackupData();
+
+      expect(exported.tasks[0].day_part).toBe("evening");
+      expect(exported.tasks[0].is_evening).toBe(true);
     });
   });
 });

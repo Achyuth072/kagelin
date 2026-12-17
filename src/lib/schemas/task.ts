@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const DayPartSchema = z.enum(["morning", "afternoon", "evening"]);
+
 const PrioritySchema = z.union([
   z.literal(1),
   z.literal(2),
@@ -25,6 +27,7 @@ export const CreateTaskSchema = z.object({
   postpone_count: z.number().int().min(0).optional(),
   original_do_date: z.string().date().nullable().optional(),
   is_evening: z.boolean().default(false).optional(),
+  day_part: DayPartSchema.nullable().optional(),
   project_id: z.string().nullable().optional(),
   parent_id: z.string().optional(),
   reminder_days: z.number().int().min(0).max(127).optional(),

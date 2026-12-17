@@ -34,14 +34,49 @@ import { taskDomId } from "./task-utils";
 
 const EMPTY_MAP = new Map<string, Project>();
 
-const isEveningContainer = (id?: string) =>
-  id === "evening-section" || id === "This Evening" || id === "this evening";
+type BucketKey = "active" | "morning" | "afternoon" | "evening";
 
-const isActiveContainer = (id?: string) =>
-  id === "active-section" ||
-  id === "Tasks" ||
-  id === "tasks" ||
-  id === "active";
+const BUCKET_KEYS: readonly BucketKey[] = [
+  "active",
+  "morning",
+  "afternoon",
+  "evening",
+];
+
+const resolveBucketForContainer = (id?: string): BucketKey | null => {
+  if (!id) return null;
+  if (id === "morning-section" || id === "Morning" || id === "morning") {
+    return "morning";
+  }
+  if (id === "afternoon-section" || id === "Afternoon" || id === "afternoon") {
+    return "afternoon";
+  }
+  if (
+    id === "evening-section" ||
+    id === "This Evening" ||
+    id === "this evening" ||
+    id === "Evening" ||
+    id === "evening"
+  ) {
+    return "evening";
+  }
+  if (
+    id === "active-section" ||
+    id === "Tasks" ||
+    id === "tasks" ||
+    id === "active"
+  ) {
+    return "active";
+  }
+  return null;
+};
+
+const toBuckets = (p: TaskPresentation): Record<BucketKey, Task[]> => ({
+  active: [...p.active],
+  morning: [...(p.morning ?? [])],
+  afternoon: [...(p.afternoon ?? [])],
+  evening: [...p.evening],
+});
 
 const resolveTargetIndex = (
   tasks: Task[],
@@ -78,9 +113,8 @@ export function useTaskDnd({
   const [activeWidth, setActiveWidth] = useState<number | null>(null);
   const [lockLocal, setLockLocal] = useState(false);
 
-  const [localActive, setLocalActive] = useState<Task[]>(presentation.active);
-  const [localEvening, setLocalEvening] = useState<Task[]>(
-    presentation.evening,
+  const [localBuckets, setLocalBuckets] = useState<Record<BucketKey, Task[]>>(
+    () => toBuckets(presentation),
   );
   const [localGroups, setLocalGroups] = useState<TaskGroup[] | null>(
     presentation.groups,
@@ -103,21 +137,16 @@ export function useTaskDnd({
   const displayPresentation = useMemo<TaskPresentation>(() => {
     if (activeId || lockLocal) {
       return {
-        active: localActive,
-        evening: localEvening,
+        active: localBuckets.active,
+        morning: localBuckets.morning,
+        afternoon: localBuckets.afternoon,
+        evening: localBuckets.evening,
         groups: localGroups,
         completed: presentation.completed,
       };
     }
     return presentation;
-  }, [
-    activeId,
-    lockLocal,
-    localActive,
-    localEvening,
-    localGroups,
-    presentation,
-  ]);
+  }, [activeId, lockLocal, localBuckets, localGroups, presentation]);
 
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const enableMouseSensor = isDesktop || isFinePointer;
@@ -155,8 +184,7 @@ export function useTaskDnd({
   const resetDragState = useCallback(() => {
     clearReleaseLockTimer();
     setLockLocal(false);
-    setLocalActive(presentation.active);
-    setLocalEvening(presentation.evening);
+    setLocalBuckets(toBuckets(presentation));
     setLocalGroups(presentation.groups);
     clearActiveDrag();
   }, [presentation, clearActiveDrag, clearReleaseLockTimer]);
@@ -173,8 +201,7 @@ export function useTaskDnd({
       if (disabled) return;
       clearReleaseLockTimer();
       setLockLocal(false);
-      setLocalActive([...presentation.active]);
-      setLocalEvening([...presentation.evening]);
+      setLocalBuckets(toBuckets(presentation));
       setLocalGroups(
         presentation.groups?.map((g) => ({ ...g, tasks: [...g.tasks] })) ??
           null,
@@ -193,7 +220,12 @@ export function useTaskDnd({
 
       const visibleTasks = presentation.groups
         ? presentation.groups.flatMap((g) => g.tasks)
-        : [...presentation.active, ...presentation.evening];
+        : [
+            ...presentation.active,
+            ...(presentation.morning ?? []),
+            ...(presentation.afternoon ?? []),
+            ...presentation.evening,
+          ];
 
       const foundTask = visibleTasks.find((t) => t.id === id) ?? null;
       setActiveTask(foundTask);
@@ -310,29 +342,23 @@ export function useTaskDnd({
         const activeContainer = active.data?.current?.sortable?.containerId;
         const overContainer = over.data?.current?.sortable?.containerId;
 
-        const activeIsEvening =
-          isEveningContainer(activeContainer) ||
-          localEvening.some((t) => t.id === activeIdStr);
+        const activeBucket =
+          BUCKET_KEYS.find((k) =>
+            localBuckets[k].some((t) => t.id === activeIdStr),
+          ) ??
+          resolveBucketForContainer(activeContainer) ??
+          "active";
 
-        let overIsEvening = activeIsEvening;
-        if (
-          isEveningContainer(overIdStr) ||
-          isEveningContainer(overContainer) ||
-          localEvening.some((t) => t.id === overIdStr)
-        ) {
-          overIsEvening = true;
-        } else if (
-          isActiveContainer(overIdStr) ||
-          isActiveContainer(overContainer) ||
-          localActive.some((t) => t.id === overIdStr)
-        ) {
-          overIsEvening = false;
-        }
+        const overBucket =
+          resolveBucketForContainer(overIdStr) ??
+          resolveBucketForContainer(overContainer) ??
+          BUCKET_KEYS.find((k) =>
+            localBuckets[k].some((t) => t.id === overIdStr),
+          ) ??
+          activeBucket;
 
-        if (activeIsEvening === overIsEvening) {
-          const list = activeIsEvening ? localEvening : localActive;
-          const setList = activeIsEvening ? setLocalEvening : setLocalActive;
-
+        if (activeBucket === overBucket) {
+          const list = localBuckets[activeBucket];
           const oldIndex = list.findIndex((t) => t.id === activeIdStr);
           const newIndex = resolveTargetIndex(
             list,
@@ -341,14 +367,14 @@ export function useTaskDnd({
           );
 
           if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
-            setList(arrayMove(list, oldIndex, newIndex));
+            setLocalBuckets((prev) => ({
+              ...prev,
+              [activeBucket]: arrayMove(prev[activeBucket], oldIndex, newIndex),
+            }));
           }
         } else {
-          const sourceList = activeIsEvening ? localEvening : localActive;
-          const targetList = overIsEvening ? localEvening : localActive;
-          const setSource = activeIsEvening ? setLocalEvening : setLocalActive;
-          const setTarget = overIsEvening ? setLocalEvening : setLocalActive;
-
+          const sourceList = localBuckets[activeBucket];
+          const targetList = localBuckets[overBucket];
           const targetTask = sourceList.find((t) => t.id === activeIdStr);
           if (!targetTask) return;
 
@@ -357,17 +383,27 @@ export function useTaskDnd({
             overIdStr,
             over.data?.current?.sortable?.index,
           );
+          const nextDayPart = overBucket === "active" ? null : overBucket;
 
-          setSource(sourceList.filter((t) => t.id !== activeIdStr));
-          setTarget([
-            ...targetList.slice(0, newIndex),
-            { ...targetTask, is_evening: overIsEvening },
-            ...targetList.slice(newIndex),
-          ]);
+          setLocalBuckets((prev) => ({
+            ...prev,
+            [activeBucket]: prev[activeBucket].filter(
+              (t) => t.id !== activeIdStr,
+            ),
+            [overBucket]: [
+              ...prev[overBucket].slice(0, newIndex),
+              {
+                ...targetTask,
+                day_part: nextDayPart,
+                is_evening: nextDayPart === "evening",
+              },
+              ...prev[overBucket].slice(newIndex),
+            ],
+          }));
         }
       }
     },
-    [localGroups, localActive, localEvening, groupBy, getTaskUpdates],
+    [localGroups, localBuckets, groupBy, getTaskUpdates],
   );
 
   const handleDragEnd = useCallback(
@@ -477,30 +513,45 @@ export function useTaskDnd({
           isSameSection,
         );
       } else {
-        const isInEveningNow = localEvening.some((t) => t.id === activeIdStr);
-        const wasInEveningBefore = presentation.evening.some(
+        const currentBucket = BUCKET_KEYS.find((k) =>
+          localBuckets[k].some((t) => t.id === activeIdStr),
+        );
+        const origBuckets = toBuckets(presentation);
+        const previousBucket = BUCKET_KEYS.find((k) =>
+          origBuckets[k].some((t) => t.id === activeIdStr),
+        );
+
+        if (!currentBucket) {
+          clearActiveDrag();
+          return;
+        }
+
+        const draggedTask = localBuckets[currentBucket].find(
           (t) => t.id === activeIdStr,
         );
-        const isSameSection = isInEveningNow === wasInEveningBefore;
-
-        const draggedTask =
-          localActive.find((t) => t.id === activeIdStr) ??
-          localEvening.find((t) => t.id === activeIdStr);
-
         if (!draggedTask) {
           clearActiveDrag();
           return;
         }
 
-        const hasChanged = isInEveningNow !== wasInEveningBefore;
-        const currentList = isInEveningNow ? localEvening : localActive;
+        const isSameSection = currentBucket === previousBucket;
+        const hasChanged = !isSameSection;
+        const nextDayPart = currentBucket === "active" ? null : currentBucket;
+        const currentList = localBuckets[currentBucket];
 
         commitDrop(
           draggedTask.id,
-          hasChanged ? { is_evening: isInEveningNow } : {},
+          hasChanged
+            ? { day_part: nextDayPart, is_evening: nextDayPart === "evening" }
+            : {},
           hasChanged,
           currentList.map((t) => t.id),
-          [...localActive, ...localEvening],
+          [
+            ...localBuckets.active,
+            ...localBuckets.morning,
+            ...localBuckets.afternoon,
+            ...localBuckets.evening,
+          ],
           isSameSection,
         );
       }
@@ -508,8 +559,7 @@ export function useTaskDnd({
     [
       presentation,
       localGroups,
-      localActive,
-      localEvening,
+      localBuckets,
       resetDragState,
       clearActiveDrag,
       sortBy,

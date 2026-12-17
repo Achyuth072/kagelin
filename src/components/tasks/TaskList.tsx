@@ -324,7 +324,12 @@ function TaskListBase({
     const prevDisplayed = prevDisplayedFlatRef.current;
     prevDisplayedFlatRef.current = processedTasks.groups
       ? processedTasks.groups.flatMap((g) => g.tasks)
-      : [...processedTasks.active, ...processedTasks.evening];
+      : [
+          ...processedTasks.active,
+          ...(processedTasks.morning ?? []),
+          ...(processedTasks.afternoon ?? []),
+          ...processedTasks.evening,
+        ];
 
     if (sortBy !== "custom" || prevSortBy === "custom") return;
     if (customSortEnteredViaDrag) {
@@ -415,6 +420,8 @@ function TaskListBase({
       : processedTasks.active;
     return [
       ...activeOrGrouped,
+      ...(processedTasks.morning ?? []),
+      ...(processedTasks.afternoon ?? []),
       ...processedTasks.evening,
       ...processedTasks.completed,
     ];
@@ -1140,6 +1147,8 @@ function TaskListBase({
               <TaskListView
                 processedTasks={processedTasks}
                 activeTasks={dnd.displayPresentation.active}
+                morningTasks={dnd.displayPresentation.morning}
+                afternoonTasks={dnd.displayPresentation.afternoon}
                 eveningTasks={dnd.displayPresentation.evening}
                 groupTasks={dnd.displayPresentation.groups}
                 handleTaskClick={handleTaskClick}

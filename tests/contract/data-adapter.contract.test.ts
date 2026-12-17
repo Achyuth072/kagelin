@@ -1010,18 +1010,22 @@ describe("RestApiAdapter (SQLite + Hono) optimistic concurrency & idempotent cre
       expect(task.version).toBe(1);
       expect(task.postpone_count).toBe(0);
       expect(task.original_do_date).toBeNull();
+      expect(task.day_part).toBeNull();
       const taskV2 = await adapter.tasks.updateTask(
         task.id,
         {
           content: "T1-v2",
           postpone_count: 1,
           original_do_date: "2026-12-16",
+          day_part: "afternoon",
         },
         { expectedVersion: 1 },
       );
       expect(taskV2.version).toBe(2);
       expect(taskV2.postpone_count).toBe(1);
       expect(taskV2.original_do_date).toBe("2026-12-16");
+      expect(taskV2.day_part).toBe("afternoon");
+      expect(taskV2.is_evening).toBe(false);
       await expect(
         adapter.tasks.updateTask(
           task.id,

@@ -6,10 +6,12 @@ import {
 } from "@/lib/data/errors";
 import type {
   CalDavPendingDelete,
+  DayPart,
   Project,
   SubtaskSummary,
   Task,
 } from "@/lib/types/task";
+import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
 import type { LabelRecord, TaskLabelLink } from "@/lib/data/types";
 import {
   clampPagination,
@@ -56,6 +58,10 @@ function mapTask(
     do_date: (row.do_date as string | null) ?? null,
     postpone_count: Number(row.postpone_count ?? 0),
     original_do_date: (row.original_do_date as string | null) ?? null,
+    day_part: resolveTaskDayPart({
+      day_part: (row.day_part as DayPart | null | undefined) ?? null,
+      is_evening: toBool(row.is_evening),
+    }),
     is_evening: toBool(row.is_evening),
     is_completed: toBool(row.is_completed),
     completed_at: (row.completed_at as string | null) ?? null,
@@ -446,17 +452,21 @@ export function createTasksRepo(db: DatabaseSync) {
         const content = String(input.content ?? "");
         const dueDate = (input.due_date as string | null | undefined) ?? null;
         const doDate = (input.do_date as string | null | undefined) ?? null;
+        const dayPartSynced = syncDayPartWrite({
+          day_part: input.day_part as DayPart | null | undefined,
+          is_evening: Boolean(input.is_evening ?? false),
+        });
 
         const res = db
           .prepare(
             `INSERT INTO tasks (
                id, user_id, project_id, parent_id, content, description, priority,
-               due_date, do_date, postpone_count, original_do_date, is_evening,
+               due_date, do_date, postpone_count, original_do_date, day_part, is_evening,
                is_completed, completed_at, day_order,
                recurrence, recurrence_settings, recurring_series_id, reminder_days,
                google_event_id, google_etag, remote_calendar_id, remote_id, etag,
                ics_uid, sync_state, created_at, updated_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO NOTHING`,
           )
           .run(
@@ -471,7 +481,8 @@ export function createTasksRepo(db: DatabaseSync) {
             doDate,
             Number(input.postpone_count ?? 0),
             (input.original_do_date as string | null | undefined) ?? null,
-            fromBool(input.is_evening ?? false),
+            dayPartSynced.day_part ?? null,
+            fromBool(dayPartSynced.is_evening ?? false),
             fromBool(isCompleted),
             (input.completed_at as string | null | undefined) ?? null,
             Number(input.day_order ?? 0),
@@ -518,12 +529,12 @@ export function createTasksRepo(db: DatabaseSync) {
         const insert = db.prepare(
           `INSERT INTO tasks (
              id, user_id, project_id, parent_id, content, description, priority,
-             due_date, do_date, postpone_count, original_do_date, is_evening,
+             due_date, do_date, postpone_count, original_do_date, day_part, is_evening,
              is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
              google_event_id, google_etag, remote_calendar_id, remote_id, etag,
              ics_uid, sync_state, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO NOTHING`,
         );
 
@@ -536,6 +547,10 @@ export function createTasksRepo(db: DatabaseSync) {
           const content = String(input.content ?? "");
           const dueDate = (input.due_date as string | null | undefined) ?? null;
           const doDate = (input.do_date as string | null | undefined) ?? null;
+          const dayPartSynced = syncDayPartWrite({
+            day_part: input.day_part as DayPart | null | undefined,
+            is_evening: Boolean(input.is_evening ?? false),
+          });
 
           const res = insert.run(
             id,
@@ -549,7 +564,8 @@ export function createTasksRepo(db: DatabaseSync) {
             doDate,
             Number(input.postpone_count ?? 0),
             (input.original_do_date as string | null | undefined) ?? null,
-            fromBool(input.is_evening ?? false),
+            dayPartSynced.day_part ?? null,
+            fromBool(dayPartSynced.is_evening ?? false),
             fromBool(isCompleted),
             (input.completed_at as string | null | undefined) ?? null,
             Number(input.day_order ?? 0),
@@ -595,10 +611,25 @@ export function createTasksRepo(db: DatabaseSync) {
     updateTask(
       userId: string,
       id: string,
-      updates: Record<string, unknown>,
+      rawUpdates: Record<string, unknown>,
       expectedVersion?: number,
     ): Task | null {
       return withImmediateTx(db, () => {
+        const needsExistingDayPart =
+          !("day_part" in rawUpdates) &&
+          "is_evening" in rawUpdates &&
+          rawUpdates.is_evening === false;
+        const existingDayPart = needsExistingDayPart
+          ? (this.getTask(userId, id)?.day_part ?? null)
+          : undefined;
+        const updates = syncDayPartWrite(
+          rawUpdates as Record<string, unknown> & {
+            day_part?: DayPart | null;
+            is_evening?: boolean;
+          },
+          existingDayPart,
+        );
+
         const fields: string[] = [];
         const values: SQLInputValue[] = [];
         const scalarKeys = [
@@ -611,6 +642,7 @@ export function createTasksRepo(db: DatabaseSync) {
           "do_date",
           "postpone_count",
           "original_do_date",
+          "day_part",
           "completed_at",
           "day_order",
           "recurring_series_id",
@@ -994,11 +1026,11 @@ export function createTasksRepo(db: DatabaseSync) {
           const stmt = db.prepare(
             `INSERT INTO tasks (
               id, user_id, project_id, parent_id, content, description,
-              priority, due_date, do_date, is_evening, is_completed,
+              priority, due_date, do_date, day_part, is_evening, is_completed,
               completed_at, day_order, recurrence, recurring_series_id,
               reminder_days, remote_calendar_id, remote_id, etag, ics_uid,
               sync_state, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               project_id = excluded.project_id,
               content = excluded.content,
@@ -1006,6 +1038,8 @@ export function createTasksRepo(db: DatabaseSync) {
               priority = excluded.priority,
               due_date = excluded.due_date,
               do_date = excluded.do_date,
+              day_part = excluded.day_part,
+              is_evening = excluded.is_evening,
               is_completed = excluded.is_completed,
               completed_at = excluded.completed_at,
               remote_calendar_id = excluded.remote_calendar_id,
@@ -1018,6 +1052,10 @@ export function createTasksRepo(db: DatabaseSync) {
           );
           for (const row of chunk) {
             const id = (row.id as string | undefined) || newId();
+            const dayPart = resolveTaskDayPart({
+              day_part: (row.day_part as DayPart | null | undefined) ?? null,
+              is_evening: Boolean(row.is_evening),
+            });
             stmt.run(
               id,
               userId,
@@ -1028,7 +1066,8 @@ export function createTasksRepo(db: DatabaseSync) {
               Number(row.priority ?? 4),
               (row.due_date as string | null) ?? null,
               (row.do_date as string | null) ?? null,
-              fromBool(Boolean(row.is_evening)),
+              dayPart,
+              fromBool(dayPart === "evening"),
               fromBool(Boolean(row.is_completed)),
               (row.completed_at as string | null) ?? null,
               Number(row.day_order ?? 0),

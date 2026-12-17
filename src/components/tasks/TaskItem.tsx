@@ -9,8 +9,8 @@ import {
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useUiStore } from "@/lib/store/uiStore";
-import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
+import { resolveTaskDayPart } from "@/lib/utils/day-part";
 import {
   DraggableAttributes,
   DraggableSyntheticListeners,
@@ -96,7 +96,6 @@ function TaskItemBase({
   const mobileSwipeLeftAction = useUiStore(
     (state) => state.mobileSwipeLeftAction,
   );
-  const { formatTime } = useTimeFormat();
   const router = useRouter();
 
   useEffect(() => {
@@ -319,6 +318,7 @@ function TaskItemBase({
             }
             triggerHaptic?.("toggle");
             const prevDoDate = task.do_date;
+            const prevDayPart = resolveTaskDayPart(task);
             const prevIsEvening = task.is_evening;
             const prevPostponeCount = task.postpone_count ?? 0;
             const prevOriginalDoDate = task.original_do_date ?? null;
@@ -327,10 +327,9 @@ function TaskItemBase({
               task.do_date,
             );
             updateMutation.mutate({ id: task.id, ...patch });
-            const eveningTimeLabel = formatTime(new Date(2024, 0, 1, 18, 0));
             const message =
               mobileSwipeLeftAction === "defer_evening"
-                ? `Deferred to Evening (${eveningTimeLabel})`
+                ? "Deferred to Evening"
                 : "Deferred to Tomorrow";
             notify(message, {
               action: {
@@ -339,6 +338,7 @@ function TaskItemBase({
                   updateMutation.mutate({
                     id: task.id,
                     do_date: prevDoDate,
+                    day_part: prevDayPart,
                     is_evening: prevIsEvening,
                     postpone_count: prevPostponeCount,
                     original_do_date: prevOriginalDoDate,

@@ -19,6 +19,7 @@ import {
 } from "@/lib/backup/types";
 import { MEET_KAGELIN_PROJECT, meetKagelinSteps } from "@/lib/meet-kagelin";
 import { periodForFrequencyDays } from "@/lib/utils/habit-frequency";
+import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
 
 export const STORAGE_KEY = "kanso_guest_data_v11";
 export const DEMO_TUTORIAL_PROJECT_ID = "demo-project-meet-kagelin";
@@ -672,33 +673,40 @@ class MockStore {
 
     const now = new Date().toISOString();
     const baseDayOrder = this.data.tasks.length;
-    const newTasks: Task[] = tasks.map((task, index) => ({
-      project_id: task.project_id ?? null,
-      parent_id: task.parent_id ?? null,
-      description: task.description ?? null,
-      priority: task.priority ?? 4,
-      due_date: task.due_date ?? null,
-      do_date: task.do_date ?? null,
-      postpone_count: task.postpone_count ?? 0,
-      original_do_date: task.original_do_date ?? null,
-      is_evening: task.is_evening ?? false,
-      is_completed: task.is_completed ?? false,
-      completed_at: task.completed_at ?? null,
-      day_order: task.day_order ?? baseDayOrder + index,
-      recurrence: task.recurrence ?? null,
-      recurring_series_id: task.recurring_series_id ?? null,
-      reminder_days: task.reminder_days ?? 127,
-      google_event_id: task.google_event_id ?? null,
-      google_etag: task.google_etag ?? null,
-      content: task.content,
-      id:
-        task.id ||
-        `guest-task-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
-      user_id: "guest",
-      version: task.version ?? 1,
-      created_at: task.created_at || now,
-      updated_at: now,
-    }));
+    const newTasks: Task[] = tasks.map((task, index) => {
+      const dayPartFields = syncDayPartWrite({
+        day_part: task.day_part,
+        is_evening: task.is_evening ?? false,
+      });
+      return {
+        project_id: task.project_id ?? null,
+        parent_id: task.parent_id ?? null,
+        description: task.description ?? null,
+        priority: task.priority ?? 4,
+        due_date: task.due_date ?? null,
+        do_date: task.do_date ?? null,
+        postpone_count: task.postpone_count ?? 0,
+        original_do_date: task.original_do_date ?? null,
+        day_part: dayPartFields.day_part ?? null,
+        is_evening: dayPartFields.is_evening ?? false,
+        is_completed: task.is_completed ?? false,
+        completed_at: task.completed_at ?? null,
+        day_order: task.day_order ?? baseDayOrder + index,
+        recurrence: task.recurrence ?? null,
+        recurring_series_id: task.recurring_series_id ?? null,
+        reminder_days: task.reminder_days ?? 127,
+        google_event_id: task.google_event_id ?? null,
+        google_etag: task.google_etag ?? null,
+        content: task.content,
+        id:
+          task.id ||
+          `guest-task-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
+        user_id: "guest",
+        version: task.version ?? 1,
+        created_at: task.created_at || now,
+        updated_at: now,
+      };
+    });
 
     // Inherit seed status if spawned from a demo recurring series.
     const seededIds = new Set(
@@ -1139,11 +1147,16 @@ class MockStore {
 
   restoreBackup(data: BackupPayload): void {
     this.data = {
-      tasks: (data.tasks || []).map((task) => ({
-        ...task,
-        postpone_count: task.postpone_count ?? 0,
-        original_do_date: task.original_do_date ?? null,
-      })),
+      tasks: (data.tasks || []).map((task) => {
+        const dayPart = resolveTaskDayPart(task);
+        return {
+          ...task,
+          postpone_count: task.postpone_count ?? 0,
+          original_do_date: task.original_do_date ?? null,
+          day_part: dayPart,
+          is_evening: dayPart === "evening",
+        };
+      }),
       projects: [...(data.projects || [])],
       habits: [...(data.habits || [])],
       habit_entries: [...(data.habit_entries || [])],

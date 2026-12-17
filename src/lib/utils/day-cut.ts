@@ -1,5 +1,5 @@
 import { addDays, format, parseISO, startOfDay } from "date-fns";
-import type { Task } from "@/lib/types/task";
+import type { DayPart, Task } from "@/lib/types/task";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 
 export type DayCutDecision = "today" | "tomorrow" | "someday";
@@ -103,32 +103,23 @@ export type SwipeDeferAction = "defer_tomorrow" | "defer_evening";
 
 export interface SwipeDeferUpdate {
   do_date: string;
+  day_part: DayPart | null;
   is_evening: boolean;
 }
 
 // Defers only the operational do_date; due_date is a deadline and must never
-// shift. Evening means 6:00 PM local, rolling to tomorrow once that has passed;
-// tomorrow preserves any time already on do_date.
+// shift. Evening assigns day_part = "evening" on a date-only Today (or
+// Tomorrow once 6:00 PM local has passed); tomorrow preserves any time on do_date.
 export function buildSwipeDeferUpdate(
   action: SwipeDeferAction,
   currentDoDate: string | null | undefined,
   now: Date = new Date(),
 ): SwipeDeferUpdate {
   if (action === "defer_evening") {
-    const target = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      18,
-      0,
-      0,
-      0,
-    );
-    if (now.getTime() >= target.getTime()) {
-      target.setDate(target.getDate() + 1);
-    }
+    const targetDay = now.getHours() >= 18 ? addDays(now, 1) : now;
     return {
-      do_date: target.toISOString(),
+      do_date: format(targetDay, "yyyy-MM-dd"),
+      day_part: "evening",
       is_evening: true,
     };
   }
@@ -148,6 +139,7 @@ export function buildSwipeDeferUpdate(
       );
       return {
         do_date: target.toISOString(),
+        day_part: null,
         is_evening: false,
       };
     }
@@ -155,6 +147,7 @@ export function buildSwipeDeferUpdate(
 
   return {
     do_date: format(tomorrow, "yyyy-MM-dd"),
+    day_part: null,
     is_evening: false,
   };
 }

@@ -10,6 +10,8 @@ export interface SubtaskSummary {
 export type TaskSyncState =
   "pending_create" | "pending_update" | "readonly_recurring";
 
+export type DayPart = "morning" | "afternoon" | "evening";
+
 export interface Task extends MaybeUnreadable {
   id: string;
   user_id: string;
@@ -23,6 +25,7 @@ export interface Task extends MaybeUnreadable {
   postpone_count?: number;
   original_do_date?: string | null;
   is_evening: boolean;
+  day_part?: DayPart | null;
   is_completed: boolean;
   completed_at: string | null;
   day_order: number;
@@ -64,6 +67,7 @@ export interface CreateTaskInput {
   postpone_count?: number;
   original_do_date?: string | null;
   is_evening?: boolean;
+  day_part?: DayPart | null;
   project_id?: string;
   parent_id?: string;
   recurrence?: RecurrenceRule | null;
@@ -84,6 +88,7 @@ export interface UpdateTaskInput {
   postpone_count?: number;
   original_do_date?: string | null;
   is_evening?: boolean;
+  day_part?: DayPart | null;
   is_completed?: boolean;
   day_order?: number;
   project_id?: string | null;

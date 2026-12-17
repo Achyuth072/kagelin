@@ -32,8 +32,9 @@ describe("getFilterOverrides", () => {
 });
 
 describe("getTaskUpdatesForGroup (board column paste target)", () => {
-  it("resolves a This Evening column to is_evening: true", () => {
+  it("resolves a This Evening column to day_part: 'evening' and is_evening: true", () => {
     expect(getTaskUpdatesForGroup("This Evening", new Map(), "none")).toEqual({
+      day_part: "evening",
       is_evening: true,
     });
   });
@@ -73,6 +74,7 @@ describe("getPasteOverrides (combines project/filter/board-column scoping)", () 
     ).toEqual({
       project_id: "project-b",
       priority: 1,
+      day_part: "evening",
       is_evening: true,
     });
   });

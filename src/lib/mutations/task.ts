@@ -9,6 +9,7 @@ import { assertReadable, requireReadable } from "@/lib/crypto/unreadable";
 import { applyTaskCrudTransition } from "@/lib/sync/crud-state";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import { computePostponementUpdate } from "@/lib/utils/postpone";
+import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
 
 async function getBoundVtodoCalendarMap(
   adapter: ReturnType<typeof getDataAdapter>,
@@ -66,6 +67,7 @@ function toRestorePayload(task: Task) {
     postpone_count: task.postpone_count ?? 0,
     original_do_date: task.original_do_date ?? null,
     is_evening: task.is_evening,
+    day_part: resolveTaskDayPart(task),
     is_completed: task.is_completed,
     completed_at: task.completed_at,
     day_order: task.day_order,
@@ -85,7 +87,10 @@ function toDuplicatePayload(task: Task, parentId: string | null) {
     priority: task.priority || 4,
     due_date: task.due_date || null,
     do_date: task.do_date || null,
-    is_evening: task.is_evening || false,
+    ...syncDayPartWrite({
+      day_part: resolveTaskDayPart(task),
+      is_evening: task.is_evening || false,
+    }),
     project_id: task.project_id || null,
     parent_id: parentId,
     recurrence: null,
@@ -128,7 +133,10 @@ export const taskMutations = {
           do_date: input.do_date || null,
           postpone_count: input.postpone_count ?? 0,
           original_do_date: input.original_do_date ?? null,
-          is_evening: input.is_evening || false,
+          ...syncDayPartWrite({
+            day_part: input.day_part,
+            is_evening: input.is_evening ?? false,
+          }),
           project_id: input.project_id || null,
           parent_id: input.parent_id || null,
           recurrence: input.recurrence || null,
@@ -175,7 +183,10 @@ export const taskMutations = {
         do_date: input.do_date || null,
         postpone_count: input.postpone_count ?? 0,
         original_do_date: input.original_do_date ?? null,
-        is_evening: input.is_evening || false,
+        ...syncDayPartWrite({
+          day_part: input.day_part,
+          is_evening: input.is_evening ?? false,
+        }),
         project_id: input.project_id || null,
         parent_id: input.parent_id || null,
         recurrence: input.recurrence || null,
@@ -402,7 +413,10 @@ export const taskMutations = {
             priority: currentTask.priority,
             due_date: nextDueDateIso,
             do_date: nextDoDateIso,
-            is_evening: currentTask.is_evening || false,
+            ...syncDayPartWrite({
+              day_part: resolveTaskDayPart(currentTask),
+              is_evening: currentTask.is_evening || false,
+            }),
             recurrence: recurrenceRule,
             recurring_series_id: seriesId,
             reminder_days: currentTask.reminder_days ?? 127,
@@ -422,11 +436,16 @@ export const taskMutations = {
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
-    const { id, expectedVersion, ...updates } = input;
+    const { id, expectedVersion, ...rawUpdates } = input;
 
     if (isGuest) {
       const existing = mockStore.getTask(id);
       if (!existing) throw new Error("Task not found");
+
+      const updates = syncDayPartWrite(
+        rawUpdates,
+        resolveTaskDayPart(existing),
+      );
 
       if (updates.recurrence && !existing.recurring_series_id) {
         updates.recurring_series_id = crypto.randomUUID();
@@ -462,6 +481,11 @@ export const taskMutations = {
     if (current?.sync_state === "readonly_recurring") {
       throw new Error("Recurring CalDAV tasks are read-only in Kagelin");
     }
+
+    const updates = syncDayPartWrite(
+      rawUpdates,
+      current ? resolveTaskDayPart(current) : undefined,
+    );
 
     if (updates.recurrence && current && !current.recurring_series_id) {
       updates.recurring_series_id = crypto.randomUUID();

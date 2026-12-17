@@ -23,6 +23,7 @@ import {
   computePostponementUpdate,
   shouldTriggerThreeStrike,
 } from "@/lib/utils/postpone";
+import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
 import {
   capturePreviousFields,
   type RollbackDescriptor,
@@ -255,7 +256,16 @@ function buildOptimisticTask(
     do_date: newTask.do_date || null,
     postpone_count: newTask.postpone_count ?? 0,
     original_do_date: newTask.original_do_date ?? null,
-    is_evening: newTask.is_evening || false,
+    ...(() => {
+      const synced = syncDayPartWrite({
+        day_part: newTask.day_part,
+        is_evening: newTask.is_evening ?? false,
+      });
+      return {
+        day_part: synced.day_part ?? null,
+        is_evening: synced.is_evening ?? false,
+      };
+    })(),
     is_completed: newTask.is_completed ?? false,
     completed_at: newTask.completed_at ?? null,
     day_order: newTask.day_order ?? defaultDayOrder,
@@ -497,8 +507,12 @@ export function useUpdateTask() {
           updates.expectedVersion = cachedVersion;
         }
       }
-      const { id, expectedVersion: _expectedVersion, ...rest } = updates;
+      const { id, expectedVersion: _expectedVersion, ...rawRest } = updates;
       const existing = findTaskInSnapshot(snapshot, id);
+      const rest = syncDayPartWrite(
+        rawRest,
+        existing ? resolveTaskDayPart(existing) : undefined,
+      );
       const postponePatch =
         existing &&
         "do_date" in rest &&

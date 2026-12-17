@@ -133,15 +133,19 @@ export function taskDomId(taskId: string): string {
 
 import type { TaskFormValues } from "@/lib/types/task-view";
 
+import { resolveTaskDayPart } from "@/lib/utils/day-part";
+
 export type { TaskFormValues };
 
 export function taskToFormValues(task: Task): TaskFormValues {
+  const dayPart = resolveTaskDayPart(task);
   return {
     content: task.content ?? "",
     description: task.description || "",
     due_date: task.due_date ?? undefined,
     do_date: task.do_date ?? undefined,
-    is_evening: task.is_evening || false,
+    day_part: dayPart,
+    is_evening: dayPart === "evening",
     priority: task.priority,
     project_id: task.project_id ?? undefined,
     recurrence: task.recurrence ?? null,
@@ -158,6 +162,7 @@ export function defaultTaskFormValues(initial?: {
     description: "",
     due_date: initial?.dueDate?.toISOString() ?? undefined,
     do_date: undefined,
+    day_part: null,
     is_evening: false,
     priority: 4,
     project_id: undefined,

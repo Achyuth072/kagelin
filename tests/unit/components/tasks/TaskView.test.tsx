@@ -791,10 +791,10 @@ describe("TaskView - mobile thumb-zone temporal preset chips", () => {
     }
   });
 
-  it("tapping Evening sets do_date to today 18:00 local before 18:00 and rolls to tomorrow 18:00 at/after 18:00", () => {
+  it("tapping Evening sets do_date to today date-only before 18:00 and rolls to tomorrow date-only at/after 18:00", () => {
     vi.useFakeTimers();
     try {
-      // Before 18:00 -> today at 18:00
+      // Before 18:00 -> today date-only
       vi.setSystemTime(new Date(2026, 11, 3, 14, 0, 0, 0));
       const setDoDateBefore = vi.fn();
       const setDueDateBefore = vi.fn();
@@ -816,11 +816,11 @@ describe("TaskView - mobile thumb-zone temporal preset chips", () => {
       expect(setIsEveningBefore).toHaveBeenCalledWith(true);
       const beforeDate = setDoDateBefore.mock.calls[0][0] as Date;
       expect(beforeDate.getDate()).toBe(3);
-      expect(beforeDate.getHours()).toBe(18);
+      expect(beforeDate.getHours()).toBe(0);
       expect(beforeDate.getMinutes()).toBe(0);
       unmount();
 
-      // At/after 18:00 -> rolls to tomorrow at 18:00
+      // At/after 18:00 -> rolls to tomorrow date-only
       vi.setSystemTime(new Date(2026, 11, 3, 18, 0, 0, 0));
       const setDoDateAfter = vi.fn();
       const setIsEveningAfter = vi.fn();
@@ -840,7 +840,7 @@ describe("TaskView - mobile thumb-zone temporal preset chips", () => {
       expect(setIsEveningAfter).toHaveBeenCalledWith(true);
       const afterDate = setDoDateAfter.mock.calls[0][0] as Date;
       expect(afterDate.getDate()).toBe(4);
-      expect(afterDate.getHours()).toBe(18);
+      expect(afterDate.getHours()).toBe(0);
       expect(afterDate.getMinutes()).toBe(0);
     } finally {
       vi.useRealTimers();

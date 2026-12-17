@@ -3,7 +3,7 @@
 import { useUiStore } from "@/lib/store/uiStore";
 
 import React, { memo, useState, useEffect } from "react";
-import { Check, Moon } from "lucide-react";
+import { Check, Moon, Sun, Sunrise } from "lucide-react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -73,6 +73,8 @@ function SectionHeader({
 interface TaskListViewProps {
   processedTasks: ProcessedTasks;
   activeTasks: Task[];
+  morningTasks?: Task[];
+  afternoonTasks?: Task[];
   eveningTasks: Task[];
   groupTasks: TaskGroup[] | null;
   handleTaskClick: (task: Task, event?: React.MouseEvent) => void;
@@ -93,6 +95,8 @@ interface TaskListViewProps {
 function TaskListViewBase({
   processedTasks,
   activeTasks,
+  morningTasks = [],
+  afternoonTasks = [],
   eveningTasks,
   groupTasks,
   handleTaskClick,
@@ -112,10 +116,36 @@ function TaskListViewBase({
   const { completed } = processedTasks;
   const groups = groupTasks;
   const active = activeTasks;
+  const morning = morningTasks;
+  const afternoon = afternoonTasks;
   const evening = eveningTasks;
 
   const activeIds = active.map((t) => t.id);
-  const eveningIds = evening.map((t) => t.id);
+  const dayPartSections = [
+    {
+      id: "morning-section",
+      title: "Morning",
+      tasks: morning,
+      icon: <Sunrise className="h-4 w-4" strokeWidth={2.25} />,
+      placeholder: "Drop here for morning",
+    },
+    {
+      id: "afternoon-section",
+      title: "Afternoon",
+      tasks: afternoon,
+      icon: <Sun className="h-4 w-4" strokeWidth={2.25} />,
+      placeholder: "Drop here for afternoon",
+    },
+    {
+      id: "evening-section",
+      title: "Evening",
+      tasks: evening,
+      icon: <Moon className="h-4 w-4" strokeWidth={2.25} />,
+      placeholder: "Drop here for evening",
+    },
+  ].filter((section) => section.tasks.length > 0 || Boolean(isDndActive));
+  const hasAnyDayPartTasks =
+    morning.length > 0 || afternoon.length > 0 || evening.length > 0;
 
   const [hintTaskId, setHintTaskId] = useState<string | null>(null);
 
@@ -238,7 +268,11 @@ function TaskListViewBase({
           );
         })}
 
-      {!groups && active.length === 0 && completed.length > 0 ? (
+      {!groups &&
+      active.length === 0 &&
+      !hasAnyDayPartTasks &&
+      !isDndActive &&
+      completed.length > 0 ? (
         <div className="my-4 rounded-xl border border-border bg-card px-4 py-6 sm:px-6 sm:py-8 text-center shadow-xs">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
             <Check
@@ -284,38 +318,42 @@ function TaskListViewBase({
         )
       )}
 
-      {!groups && (
-        <section
-          className={cn(
-            "transition-all duration-300",
-            evening.length === 0 && "opacity-20 hover:opacity-100",
-          )}
-        >
-          <SectionHeader
-            title="This Evening"
-            count={evening.length > 0 ? evening.length : undefined}
-            icon={<Moon className="h-4 w-4" strokeWidth={2.25} />}
-          />
-          <SortableContext
-            id="evening-section"
-            items={eveningIds}
-            strategy={verticalListSortingStrategy}
+      {!groups &&
+        dayPartSections.map((section) => (
+          <section
+            key={section.id}
+            className={cn(
+              "transition-all duration-300",
+              section.tasks.length === 0 && "opacity-40 hover:opacity-100",
+            )}
           >
-            <DroppableContainer id="evening-section" className="flex flex-col">
-              <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent">
-                {evening.map((task) => renderSortableTask(task))}
-                {evening.length === 0 && (
-                  <div className="h-12 flex items-center justify-center border-2 border-dashed border-primary/20 rounded-xl mx-1">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                      Drop here for evening
-                    </span>
-                  </div>
-                )}
-              </div>
-            </DroppableContainer>
-          </SortableContext>
-        </section>
-      )}
+            <SectionHeader
+              title={section.title}
+              count={
+                section.tasks.length > 0 ? section.tasks.length : undefined
+              }
+              icon={section.icon}
+            />
+            <SortableContext
+              id={section.id}
+              items={section.tasks.map((t) => t.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <DroppableContainer id={section.id} className="flex flex-col">
+                <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden [&>*:last-child_[data-task-row]]:border-b-transparent">
+                  {section.tasks.map((task) => renderSortableTask(task))}
+                  {section.tasks.length === 0 && (
+                    <div className="h-12 flex items-center justify-center border-2 border-dashed border-primary/20 rounded-xl mx-1">
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                        {section.placeholder}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </DroppableContainer>
+            </SortableContext>
+          </section>
+        ))}
 
       {completed.length > 0 && (
         <section className="mt-4">

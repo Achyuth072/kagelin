@@ -25,6 +25,7 @@ const NON_CONTENT: Record<string, string[]> = {
   profiles: ["display_name", "settings", "timezone"],
   projects: ["color", "view_style"],
   tasks: [
+    "day_part",
     "recurrence",
     "recurrence_settings",
     "google_event_id",

@@ -19,6 +19,7 @@ import { UNREADABLE_LABEL } from "@/components/encryption/ReadableText";
 import { taskToFormValues, defaultTaskFormValues } from "./task-utils";
 import { useTaskEditorDrafts } from "@/lib/store/taskEditorDrafts";
 import { parseTaskInput } from "@/lib/utils/nlp-task";
+import type { DayPart } from "@/lib/types/task";
 import type {
   UseTaskEditorOptions,
   TaskEditorState,
@@ -100,7 +101,14 @@ export function useTaskEditor({
   const reminderDays = watchedReminderDays ?? 127;
   const selectedProjectId = useWatch({ control, name: "project_id" }) ?? null;
   const description = useWatch({ control, name: "description" }) || "";
+  const watchedDayPart = useWatch({ control, name: "day_part" });
   const isEvening = useWatch({ control, name: "is_evening" }) ?? false;
+  const dayPart: DayPart | null =
+    watchedDayPart !== undefined
+      ? watchedDayPart
+      : isEvening
+        ? "evening"
+        : null;
 
   const createMutation = useCreateTask();
   const updateMutation = useUpdateTask();
@@ -241,13 +249,20 @@ export function useTaskEditor({
           nlpMatch?.field === "do_date" ? nlpMatch.date : data.do_date;
 
         const clientId = crypto.randomUUID();
+        const resolvedDayPart =
+          data.day_part !== undefined
+            ? data.day_part
+            : data.is_evening
+              ? "evening"
+              : null;
         const createInput = {
           content: finalContent,
           description: data.description,
           priority: data.priority,
           due_date: toIsoString(finalDueDate),
           do_date: toIsoString(finalDoDate),
-          is_evening: data.is_evening,
+          day_part: resolvedDayPart,
+          is_evening: resolvedDayPart === "evening",
           project_id: data.project_id ?? undefined,
           parent_id: data.parent_id,
           recurrence: recurrence,
@@ -355,8 +370,18 @@ export function useTaskEditor({
     },
     [setValue],
   );
+  const setDayPart = useCallback(
+    (value: DayPart | null) => {
+      setValue("day_part", value, { shouldValidate: true });
+      setValue("is_evening", value === "evening", { shouldValidate: true });
+    },
+    [setValue],
+  );
   const setIsEvening = useCallback(
-    (value: boolean) => setValue("is_evening", value, { shouldValidate: true }),
+    (value: boolean) => {
+      setValue("is_evening", value, { shouldValidate: true });
+      setValue("day_part", value ? "evening" : null, { shouldValidate: true });
+    },
     [setValue],
   );
   const setPriority = useCallback(
@@ -401,6 +426,8 @@ export function useTaskEditor({
     setDoDate,
     isEvening,
     setIsEvening,
+    dayPart,
+    setDayPart,
     priority,
     setPriority,
     recurrence,

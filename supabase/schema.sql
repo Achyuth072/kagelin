@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   postpone_count INTEGER NOT NULL DEFAULT 0,
   original_do_date DATE,
   is_evening BOOLEAN DEFAULT false,
+  day_part TEXT CHECK (day_part IN ('morning', 'afternoon', 'evening')),
   is_completed BOOLEAN DEFAULT false,
   completed_at TIMESTAMPTZ,
   day_order INT DEFAULT 0,

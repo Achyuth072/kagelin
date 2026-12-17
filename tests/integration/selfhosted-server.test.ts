@@ -486,12 +486,16 @@ describe("Self-Hosted Hono Server Integration", () => {
         content: string;
         postpone_count: number;
         original_do_date: string | null;
+        day_part: string | null;
+        is_evening: boolean;
         version: number;
       };
     };
     expect(taskGetJson.data.content).toBe("Original");
     expect(taskGetJson.data.postpone_count).toBe(0);
     expect(taskGetJson.data.original_do_date).toBeNull();
+    expect(taskGetJson.data.day_part).toBeNull();
+    expect(taskGetJson.data.is_evening).toBe(false);
 
     const taskPatch = await app.request(
       `http://localhost/api/v1/tasks/${taskId}`,
@@ -504,6 +508,7 @@ describe("Self-Hosted Hono Server Integration", () => {
         body: JSON.stringify({
           postpone_count: 2,
           original_do_date: "2026-12-15",
+          day_part: "evening",
         }),
       },
     );
@@ -512,11 +517,15 @@ describe("Self-Hosted Hono Server Integration", () => {
       data: {
         postpone_count: number;
         original_do_date: string | null;
+        day_part: string | null;
+        is_evening: boolean;
         version: number;
       };
     };
     expect(taskPatchJson.data.postpone_count).toBe(2);
     expect(taskPatchJson.data.original_do_date).toBe("2026-12-15");
+    expect(taskPatchJson.data.day_part).toBe("evening");
+    expect(taskPatchJson.data.is_evening).toBe(true);
     expect(taskPatchJson.data.version).toBe(taskGetJson.data.version + 1);
 
     // Task-labels DELETE by (task_id, label_id)

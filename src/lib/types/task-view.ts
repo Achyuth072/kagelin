@@ -1,4 +1,4 @@
-import type { Task, Project } from "@/lib/types/task";
+import type { DayPart, Task, Project } from "@/lib/types/task";
 import type { CreateTaskInput } from "@/lib/schemas/task";
 import type { UseFormReturn, FieldErrors } from "react-hook-form";
 import type { RecurrenceRule } from "@/lib/utils/recurrence";
@@ -21,6 +21,8 @@ export interface TaskGroup {
 export interface TaskPresentation {
   groups: TaskGroup[] | null;
   active: Task[];
+  morning?: Task[];
+  afternoon?: Task[];
   evening: Task[];
   completed: Task[];
 }
@@ -75,6 +77,8 @@ export interface TaskEditorState {
   setDoDate: (value: Date | undefined) => void;
   isEvening: boolean;
   setIsEvening: (value: boolean) => void;
+  dayPart?: DayPart | null;
+  setDayPart?: (value: DayPart | null) => void;
   priority: 1 | 2 | 3 | 4;
   setPriority: (value: 1 | 2 | 3 | 4) => void;
   recurrence: RecurrenceRule | null;

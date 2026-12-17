@@ -197,31 +197,31 @@ describe("day-cut utilities", () => {
   });
 
   describe("buildSwipeDeferUpdate", () => {
-    it("defers to today at 6:00 PM local when current time is before 6:00 PM", () => {
+    it("defers to today date-only with day_part evening when current time is before 6:00 PM", () => {
       const afternoon = new Date(2026, 10, 29, 14, 15, 0, 0);
       const result = buildSwipeDeferUpdate("defer_evening", null, afternoon);
-      const expected = new Date(2026, 10, 29, 18, 0, 0, 0).toISOString();
 
       expect(result).toEqual({
-        do_date: expected,
+        do_date: "2026-11-29",
+        day_part: "evening",
         is_evening: true,
       });
       expect("due_date" in result).toBe(false);
     });
 
-    it("rolls Defer to Evening to tomorrow at 6:00 PM local when already past 6:00 PM", () => {
-      const lateEvening = new Date(2026, 10, 29, 19, 30, 0, 0);
-      const result = buildSwipeDeferUpdate("defer_evening", null, lateEvening);
-      const expected = new Date(2026, 10, 30, 18, 0, 0, 0).toISOString();
+    it("rolls Defer to Evening to tomorrow date-only with day_part evening when at or past 6:00 PM", () => {
+      const atSixPm = new Date(2026, 10, 29, 18, 0, 0, 0);
+      const result = buildSwipeDeferUpdate("defer_evening", null, atSixPm);
 
       expect(result).toEqual({
-        do_date: expected,
+        do_date: "2026-11-30",
+        day_part: "evening",
         is_evening: true,
       });
       expect("due_date" in result).toBe(false);
     });
 
-    it("defers untimed task to tomorrow date-only and clears is_evening", () => {
+    it("defers untimed task to tomorrow date-only and clears day_part and is_evening", () => {
       const morning = new Date(2026, 10, 29, 9, 0, 0, 0);
       const result = buildSwipeDeferUpdate(
         "defer_tomorrow",
@@ -231,12 +231,13 @@ describe("day-cut utilities", () => {
 
       expect(result).toEqual({
         do_date: "2026-11-30",
+        day_part: null,
         is_evening: false,
       });
       expect("due_date" in result).toBe(false);
     });
 
-    it("defers timed task to tomorrow preserving the existing local time and clears is_evening", () => {
+    it("defers timed task to tomorrow preserving the existing local time and clears day_part and is_evening", () => {
       const morning = new Date(2026, 10, 29, 9, 0, 0, 0);
       const existingTimedDoDate = new Date(
         2026,
@@ -256,6 +257,7 @@ describe("day-cut utilities", () => {
 
       expect(result).toEqual({
         do_date: expected,
+        day_part: null,
         is_evening: false,
       });
       expect("due_date" in result).toBe(false);

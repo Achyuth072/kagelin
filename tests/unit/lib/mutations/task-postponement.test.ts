@@ -90,4 +90,48 @@ describe("taskMutations postponement tracking (Guest mode)", () => {
     expect(updatedUnscheduled.postpone_count).toBe(0);
     expect(updatedUnscheduled.original_do_date).toBeNull();
   });
+
+  it("synchronizes day_part and is_evening on create and update without incrementing postpone_count on same-day Day Part changes", async () => {
+    const morningTask = await taskMutations.create({
+      content: "Morning review",
+      do_date: "2026-12-17",
+      day_part: "morning",
+    });
+    expect(morningTask.day_part).toBe("morning");
+    expect(morningTask.is_evening).toBe(false);
+    expect(morningTask.postpone_count).toBe(0);
+
+    const legacyEveningTask = await taskMutations.create({
+      content: "Legacy evening",
+      do_date: "2026-12-17",
+      is_evening: true,
+    });
+    expect(legacyEveningTask.day_part).toBe("evening");
+    expect(legacyEveningTask.is_evening).toBe(true);
+
+    const movedToEvening = await taskMutations.update({
+      id: morningTask.id,
+      do_date: "2026-12-17",
+      day_part: "evening",
+    });
+    expect(movedToEvening.day_part).toBe("evening");
+    expect(movedToEvening.is_evening).toBe(true);
+    expect(movedToEvening.postpone_count).toBe(0);
+    expect(movedToEvening.original_do_date).toBeNull();
+
+    const movedToAfternoon = await taskMutations.update({
+      id: morningTask.id,
+      day_part: "afternoon",
+    });
+    expect(movedToAfternoon.day_part).toBe("afternoon");
+    expect(movedToAfternoon.is_evening).toBe(false);
+    expect(movedToAfternoon.postpone_count).toBe(0);
+
+    const cleared = await taskMutations.update({
+      id: morningTask.id,
+      day_part: null,
+    });
+    expect(cleared.day_part).toBeNull();
+    expect(cleared.is_evening).toBe(false);
+  });
 });

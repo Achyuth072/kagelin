@@ -9,6 +9,7 @@ import {
   type BackupMetadata,
   type TaskLabel,
 } from "./types";
+import { resolveTaskDayPart } from "@/lib/utils/day-part";
 import pkg from "../../../package.json";
 
 // RLS scopes selects to the caller; no user_id filter needed.
@@ -215,14 +216,17 @@ export async function replaceCloudBackup(
 
     const readable = rowsFor(table).filter((row) => !unrestorable.has(row.id));
     const rows = readable.map((row) => {
+      const taskRow = row as BackupData["tasks"][number];
+      const dayPart =
+        table === "tasks" ? resolveTaskDayPart(taskRow) : undefined;
       const base =
         table === "tasks"
           ? {
               ...row,
-              postpone_count:
-                (row as BackupData["tasks"][number]).postpone_count ?? 0,
-              original_do_date:
-                (row as BackupData["tasks"][number]).original_do_date ?? null,
+              postpone_count: taskRow.postpone_count ?? 0,
+              original_do_date: taskRow.original_do_date ?? null,
+              day_part: dayPart ?? null,
+              is_evening: dayPart === "evening",
             }
           : { ...row };
       const cleaned =

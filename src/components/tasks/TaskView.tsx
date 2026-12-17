@@ -7,6 +7,7 @@ import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { useIsDrawer } from "@/components/ui/responsive-dialog";
 import { DateTimeWizardSubView } from "@/components/ui/date-time-wizard";
 import { buildDayCutUpdate, buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
+import { DAY_PART_LABELS, DAY_PARTS } from "@/lib/utils/day-part";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
@@ -76,6 +77,8 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     setDoDate,
     isEvening,
     setIsEvening,
+    dayPart: editorDayPart,
+    setDayPart: editorSetDayPart,
     priority,
     setPriority,
     recurrence,
@@ -124,6 +127,13 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   };
   useBackNavigation(activeDrawerPicker !== null, closeDrawerPicker);
   const createManyTasks = useCreateTasks();
+  const dayPart =
+    editorDayPart !== undefined ? editorDayPart : isEvening ? "evening" : null;
+  const setDayPart =
+    editorSetDayPart ??
+    ((value: "morning" | "afternoon" | "evening" | null) =>
+      setIsEvening(value === "evening"));
+
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
@@ -266,18 +276,18 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     if (preset === "today") {
       const { do_date } = buildDayCutUpdate("today", currentNow);
       setDoDate(do_date ? parseISO(do_date) : undefined);
-      setIsEvening(false);
+      setDayPart(null);
       return;
     }
 
     if (preset === "evening") {
-      const { do_date, is_evening } = buildSwipeDeferUpdate(
+      const { do_date, day_part } = buildSwipeDeferUpdate(
         "defer_evening",
         null,
         currentNow,
       );
       setDoDate(parseISO(do_date));
-      setIsEvening(is_evening);
+      setDayPart(day_part);
       return;
     }
 
@@ -288,13 +298,13 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         doDate.getSeconds() !== 0 ||
         doDate.getMilliseconds() !== 0),
     );
-    const { do_date, is_evening } = buildSwipeDeferUpdate(
+    const { do_date, day_part } = buildSwipeDeferUpdate(
       "defer_tomorrow",
       hasExplicitTime && doDate ? doDate.toISOString() : null,
       currentNow,
     );
     setDoDate(parseISO(do_date));
-    setIsEvening(is_evening);
+    setDayPart(day_part);
   };
 
   if (activeDrawerPicker !== null) {
@@ -496,6 +506,37 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               variant="chip"
               isMobile={isMobile}
             />
+
+            {/* Day Part Picker */}
+            <div
+              role="group"
+              aria-label="Day Part"
+              className="inline-flex items-center rounded-md border border-border bg-secondary p-0.5 h-7 sm:h-8"
+            >
+              {DAY_PARTS.map((part) => {
+                const isSelected = dayPart === part;
+                return (
+                  <button
+                    key={part}
+                    type="button"
+                    aria-label={`Day Part: ${DAY_PART_LABELS[part]}`}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      trigger("tick");
+                      setDayPart(isSelected ? null : part);
+                    }}
+                    className={cn(
+                      "px-2 h-full rounded text-xs font-medium transition-colors cursor-pointer",
+                      isSelected
+                        ? "bg-background text-foreground shadow-xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {DAY_PART_LABELS[part]}
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Priority Inline Expansion */}
             <CollapsibleReveal
