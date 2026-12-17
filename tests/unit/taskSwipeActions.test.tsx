@@ -95,6 +95,8 @@ describe("TaskItem mobile swipe-left actions", () => {
       ...baseTask,
       do_date: "2026-11-29",
       is_evening: true,
+      postpone_count: 1,
+      original_do_date: "2026-11-28",
     };
 
     render(<TaskItem task={eveningTask} isDesktop={false} />);
@@ -130,6 +132,8 @@ describe("TaskItem mobile swipe-left actions", () => {
       id: "task-1",
       do_date: "2026-11-29",
       is_evening: true,
+      postpone_count: 1,
+      original_do_date: "2026-11-28",
     });
   });
 
@@ -172,6 +176,8 @@ describe("TaskItem mobile swipe-left actions", () => {
       id: "task-1",
       do_date: "2026-11-29",
       is_evening: false,
+      postpone_count: 0,
+      original_do_date: null,
     });
   });
 });

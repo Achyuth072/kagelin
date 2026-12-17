@@ -19,6 +19,7 @@ import { useUiStore } from "@/lib/store/uiStore";
 import { trackTelemetry } from "@/lib/telemetry/client";
 import { markFirstAction } from "@/lib/telemetry/store";
 import { applyReadableUpdate, requireReadable } from "@/lib/crypto/unreadable";
+import { computePostponementUpdate } from "@/lib/utils/postpone";
 import {
   capturePreviousFields,
   type RollbackDescriptor,
@@ -249,6 +250,8 @@ function buildOptimisticTask(
     priority: newTask.priority || 4,
     due_date: newTask.due_date || null,
     do_date: newTask.do_date || null,
+    postpone_count: newTask.postpone_count ?? 0,
+    original_do_date: newTask.original_do_date ?? null,
     is_evening: newTask.is_evening || false,
     is_completed: false,
     completed_at: null,
@@ -493,12 +496,23 @@ export function useUpdateTask() {
       }
       const { id, expectedVersion: _expectedVersion, ...rest } = updates;
       const existing = findTaskInSnapshot(snapshot, id);
-      const previousFields = capturePreviousFields(existing, rest);
+      const postponePatch =
+        existing &&
+        "do_date" in rest &&
+        rest.postpone_count === undefined &&
+        rest.original_do_date === undefined
+          ? computePostponementUpdate(existing, rest.do_date)
+          : null;
+      const optimisticRest = postponePatch
+        ? { ...rest, ...postponePatch }
+        : rest;
+      const previousFields = capturePreviousFields(existing, optimisticRest);
 
       snapshot.tasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) => {
-            if (task.id === id) return applyReadableUpdate(task, rest);
+            if (task.id === id)
+              return applyReadableUpdate(task, optimisticRest);
             if (task.subtasks?.some((st) => st.id === id)) {
               return {
                 ...task,
@@ -506,8 +520,8 @@ export function useUpdateTask() {
                   st.id === id
                     ? {
                         ...st,
-                        ...(rest.is_completed !== undefined
-                          ? { is_completed: rest.is_completed }
+                        ...(optimisticRest.is_completed !== undefined
+                          ? { is_completed: optimisticRest.is_completed }
                           : {}),
                       }
                     : st,
@@ -522,14 +536,14 @@ export function useUpdateTask() {
       snapshot.subtasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) =>
-            task.id === id ? applyReadableUpdate(task, rest) : task,
+            task.id === id ? applyReadableUpdate(task, optimisticRest) : task,
           ),
         );
       });
 
       snapshot.singleTasks.forEach(([key]) => {
         queryClient.setQueryData<Task | null>(key, (old) =>
-          old && old.id === id ? applyReadableUpdate(old, rest) : old,
+          old && old.id === id ? applyReadableUpdate(old, optimisticRest) : old,
         );
       });
 
@@ -900,10 +914,21 @@ export function useBatchUpdateTasks() {
           : {}),
       };
 
+      const applyTaskPatch = (task: Task): Task => {
+        const postponePatch =
+          "do_date" in patch
+            ? computePostponementUpdate(task, patch.do_date)
+            : null;
+        return applyReadableUpdate(
+          task,
+          postponePatch ? { ...patch, ...postponePatch } : patch,
+        );
+      };
+
       snapshot.tasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) => {
-            if (idSet.has(task.id)) return applyReadableUpdate(task, patch);
+            if (idSet.has(task.id)) return applyTaskPatch(task);
             if (task.subtasks?.some((st) => idSet.has(st.id))) {
               return {
                 ...task,
@@ -927,14 +952,14 @@ export function useBatchUpdateTasks() {
       snapshot.subtasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) =>
-            idSet.has(task.id) ? applyReadableUpdate(task, patch) : task,
+            idSet.has(task.id) ? applyTaskPatch(task) : task,
           ),
         );
       });
 
       snapshot.singleTasks.forEach(([key]) => {
         queryClient.setQueryData<Task | null>(key, (old) =>
-          old && idSet.has(old.id) ? applyReadableUpdate(old, patch) : old,
+          old && idSet.has(old.id) ? applyTaskPatch(old) : old,
         );
       });
 

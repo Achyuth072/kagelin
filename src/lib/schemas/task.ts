@@ -22,6 +22,8 @@ export const CreateTaskSchema = z.object({
   priority: PrioritySchema.optional(),
   due_date: z.union([z.date(), DateOrDateTimeString]).nullable().optional(),
   do_date: z.union([z.date(), DateOrDateTimeString]).nullable().optional(),
+  postpone_count: z.number().int().min(0).optional(),
+  original_do_date: z.string().date().nullable().optional(),
   is_evening: z.boolean().default(false).optional(),
   project_id: z.string().nullable().optional(),
   parent_id: z.string().optional(),

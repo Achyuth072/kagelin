@@ -320,6 +320,8 @@ function TaskItemBase({
             triggerHaptic?.("toggle");
             const prevDoDate = task.do_date;
             const prevIsEvening = task.is_evening;
+            const prevPostponeCount = task.postpone_count ?? 0;
+            const prevOriginalDoDate = task.original_do_date ?? null;
             const patch = buildSwipeDeferUpdate(
               mobileSwipeLeftAction,
               task.do_date,
@@ -338,6 +340,8 @@ function TaskItemBase({
                     id: task.id,
                     do_date: prevDoDate,
                     is_evening: prevIsEvening,
+                    postpone_count: prevPostponeCount,
+                    original_do_date: prevOriginalDoDate,
                   });
                 },
               },

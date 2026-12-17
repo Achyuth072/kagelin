@@ -8,6 +8,7 @@ import type { Task, CreateTaskInput, UpdateTaskInput } from "@/lib/types/task";
 import { assertReadable, requireReadable } from "@/lib/crypto/unreadable";
 import { applyTaskCrudTransition } from "@/lib/sync/crud-state";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
+import { computePostponementUpdate } from "@/lib/utils/postpone";
 
 async function getBoundVtodoCalendarMap(
   adapter: ReturnType<typeof getDataAdapter>,
@@ -62,6 +63,8 @@ function toRestorePayload(task: Task) {
     priority: task.priority,
     due_date: task.due_date,
     do_date: task.do_date,
+    postpone_count: task.postpone_count ?? 0,
+    original_do_date: task.original_do_date ?? null,
     is_evening: task.is_evening,
     is_completed: task.is_completed,
     completed_at: task.completed_at,
@@ -123,6 +126,8 @@ export const taskMutations = {
           priority: input.priority || 4,
           due_date: input.due_date || null,
           do_date: input.do_date || null,
+          postpone_count: input.postpone_count ?? 0,
+          original_do_date: input.original_do_date ?? null,
           is_evening: input.is_evening || false,
           project_id: input.project_id || null,
           parent_id: input.parent_id || null,
@@ -168,6 +173,8 @@ export const taskMutations = {
         priority: input.priority || 4,
         due_date: input.due_date || null,
         do_date: input.do_date || null,
+        postpone_count: input.postpone_count ?? 0,
+        original_do_date: input.original_do_date ?? null,
         is_evening: input.is_evening || false,
         project_id: input.project_id || null,
         parent_id: input.parent_id || null,
@@ -425,6 +432,20 @@ export const taskMutations = {
         updates.recurring_series_id = crypto.randomUUID();
       }
 
+      if (
+        "do_date" in updates &&
+        updates.postpone_count === undefined &&
+        updates.original_do_date === undefined
+      ) {
+        const postponePatch = computePostponementUpdate(
+          existing,
+          updates.do_date,
+        );
+        if (postponePatch) {
+          Object.assign(updates, postponePatch);
+        }
+      }
+
       const result = mockStore.updateTask(id, updates);
       if (!result) throw new Error("Task not found");
       return result;
@@ -447,6 +468,17 @@ export const taskMutations = {
     }
 
     const syncUpdates: Record<string, unknown> = { ...updates };
+    if (
+      "do_date" in updates &&
+      updates.postpone_count === undefined &&
+      updates.original_do_date === undefined &&
+      current
+    ) {
+      const postponePatch = computePostponementUpdate(current, updates.do_date);
+      if (postponePatch) {
+        Object.assign(syncUpdates, postponePatch);
+      }
+    }
     let shouldNotifySync = false;
     let pendingDelete: {
       remote_calendar_id: string;
@@ -578,6 +610,21 @@ export const taskMutations = {
     }
 
     if (isGuest) {
+      if (updates.do_date !== undefined) {
+        for (const id of ids) {
+          const existing = mockStore.getTask(id);
+          if (!existing) continue;
+          const postponePatch = computePostponementUpdate(
+            existing,
+            updates.do_date,
+          );
+          mockStore.updateTask(
+            id,
+            postponePatch ? { ...payload, ...postponePatch } : payload,
+          );
+        }
+        return;
+      }
       mockStore.updateTasks(ids, payload);
       return;
     }
@@ -589,8 +636,15 @@ export const taskMutations = {
     const hasSyncedOrMove = existingTasks.some(
       (t) => t && (t.remote_calendar_id || updates.project_id !== undefined),
     );
+    const postponePatches =
+      updates.do_date !== undefined
+        ? existingTasks.map((t) =>
+            t ? computePostponementUpdate(t, updates.do_date) : null,
+          )
+        : existingTasks.map(() => null);
+    const hasPostponeChange = postponePatches.some(Boolean);
 
-    if (!hasSyncedOrMove) {
+    if (!hasSyncedOrMove && !hasPostponeChange) {
       await adapter.tasks.updateTasks(ids, payload);
       return;
     }
@@ -610,8 +664,15 @@ export const taskMutations = {
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
       const current = existingTasks[i];
+      const taskPayload = postponePatches[i]
+        ? { ...payload, ...postponePatches[i] }
+        : payload;
       if (!current || current.parent_id) {
-        plainIds.push(id);
+        if (postponePatches[i]) {
+          await adapter.tasks.updateTask(id, taskPayload);
+        } else {
+          plainIds.push(id);
+        }
         continue;
       }
       if (current.sync_state === "readonly_recurring") {
@@ -628,7 +689,7 @@ export const taskMutations = {
         }
         if (destCalId) {
           await adapter.tasks.updateTask(id, {
-            ...payload,
+            ...taskPayload,
             remote_calendar_id: destCalId,
             remote_id: null,
             etag: null,
@@ -638,7 +699,7 @@ export const taskMutations = {
           shouldNotifySync = true;
         } else if (current.remote_calendar_id) {
           await adapter.tasks.updateTask(id, {
-            ...payload,
+            ...taskPayload,
             remote_calendar_id: null,
             remote_id: null,
             etag: null,
@@ -646,16 +707,20 @@ export const taskMutations = {
             sync_state: null,
           });
           shouldNotifySync = true;
+        } else if (postponePatches[i]) {
+          await adapter.tasks.updateTask(id, taskPayload);
         } else {
           plainIds.push(id);
         }
       } else if (current.remote_calendar_id) {
         const transition = applyTaskCrudTransition(current.sync_state, "edit");
         await adapter.tasks.updateTask(id, {
-          ...payload,
+          ...taskPayload,
           sync_state: transition.newState,
         });
         shouldNotifySync = true;
+      } else if (postponePatches[i]) {
+        await adapter.tasks.updateTask(id, taskPayload);
       } else {
         plainIds.push(id);
       }

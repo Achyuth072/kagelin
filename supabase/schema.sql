@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority INT DEFAULT 4 CHECK (priority BETWEEN 1 AND 4),
   due_date TIMESTAMPTZ,
   do_date TIMESTAMPTZ,
+  postpone_count INTEGER NOT NULL DEFAULT 0,
+  original_do_date DATE,
   is_evening BOOLEAN DEFAULT false,
   is_completed BOOLEAN DEFAULT false,
   completed_at TIMESTAMPTZ,

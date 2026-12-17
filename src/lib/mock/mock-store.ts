@@ -679,6 +679,8 @@ class MockStore {
       priority: task.priority ?? 4,
       due_date: task.due_date ?? null,
       do_date: task.do_date ?? null,
+      postpone_count: task.postpone_count ?? 0,
+      original_do_date: task.original_do_date ?? null,
       is_evening: task.is_evening ?? false,
       is_completed: task.is_completed ?? false,
       completed_at: task.completed_at ?? null,
@@ -1137,7 +1139,11 @@ class MockStore {
 
   restoreBackup(data: BackupPayload): void {
     this.data = {
-      tasks: [...(data.tasks || [])],
+      tasks: (data.tasks || []).map((task) => ({
+        ...task,
+        postpone_count: task.postpone_count ?? 0,
+        original_do_date: task.original_do_date ?? null,
+      })),
       projects: [...(data.projects || [])],
       habits: [...(data.habits || [])],
       habit_entries: [...(data.habit_entries || [])],

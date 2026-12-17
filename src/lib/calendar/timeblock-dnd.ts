@@ -53,7 +53,10 @@ export function computeSnappedDropDate(
 }
 
 export interface ScheduleTaskTimeblockParams {
-  task: Pick<Task, "id" | "content" | "do_date">;
+  task: Pick<
+    Task,
+    "id" | "content" | "do_date" | "postpone_count" | "original_do_date"
+  >;
   snappedDate: Date;
   updateTask: TimeblockUpdateTaskFn;
   notifyFn: TimeblockNotifyFn;
@@ -62,7 +65,8 @@ export interface ScheduleTaskTimeblockParams {
 
 /**
  * Writes `snappedDate` to the task's `do_date` (leaving `due_date` untouched)
- * and surfaces an Undo toast that restores the exact prior `do_date`.
+ * and surfaces an Undo toast that restores the exact prior `do_date` and
+ * postponement metadata.
  */
 export function scheduleTaskTimeblock({
   task,
@@ -72,6 +76,8 @@ export function scheduleTaskTimeblock({
   formatTime = (date) => format(date, "h:mm a"),
 }: ScheduleTaskTimeblockParams): void {
   const previousDoDate = task.do_date ?? null;
+  const previousPostponeCount = task.postpone_count ?? 0;
+  const previousOriginalDoDate = task.original_do_date ?? null;
   const label = task.content?.trim() || "Untitled task";
 
   updateTask({
@@ -86,6 +92,8 @@ export function scheduleTaskTimeblock({
         updateTask({
           id: task.id,
           do_date: previousDoDate,
+          postpone_count: previousPostponeCount,
+          original_do_date: previousOriginalDoDate,
         });
       },
     },

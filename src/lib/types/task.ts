@@ -20,6 +20,8 @@ export interface Task extends MaybeUnreadable {
   priority: 1 | 2 | 3 | 4;
   due_date: string | null;
   do_date: string | null;
+  postpone_count?: number;
+  original_do_date?: string | null;
   is_evening: boolean;
   is_completed: boolean;
   completed_at: string | null;
@@ -59,6 +61,8 @@ export interface CreateTaskInput {
   priority?: 1 | 2 | 3 | 4;
   due_date?: string;
   do_date?: string;
+  postpone_count?: number;
+  original_do_date?: string | null;
   is_evening?: boolean;
   project_id?: string;
   parent_id?: string;
@@ -77,6 +81,8 @@ export interface UpdateTaskInput {
   priority?: 1 | 2 | 3 | 4;
   due_date?: string | null;
   do_date?: string | null;
+  postpone_count?: number;
+  original_do_date?: string | null;
   is_evening?: boolean;
   is_completed?: boolean;
   day_order?: number;

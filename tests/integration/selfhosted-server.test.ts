@@ -481,9 +481,43 @@ describe("Self-Hosted Hono Server Integration", () => {
       `http://localhost/api/v1/tasks/${taskId}`,
       { headers: { Cookie: cookie } },
     );
-    expect(
-      ((await taskGet.json()) as { data: { content: string } }).data.content,
-    ).toBe("Original");
+    const taskGetJson = (await taskGet.json()) as {
+      data: {
+        content: string;
+        postpone_count: number;
+        original_do_date: string | null;
+        version: number;
+      };
+    };
+    expect(taskGetJson.data.content).toBe("Original");
+    expect(taskGetJson.data.postpone_count).toBe(0);
+    expect(taskGetJson.data.original_do_date).toBeNull();
+
+    const taskPatch = await app.request(
+      `http://localhost/api/v1/tasks/${taskId}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...authHeaders,
+          "If-Match": `"${taskGetJson.data.version}"`,
+        },
+        body: JSON.stringify({
+          postpone_count: 2,
+          original_do_date: "2026-12-15",
+        }),
+      },
+    );
+    expect(taskPatch.status).toBe(200);
+    const taskPatchJson = (await taskPatch.json()) as {
+      data: {
+        postpone_count: number;
+        original_do_date: string | null;
+        version: number;
+      };
+    };
+    expect(taskPatchJson.data.postpone_count).toBe(2);
+    expect(taskPatchJson.data.original_do_date).toBe("2026-12-15");
+    expect(taskPatchJson.data.version).toBe(taskGetJson.data.version + 1);
 
     // Task-labels DELETE by (task_id, label_id)
     const label1 = (

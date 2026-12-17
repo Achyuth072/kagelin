@@ -503,5 +503,81 @@ describe("BackupData v2 portability", () => {
       ]);
       expect(exported.profiles?.[0]).not.toHaveProperty("is_admin");
     });
+
+    it("round-trips postponement metadata and defaults missing fields on older v2 backups", async () => {
+      mockStore.clearData();
+
+      const legacyAndTracked: BackupData = {
+        metadata: {
+          version: 2,
+          appVersion: "1.60.0",
+          exportedAt: "2026-12-17T00:00:00.000Z",
+        },
+        tasks: [
+          {
+            id: "task-legacy",
+            user_id: "guest",
+            project_id: null,
+            parent_id: null,
+            content: "Legacy task without postponement fields",
+            description: null,
+            priority: 4,
+            due_date: null,
+            do_date: "2026-12-17",
+            is_evening: false,
+            is_completed: false,
+            completed_at: null,
+            day_order: 0,
+            recurrence: null,
+            recurring_series_id: null,
+            google_event_id: null,
+            google_etag: null,
+            created_at: "2026-12-01T00:00:00.000Z",
+            updated_at: "2026-12-01T00:00:00.000Z",
+          },
+          {
+            id: "task-tracked",
+            user_id: "guest",
+            project_id: null,
+            parent_id: null,
+            content: "Postponed task",
+            description: null,
+            priority: 2,
+            due_date: null,
+            do_date: "2026-12-20",
+            postpone_count: 2,
+            original_do_date: "2026-12-15",
+            is_evening: false,
+            is_completed: false,
+            completed_at: null,
+            day_order: 1,
+            recurrence: null,
+            recurring_series_id: null,
+            google_event_id: null,
+            google_etag: null,
+            created_at: "2026-12-01T00:00:00.000Z",
+            updated_at: "2026-12-17T00:00:00.000Z",
+          },
+        ],
+        projects: [],
+        habits: [],
+        habit_entries: [],
+        focus_logs: [],
+        events: [],
+      };
+
+      const zip = await createBackupZip(legacyAndTracked);
+      const parsed = await parseBackupZip(zip);
+      expect(parsed.tasks[0].postpone_count).toBeUndefined();
+      expect(parsed.tasks[1].postpone_count).toBe(2);
+      expect(parsed.tasks[1].original_do_date).toBe("2026-12-15");
+
+      mockStore.restoreBackup(parsed);
+      const exported = buildGuestBackupData();
+      expect(exported.tasks[0].postpone_count).toBe(0);
+      expect(exported.tasks[0].original_do_date).toBeNull();
+      expect(exported.tasks[1].postpone_count).toBe(2);
+      expect(exported.tasks[1].original_do_date).toBe("2026-12-15");
+    });
   });
 });

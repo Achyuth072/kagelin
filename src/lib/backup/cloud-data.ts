@@ -215,10 +215,20 @@ export async function replaceCloudBackup(
 
     const readable = rowsFor(table).filter((row) => !unrestorable.has(row.id));
     const rows = readable.map((row) => {
+      const base =
+        table === "tasks"
+          ? {
+              ...row,
+              postpone_count:
+                (row as BackupData["tasks"][number]).postpone_count ?? 0,
+              original_do_date:
+                (row as BackupData["tasks"][number]).original_do_date ?? null,
+            }
+          : { ...row };
       const cleaned =
         table === "tasks" || table === "calendar_events"
-          ? stripCalDavSyncState(row as unknown as Record<string, unknown>)
-          : { ...row };
+          ? stripCalDavSyncState(base as unknown as Record<string, unknown>)
+          : base;
       // habit_entries is scoped through habit_id and has no user_id column.
       return table === "habit_entries"
         ? cleaned

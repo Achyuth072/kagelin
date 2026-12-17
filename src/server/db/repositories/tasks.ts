@@ -54,6 +54,8 @@ function mapTask(
     priority: (Number(row.priority ?? 4) as 1 | 2 | 3 | 4) ?? 4,
     due_date: (row.due_date as string | null) ?? null,
     do_date: (row.do_date as string | null) ?? null,
+    postpone_count: Number(row.postpone_count ?? 0),
+    original_do_date: (row.original_do_date as string | null) ?? null,
     is_evening: toBool(row.is_evening),
     is_completed: toBool(row.is_completed),
     completed_at: (row.completed_at as string | null) ?? null,
@@ -449,11 +451,12 @@ export function createTasksRepo(db: DatabaseSync) {
           .prepare(
             `INSERT INTO tasks (
                id, user_id, project_id, parent_id, content, description, priority,
-               due_date, do_date, is_evening, is_completed, completed_at, day_order,
+               due_date, do_date, postpone_count, original_do_date, is_evening,
+               is_completed, completed_at, day_order,
                recurrence, recurrence_settings, recurring_series_id, reminder_days,
                google_event_id, google_etag, remote_calendar_id, remote_id, etag,
                ics_uid, sync_state, created_at, updated_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO NOTHING`,
           )
           .run(
@@ -466,6 +469,8 @@ export function createTasksRepo(db: DatabaseSync) {
             Number(input.priority ?? 4),
             dueDate,
             doDate,
+            Number(input.postpone_count ?? 0),
+            (input.original_do_date as string | null | undefined) ?? null,
             fromBool(input.is_evening ?? false),
             fromBool(isCompleted),
             (input.completed_at as string | null | undefined) ?? null,
@@ -513,11 +518,12 @@ export function createTasksRepo(db: DatabaseSync) {
         const insert = db.prepare(
           `INSERT INTO tasks (
              id, user_id, project_id, parent_id, content, description, priority,
-             due_date, do_date, is_evening, is_completed, completed_at, day_order,
+             due_date, do_date, postpone_count, original_do_date, is_evening,
+             is_completed, completed_at, day_order,
              recurrence, recurrence_settings, recurring_series_id, reminder_days,
              google_event_id, google_etag, remote_calendar_id, remote_id, etag,
              ics_uid, sync_state, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO NOTHING`,
         );
 
@@ -541,6 +547,8 @@ export function createTasksRepo(db: DatabaseSync) {
             Number(input.priority ?? 4),
             dueDate,
             doDate,
+            Number(input.postpone_count ?? 0),
+            (input.original_do_date as string | null | undefined) ?? null,
             fromBool(input.is_evening ?? false),
             fromBool(isCompleted),
             (input.completed_at as string | null | undefined) ?? null,
@@ -601,6 +609,8 @@ export function createTasksRepo(db: DatabaseSync) {
           "priority",
           "due_date",
           "do_date",
+          "postpone_count",
+          "original_do_date",
           "completed_at",
           "day_order",
           "recurring_series_id",
