@@ -19,6 +19,16 @@ vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
+const mockUseIsOnline = vi.fn(() => true);
+vi.mock("@/lib/hooks/useIsOnline", () => ({
+  useIsOnline: () => mockUseIsOnline(),
+}));
+
+const mockUsePendingMutationCount = vi.fn(() => 0);
+vi.mock("@/lib/hooks/usePendingMutationCount", () => ({
+  usePendingMutationCount: () => mockUsePendingMutationCount(),
+}));
+
 vi.mock("@/lib/notify", () => ({
   notify: {
     success: vi.fn(),
@@ -113,6 +123,8 @@ describe("OwnershipInspectorDialog", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseIsOnline.mockReturnValue(true);
+    mockUsePendingMutationCount.mockReturnValue(0);
     localStorage.clear();
     queryClient = new QueryClient({
       defaultOptions: {
@@ -284,6 +296,64 @@ describe("OwnershipInspectorDialog", () => {
       await renderDialog();
 
       expect(screen.getByText(/Nov 20, 2026/)).toBeInTheDocument();
+    });
+  });
+
+  describe("sync queue status row", () => {
+    it("omits Sync Queue row when authenticated, online, and 0 queued", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: false });
+      mockUseIsOnline.mockReturnValue(true);
+      mockUsePendingMutationCount.mockReturnValue(0);
+
+      await renderDialog({ encryptionStatus: "unlocked" });
+
+      expect(screen.queryByText("Sync Queue")).not.toBeInTheDocument();
+    });
+
+    it("omits Sync Queue row in guest mode even when offline with pending items", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: true });
+      mockUseIsOnline.mockReturnValue(false);
+      mockUsePendingMutationCount.mockReturnValue(2);
+      vi.spyOn(mockStore, "getTasks").mockReturnValue([]);
+      vi.spyOn(mockStore, "getHabits").mockReturnValue([]);
+      vi.spyOn(mockStore, "getEvents").mockReturnValue([]);
+
+      await renderDialog({ encryptionStatus: "not-applicable" });
+
+      expect(screen.queryByText("Sync Queue")).not.toBeInTheDocument();
+    });
+
+    it("renders queued count when authenticated and offline with queued items", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: false });
+      mockUseIsOnline.mockReturnValue(false);
+      mockUsePendingMutationCount.mockReturnValue(3);
+
+      await renderDialog({ encryptionStatus: "unlocked" });
+
+      expect(screen.getByText("Sync Queue")).toBeInTheDocument();
+      expect(screen.getByText("3 queued (offline)")).toBeInTheDocument();
+    });
+
+    it("renders offline idle label when authenticated and offline with 0 queued items", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: false });
+      mockUseIsOnline.mockReturnValue(false);
+      mockUsePendingMutationCount.mockReturnValue(0);
+
+      await renderDialog({ encryptionStatus: "unlocked" });
+
+      expect(screen.getByText("Sync Queue")).toBeInTheDocument();
+      expect(screen.getByText("Offline (0 queued)")).toBeInTheDocument();
+    });
+
+    it("renders syncing count when authenticated and online with queued items", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: false });
+      mockUseIsOnline.mockReturnValue(true);
+      mockUsePendingMutationCount.mockReturnValue(2);
+
+      await renderDialog({ encryptionStatus: "unlocked" });
+
+      expect(screen.getByText("Sync Queue")).toBeInTheDocument();
+      expect(screen.getByText("2 syncing")).toBeInTheDocument();
     });
   });
 

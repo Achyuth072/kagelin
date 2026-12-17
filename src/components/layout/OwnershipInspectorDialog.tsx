@@ -34,6 +34,8 @@ import {
 import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { downloadICS } from "@/lib/utils/ics-generator";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useIsOnline } from "@/lib/hooks/useIsOnline";
+import { usePendingMutationCount } from "@/lib/hooks/usePendingMutationCount";
 import { notify } from "@/lib/notify";
 
 interface OwnershipInspectorDialogProps {
@@ -133,6 +135,8 @@ export function OwnershipInspectorDialog({
 }: OwnershipInspectorDialogProps) {
   const { isGuestMode } = useAuth();
   const { trigger } = useHaptic();
+  const isOnline = useIsOnline();
+  const pendingCount = usePendingMutationCount();
   const queryClient = useQueryClient();
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
   const [lastBackupRaw, setLastBackupRaw] = useState<string | null>(null);
@@ -226,6 +230,12 @@ export function OwnershipInspectorDialog({
     : isSelfHosted
       ? "Self-Hosted · SQLite"
       : "Registered · Zero-Knowledge Cloud";
+  const showSyncQueue = !isGuestMode && (!isOnline || pendingCount > 0);
+  const syncQueueLabel = !isOnline
+    ? pendingCount > 0
+      ? `${pendingCount} queued (offline)`
+      : "Offline (0 queued)"
+    : `${pendingCount} syncing`;
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -303,6 +313,15 @@ export function OwnershipInspectorDialog({
                   {formatBackupDate(lastBackupRaw)}
                 </span>
               </div>
+
+              {showSyncQueue && (
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                  <span className="text-muted-foreground">Sync Queue</span>
+                  <span className="font-mono text-xs text-foreground text-right">
+                    {syncQueueLabel}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
