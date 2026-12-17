@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.59.1",
+    "date": "2026-12-17",
+    "channel": "stable",
+    "sections": {
+      "Fixed": [
+        "Align conflict review dialog with Ink & Matte design system"
+      ]
+    }
+  },
+  {
     "version": "1.59.0",
     "date": "2026-12-17",
     "channel": "stable",
@@ -895,35 +905,6 @@
       "Fixed": [
         "Keep task selection ring keyboard-only",
         "Board inspector scroll clearance, split bring-into-view, and shadow outline"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0",
-    "date": "2026-11-03",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Redesigned compact habit view featuring a synchronized 7-day rolling timeline matrix",
-        "Slide-out task editor drawer for Kanban board view with click-outside dismissal",
-        "Three-column contextual settings layout with responsive mobile accordion navigation",
-        "Client-side diagnostic report modal tracking storage quota, service worker status, and sync health",
-        "Direct task deep-linking via ?task= URL parameters with draft persistence",
-        "In-memory sliding window rate limiter removing external Redis dependencies"
-      ],
-      "Improved": [
-        "Board view horizontal wheel scrolling, scrollbar affordances, and drag auto-scroll",
-        "Standardized tactile card-variant tabs with enhanced contrast across header, stats, and settings",
-        "Desktop toast placement anchored to the bottom-right and mobile toasts elevated above navigation buttons",
-        "Unified overlay z-index scale eliminating modal and dropdown clipping",
-        "Subtask progress badge indicators and drag-and-drop ghost visual parity"
-      ],
-      "Fixed": [
-        "Deep link task hydration on guest and local-first accounts",
-        "Low text contrast on active tab indicators in dark and light modes",
-        "Layout shifts and icon border jumps in settings panels",
-        "Toast stacking overflow and timing conflicts with telemetry consent prompts",
-        "Diagnostic report refresh flashing and duplicate close actions"
       ]
     }
   }
