@@ -1016,13 +1016,7 @@ function TaskListBase({
     const project = projectsMap.get(dnd.activeTask.project_id || "inbox");
     const isBoard = viewMode === "board";
     const widthStyle =
-      dnd.activeWidth != null
-        ? {
-            width: isBoard
-              ? `${dnd.activeWidth}px`
-              : `${Math.round(dnd.activeWidth * 0.96)}px`,
-          }
-        : undefined;
+      dnd.activeWidth != null ? { width: `${dnd.activeWidth}px` } : undefined;
 
     return (
       <div

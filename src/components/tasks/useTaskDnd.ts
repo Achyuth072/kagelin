@@ -28,6 +28,8 @@ import {
 import { useReorderTasks, useUpdateTask } from "@/lib/hooks/useTaskMutations";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { notify } from "@/lib/notify";
 import { taskDomId } from "./task-utils";
 
 const EMPTY_MAP = new Map<string, Project>();
@@ -85,6 +87,18 @@ export function useTaskDnd({
   );
 
   const preDragFlatTasksRef = useRef<Task[]>([]);
+  const releaseLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const clearReleaseLockTimer = useCallback(() => {
+    if (releaseLockTimerRef.current !== null) {
+      clearTimeout(releaseLockTimerRef.current);
+      releaseLockTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearReleaseLockTimer, [clearReleaseLockTimer]);
 
   const displayPresentation = useMemo<TaskPresentation>(() => {
     if (activeId || lockLocal) {
@@ -105,6 +119,9 @@ export function useTaskDnd({
     presentation,
   ]);
 
+  const isFinePointer = useMediaQuery("(pointer: fine)");
+  const enableMouseSensor = isDesktop || isFinePointer;
+
   const mouseSensor = useSensor(MouseSensor, {
     activationConstraint: isDesktop
       ? { distance: 5 }
@@ -117,7 +134,11 @@ export function useTaskDnd({
     coordinateGetter: sortableKeyboardCoordinates,
   });
 
-  const sensors = useSensors(mouseSensor, touchSensor, keyboardSensor);
+  const sensors = useSensors(
+    enableMouseSensor ? mouseSensor : null,
+    touchSensor,
+    keyboardSensor,
+  );
 
   const getTaskUpdates = useCallback(
     (groupTitle: string) =>
@@ -132,12 +153,13 @@ export function useTaskDnd({
   }, []);
 
   const resetDragState = useCallback(() => {
+    clearReleaseLockTimer();
     setLockLocal(false);
     setLocalActive(presentation.active);
     setLocalEvening(presentation.evening);
     setLocalGroups(presentation.groups);
     clearActiveDrag();
-  }, [presentation, clearActiveDrag]);
+  }, [presentation, clearActiveDrag, clearReleaseLockTimer]);
 
   // Cancel any active drag immediately if a modal opens mid-interaction.
   useEffect(() => {
@@ -149,6 +171,8 @@ export function useTaskDnd({
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       if (disabled) return;
+      clearReleaseLockTimer();
+      setLockLocal(false);
       setLocalActive([...presentation.active]);
       setLocalEvening([...presentation.evening]);
       setLocalGroups(
@@ -183,7 +207,14 @@ export function useTaskDnd({
         triggerHaptic("toggle");
       }
     },
-    [presentation, sortBy, isDesktop, triggerHaptic, disabled],
+    [
+      presentation,
+      sortBy,
+      isDesktop,
+      triggerHaptic,
+      disabled,
+      clearReleaseLockTimer,
+    ],
   );
 
   const handleDragOver = useCallback(
@@ -358,26 +389,14 @@ export function useTaskDnd({
         allVisibleTasks: Task[],
         isSameSection: boolean,
       ) => {
-        setLockLocal(true);
+        clearReleaseLockTimer();
         if (sortBy !== "custom") {
           setCustomSortEnteredViaDrag(true);
           setSortBy("custom");
         }
 
-        let pendingCount = 0;
-        const tryReleaseLock = () => {
-          pendingCount--;
-          if (pendingCount <= 0) {
-            setLockLocal(false);
-          }
-        };
-
         if (hasFieldChanges) {
-          pendingCount++;
-          updateMutation.mutate(
-            { id: taskId, ...updates },
-            { onSettled: tryReleaseLock },
-          );
+          updateMutation.mutate({ id: taskId, ...updates });
         }
 
         const pairs =
@@ -391,11 +410,18 @@ export function useTaskDnd({
             : computeFreezeOrderPairs(allVisibleTasks);
 
         if (pairs.length > 0) {
-          pendingCount++;
-          reorderMutation.mutate(pairs, { onSettled: tryReleaseLock });
+          reorderMutation.mutate(pairs);
         }
 
-        if (pendingCount === 0) {
+        if (hasFieldChanges || pairs.length > 0) {
+          // Hold local presentation only across the optimistic cache-update tick,
+          // not across the network round-trip (onSettled).
+          setLockLocal(true);
+          releaseLockTimerRef.current = setTimeout(() => {
+            releaseLockTimerRef.current = null;
+            setLockLocal(false);
+          }, 0);
+        } else {
           setLockLocal(false);
         }
 
@@ -432,6 +458,15 @@ export function useTaskDnd({
                 (originalTask as unknown as Record<string, unknown>)[key],
             )
           : false;
+
+        if (
+          hasChanged &&
+          "do_date" in updates &&
+          updates.do_date === null &&
+          originalTask?.due_date
+        ) {
+          notify("Work date cleared; deadline kept");
+        }
 
         commitDrop(
           activeIdStr,
@@ -486,6 +521,7 @@ export function useTaskDnd({
       triggerHaptic,
       setCustomSortEnteredViaDrag,
       setSortBy,
+      clearReleaseLockTimer,
     ],
   );
 

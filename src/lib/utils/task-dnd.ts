@@ -21,19 +21,16 @@ export function isDropBlockedGroup(
 const dateBucketUpdates = (groupKey: string): TaskPlacement | null => {
   const today = new Date();
   if (groupKey === "today") {
-    const d = format(today, "yyyy-MM-dd");
-    return { do_date: d, due_date: d };
+    return { do_date: format(today, "yyyy-MM-dd") };
   }
   if (groupKey === "tomorrow") {
-    const d = format(addDays(today, 1), "yyyy-MM-dd");
-    return { do_date: d, due_date: d };
+    return { do_date: format(addDays(today, 1), "yyyy-MM-dd") };
   }
   if (groupKey === "upcoming") {
-    const d = format(addDays(today, 2), "yyyy-MM-dd");
-    return { do_date: d, due_date: d };
+    return { do_date: format(addDays(today, 2), "yyyy-MM-dd") };
   }
   if (groupKey === "no date") {
-    return { do_date: null, due_date: null };
+    return { do_date: null };
   }
   return null;
 };

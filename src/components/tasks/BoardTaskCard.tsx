@@ -27,6 +27,7 @@ interface BoardTaskCardProps {
   isExpanded?: boolean;
   isKeyboardSelected?: boolean;
   isInspected?: boolean;
+  isOverlay?: boolean;
 }
 
 export function BoardTaskCard({
@@ -39,6 +40,7 @@ export function BoardTaskCard({
   shouldAnimate,
   isKeyboardSelected,
   isInspected = false,
+  isOverlay = false,
 }: BoardTaskCardProps) {
   const density = useUiStore((s) => s.density);
   const isSelected = Boolean(isKeyboardSelected || isInspected);
@@ -48,19 +50,24 @@ export function BoardTaskCard({
 
   return (
     <div
-      id={taskDomId(task.id)}
+      id={isOverlay ? undefined : taskDomId(task.id)}
       role="gridcell"
       aria-selected={isKeyboardSelected}
       aria-current={isSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       data-temporal-prominence={temporalProminence}
       className={cn(
-        "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl transition-[color,background-color,border-color,transform] duration-150",
-        isSelected
-          ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
-          : "hover:border-border-strong",
+        "relative bg-card border rounded-xl transition-[color,background-color,border-color,transform] duration-150",
+        isOverlay
+          ? "border-primary/20 shadow-sm cursor-grabbing pointer-events-none"
+          : cn(
+              "border-border/80 cursor-pointer group/card",
+              isSelected
+                ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
+                : "hover:border-border-strong",
+            ),
       )}
-      onClick={onClick}
+      onClick={isOverlay ? undefined : onClick}
     >
       <div
         className={cn(
@@ -78,6 +85,7 @@ export function BoardTaskCard({
               checked={task.is_completed}
               label={task.content ?? ""}
               onToggle={handleComplete}
+              disabled={isOverlay}
             />
           </div>
 
@@ -95,7 +103,7 @@ export function BoardTaskCard({
           </p>
 
           {/* Pre-allocated zero-jump action cluster */}
-          {!task.is_completed && (
+          {!isOverlay && !task.is_completed && (
             <div
               data-testid="board-hover-actions"
               className="flex w-14 justify-end items-center gap-1 flex-shrink-0 transition-opacity opacity-100 md:opacity-0 md:group-hover/card:opacity-100 focus-within:opacity-100"

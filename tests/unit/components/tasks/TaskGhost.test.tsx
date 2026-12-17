@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { TaskGhost } from "@/components/tasks/TaskGhost";
+import { useUiStore } from "@/lib/store/uiStore";
 import type { Task } from "@/lib/types/task";
 
 describe("TaskGhost", () => {
@@ -38,7 +39,11 @@ describe("TaskGhost", () => {
 
   const project = { color: "#3b82f6", name: "Work" };
 
-  it("renders list view with subtask progress badge, overdue indicator, and matching structure", () => {
+  beforeEach(() => {
+    useUiStore.setState({ density: "comfortable" });
+  });
+
+  it("renders list view with subtask progress badge, overdue indicator, and matching ListTaskCard primitives", () => {
     const { container } = render(
       <TaskGhost
         task={baseTask}
@@ -57,14 +62,17 @@ describe("TaskGhost", () => {
     // Evening badge
     expect(screen.getByText("Evening")).toBeInTheDocument();
 
-    // Due date (2024-01-01 is in the past, so overdue class should be present)
-    const dateText = screen.getByText("Jan 1");
+    // Due date (2024-01-01 is in the past, so overdue DueDateChip styling should be present)
+    const dateText = screen.getByText("Due Jan 1");
     expect(dateText).toBeInTheDocument();
-    expect(dateText.closest("span")?.className).toContain("font-bold");
+    expect(dateText.parentElement?.className).toContain("font-semibold");
 
-    // Title has type-body styling
+    // Uses ListTaskCard title sizing
     const title = screen.getByText("Implement list ghost parity");
-    expect(title.closest("p")?.className).toContain("type-body");
+    expect(title.closest("p")?.className).toContain("text-[14px]");
+
+    // Read-only checkbox is disabled
+    expect(screen.getByRole("checkbox")).toBeDisabled();
 
     // Project inline dot exists without a left accent stripe
     const projectDot = container.querySelector(
@@ -75,6 +83,31 @@ describe("TaskGhost", () => {
     expect(
       container.querySelector('div[style*="background-color"]'),
     ).not.toBeInTheDocument();
+  });
+
+  it("respects uiStore density and renders deferred ink and RecurringCalDavBadge", () => {
+    useUiStore.setState({ density: "compact" });
+    const deferredRecurringTask: Task = {
+      ...baseTask,
+      do_date: "2099-01-10",
+      due_date: null,
+      is_evening: false,
+      sync_state: "readonly_recurring",
+    };
+
+    const { container } = render(
+      <TaskGhost
+        task={deferredRecurringTask}
+        isDesktop={true}
+        project={project}
+        viewMode="list"
+      />,
+    );
+
+    const row = container.querySelector('[data-testid="task-list-row"]');
+    expect(row?.className).toContain("py-2");
+    expect(row).toHaveAttribute("data-temporal-prominence", "deferred");
+    expect(screen.getByText("Recurring CalDAV")).toBeInTheDocument();
   });
 
   it("renders board view with board card layout and step progress badge", () => {
@@ -133,12 +166,12 @@ describe("TaskGhost", () => {
 
     const replanChip = screen.getByText("Planned for Jan 10");
     expect(replanChip).toBeInTheDocument();
-    expect(replanChip.closest("span")).toHaveAttribute(
+    expect(replanChip.parentElement).toHaveAttribute(
       "title",
       "Needs rescheduling",
     );
-    expect(replanChip.closest("span")?.className).toContain("border-dashed");
-    expect(replanChip.closest("span")?.className).not.toContain("font-bold");
+    expect(replanChip.parentElement?.className).toContain("border-dashed");
+    expect(replanChip.parentElement?.className).not.toContain("font-bold");
   });
 
   it("disambiguates expired do_date and overdue due_date in board ghost overlay", () => {
@@ -160,14 +193,14 @@ describe("TaskGhost", () => {
 
     const replanChip = screen.getByText("Planned for Jan 10");
     expect(replanChip).toBeInTheDocument();
-    expect(replanChip.closest("span")).toHaveAttribute(
+    expect(replanChip.parentElement).toHaveAttribute(
       "title",
       "Needs rescheduling",
     );
-    expect(replanChip.closest("span")?.className).toContain("border-dashed");
+    expect(replanChip.parentElement?.className).toContain("border-dashed");
 
     const dueChip = screen.getByText("Jan 15");
     expect(dueChip).toBeInTheDocument();
-    expect(dueChip.closest("span")?.className).toContain("font-bold");
+    expect(dueChip.parentElement?.className).toContain("font-semibold");
   });
 });

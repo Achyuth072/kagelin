@@ -11,6 +11,7 @@ describe("getTaskUpdatesForGroup", () => {
   const today = new Date();
   const todayStr = format(today, "yyyy-MM-dd");
   const tomorrowStr = format(addDays(today, 1), "yyyy-MM-dd");
+  const upcomingStr = format(addDays(today, 2), "yyyy-MM-dd");
   const projectsMap = new Map<string, Project>();
 
   beforeEach(() => {
@@ -18,18 +19,30 @@ describe("getTaskUpdatesForGroup", () => {
     projectsMap.set("p1", { id: "p1", name: "Work" } as unknown as Project);
   });
 
-  it("should return correct updates for 'Today' (updating both dates)", () => {
+  it("should return correct updates for 'Today' (updating only do_date, preserving due_date)", () => {
     const updates = getTaskUpdatesForGroup("Today", projectsMap);
     expect(updates.do_date).toBe(todayStr);
-    expect(updates.due_date).toBe(todayStr);
+    expect(updates.due_date).toBeUndefined();
     expect(updates.is_evening).toBeUndefined(); // Should NOT force false anymore
   });
 
-  it("should return correct updates for 'Tomorrow' (updating both dates)", () => {
+  it("should return correct updates for 'Tomorrow' (updating only do_date, preserving due_date)", () => {
     const updates = getTaskUpdatesForGroup("Tomorrow", projectsMap);
     expect(updates.do_date).toBe(tomorrowStr);
-    expect(updates.due_date).toBe(tomorrowStr);
+    expect(updates.due_date).toBeUndefined();
     expect(updates.is_evening).toBeUndefined();
+  });
+
+  it("should return correct updates for 'Upcoming' (updating only do_date, preserving due_date)", () => {
+    const updates = getTaskUpdatesForGroup("Upcoming", projectsMap);
+    expect(updates.do_date).toBe(upcomingStr);
+    expect(updates.due_date).toBeUndefined();
+  });
+
+  it("should return correct updates for 'No Date' (clearing only do_date, preserving due_date)", () => {
+    const updates = getTaskUpdatesForGroup("No Date", projectsMap);
+    expect(updates.do_date).toBeNull();
+    expect(updates.due_date).toBeUndefined();
   });
 
   it("should NOT update date or evening for 'Overdue'", () => {

@@ -6,11 +6,22 @@ import type { Task } from "@/lib/types/task";
 import { useUpdateTask, useReorderTasks } from "@/lib/hooks/useTaskMutations";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { notify } from "@/lib/notify";
+import { MouseSensor, TouchSensor, KeyboardSensor } from "@dnd-kit/core";
 import type {
   DragStartEvent,
   DragOverEvent,
   DragEndEvent,
 } from "@dnd-kit/core";
+
+vi.mock("@/lib/notify", () => ({
+  notify: Object.assign(vi.fn(), {
+    info: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+  }),
+}));
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useUpdateTask: vi.fn(),
@@ -265,7 +276,7 @@ describe("useTaskDnd", () => {
     expect(overdueGroup?.tasks).toHaveLength(0);
   });
 
-  it("reorders across grouped columns and releases lock on onSettled without polling", () => {
+  it("reorders across grouped columns without waiting on onSettled", async () => {
     const { result } = renderHook(() =>
       useTaskDnd({
         presentation: initialPresentation,
@@ -312,18 +323,17 @@ describe("useTaskDnd", () => {
     expect(hapticTriggerMock).toHaveBeenCalledWith("thud");
 
     expect(updateMutateMock).toHaveBeenCalled();
-    const updateOptions = updateMutateMock.mock.calls[0][1];
-    expect(updateOptions?.onSettled).toBeDefined();
+    expect(updateMutateMock.mock.calls[0][1]).toBeUndefined();
 
-    // Lock is held until onSettled fires
+    // Lock is held synchronously right after drop
     expect(
       result.current.displayPresentation.groups
         ?.find((g) => g.title === "Critical")
         ?.tasks.some((t) => t.id === "t1"),
     ).toBe(true);
 
-    act(() => {
-      updateOptions.onSettled();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
     });
   });
 
@@ -379,7 +389,6 @@ describe("useTaskDnd", () => {
 
     expect(updateMutateMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t1", is_evening: true }),
-      expect.objectContaining({ onSettled: expect.any(Function) }),
     );
   });
 
@@ -446,5 +455,150 @@ describe("useTaskDnd", () => {
       (g) => g.title === "Medium",
     );
     expect(mediumGroup?.tasks.map((t) => t.id)).toEqual(["t4", "t3"]);
+  });
+
+  it("clears only do_date and toasts when dropping a deadlined task into No Date", () => {
+    const deadlinedTask: Task = {
+      ...t1,
+      id: "t-deadline",
+      do_date: "2026-12-17",
+      due_date: "2026-12-20",
+    };
+    const datePresentation: TaskPresentation = {
+      active: [deadlinedTask],
+      evening: [],
+      completed: [],
+      groups: [
+        { title: "Today", tasks: [deadlinedTask] },
+        { title: "No Date", tasks: [] },
+      ],
+    };
+
+    const { result } = renderHook(() =>
+      useTaskDnd({
+        presentation: datePresentation,
+        tasks: [deadlinedTask],
+        groupBy: "date",
+        sortBy: "custom",
+        isDesktop: true,
+      }),
+    );
+
+    act(() => {
+      result.current.onDragStart({
+        active: { id: "t-deadline" },
+      } as unknown as DragStartEvent);
+    });
+
+    act(() => {
+      result.current.onDragOver({
+        active: { id: "t-deadline" },
+        over: { id: "No Date" },
+      } as unknown as DragOverEvent);
+    });
+
+    act(() => {
+      result.current.onDragEnd({
+        active: { id: "t-deadline" },
+        over: { id: "No Date" },
+      } as unknown as DragEndEvent);
+    });
+
+    expect(updateMutateMock).toHaveBeenCalledWith({
+      id: "t-deadline",
+      do_date: null,
+    });
+    expect(updateMutateMock.mock.calls[0][0]).not.toHaveProperty("due_date");
+    expect(notify).toHaveBeenCalledWith("Work date cleared; deadline kept");
+  });
+
+  it("does not register MouseSensor on touch-only mobile viewports", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      const { result: mobileResult } = renderHook(() =>
+        useTaskDnd({
+          presentation: initialPresentation,
+          groupBy: "priority",
+          sortBy: "custom",
+          isDesktop: false,
+        }),
+      );
+      const mobileSensors = mobileResult.current.sensors.map((s) => s.sensor);
+      expect(mobileSensors).not.toContain(MouseSensor);
+      expect(mobileSensors).toContain(TouchSensor);
+      expect(mobileSensors).toContain(KeyboardSensor);
+
+      const { result: desktopResult } = renderHook(() =>
+        useTaskDnd({
+          presentation: initialPresentation,
+          groupBy: "priority",
+          sortBy: "custom",
+          isDesktop: true,
+        }),
+      );
+      const desktopSensors = desktopResult.current.sensors.map((s) => s.sensor);
+      expect(desktopSensors).toContain(MouseSensor);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("releases local list lock immediately without waiting on network onSettled", async () => {
+    const updatedPresentation: TaskPresentation = {
+      active: [t2, t1],
+      evening: [],
+      completed: [],
+      groups: [
+        { title: "High", tasks: [t1, t2] },
+        { title: "Critical", tasks: [t3] },
+      ],
+    };
+
+    const { result, rerender } = renderHook(
+      ({ pres }) =>
+        useTaskDnd({
+          presentation: pres,
+          tasks: [t1, t2, t3],
+          groupBy: "priority",
+          sortBy: "custom",
+          isDesktop: false,
+        }),
+      { initialProps: { pres: initialPresentation } },
+    );
+
+    act(() => {
+      result.current.onDragStart({
+        active: { id: "t1" },
+      } as unknown as DragStartEvent);
+    });
+    act(() => {
+      result.current.onDragOver({
+        active: { id: "t1" },
+        over: { id: "Critical" },
+      } as unknown as DragOverEvent);
+    });
+    act(() => {
+      result.current.onDragEnd({
+        active: { id: "t1" },
+        over: { id: "t3" },
+      } as unknown as DragEndEvent);
+    });
+
+    // Neither mutation received an onSettled callback; lock releases after the optimistic tick.
+    expect(updateMutateMock.mock.calls[0][1]).toBeUndefined();
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    rerender({ pres: updatedPresentation });
+    expect(result.current.displayPresentation).toBe(updatedPresentation);
   });
 });
