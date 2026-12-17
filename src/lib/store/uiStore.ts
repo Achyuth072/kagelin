@@ -131,6 +131,18 @@ interface UiState {
   dayCutOpen: boolean;
   setDayCutOpen: (open: boolean) => void;
 
+  threeStrikePrompt: {
+    taskId: string;
+    postponeCount: number;
+    originalDoDate: string | null;
+  } | null;
+  openThreeStrikePrompt: (prompt: {
+    taskId: string;
+    postponeCount: number;
+    originalDoDate: string | null;
+  }) => void;
+  closeThreeStrikePrompt: () => void;
+
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
   editingTaskId: string | null;
@@ -311,6 +323,10 @@ export const useUiStore = create<UiState>()(
       dayCutOpen: false,
       setDayCutOpen: (open) => set({ dayCutOpen: open }),
 
+      threeStrikePrompt: null,
+      openThreeStrikePrompt: (prompt) => set({ threeStrikePrompt: prompt }),
+      closeThreeStrikePrompt: () => set({ threeStrikePrompt: null }),
+
       selectedTaskId: null,
       setSelectedTaskId: (id) => set({ selectedTaskId: id }),
       editingTaskId: null,
@@ -426,6 +442,9 @@ export const useUiStore = create<UiState>()(
           setConflictReviewOpen: _setConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
           setDayCutOpen: _setDayCutOpen,
+          threeStrikePrompt: _threeStrikePrompt,
+          openThreeStrikePrompt: _openThreeStrikePrompt,
+          closeThreeStrikePrompt: _closeThreeStrikePrompt,
           isChangelogOpen: _isChangelogOpen,
           setChangelogOpen: _setChangelogOpen,
           shortcutMouseCounts: _shortcutMouseCounts,
@@ -459,6 +478,7 @@ export const useUiStore = create<UiState>()(
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           isConflictReviewOpen: _isConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
+          threeStrikePrompt: _threeStrikePrompt,
           isChangelogOpen: _isChangelogOpen,
           quietChrome: _quietChrome,
           ...rest

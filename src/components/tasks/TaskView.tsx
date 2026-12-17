@@ -49,6 +49,7 @@ import SubtaskList from "./SubtaskList";
 import { TaskDatePicker } from "./shared/TaskDatePicker";
 import { PriorityGlyph } from "./PriorityGlyph";
 import { TaskNotesRow, type TaskNotesRowHandle } from "./shared/TaskNotesRow";
+import { PostponeTally } from "./shared/PostponeTally";
 import RecurrencePicker from "./TaskSheet/RecurrencePicker";
 import { TaskReminderField } from "./shared/TaskReminderField";
 import { ReadableText } from "@/components/encryption/ReadableText";
@@ -333,12 +334,20 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     >
       {/* Title Input — unboxed native input, border-b (FORM_PATTERNS.md lines 35-39) */}
       <div className="px-4 pt-4 pb-2 shrink-0">
-        <span
-          data-testid="task-header-badge"
-          className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold block mb-0.5"
-        >
-          {taskIdBadge}
-        </span>
+        <div className="flex items-center justify-between gap-2 mb-0.5">
+          <span
+            data-testid="task-header-badge"
+            className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold"
+          >
+            {taskIdBadge}
+          </span>
+          {mode === "edit" && initialTask && (
+            <PostponeTally
+              count={initialTask.postpone_count}
+              originalDoDate={initialTask.original_do_date}
+            />
+          )}
+        </div>
         <input
           type="text"
           ref={titleInputRef}

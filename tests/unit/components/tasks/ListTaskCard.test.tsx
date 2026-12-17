@@ -353,4 +353,49 @@ describe("ListTaskCard", () => {
 
     expect(getByTestId("task-drag-handle")).toBeInTheDocument();
   });
+
+  it("displays a muted monospace postponement tally when postpone_count >= 1 without warning colors", () => {
+    const task: Task = {
+      ...baseTask,
+      postpone_count: 2,
+      original_do_date: "2026-12-10",
+    };
+
+    render(
+      <ListTaskCard
+        task={task}
+        isDesktop={true}
+        isExpanded={false}
+        toggleExpand={vi.fn()}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        onDeleteRequest={vi.fn()}
+        project={undefined}
+      />,
+    );
+
+    const tally = screen.getByTestId("postpone-tally");
+    expect(tally).toHaveTextContent("2×");
+    expect(tally).toHaveClass("font-mono", "text-muted-foreground");
+    expect(tally.className).not.toMatch(/destructive|amber|orange|yellow|red/);
+  });
+
+  it("omits postponement tally when postpone_count is 0 or undefined", () => {
+    const task: Task = { ...baseTask, postpone_count: 0 };
+
+    render(
+      <ListTaskCard
+        task={task}
+        isDesktop={true}
+        isExpanded={false}
+        toggleExpand={vi.fn()}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        onDeleteRequest={vi.fn()}
+        project={undefined}
+      />,
+    );
+
+    expect(screen.queryByTestId("postpone-tally")).not.toBeInTheDocument();
+  });
 });

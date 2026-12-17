@@ -16,6 +16,7 @@ export function useIsAnyModalOpen(): boolean {
   );
   const isChangelogOpen = useUiStore((state) => state.isChangelogOpen);
   const dayCutOpen = useUiStore((state) => state?.dayCutOpen);
+  const threeStrikePrompt = useUiStore((state) => state?.threeStrikePrompt);
   const activeDialogCount = useUiStore((state) => state?.activeDialogCount);
 
   return (
@@ -27,6 +28,7 @@ export function useIsAnyModalOpen(): boolean {
     Boolean(isArchivedProjectsOpen) ||
     Boolean(isChangelogOpen) ||
     Boolean(dayCutOpen) ||
+    Boolean(threeStrikePrompt) ||
     (activeDialogCount ?? 0) > 0
   );
 }

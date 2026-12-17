@@ -11,6 +11,7 @@ import type { Task } from "@/lib/types/task";
 import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
+import { PostponeTally } from "./shared/PostponeTally";
 import { ProjectChip } from "./shared/ProjectChip";
 import {
   DraggableAttributes,
@@ -288,6 +289,11 @@ export function ListTaskCard({
           )}
 
           <RecurringCalDavBadge syncState={task.sync_state} />
+
+          <PostponeTally
+            count={task.postpone_count}
+            originalDoDate={task.original_do_date}
+          />
 
           {totalSteps > 0 && (
             <button

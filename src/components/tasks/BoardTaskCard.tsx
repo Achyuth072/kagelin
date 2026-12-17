@@ -11,6 +11,7 @@ import type { Task } from "@/lib/types/task";
 import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
+import { PostponeTally } from "./shared/PostponeTally";
 import { ProjectChip } from "./shared/ProjectChip";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { useUiStore } from "@/lib/store/uiStore";
@@ -178,6 +179,11 @@ export function BoardTaskCard({
           )}
 
           <RecurringCalDavBadge syncState={task.sync_state} />
+
+          <PostponeTally
+            count={task.postpone_count}
+            originalDoDate={task.original_do_date}
+          />
 
           <StepProgressBadge subtasks={task.subtasks} />
         </div>

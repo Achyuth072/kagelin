@@ -63,6 +63,13 @@ const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.0.0";
 const TaskSheet = dynamic(() => import("@/components/tasks/TaskSheet"), {
   ssr: false,
 });
+const ThreeStrikePrompt = dynamic(
+  () =>
+    import("@/components/tasks/ThreeStrikePrompt").then(
+      (mod) => mod.ThreeStrikePrompt,
+    ),
+  { ssr: false },
+);
 const HabitSheet = dynamic(
   () => import("@/components/habits/HabitSheet").then((mod) => mod.HabitSheet),
   { ssr: false },
@@ -237,6 +244,7 @@ const GlobalOverlays = React.memo(function GlobalOverlays({
   return (
     <>
       <TaskSheet open={isAddTaskOpen} onClose={closeAddTask} />
+      <ThreeStrikePrompt />
       <HabitSheet
         open={isHabitSheetOpen}
         onClose={closeHabitSheet}

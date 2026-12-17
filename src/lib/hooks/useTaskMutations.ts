@@ -19,7 +19,10 @@ import { useUiStore } from "@/lib/store/uiStore";
 import { trackTelemetry } from "@/lib/telemetry/client";
 import { markFirstAction } from "@/lib/telemetry/store";
 import { applyReadableUpdate, requireReadable } from "@/lib/crypto/unreadable";
-import { computePostponementUpdate } from "@/lib/utils/postpone";
+import {
+  computePostponementUpdate,
+  shouldTriggerThreeStrike,
+} from "@/lib/utils/postpone";
 import {
   capturePreviousFields,
   type RollbackDescriptor,
@@ -546,6 +549,18 @@ export function useUpdateTask() {
           old && old.id === id ? applyReadableUpdate(old, optimisticRest) : old,
         );
       });
+
+      if (
+        postponePatch &&
+        shouldTriggerThreeStrike(postponePatch.postpone_count) &&
+        !useUiStore.getState().dayCutOpen
+      ) {
+        useUiStore.getState().openThreeStrikePrompt({
+          taskId: id,
+          postponeCount: postponePatch.postpone_count,
+          originalDoDate: postponePatch.original_do_date,
+        });
+      }
 
       return {
         rollback: {

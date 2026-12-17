@@ -42,3 +42,16 @@ export function computePostponementUpdate(
     original_do_date: current.original_do_date ?? priorDay,
   };
 }
+
+/**
+ * Returns true when a postponement count lands on a 3-Strike cadence (3, 6, 9, ...).
+ */
+export function shouldTriggerThreeStrike(
+  postponeCount: number | null | undefined,
+): boolean {
+  return (
+    typeof postponeCount === "number" &&
+    postponeCount >= 3 &&
+    postponeCount % 3 === 0
+  );
+}

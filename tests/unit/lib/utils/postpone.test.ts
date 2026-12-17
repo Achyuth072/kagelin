@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computePostponementUpdate,
+  shouldTriggerThreeStrike,
   toLocalCalendarDayKey,
 } from "@/lib/utils/postpone";
 
@@ -115,5 +116,18 @@ describe("computePostponementUpdate", () => {
       postpone_count: 1,
       original_do_date: "2026-12-17",
     });
+  });
+
+  it("triggers 3-Strike only on positive multiples of 3 (3, 6, 9, ...)", () => {
+    expect(shouldTriggerThreeStrike(undefined)).toBe(false);
+    expect(shouldTriggerThreeStrike(null)).toBe(false);
+    expect(shouldTriggerThreeStrike(0)).toBe(false);
+    expect(shouldTriggerThreeStrike(1)).toBe(false);
+    expect(shouldTriggerThreeStrike(2)).toBe(false);
+    expect(shouldTriggerThreeStrike(3)).toBe(true);
+    expect(shouldTriggerThreeStrike(4)).toBe(false);
+    expect(shouldTriggerThreeStrike(5)).toBe(false);
+    expect(shouldTriggerThreeStrike(6)).toBe(true);
+    expect(shouldTriggerThreeStrike(9)).toBe(true);
   });
 });
