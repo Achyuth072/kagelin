@@ -100,14 +100,14 @@ export function toPartialCalendarEventUI(
   if (fields.end_time !== undefined) result.end = new Date(fields.end_time);
   if (fields.all_day !== undefined) result.allDay = fields.all_day;
   if (fields.color !== undefined) result.color = fields.color;
-  if (fields.description !== undefined) result.description = fields.description;
-  if (fields.location !== undefined) result.location = fields.location;
-  if (fields.category !== undefined) result.category = fields.category;
+  if ("description" in fields) result.description = fields.description;
+  if ("location" in fields) result.location = fields.location;
+  if ("category" in fields) result.category = fields.category;
   if (fields.is_archived !== undefined) result.isArchived = fields.is_archived;
-  if (fields.reminder_minutes !== undefined) {
+  if ("reminder_minutes" in fields) {
     result.reminderMinutes = fields.reminder_minutes;
   }
-  if (fields.metadata !== undefined) {
+  if ("metadata" in fields) {
     result.metadata = fields.metadata ?? undefined;
   }
   if ("unreadable" in fields) result.unreadable = fields.unreadable;

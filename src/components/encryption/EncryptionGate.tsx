@@ -52,10 +52,12 @@ export function EncryptionGate({ children }: { children: React.ReactNode }) {
     holdForRecoveryCode,
   } = useEncryptionGate();
 
+  const userId = user?.id ?? null;
+
   useEffect(() => {
     if (
       !queryClient ||
-      !user ||
+      !userId ||
       isGuestMode ||
       isRestoring ||
       status !== "unlocked"
@@ -65,18 +67,21 @@ export function EncryptionGate({ children }: { children: React.ReactNode }) {
       }
       return;
     }
-    if (restoredForUserRef.current === user.id) return;
-    restoredForUserRef.current = user.id;
+    if (restoredForUserRef.current === userId) return;
+    restoredForUserRef.current = userId;
 
     let cancelled = false;
-    void restoreAndResumeParkedQueue(queryClient, user.id, {
+    void restoreAndResumeParkedQueue(queryClient, userId, {
       isCancelled: () => cancelled,
     });
 
     return () => {
       cancelled = true;
+      if (restoredForUserRef.current === userId) {
+        restoredForUserRef.current = null;
+      }
     };
-  }, [queryClient, user, isGuestMode, isRestoring, status]);
+  }, [queryClient, userId, isGuestMode, isRestoring, status]);
 
   if (!user || isGuestMode || status === "not-applicable") {
     return <>{children}</>;

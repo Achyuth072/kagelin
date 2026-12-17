@@ -6,10 +6,7 @@ import type {
 import type { VersionedEntityType } from "@/lib/data/errors";
 import { useCalendarStore } from "@/lib/calendar/store";
 import type { MaybeUnreadable } from "@/lib/crypto/unreadable";
-import {
-  taskMatchesSlice,
-  type TaskSliceParams,
-} from "@/lib/hooks/useTaskMutations";
+import { taskMatchesSlice, type TaskSliceParams } from "@/lib/utils/task-slice";
 import {
   toCalendarEventUI,
   toPartialCalendarEventUI,

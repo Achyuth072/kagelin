@@ -275,4 +275,40 @@ describe("EncryptionGate", () => {
       );
     });
   });
+
+  it("does not cancel or re-run parked queue restore when user object reference changes for the same user.id", async () => {
+    const queryClient = new QueryClient();
+    mockGate("unlocked");
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <EncryptionGate>
+          <div>app-content</div>
+        </EncryptionGate>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(restoreAndResumeParkedQueue).toHaveBeenCalledTimes(1);
+    });
+    const firstCallOpts = vi.mocked(restoreAndResumeParkedQueue).mock
+      .calls[0]?.[2];
+    expect(firstCallOpts?.isCancelled?.()).toBe(false);
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: "user-1", email: "refreshed@example.com" },
+      isGuestMode: false,
+    } as unknown as ReturnType<typeof useAuth>);
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <EncryptionGate>
+          <div>app-content</div>
+        </EncryptionGate>
+      </QueryClientProvider>,
+    );
+
+    expect(firstCallOpts?.isCancelled?.()).toBe(false);
+    expect(restoreAndResumeParkedQueue).toHaveBeenCalledTimes(1);
+  });
 });

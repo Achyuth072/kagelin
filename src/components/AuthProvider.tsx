@@ -15,6 +15,7 @@ import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
 import { purgeDeviceContent } from "@/lib/crypto/purge";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import {
   getLastSessionUserId,
   parkAndPurgeOnExpiredSession,
@@ -158,6 +159,7 @@ export function AuthProvider({
       setSession(s);
       setUser(s.user);
       setIsGuestMode(false);
+      void conflictCopyStore.hydrate();
     };
 
     const applyNoRealSession = ({

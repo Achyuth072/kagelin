@@ -368,56 +368,32 @@ export const supabaseAdapter: DataAdapter = {
       options?: { returning?: boolean },
     ): Promise<Task[] & void> {
       if (inputs.length === 0) return [] as unknown as Task[] & void;
+      const returning = options?.returning !== false;
       const allHaveIds = inputs.every(
         (row) => typeof row.id === "string" && row.id.length > 0,
       );
 
-      if (options?.returning === false) {
-        if (!allHaveIds) {
+      if (!allHaveIds) {
+        if (!returning) {
           const res = await createClient().from("tasks").insert(inputs);
           unwrapVoid(res);
           return undefined as unknown as Task[] & void;
         }
-        const uniqueIds = Array.from(
-          new Set(inputs.map((r) => r.id as string)),
-        );
-        const res = await createClient()
-          .from("tasks")
-          .upsert(inputs, { onConflict: "id", ignoreDuplicates: true })
-          .select("id");
-        const inserted = unwrap<Array<{ id: string }>>(res);
-        if (inserted.length < uniqueIds.length) {
-          const fetched = await createClient()
-            .from("tasks")
-            .select("id")
-            .in("id", uniqueIds)
-            .limit(uniqueIds.length);
-          const rows = unwrap<Array<{ id: string }>>(fetched);
-          if (rows.length !== uniqueIds.length) {
-            throw toAdapterError({
-              message: `createTasks conflict check failed: expected ${uniqueIds.length} visible tasks, found ${rows.length}`,
-              code: "23505",
-            });
-          }
-        }
-        return undefined as unknown as Task[] & void;
-      }
-
-      if (!allHaveIds) {
         const res = await createClient().from("tasks").insert(inputs).select();
         return unwrap<Task[]>(res) as Task[] & void;
       }
 
       const uniqueIds = Array.from(new Set(inputs.map((r) => r.id as string)));
+      const selectCols = returning ? "*" : "id";
       const res = await createClient()
         .from("tasks")
         .upsert(inputs, { onConflict: "id", ignoreDuplicates: true })
-        .select();
+        .select(selectCols);
       const inserted = unwrap<Task[]>(res);
       if (inserted.length < uniqueIds.length) {
         const fetched = await createClient()
           .from("tasks")
-          .select("*")
+          .select(selectCols)
           .in("id", uniqueIds)
           .limit(uniqueIds.length);
         const rows = unwrap<Task[]>(fetched);
@@ -427,9 +403,9 @@ export const supabaseAdapter: DataAdapter = {
             code: "23505",
           });
         }
-        return rows as Task[] & void;
+        return (returning ? rows : undefined) as unknown as Task[] & void;
       }
-      return inserted as Task[] & void;
+      return (returning ? inserted : undefined) as unknown as Task[] & void;
     },
 
     async updateTask(id, updates, options) {

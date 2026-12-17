@@ -258,6 +258,24 @@ describe("persisted rollback & centralized MutationCache.onError", () => {
       expect(mapped.reminderMinutes).toBe(30);
       expect(mapped.unreadable).toEqual(["description"]);
     });
+
+    it("preserves explicit undefined optional fields so rollback clears optimistic values", () => {
+      const mapped = toPartialCalendarEventUI({
+        reminder_minutes: undefined,
+        description: undefined,
+        location: undefined,
+        category: undefined,
+        metadata: undefined,
+      });
+
+      expect("reminderMinutes" in mapped).toBe(true);
+      expect(mapped.reminderMinutes).toBeUndefined();
+      expect("description" in mapped).toBe(true);
+      expect(mapped.description).toBeUndefined();
+      expect("location" in mapped).toBe(true);
+      expect("category" in mapped).toBe(true);
+      expect("metadata" in mapped).toBe(true);
+    });
   });
 
   describe("calendar event rollbacks post-reload", () => {
