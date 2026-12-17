@@ -1,5 +1,10 @@
 import { Hono } from "hono";
-import { apiError, readJsonBody, type RouteDeps } from "./shared";
+import {
+  apiError,
+  parseIfMatchHeader,
+  readJsonBody,
+  type RouteDeps,
+} from "./shared";
 
 export function createTaskRoutes(deps: RouteDeps): Hono {
   const { tasksRepo, requireUser } = deps;
@@ -52,11 +57,14 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
   router.patch("/projects/:id", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
+    if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
     const updated = tasksRepo.updateProject(
       auth.userId,
       c.req.param("id"),
       body,
+      expectedVersion,
     );
     if (!updated) return apiError(404, "NOT_FOUND", "Project not found");
     return c.json({ data: updated });
@@ -312,8 +320,15 @@ export function createTaskRoutes(deps: RouteDeps): Hono {
   router.patch("/tasks/:id", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
+    if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
-    const updated = tasksRepo.updateTask(auth.userId, c.req.param("id"), body);
+    const updated = tasksRepo.updateTask(
+      auth.userId,
+      c.req.param("id"),
+      body,
+      expectedVersion,
+    );
     if (!updated) return apiError(404, "NOT_FOUND", "Task not found");
     return c.json({ data: updated });
   });

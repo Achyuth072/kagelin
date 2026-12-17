@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CloudOff, Loader2, WifiOff } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDataAdapter } from "@/lib/data";
@@ -19,6 +19,11 @@ import {
   isSignupDisabledError,
 } from "@/lib/auth/format-auth-error";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
+import {
+  clearLastSessionUserId,
+  parkedQueueStore,
+  useParkedQueueSummary,
+} from "@/lib/sync/parked-queue";
 
 export type AuthMode = "sign-in" | "sign-up";
 
@@ -80,8 +85,57 @@ function GuestContinueButton({
   );
 }
 
+function AuthStatusBanner({
+  icon: Icon,
+  message,
+  actionLabel,
+  actionVariant = "outline",
+  disabled,
+  onAction,
+}: {
+  icon: typeof CloudOff;
+  message: string;
+  actionLabel: string;
+  actionVariant?: "outline" | "destructive";
+  disabled: boolean;
+  onAction: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="w-full rounded-lg border border-border bg-background p-3.5 flex items-start justify-between gap-3"
+    >
+      <div className="flex items-start gap-2.5 min-w-0">
+        <Icon
+          className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
+          strokeWidth={2.25}
+        />
+        <p className="text-xs leading-relaxed text-foreground">{message}</p>
+      </div>
+      <Button
+        type="button"
+        variant={actionVariant}
+        size="sm"
+        onClick={onAction}
+        disabled={disabled}
+        className="h-8 text-xs shrink-0"
+      >
+        {actionLabel}
+      </Button>
+    </div>
+  );
+}
+
 function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
-  const { user, loading, isGuestMode, signInAsGuest } = useAuth();
+  const {
+    user,
+    loading,
+    isGuestMode,
+    offlineSessionUnverified,
+    recheckSession,
+    signInAsGuest,
+  } = useAuth();
+  const { count: parkedCount } = useParkedQueueSummary();
   const {
     capabilities,
     isLoading: capabilitiesLoading,
@@ -98,6 +152,13 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
   const [view, setView] = useState<"password" | "magic-link" | "reset">(
     "password",
   );
+  const [discardingParked, setDiscardingParked] = useState(false);
+  const [recheckingSession, setRecheckingSession] = useState(false);
+
+  useEffect(() => {
+    if (loading || (user && !isGuestMode)) return;
+    void parkedQueueStore.hydrate();
+  }, [loading, user, isGuestMode]);
 
   useEffect(() => {
     if (loading || !user || isGuestMode) return;
@@ -149,6 +210,25 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
     const destination =
       targetDestination && targetDestination !== "/" ? targetDestination : "/";
     router.push(destination);
+  };
+
+  const handleDiscardParkedQueue = async () => {
+    setDiscardingParked(true);
+    try {
+      await parkedQueueStore.clear();
+      clearLastSessionUserId();
+    } finally {
+      setDiscardingParked(false);
+    }
+  };
+
+  const handleRecheckSession = async () => {
+    setRecheckingSession(true);
+    try {
+      await recheckSession();
+    } finally {
+      setRecheckingSession(false);
+    }
   };
 
   const effectiveMode: AuthMode = isSelfHosted
@@ -231,6 +311,27 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
             ? SIGNUP_DISABLED_MESSAGE
             : "Authentication failed. Please try again."}
         </p>
+      )}
+
+      {offlineSessionUnverified && (
+        <AuthStatusBanner
+          icon={WifiOff}
+          message="You're offline. Kagelin will verify your session when you're back online."
+          actionLabel={recheckingSession ? "Checking..." : "Try again"}
+          disabled={recheckingSession}
+          onAction={handleRecheckSession}
+        />
+      )}
+
+      {parkedCount > 0 && (
+        <AuthStatusBanner
+          icon={CloudOff}
+          message={`You have ${parkedCount} unsynced offline ${parkedCount === 1 ? "change" : "changes"}. Sign back in to sync them.`}
+          actionLabel={discardingParked ? "Discarding..." : "Discard"}
+          actionVariant="destructive"
+          disabled={discardingParked}
+          onAction={handleDiscardParkedQueue}
+        />
       )}
 
       {!isSelfHosted && effectiveMode === "sign-in" && (

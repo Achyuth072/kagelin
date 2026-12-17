@@ -114,6 +114,7 @@ vi.mock("@/lib/supabase/client", () => ({
           const inserted: Row[] = items.map((item) => ({
             ...item,
             id: (item.id as string) || crypto.randomUUID(),
+            version: typeof item.version === "number" ? item.version : 1,
             created_at: (item.created_at as string) || new Date().toISOString(),
             updated_at: new Date().toISOString(),
           }));
@@ -128,50 +129,85 @@ vi.mock("@/lib/supabase/client", () => ({
           };
         },
 
-        update: (updates: Record<string, unknown>) => ({
-          eq: (col: string, val: unknown) => ({
+        update: (updates: Record<string, unknown>) => {
+          const filters: Array<[string, unknown]> = [];
+          const applyUpdate = () => {
+            const idx = rows.findIndex((r) =>
+              filters.every(([col, val]) => r[col] === val),
+            );
+            if (idx === -1) return null;
+            rows[idx] = {
+              ...rows[idx],
+              ...updates,
+              version:
+                (typeof rows[idx].version === "number"
+                  ? rows[idx].version
+                  : 1) + 1,
+              updated_at: new Date().toISOString(),
+            };
+            return rows[idx];
+          };
+          const builder = {
+            eq: (col: string, val: unknown) => {
+              filters.push([col, val]);
+              return builder;
+            },
             select: () => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: applyUpdate(), error: null }),
               single: () => {
-                const idx = rows.findIndex((r) => r[col] === val);
-                if (idx === -1) {
+                const updated = applyUpdate();
+                if (!updated) {
                   return Promise.resolve({
                     data: null,
                     error: {
-                      message: `Cannot update missing row ${String(val)} in ${table}`,
+                      message: `Cannot update missing row in ${table}`,
                     },
                   });
                 }
-                rows[idx] = {
-                  ...rows[idx],
-                  ...updates,
-                  updated_at: new Date().toISOString(),
-                };
-                return Promise.resolve({ data: rows[idx], error: null });
+                return Promise.resolve({ data: updated, error: null });
               },
             }),
-          }),
-        }),
-
-        upsert: (payload: Record<string, unknown>) => {
-          const row: Row = {
-            ...payload,
-            id: (payload.id as string) || crypto.randomUUID(),
           };
-          const existingIdx = rows.findIndex(
-            (r) => r.habit_id === row.habit_id && r.date === row.date,
-          );
-          if (existingIdx >= 0) {
-            rows[existingIdx] = { ...rows[existingIdx], ...row };
-          } else {
-            rows.push(row);
+          return builder;
+        },
+
+        upsert: (
+          payload: Record<string, unknown> | Record<string, unknown>[],
+          opts?: { onConflict?: string; ignoreDuplicates?: boolean },
+        ) => {
+          const items = Array.isArray(payload) ? payload : [payload];
+          const conflictCols = (opts?.onConflict ?? "habit_id,date")
+            .split(",")
+            .map((s) => s.trim());
+          const upserted: Row[] = [];
+          for (const item of items) {
+            const row: Row = {
+              ...item,
+              id: (item.id as string) || crypto.randomUUID(),
+              version: typeof item.version === "number" ? item.version : 1,
+            };
+            const existingIdx = rows.findIndex((r) =>
+              conflictCols.every((c) => r[c] !== undefined && r[c] === row[c]),
+            );
+            if (existingIdx >= 0) {
+              if (opts?.ignoreDuplicates) continue;
+              rows[existingIdx] = { ...rows[existingIdx], ...row };
+              upserted.push(rows[existingIdx]);
+            } else {
+              rows.push(row);
+              upserted.push(row);
+            }
           }
           return {
             select: () => ({
               single: () =>
                 Promise.resolve({
-                  data: existingIdx >= 0 ? rows[existingIdx] : row,
+                  data: upserted[0] ?? null,
                   error: null,
                 }),
+              then: (resolve: (res: { data: Row[]; error: null }) => void) =>
+                resolve({ data: upserted, error: null }),
             }),
           };
         },

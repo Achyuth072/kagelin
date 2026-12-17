@@ -257,6 +257,8 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         sortBy: "custom",
         groupBy: "none",
         viewMode: "list",
+        isConflictReviewOpen: false,
+        setConflictReviewOpen: vi.fn(),
         setSortBy: vi.fn(),
         setGroupBy: vi.fn(),
         setViewMode: vi.fn(),

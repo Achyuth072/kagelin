@@ -1,4 +1,9 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import {
+  CrossUserConflictError,
+  RecordNotFoundError,
+  VersionConflictError,
+} from "@/lib/data/errors";
 import type {
   FrequencyPeriod,
   Habit,
@@ -52,6 +57,7 @@ function mapHabit(row: Record<string, unknown>): Habit {
         ? Number(row.reminder_days)
         : 127,
     source_uuid: (row.source_uuid as string | null | undefined) ?? null,
+    version: Number(row.version ?? 1),
   };
 }
 
@@ -132,7 +138,8 @@ export function createHabitsRepo(db: DatabaseSync) {
            created_at, updated_at, archived_at, source_uuid, question,
            reminder_time, reminder_days, habit_type, frequency_count,
            frequency_days, frequency_period, target_type, target_value, unit
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
       ).run(
         id,
         userId,
@@ -164,16 +171,26 @@ export function createHabitsRepo(db: DatabaseSync) {
         (input.unit as string | null | undefined) ?? null,
       );
 
-      return this.getHabit(userId, id)!;
+      const habit = this.getHabit(userId, id);
+      if (!habit) {
+        throw new CrossUserConflictError(`Habit ${id} belongs to another user`);
+      }
+      return habit;
     },
 
     updateHabit(
       userId: string,
       id: string,
       updates: Record<string, unknown>,
+      expectedVersion?: number,
     ): Habit | null {
       const existing = this.getHabit(userId, id);
-      if (!existing) return null;
+      if (!existing) {
+        if (expectedVersion !== undefined) {
+          throw new RecordNotFoundError({ entityType: "habit", entityId: id });
+        }
+        return null;
+      }
 
       const resolvedUpdates = { ...updates };
       if (
@@ -223,13 +240,42 @@ export function createHabitsRepo(db: DatabaseSync) {
 
       fields.push("updated_at = ?");
       values.push((updates.updated_at as string | undefined) ?? nowIso());
+      fields.push("version = version + 1");
+
+      if (expectedVersion !== undefined) {
+        values.push(id, userId, expectedVersion);
+        const row = db
+          .prepare(
+            `UPDATE habits SET ${fields.join(", ")} WHERE id = ? AND user_id = ? AND version = ? RETURNING *`,
+          )
+          .get(...values) as Record<string, unknown> | undefined;
+
+        if (!row) {
+          const current = db
+            .prepare("SELECT version FROM habits WHERE id = ? AND user_id = ?")
+            .get(id, userId) as { version: number } | undefined;
+          if (current) {
+            throw new VersionConflictError({
+              entityType: "habit",
+              entityId: id,
+              expectedVersion,
+              actualVersion: Number(current.version),
+            });
+          }
+          throw new RecordNotFoundError({ entityType: "habit", entityId: id });
+        }
+
+        return mapHabit(row);
+      }
+
       values.push(id, userId);
+      const row = db
+        .prepare(
+          `UPDATE habits SET ${fields.join(", ")} WHERE id = ? AND user_id = ? RETURNING *`,
+        )
+        .get(...values) as Record<string, unknown> | undefined;
 
-      db.prepare(
-        `UPDATE habits SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`,
-      ).run(...values);
-
-      return this.getHabit(userId, id);
+      return row ? mapHabit(row) : null;
     },
 
     deleteHabit(userId: string, id: string): boolean {

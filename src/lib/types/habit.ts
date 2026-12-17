@@ -6,6 +6,7 @@ export interface Habit extends MaybeUnreadable {
   description: string | null;
   color: string;
   icon: string | null;
+  version?: number;
   created_at: string;
   updated_at: string;
   archived_at: string | null;

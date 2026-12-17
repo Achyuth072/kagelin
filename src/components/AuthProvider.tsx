@@ -8,13 +8,20 @@ import {
   useState,
   useCallback,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsRestoring, useQueryClient } from "@tanstack/react-query";
 import { setMutationNetworkMode } from "@/components/QueryProvider";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { getDataAdapter } from "@/lib/data";
+import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
 import { purgeDeviceContent } from "@/lib/crypto/purge";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
+import {
+  getLastSessionUserId,
+  parkAndPurgeOnExpiredSession,
+  restoreAndResumeParkedQueue,
+  setLastSessionUserId,
+} from "@/lib/sync/parked-queue";
 import { migrationIntent } from "@/lib/migration/intent";
 import { clearTelemetryQueue } from "@/lib/telemetry/client";
 import { resetTelemetryConsent } from "@/lib/telemetry/store";
@@ -31,6 +38,8 @@ type AuthContextType = {
   session: Session | null;
   loading: boolean;
   isGuestMode: boolean;
+  offlineSessionUnverified: boolean;
+  recheckSession: () => Promise<void>;
   signInWithOAuth: (provider: OAuthProviderId) => Promise<void>;
   signInWithMagicLink: (
     email: string,
@@ -112,31 +121,37 @@ export function AuthProvider({
   );
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isGuestMode);
+  const [offlineSessionUnverified, setOfflineSessionUnverified] =
+    useState(false);
   const queryClient = useQueryClient();
+  const isRestoring = useIsRestoring();
   const lastRealUserIdRef = useRef<string | null>(null);
+  const explicitSignOutRef = useRef(false);
 
   useEffect(() => {
     setMutationNetworkMode(queryClient, isGuestMode);
   }, [queryClient, isGuestMode]);
 
+  const checkSessionRef = useRef<(() => Promise<void>) | null>(null);
+
   useEffect(() => {
-    // Purge cached content on passive session termination so subsequent logins cannot inherit keys.
-    const purge = () => {
-      purgeDeviceContent(queryClient).catch((err) =>
-        recordDiagnosticError(err),
-      );
-    };
+    let cancelled = false;
 
     // A real session always wins — a stale guest flag must not shadow it.
-    const applyRealSession = (s: Session) => {
-      if (
-        lastRealUserIdRef.current &&
-        lastRealUserIdRef.current !== s.user.id
-      ) {
-        purge();
+    const applyRealSession = async (s: Session) => {
+      setOfflineSessionUnverified(false);
+      const prevUserId = lastRealUserIdRef.current ?? getLastSessionUserId();
+      if (prevUserId && prevUserId !== s.user.id) {
+        try {
+          await purgeDeviceContent(queryClient);
+        } catch (err) {
+          void recordDiagnosticError(err);
+        }
         resetTelemetryConsent();
         clearTelemetryQueue();
       }
+      if (cancelled) return;
+      setLastSessionUserId(s.user.id);
       lastRealUserIdRef.current = s.user.id;
       // Record intent before clearing the flag so migration binds to this account.
       if (hasGuestFlag()) migrationIntent.record(s.user.id);
@@ -144,16 +159,25 @@ export function AuthProvider({
       setSession(s);
       setUser(s.user);
       setIsGuestMode(false);
+      void conflictCopyStore.hydrate();
     };
 
-    const applyNoRealSession = (allowInitialGuest = false) => {
+    const applyNoRealSession = ({
+      allowInitialGuest = false,
+      isStartup = false,
+    }: { allowInitialGuest?: boolean; isStartup?: boolean } = {}) => {
+      setOfflineSessionUnverified(false);
       if ((allowInitialGuest && initialIsGuest) || hasGuestFlag()) {
         setGuestFlag();
         setUser(makeGuestUser());
         setIsGuestMode(true);
       } else {
-        // Purge keys left behind if a session ended while the tab was closed.
-        purge();
+        // Startup unauthenticated park-or-purge is owned by QueryProvider.onSuccess after IDB restore settles.
+        if (!isStartup && !explicitSignOutRef.current) {
+          parkAndPurgeOnExpiredSession(queryClient).catch((err) =>
+            recordDiagnosticError(err),
+          );
+        }
         if (lastRealUserIdRef.current) {
           resetTelemetryConsent();
           clearTelemetryQueue();
@@ -168,25 +192,73 @@ export function AuthProvider({
 
     const auth = getDataAdapter().auth;
 
-    auth.getSession().then((currentSession) => {
-      if (currentSession)
-        applyRealSession(currentSession as unknown as Session);
-      else applyNoRealSession(true);
-      setLoading(false);
-    });
+    const checkSession = async ({ isStartup = true } = {}) => {
+      try {
+        const currentSession = await auth.getSession();
+        if (cancelled) return;
+        if (currentSession) {
+          await applyRealSession(currentSession as unknown as Session);
+        } else {
+          applyNoRealSession({ allowInitialGuest: true, isStartup });
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          setOfflineSessionUnverified(true);
+        } else {
+          void recordDiagnosticError(err);
+          applyNoRealSession({ allowInitialGuest: true, isStartup });
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    checkSessionRef.current = () => checkSession({ isStartup: false });
+    void checkSession({ isStartup: true });
+
+    const handleOnline = () => {
+      void checkSession({ isStartup: false });
+    };
+    window.addEventListener("online", handleOnline);
 
     const unsubscribe = auth.onAuthStateChange((event, currentSession) => {
       // getSession() above already resolved this snapshot.
       if (event === "INITIAL_SESSION") return;
 
-      if (currentSession)
-        applyRealSession(currentSession as unknown as Session);
-      else applyNoRealSession();
-      setLoading(false);
+      if (currentSession) {
+        void applyRealSession(currentSession as unknown as Session).then(() => {
+          if (!cancelled) setLoading(false);
+        });
+      } else {
+        applyNoRealSession();
+        setLoading(false);
+      }
     });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", handleOnline);
+      unsubscribe();
+    };
   }, [queryClient, initialIsGuest]);
+
+  useEffect(() => {
+    if (!isSelfHostedMode() || !user || isGuestMode || isRestoring) return;
+    let cancelled = false;
+    void restoreAndResumeParkedQueue(queryClient, user.id, {
+      isCancelled: () => cancelled,
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryClient, user, isGuestMode, isRestoring]);
+
+  const recheckSession = useCallback(async () => {
+    await checkSessionRef.current?.();
+  }, []);
 
   const getCallbackUrl = () => {
     if (typeof window === "undefined") return "/auth/callback";
@@ -340,21 +412,33 @@ export function AuthProvider({
       setUser(null);
       setIsGuestMode(false);
     } else {
-      await getDataAdapter().auth.signOut({ scope: "local" });
-      await purgeDeviceContentSafely();
-      resetTelemetryConsent();
-      clearTelemetryQueue();
+      explicitSignOutRef.current = true;
+      try {
+        await getDataAdapter().auth.signOut({ scope: "local" });
+        await purgeDeviceContentSafely();
+        resetTelemetryConsent();
+        clearTelemetryQueue();
+      } finally {
+        explicitSignOutRef.current = false;
+      }
     }
   }, [isGuestMode, purgeDeviceContentSafely]);
 
   const signOutAllDevices = useCallback(async () => {
-    const { error } = await getDataAdapter().auth.signOut({ scope: "global" });
-    if (!error) {
-      await purgeDeviceContentSafely();
-      resetTelemetryConsent();
-      clearTelemetryQueue();
+    explicitSignOutRef.current = true;
+    try {
+      const { error } = await getDataAdapter().auth.signOut({
+        scope: "global",
+      });
+      if (!error) {
+        await purgeDeviceContentSafely();
+        resetTelemetryConsent();
+        clearTelemetryQueue();
+      }
+      return { error: error as AuthError | null };
+    } finally {
+      explicitSignOutRef.current = false;
     }
-    return { error: error as AuthError | null };
   }, [purgeDeviceContentSafely]);
 
   return (
@@ -364,6 +448,8 @@ export function AuthProvider({
         session,
         loading,
         isGuestMode,
+        offlineSessionUnverified,
+        recheckSession,
         signInWithOAuth,
         signInWithMagicLink,
         signUpWithPassword,

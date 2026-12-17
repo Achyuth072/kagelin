@@ -35,16 +35,22 @@ vi.mock("@/lib/supabase/client", () => ({
           }
           if (field === "id") {
             const task = subtasksInDb.find((t) => t.id === val);
+            const result = {
+              data: task ? { ...task } : null,
+              error: task ? null : { message: "Not found" },
+            };
+            const maybeResult = {
+              data: task ? { ...task } : null,
+              error: null,
+            };
             return {
-              single: () =>
-                Promise.resolve({
-                  data: task ? { ...task } : null,
-                  error: task ? null : { message: "Not found" },
-                }),
+              single: () => Promise.resolve(result),
+              maybeSingle: () => Promise.resolve(maybeResult),
             };
           }
           return {
             single: () => Promise.resolve({ data: null, error: null }),
+            maybeSingle: () => Promise.resolve({ data: null, error: null }),
           };
         },
       }),

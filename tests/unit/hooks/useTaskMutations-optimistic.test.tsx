@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import type { Task } from "@/lib/types/task";
 import React from "react";
 import {
@@ -114,6 +115,7 @@ describe("useTaskMutations - optimistic updates", () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({
+      mutationCache: createAppMutationCache(() => queryClient),
       defaultOptions: {
         queries: { retry: false },
         mutations: { retry: false },
@@ -525,7 +527,7 @@ describe("useTaskMutations - optimistic updates", () => {
       );
 
       const tasksKey = ["tasks", { projectId: "proj-1" }];
-      const initial = [makeTask("task-del-1")];
+      const initial = [makeTask("task-del-1", { project_id: "proj-1" })];
       queryClient.setQueryData(tasksKey, initial);
 
       const { result } = renderHook(() => useDeleteTask(), {

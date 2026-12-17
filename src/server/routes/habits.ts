@@ -1,5 +1,10 @@
 import { Hono } from "hono";
-import { apiError, readJsonBody, type RouteDeps } from "./shared";
+import {
+  apiError,
+  parseIfMatchHeader,
+  readJsonBody,
+  type RouteDeps,
+} from "./shared";
 
 export function createHabitRoutes(deps: RouteDeps): Hono {
   const { habitsRepo, requireUser } = deps;
@@ -85,11 +90,14 @@ export function createHabitRoutes(deps: RouteDeps): Hono {
   router.patch("/habits/:id", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
+    if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
     const updated = habitsRepo.updateHabit(
       auth.userId,
       c.req.param("id"),
       body,
+      expectedVersion,
     );
     if (!updated) return apiError(404, "NOT_FOUND", "Habit not found");
     return c.json({ data: updated });

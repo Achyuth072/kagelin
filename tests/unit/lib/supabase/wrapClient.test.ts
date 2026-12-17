@@ -1185,3 +1185,47 @@ describe("writes that seal nothing", () => {
     expect(getSession).not.toHaveBeenCalled();
   });
 });
+
+describe("optimistic concurrency & idempotent upsert queries", () => {
+  it("returns null without decryption error when version-guarded update matches 0 rows via maybeSingle()", async () => {
+    const raw = createFakeSupabaseClient();
+    const client = wrapSupabaseClient(raw, FIELD_MAP);
+
+    await client
+      .from("tasks")
+      .insert({ id: "t1", content: "Original", version: 2 });
+
+    const result = await client
+      .from("tasks")
+      .update({ content: "Stale write" })
+      .eq("id", "t1")
+      .eq("version", 1)
+      .select()
+      .maybeSingle();
+
+    expect(result.error).toBeNull();
+    expect(result.data).toBeNull();
+  });
+
+  it("encrypts and decrypts cleanly on batch upsert with ignoreDuplicates", async () => {
+    const raw = createFakeSupabaseClient();
+    const client = wrapSupabaseClient(raw, FIELD_MAP);
+
+    const { data, error } = await client
+      .from("tasks")
+      .upsert(
+        [
+          { id: "t1", content: "Batch 1" },
+          { id: "t2", content: "Batch 2" },
+        ],
+        { onConflict: "id", ignoreDuplicates: true },
+      )
+      .select();
+
+    expect(error).toBeNull();
+    expect(data.map((r: Row) => r.content)).toEqual(["Batch 1", "Batch 2"]);
+    for (const row of raw.rawRows("tasks")) {
+      expect(isCiphertext(row.content)).toBe(true);
+    }
+  });
+});

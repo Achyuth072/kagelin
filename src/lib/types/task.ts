@@ -34,6 +34,7 @@ export interface Task extends MaybeUnreadable {
   etag?: string | null;
   ics_uid?: string | null;
   sync_state?: TaskSyncState | null;
+  version?: number;
   created_at: string;
   updated_at: string;
   subtasks?: SubtaskSummary[];
@@ -47,6 +48,7 @@ export interface Project extends MaybeUnreadable {
   view_style: "list" | "board";
   is_inbox: boolean;
   is_archived: boolean;
+  version?: number;
   created_at: string;
   updated_at: string;
 }
@@ -87,6 +89,7 @@ export interface UpdateTaskInput {
   etag?: string | null;
   ics_uid?: string | null;
   sync_state?: TaskSyncState | null;
+  expectedVersion?: number;
 }
 
 export interface CalDavPendingDelete {

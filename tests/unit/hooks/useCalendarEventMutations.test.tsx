@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import React from "react";
 import {
   useCreateCalendarEvent,
@@ -67,6 +68,7 @@ describe("useCalendarEventMutations", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient = new QueryClient({
+      mutationCache: createAppMutationCache(() => queryClient),
       defaultOptions: {
         mutations: { retry: false },
         queries: { retry: false },

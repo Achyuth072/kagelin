@@ -1,4 +1,5 @@
 import { getDataAdapter } from "@/lib/data";
+import { RecordNotFoundError } from "@/lib/data/errors";
 import type { TaskPlacement } from "@/lib/utils/task-dnd";
 import { mockStore } from "@/lib/mock/mock-store";
 import { calculateNextDueDate } from "@/lib/utils/recurrence";
@@ -198,9 +199,11 @@ export const taskMutations = {
   toggle: async ({
     id,
     is_completed,
+    expectedVersion,
   }: {
     id: string;
     is_completed: boolean;
+    expectedVersion?: number;
   }): Promise<{ task: Task; newRecurringTask?: Task }> => {
     const isGuest =
       typeof window !== "undefined" &&
@@ -293,12 +296,30 @@ export const taskMutations = {
 
     const adapter = getDataAdapter();
     const currentTask = await adapter.tasks.getTask(id);
-    if (!currentTask) throw new Error("Task not found");
+    if (!currentTask) {
+      throw new RecordNotFoundError({ entityType: "task", entityId: id });
+    }
     if (currentTask.sync_state === "readonly_recurring") {
       throw new Error("Recurring CalDAV tasks are read-only in Kagelin");
     }
     // Checked before completing, so a series is never closed without its next Occurrence.
     if (is_completed && currentTask.recurrence) assertReadable(currentTask);
+
+    let recurrenceRule = currentTask.recurrence;
+    if (typeof recurrenceRule === "string") {
+      try {
+        recurrenceRule = JSON.parse(recurrenceRule);
+      } catch {
+        recurrenceRule = null;
+      }
+    }
+
+    // Self-heal: fold missing recurring_series_id into the primary update so
+    // version increments once and matches the returned row.
+    const seriesId =
+      is_completed && recurrenceRule
+        ? (currentTask.recurring_series_id ?? crypto.randomUUID())
+        : currentTask.recurring_series_id;
 
     const syncUpdates: Record<string, unknown> = {};
     let shouldNotifySync = false;
@@ -311,22 +332,20 @@ export const taskMutations = {
       shouldNotifySync = true;
     }
 
-    const updatedTask = await adapter.tasks.updateTask(id, {
+    const togglePayload = {
       is_completed,
       completed_at: is_completed ? new Date().toISOString() : null,
+      ...(seriesId && !currentTask.recurring_series_id
+        ? { recurring_series_id: seriesId }
+        : {}),
       ...syncUpdates,
-    });
+    };
+    const updatedTask =
+      expectedVersion !== undefined
+        ? await adapter.tasks.updateTask(id, togglePayload, { expectedVersion })
+        : await adapter.tasks.updateTask(id, togglePayload);
     if (shouldNotifySync) notifyLocalEdit();
     let newRecurringTask: Task | undefined;
-
-    let recurrenceRule = currentTask.recurrence;
-    if (typeof recurrenceRule === "string") {
-      try {
-        recurrenceRule = JSON.parse(recurrenceRule);
-      } catch {
-        recurrenceRule = null;
-      }
-    }
 
     if (is_completed && recurrenceRule) {
       // Do not copy ciphertext into the next occurrence if read while locked.
@@ -349,13 +368,6 @@ export const taskMutations = {
             currentTask.do_date,
           ).toISOString()
         : null;
-
-      // Self-heal: generate series id if parent lacks one (legacy row)
-      let seriesId = currentTask.recurring_series_id;
-      if (!seriesId) {
-        seriesId = crypto.randomUUID();
-        await adapter.tasks.updateTask(id, { recurring_series_id: seriesId });
-      }
 
       // `content` is encrypted at rest and matched client-side after decryption.
       const existingTasks = await adapter.tasks.findOpenRecurringDuplicates({
@@ -403,7 +415,7 @@ export const taskMutations = {
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
-    const { id, ...updates } = input;
+    const { id, expectedVersion, ...updates } = input;
 
     if (isGuest) {
       const existing = mockStore.getTask(id);
@@ -419,7 +431,12 @@ export const taskMutations = {
     }
 
     const adapter = getDataAdapter();
-    const current = await adapter.tasks.getTask?.(id);
+    const current = adapter.tasks.getTask
+      ? await adapter.tasks.getTask(id)
+      : undefined;
+    if (current === null) {
+      throw new RecordNotFoundError({ entityType: "task", entityId: id });
+    }
 
     if (current?.sync_state === "readonly_recurring") {
       throw new Error("Recurring CalDAV tasks are read-only in Kagelin");
@@ -431,6 +448,11 @@ export const taskMutations = {
 
     const syncUpdates: Record<string, unknown> = { ...updates };
     let shouldNotifySync = false;
+    let pendingDelete: {
+      remote_calendar_id: string;
+      remote_id: string;
+      etag: string | null;
+    } | null = null;
 
     if (current && !current.parent_id) {
       const isProjectMove =
@@ -439,13 +461,11 @@ export const taskMutations = {
 
       if (isProjectMove) {
         if (current.remote_calendar_id && current.remote_id) {
-          await adapter.tasks.enqueuePendingDeletes([
-            {
-              remote_calendar_id: current.remote_calendar_id,
-              remote_id: current.remote_id,
-              etag: current.etag ?? null,
-            },
-          ]);
+          pendingDelete = {
+            remote_calendar_id: current.remote_calendar_id,
+            remote_id: current.remote_id,
+            etag: current.etag ?? null,
+          };
           shouldNotifySync = true;
         }
 
@@ -476,7 +496,15 @@ export const taskMutations = {
       }
     }
 
-    const updated = await adapter.tasks.updateTask(id, syncUpdates);
+    const updated =
+      expectedVersion !== undefined
+        ? await adapter.tasks.updateTask(id, syncUpdates, { expectedVersion })
+        : await adapter.tasks.updateTask(id, syncUpdates);
+    // Enqueue CalDAV remote delete tombstones strictly after updateTask succeeds
+    // so a rejected 412/404 write never schedules a remote deletion.
+    if (pendingDelete) {
+      await adapter.tasks.enqueuePendingDeletes([pendingDelete]);
+    }
     if (shouldNotifySync) notifyLocalEdit();
     return updated;
   },

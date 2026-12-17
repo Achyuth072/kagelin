@@ -1,5 +1,10 @@
 import { Hono } from "hono";
-import { apiError, readJsonBody, type RouteDeps } from "./shared";
+import {
+  apiError,
+  parseIfMatchHeader,
+  readJsonBody,
+  type RouteDeps,
+} from "./shared";
 
 export function createCalendarRoutes(deps: RouteDeps): Hono {
   const { calendarRepo, requireUser } = deps;
@@ -68,11 +73,14 @@ export function createCalendarRoutes(deps: RouteDeps): Hono {
   router.patch("/events/:id", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const expectedVersion = parseIfMatchHeader(c.req.header("if-match"));
+    if (expectedVersion instanceof Response) return expectedVersion;
     const body = (await readJsonBody(c.req.raw)) as Record<string, unknown>;
     const updated = calendarRepo.updateEvent(
       auth.userId,
       c.req.param("id"),
       body,
+      expectedVersion,
     );
     if (!updated) return apiError(404, "NOT_FOUND", "Event not found");
     return c.json({ data: updated });

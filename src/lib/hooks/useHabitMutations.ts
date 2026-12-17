@@ -4,7 +4,12 @@ import { format } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/components/AuthProvider";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
+import {
+  capturePreviousFields,
+  type RollbackDescriptor,
+} from "@/lib/sync/mutation-rollback";
 import type { HabitEntry, HabitWithEntries } from "@/lib/types/habit";
 import { REMINDER_EVERY_DAY, ENTRY_VALUE_REST } from "@/lib/types/habit";
 import { getCurrentStreak } from "@/lib/utils/habit-streak";
@@ -69,6 +74,7 @@ export function useCreateHabit() {
         reminder_time: input.reminder_time ?? null,
         reminder_days: input.reminder_days ?? REMINDER_EVERY_DAY,
         source_uuid: input.source_uuid ?? null,
+        version: 1,
         created_at: now,
         updated_at: now,
         entries: [],
@@ -84,14 +90,27 @@ export function useCreateHabit() {
         ]);
       });
 
-      return { snapshot, tempId };
+      return {
+        rollback: {
+          kind: "createHabit",
+          clientId: tempId,
+        } satisfies RollbackDescriptor,
+        tempId,
+      };
     },
-    onSuccess: () => {
+    onSuccess: (createdHabit, _input, context) => {
       markFirstAction();
-    },
-    onError: (err, _input, context) => {
-      rollBack(queryClient, context?.snapshot);
-      handleMutationError(err);
+      if (createdHabit) {
+        queryClient.setQueriesData<HabitWithEntries[]>(
+          { queryKey: ["habits"] },
+          (old) =>
+            old?.map((h) =>
+              h.id === (context?.tempId ?? createdHabit.id)
+                ? { ...createdHabit, entries: h.entries }
+                : h,
+            ),
+        );
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });
@@ -113,18 +132,44 @@ export function useUpdateHabit() {
         queryKey: ["habits"],
       });
 
-      const { id, ...updates } = input;
+      if (input.expectedVersion === undefined) {
+        const cachedVersion = findCachedEntityVersion(snapshot, input.id);
+        if (cachedVersion !== undefined) {
+          input.expectedVersion = cachedVersion;
+        }
+      }
+
+      const { id, expectedVersion: _expectedVersion, ...updates } = input;
+      const existing = snapshot
+        .flatMap(([, data]) => data ?? [])
+        .find((h) => h.id === id);
+      const previousFields = capturePreviousFields(existing, updates);
+
       snapshot.forEach(([key]) => {
         queryClient.setQueryData<HabitWithEntries[]>(key, (old) =>
           old?.map((h) => (h.id === id ? applyReadableUpdate(h, updates) : h)),
         );
       });
 
-      return { snapshot };
+      return {
+        rollback: {
+          kind: "patchHabit",
+          id,
+          previousFields,
+        } satisfies RollbackDescriptor,
+      };
     },
-    onError: (err, _input, context) => {
-      rollBack(queryClient, context?.snapshot);
-      handleMutationError(err);
+    onSuccess: (updatedHabit) => {
+      if (!updatedHabit) return;
+      queryClient.setQueriesData<HabitWithEntries[]>(
+        { queryKey: ["habits"] },
+        (old) =>
+          old?.map((h) =>
+            h.id === updatedHabit.id
+              ? { ...updatedHabit, entries: h.entries }
+              : h,
+          ),
+      );
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });
@@ -216,15 +261,21 @@ export function useDeleteHabit() {
       const snapshot = queryClient.getQueriesData<HabitWithEntries[]>({
         queryKey: ["habits"],
       });
+      const existing = snapshot
+        .flatMap(([, data]) => data ?? [])
+        .find((habit) => habit.id === habitId);
       queryClient.setQueriesData<HabitWithEntries[]>(
         { queryKey: ["habits"] },
         (old) => old?.filter((habit) => habit.id !== habitId),
       );
-      return { snapshot };
-    },
-    onError: (err, _vars, context) => {
-      rollBack(queryClient, context?.snapshot);
-      handleMutationError(err);
+      return existing
+        ? {
+            rollback: {
+              kind: "deleteHabit",
+              habit: existing,
+            } satisfies RollbackDescriptor,
+          }
+        : {};
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });
@@ -288,6 +339,9 @@ export function useMarkHabitComplete() {
         "habits",
         { includeArchived: false, isGuestMode },
       ]);
+      const existingHabit = previousHabits?.find((h) => h.id === habitId);
+      const previousEntry =
+        existingHabit?.entries.find((e) => e.date === date) ?? null;
 
       queryClient.setQueryData<HabitWithEntries[]>(
         ["habits", { includeArchived: false, isGuestMode }],
@@ -329,7 +383,14 @@ export function useMarkHabitComplete() {
           }),
       );
 
-      return { previousHabits };
+      return {
+        rollback: {
+          kind: "markHabitComplete",
+          habitId,
+          date,
+          previousEntry,
+        } satisfies RollbackDescriptor,
+      };
     },
     onSuccess: (_data, variables) => {
       markFirstAction();
@@ -356,15 +417,6 @@ export function useMarkHabitComplete() {
           streakMilestone ? { streak_milestone: streakMilestone } : {},
         );
       }
-    },
-    onError: (err, _vars, context) => {
-      if (context?.previousHabits) {
-        queryClient.setQueryData(
-          ["habits", { includeArchived: false, isGuestMode }],
-          context.previousHabits,
-        );
-      }
-      handleMutationError(err);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["habits"] });

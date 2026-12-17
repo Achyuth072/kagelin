@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   EncryptionGate,
@@ -7,6 +8,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
 import type { EncryptionGateStatus } from "@/lib/hooks/useEncryptionGate";
+import { restoreAndResumeParkedQueue } from "@/lib/sync/parked-queue";
 
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: vi.fn(),
@@ -14,6 +16,10 @@ vi.mock("@/components/AuthProvider", () => ({
 
 vi.mock("@/lib/hooks/useEncryptionGate", () => ({
   useEncryptionGate: vi.fn(),
+}));
+
+vi.mock("@/lib/sync/parked-queue", () => ({
+  restoreAndResumeParkedQueue: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/components/encryption/EncryptionSetupScreen", () => ({
@@ -247,5 +253,62 @@ describe("EncryptionGate", () => {
 
     expect(screen.getByText("unlock-screen")).toBeInTheDocument();
     expect(screen.queryByText("lock-from-descendant")).not.toBeInTheDocument();
+  });
+
+  it("restores parked queue and resumes paused mutations once unlocked", async () => {
+    const queryClient = new QueryClient();
+    mockGate("unlocked");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EncryptionGate>
+          <div>app-content</div>
+        </EncryptionGate>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(restoreAndResumeParkedQueue).toHaveBeenCalledWith(
+        queryClient,
+        "user-1",
+        expect.objectContaining({ isCancelled: expect.any(Function) }),
+      );
+    });
+  });
+
+  it("does not cancel or re-run parked queue restore when user object reference changes for the same user.id", async () => {
+    const queryClient = new QueryClient();
+    mockGate("unlocked");
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <EncryptionGate>
+          <div>app-content</div>
+        </EncryptionGate>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(restoreAndResumeParkedQueue).toHaveBeenCalledTimes(1);
+    });
+    const firstCallOpts = vi.mocked(restoreAndResumeParkedQueue).mock
+      .calls[0]?.[2];
+    expect(firstCallOpts?.isCancelled?.()).toBe(false);
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: "user-1", email: "refreshed@example.com" },
+      isGuestMode: false,
+    } as unknown as ReturnType<typeof useAuth>);
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <EncryptionGate>
+          <div>app-content</div>
+        </EncryptionGate>
+      </QueryClientProvider>,
+    );
+
+    expect(firstCallOpts?.isCancelled?.()).toBe(false);
+    expect(restoreAndResumeParkedQueue).toHaveBeenCalledTimes(1);
   });
 });

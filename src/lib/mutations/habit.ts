@@ -52,6 +52,7 @@ export interface UpdateHabitInput {
   reminder_time?: string | null;
   reminder_days?: number;
   archived_at?: string | null;
+  expectedVersion?: number;
 }
 
 export interface MarkHabitCompleteInput {
@@ -138,6 +139,7 @@ export const habitMutations = {
       localStorage.getItem("kanso_guest_mode") === "true";
     const {
       id,
+      expectedVersion,
       name,
       description,
       color,
@@ -184,7 +186,9 @@ export const habitMutations = {
       return result;
     }
 
-    return getDataAdapter().habits.updateHabit(id, updates);
+    return expectedVersion !== undefined
+      ? getDataAdapter().habits.updateHabit(id, updates, { expectedVersion })
+      : getDataAdapter().habits.updateHabit(id, updates);
   },
 
   delete: async (habitId: string): Promise<void> => {

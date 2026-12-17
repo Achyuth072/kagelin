@@ -4,19 +4,28 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, useEffect } from "react";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { getDataAdapter } from "@/lib/data";
+import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import { taskMutations } from "@/lib/mutations/task";
 import { habitMutations } from "@/lib/mutations/habit";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
 import { projectMutations } from "@/lib/mutations/project";
 import { focusMutations } from "@/lib/mutations/focus";
 import { asyncStoragePersister } from "@/lib/query-cache-purge";
-import { purgeDeviceContent } from "@/lib/crypto/purge";
 import { HABIT_ENTRY_UPDATED } from "@/lib/habit-links";
 import {
   isContentKeyUnavailableError,
   onServerKeySignal,
 } from "@/lib/supabase/wrapClient";
+import {
+  isRecordNotFoundError,
+  isVersionConflictError,
+} from "@/lib/data/errors";
+import { createAppMutationCache } from "@/lib/query-mutation-cache";
+import { conflictCopyStore } from "@/lib/sync/conflict-copies";
+import {
+  parkAndPurgeOnExpiredSession,
+  restoreAndResumeParkedQueue,
+} from "@/lib/sync/parked-queue";
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
 
@@ -41,7 +50,8 @@ export default function QueryProvider({
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
 
-    const client = new QueryClient({
+    const client: QueryClient = new QueryClient({
+      mutationCache: createAppMutationCache(() => client),
       defaultOptions: {
         queries: {
           staleTime: 1000 * 60 * 5,
@@ -54,7 +64,10 @@ export default function QueryProvider({
           networkMode: initialIsGuest ? "always" : "online",
           // A purge does not stop a pending retry, which would reseal a discarded change after unlock.
           retry: (failureCount, error) =>
-            failureCount < 1 && !isContentKeyUnavailableError(error),
+            failureCount < 1 &&
+            !isContentKeyUnavailableError(error) &&
+            !isVersionConflictError(error) &&
+            !isRecordNotFoundError(error),
         },
       },
     });
@@ -120,12 +133,15 @@ export default function QueryProvider({
 
     client.setMutationDefaults(["createProject"], {
       mutationFn: projectMutations.create,
+      scope: { id: "projects" },
     });
     client.setMutationDefaults(["updateProject"], {
       mutationFn: projectMutations.update,
+      scope: { id: "projects" },
     });
     client.setMutationDefaults(["archiveProject"], {
       mutationFn: projectMutations.archive,
+      scope: { id: "projects" },
     });
 
     client.setMutationDefaults(["logFocusSession"], {
@@ -172,13 +188,28 @@ export default function QueryProvider({
           .auth.getSession()
           .then((session) => {
             const user = session?.user;
-            if (user || isGuest) {
+            if (user) {
+              void conflictCopyStore.hydrate();
+              // Cloud E2EE gates both restoreParkedQueue and resumePausedMutations on EncryptionGate unlock.
+              if (isSelfHostedMode()) {
+                void restoreAndResumeParkedQueue(queryClient, user.id);
+              } else if (isGuest) {
+                queryClient.resumePausedMutations();
+              }
+            } else if (isGuest) {
               queryClient.resumePausedMutations();
             } else {
-              purgeDeviceContent(queryClient).catch((err) =>
+              parkAndPurgeOnExpiredSession(queryClient).catch((err) =>
                 recordDiagnosticError(err),
               );
             }
+          })
+          .catch((err) => {
+            // Never purge cached data or parked queue when offline prevents verifying the session.
+            if (typeof navigator !== "undefined" && !navigator.onLine) {
+              return;
+            }
+            recordDiagnosticError(err);
           });
       }}
     >

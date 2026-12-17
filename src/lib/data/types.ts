@@ -93,12 +93,20 @@ export interface TaskLabelLink {
   label_id: string;
 }
 
+export interface UpdateConcurrencyOptions {
+  expectedVersion?: number;
+}
+
 export interface TasksRepository {
   listProjects(options?: { isArchived?: boolean }): Promise<Project[]>;
   getProject(id: string): Promise<Project | null>;
   getInboxProject(): Promise<Project | null>;
   createProject(input: Record<string, unknown>): Promise<Project>;
-  updateProject(id: string, updates: Record<string, unknown>): Promise<Project>;
+  updateProject(
+    id: string,
+    updates: Record<string, unknown>,
+    options?: UpdateConcurrencyOptions,
+  ): Promise<Project>;
   deleteProject(id: string): Promise<void>;
   deleteProjects(ids: string[]): Promise<void>;
 
@@ -140,7 +148,11 @@ export interface TasksRepository {
     inputs: Record<string, unknown>[],
     options?: { returning?: true },
   ): Promise<Task[]>;
-  updateTask(id: string, updates: Record<string, unknown>): Promise<Task>;
+  updateTask(
+    id: string,
+    updates: Record<string, unknown>,
+    options?: UpdateConcurrencyOptions,
+  ): Promise<Task>;
   updateTasks(ids: string[], updates: Record<string, unknown>): Promise<void>;
   moveTasksToInbox(projectId: string): Promise<void>;
   deleteTasksForProject(projectId: string): Promise<void>;
@@ -182,7 +194,11 @@ export interface HabitsRepository {
   listHabitEntries(habitIds: string[]): Promise<HabitEntry[]>;
   getMaxSortOrder(userId: string): Promise<number>;
   createHabit(input: Record<string, unknown>): Promise<Habit>;
-  updateHabit(id: string, updates: Record<string, unknown>): Promise<Habit>;
+  updateHabit(
+    id: string,
+    updates: Record<string, unknown>,
+    options?: UpdateConcurrencyOptions,
+  ): Promise<Habit>;
   deleteHabit(id: string): Promise<void>;
   reorderHabits(
     updates: Array<{ id: string; sort_order: number }>,
@@ -226,6 +242,7 @@ export interface CalendarRepository {
   updateEvent(
     id: string,
     updates: Record<string, unknown>,
+    options?: UpdateConcurrencyOptions,
   ): Promise<CalendarEvent>;
   deleteEvent(id: string): Promise<void>;
   findFirstBidirectionalCalendarId(userId: string): Promise<string | null>;

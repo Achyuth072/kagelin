@@ -93,6 +93,61 @@ Backup cannot overwrite a live provider.
 _Not to be confused with_ realtime cross-device mirroring: nothing propagates
 until a person presses a button.
 
+### Record version
+
+A monotonically increasing integer (`1, 2, 3, …`) attached to each user-editable
+**Task**, **Habit**, **Project**, and **Calendar Event**. It lives in plaintext
+metadata alongside the record so the server can detect concurrent writes without
+reading encrypted content. Re-sealing a record's ciphertext during key rotation
+does not advance its **Record version**.
+
+### Optimistic concurrency guard
+
+A precondition attached to a single-record edit stating the **Record version**
+the editing device last observed. The server accepts the write — and advances
+the **Record version** — only when the stored version still matches; otherwise
+it rejects the write without overwriting the newer state.
+
+### Version conflict
+
+A rejected write caused by another device advancing a record's **Record
+version** before the local edit reached the server. The losing write is not
+retried; the device refreshes to show the latest server state and preserves the
+losing edit locally as a **Conflict copy**.
+
+_Not to be confused with_ a **Stale device**: a **Version conflict** affects a
+single record whose content changed elsewhere while the device's **content key**
+is still current; a **Stale device** holds a retired **content key** and is
+**Locked** across the whole account.
+
+### Conflict copy
+
+A rejected local edit preserved on the losing device after a **Version
+conflict** so user work is never silently dropped. It is local-only — never
+auto-created as a duplicate server record — and holds the user's losing changes
+for review against the current server state until the user applies them, copies
+their text, or discards them. Because it contains decrypted user
+content, it follows the same on-device privacy rules as cached content and is
+cleared when the device is **Locked** or **Signed out**.
+
+### Parked queue
+
+Queued offline edits preserved across a passive session-expired reload so
+unsynced work is not silently lost before the user can sign back in. It is
+account-scoped, device-local, and automatically expires after 7 days. On
+Kagelin Cloud, a **Parked queue** is sealed under the account's current
+**content key** before the device purges cached reads and keys, leaving no
+plaintext on disk while signed out; on **Self-Hosted** instances, it is tagged
+to the account with an explicit discard option on the sign-in screen. Explicit
+**Signed out** actions, **Locked** transitions, **Stale device** key
+retirements, and signing in as a different **Account** always wipe it
+immediately.
+
+_Not to be confused with_ a **Conflict copy**: a **Parked queue** holds
+unsent offline edits waiting for re-authentication before replay; a
+**Conflict copy** holds a write the server already rejected with a **Version
+conflict**.
+
 ---
 
 ## Accounts and sign-in

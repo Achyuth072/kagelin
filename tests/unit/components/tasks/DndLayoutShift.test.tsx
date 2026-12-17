@@ -181,6 +181,8 @@ describe("TaskList DnD layout shift protection", () => {
         sortBy: "date",
         groupBy: "none",
         viewMode: "list",
+        isConflictReviewOpen: false,
+        setConflictReviewOpen: vi.fn(),
         setSortBy: vi.fn(),
         setGroupBy: vi.fn(),
         setViewMode: vi.fn(),

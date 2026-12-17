@@ -1,5 +1,61 @@
 [
   {
+    "version": "1.59.0-preview.3",
+    "date": "2026-12-17",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Surface sync queue status in ownership inspector dialog"
+      ]
+    }
+  },
+  {
+    "version": "1.59.0-preview.2",
+    "date": "2026-12-17",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add AuthPage parked-queue banner, unified pending counter, and sync docs",
+        "Add content-key-sealed parked queue and purge lifecycle",
+        "Persist rollback descriptors and centralize MutationCache rollback"
+      ],
+      "Fixed": [
+        "Close mobile sidebar before opening project dialogs",
+        "Park expired offline-boot sessions, preserve undefined rollbacks, and clean up review findings"
+      ]
+    }
+  },
+  {
+    "version": "1.59.0-preview.1",
+    "date": "2026-12-16",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add conflict review dialog, replay resolution, and sidebar indicator (#319)",
+        "Preserve 412 version conflict edits in local conflict copy store (#318)"
+      ],
+      "Fixed": [
+        "Guard stale cache reads, format conflict dates, and strip undefined patches"
+      ]
+    }
+  },
+  {
+    "version": "1.59.0-preview.0",
+    "date": "2026-12-16",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add client concurrency guard, mutation rebasing, and project queue (#317)",
+        "Add sqlite record version, if-match concurrency, and idempotent creates (#316)",
+        "Add record version schema, concurrency errors, and supabase adapter guard (#315)"
+      ],
+      "Fixed": [
+        "Prevent retried create rebasing, enforce batch RLS check, and centralize Hono mutation errors",
+        "Pass --yes to supabase functions deploy in prod workflow"
+      ]
+    }
+  },
+  {
     "version": "1.58.1",
     "date": "2026-12-15",
     "channel": "stable",
@@ -857,71 +913,6 @@
     "sections": {
       "Added": [
         "Redesign compact habit view with synchronized timeline matrix"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.6",
-    "date": "2026-11-02",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Remove hardcoded brand text color on PeriodSelector tabs",
-        "Improve visual accessibility of active tabs by standardizing high-contrast text",
-        "Align task ghost visual parity, subtasks progress badge, and dynamic list width"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.5",
-    "date": "2026-11-02",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Board view overlay drawer, canvas click-outside dismissal, and architecture consolidation",
-        "Dynamic dual-sheet inspector, breakpoint hardening, and vim focus contract",
-        "Headless task editor controller and detail surface normalization"
-      ],
-      "Improved": [
-        "Drop duplicate drag aliases, dual TaskBoard props, dead export, and hardcoded title ids"
-      ],
-      "Fixed": [
-        "Board view horizontal wheel scroll, scrollbar affordance, and dnd auto-scroll",
-        "Hydrate ?task= deep links on all tiers and preserve unsaved editor drafts"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.4",
-    "date": "2026-10-31",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Finalize 3-column contextual rail layout in settings"
-      ],
-      "Improved": [
-        "Standardize tabs dimensions, icons, and text sizing across mobile and desktop",
-        "Standardize segmented controls and legacy tabs to card variant",
-        "Default tabs to card variant and migrate header and stats switchers",
-        "Standardize tabs component variants and migrate mobile settings tab strip",
-        "Overhaul entire settings page with collapsible accordion layout"
-      ],
-      "Fixed": [
-        "Prevent tab overflow, standardize active text styling, and add sheet tab icons",
-        "Prevent tab strip shrinking and desktop icon border shift in settings"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.3",
-    "date": "2026-10-29",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add @shadcn/lint skeleton and enforce matte surfaces over glassmorphism"
-      ],
-      "Fixed": [
-        "Deduplicate close action, prevent bundle layout jump, and enhance a11y"
       ]
     }
   }

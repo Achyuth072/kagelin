@@ -5,6 +5,10 @@ import { AuthProvider, useAuth } from "@/components/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
 import { purgeDeviceContent } from "@/lib/crypto/purge";
 import {
+  LAST_SESSION_USER_ID_KEY,
+  parkAndPurgeOnExpiredSession,
+} from "@/lib/sync/parked-queue";
+import {
   TELEMETRY_CONSENT_KEY,
   TELEMETRY_DEVICE_ID_KEY,
   TELEMETRY_FIRST_ACTION_KEY,
@@ -21,6 +25,17 @@ vi.mock("@/lib/supabase/client", () => ({
 vi.mock("@/lib/crypto/purge", () => ({
   purgeDeviceContent: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock("@/lib/sync/parked-queue", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/sync/parked-queue")
+  >("@/lib/sync/parked-queue");
+  return {
+    ...actual,
+    parkAndPurgeOnExpiredSession: vi.fn().mockResolvedValue(undefined),
+    restoreParkedQueue: vi.fn().mockResolvedValue(false),
+  };
+});
 
 // AuthProvider is always nested inside a QueryClientProvider in production
 // (see app/layout.tsx) — signOut() reaches it via useQueryClient().
@@ -608,5 +623,183 @@ describe("AuthProvider", () => {
         "email",
       ]),
     );
+  });
+
+  it("calls parkAndPurgeOnExpiredSession on passive SIGNED_OUT, not on explicit signOut", async () => {
+    let authCb: ((event: string, session: Session | null) => void) | null =
+      null;
+    const supabase = mockSupabase(mockSession);
+    supabase.auth.onAuthStateChange = vi.fn((cb) => {
+      authCb = cb;
+      queueMicrotask(() => cb("INITIAL_SESSION", mockSession));
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("real-user-id"));
+
+    // Passive SIGNED_OUT triggers parkAndPurgeOnExpiredSession
+    authCb!("SIGNED_OUT", null);
+    await waitFor(() =>
+      expect(parkAndPurgeOnExpiredSession).toHaveBeenCalledTimes(1),
+    );
+  });
+
+  it("does not call parkAndPurgeOnExpiredSession when signOut triggers SIGNED_OUT", async () => {
+    let authCb: ((event: string, session: Session | null) => void) | null =
+      null;
+    const supabase = mockSupabase(mockSession);
+    supabase.auth.onAuthStateChange = vi.fn((cb) => {
+      authCb = cb;
+      queueMicrotask(() => cb("INITIAL_SESSION", mockSession));
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    supabase.auth.signOut = vi.fn(async () => {
+      authCb?.("SIGNED_OUT", null);
+      return { error: null };
+    });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("real-user-id"));
+
+    await result.current.signOut();
+
+    expect(purgeDeviceContent).toHaveBeenCalledTimes(1);
+    expect(parkAndPurgeOnExpiredSession).not.toHaveBeenCalled();
+  });
+
+  it("purges before setting user when switching accounts across reload", async () => {
+    localStorage.setItem(LAST_SESSION_USER_ID_KEY, "previous-user-id");
+    const supabase = mockSupabase(mockSession);
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("real-user-id"));
+    expect(purgeDeviceContent).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(LAST_SESSION_USER_ID_KEY)).toBe("real-user-id");
+  });
+
+  it("exposes offlineSessionUnverified on offline getSession failure and rechecks on online", async () => {
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+
+    const supabase = mockSupabase(null);
+    supabase.auth.getSession = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { session: null },
+        error: new Error("Failed to fetch"),
+      })
+      .mockResolvedValueOnce({
+        data: { session: mockSession },
+        error: null,
+      });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.offlineSessionUnverified).toBe(true);
+    expect(purgeDeviceContent).not.toHaveBeenCalled();
+
+    Object.defineProperty(navigator, "onLine", {
+      value: true,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() => expect(result.current.user?.id).toBe("real-user-id"));
+    expect(result.current.offlineSessionUnverified).toBe(false);
+
+    Object.defineProperty(navigator, "onLine", {
+      value: originalOnLine,
+      configurable: true,
+    });
+  });
+
+  it("parks and purges when offline boot reconnects online to an expired session", async () => {
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+
+    const supabase = mockSupabase(null);
+    supabase.auth.getSession = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { session: null },
+        error: new Error("Failed to fetch"),
+      })
+      .mockResolvedValueOnce({
+        data: { session: null },
+        error: null,
+      });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.offlineSessionUnverified).toBe(true);
+    expect(parkAndPurgeOnExpiredSession).not.toHaveBeenCalled();
+
+    Object.defineProperty(navigator, "onLine", {
+      value: true,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() =>
+      expect(parkAndPurgeOnExpiredSession).toHaveBeenCalledTimes(1),
+    );
+    expect(result.current.offlineSessionUnverified).toBe(false);
+
+    Object.defineProperty(navigator, "onLine", {
+      value: originalOnLine,
+      configurable: true,
+    });
   });
 });

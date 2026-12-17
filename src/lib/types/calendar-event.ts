@@ -19,6 +19,7 @@ export interface CalendarEvent extends MaybeUnreadable {
   is_archived: boolean;
   reminder_minutes?: number | null;
   metadata: Record<string, unknown> | null;
+  version?: number;
   created_at: string;
   updated_at: string;
 }
@@ -52,6 +53,7 @@ export interface UpdateCalendarEventInput {
   is_archived?: boolean;
   reminder_minutes?: number | null;
   metadata?: Record<string, unknown>;
+  expectedVersion?: number;
 }
 
 export interface CalendarEventUI extends MaybeUnreadable {
@@ -85,4 +87,29 @@ export function toCalendarEventUI(event: CalendarEvent): CalendarEventUI {
     metadata: event.metadata ?? undefined,
     ...(event.unreadable && { unreadable: event.unreadable }),
   };
+}
+
+export function toPartialCalendarEventUI(
+  fields: Partial<CalendarEvent>,
+): Partial<CalendarEventUI> {
+  const result: Partial<CalendarEventUI> = {};
+  if (fields.title !== undefined) result.title = fields.title;
+  if (fields.start_time !== undefined) {
+    result.start = new Date(fields.start_time);
+  }
+  if (fields.end_time !== undefined) result.end = new Date(fields.end_time);
+  if (fields.all_day !== undefined) result.allDay = fields.all_day;
+  if (fields.color !== undefined) result.color = fields.color;
+  if ("description" in fields) result.description = fields.description;
+  if ("location" in fields) result.location = fields.location;
+  if ("category" in fields) result.category = fields.category;
+  if (fields.is_archived !== undefined) result.isArchived = fields.is_archived;
+  if ("reminder_minutes" in fields) {
+    result.reminderMinutes = fields.reminder_minutes;
+  }
+  if ("metadata" in fields) {
+    result.metadata = fields.metadata ?? undefined;
+  }
+  if ("unreadable" in fields) result.unreadable = fields.unreadable;
+  return result;
 }
