@@ -84,7 +84,6 @@ import {
   UNREADABLE_LABEL,
 } from "@/components/encryption/ReadableText";
 
-// Static exports omit `prefetch={true}` to avoid Next.js 16's broken full-prefetch path.
 const LINK_PREFETCH =
   isSelfHostedMode() || process.env.NEXT_PUBLIC_IS_CAPACITOR === "true"
     ? undefined
@@ -140,8 +139,6 @@ const secondaryNavItems = [
 
 const subscribeNever = () => () => {};
 
-// Nav keys stay hidden until hover so six digits don't crowd the sidebar;
-// Search and Shortcuts pass `always` because their key is the point.
 function NavKey({ keys, always }: { keys: string; always?: boolean }) {
   return (
     <KeyHint
@@ -239,8 +236,15 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
 
   const handleMobileRouteIntent = () => {
     trigger("toggle");
-    // Let the route change close the mobile sidebar via SidebarProvider.
-    // Closing it on a timer can race the sheet's history cleanup and cancel navigation.
+  };
+
+  const openOverlayFromSidebar = (action: () => void) => {
+    if (isMobile) {
+      setOpenMobile(false);
+      runAfterModalBack(action);
+    } else {
+      action();
+    }
   };
 
   return (
@@ -248,7 +252,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
       <Sidebar variant="sidebar" collapsible="icon" className="h-screen">
         <SidebarHeader>
           <div className="flex items-center py-2 h-14 pl-0.5">
-            {/* Logo — always in-flow, left-aligned matching nav icons */}
             <Image
               src="/kagelin-icon.png"
               alt="Kagelin"
@@ -257,7 +260,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
               priority
               className="h-8 w-8 rounded-lg shrink-0"
             />
-            {/* Label + trigger hidden when collapsed (matching nav item pattern) */}
             <div
               className={cn(
                 "flex items-center justify-between ml-2 flex-1",
@@ -364,7 +366,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
 
           <SidebarSeparator />
 
-          {/* Projects Section */}
           <SidebarGroup>
             <SidebarGroupLabel
               className="cursor-pointer text-sidebar-foreground [&_svg]:opacity-100"
@@ -389,7 +390,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                 onClick={(e) => {
                   e.stopPropagation();
                   trigger("toggle");
-                  openCreateProject();
+                  openOverlayFromSidebar(openCreateProject);
                 }}
               >
                 <Plus className="h-5 w-5 md:h-4 md:w-4" strokeWidth={2.25} />
@@ -406,7 +407,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
               <div className="overflow-hidden">
                 <SidebarGroupContent>
                   <SidebarMenu className="pl-2 group-data-[collapsible=icon]:pl-0">
-                    {/* Inbox */}
                     <SidebarMenuItem>
                       <SidebarMenuButton
                         asChild
@@ -434,7 +434,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* User Projects */}
                     {projects
                       ?.filter((p) => !p.is_inbox)
                       .map((project) => (
@@ -463,7 +462,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                             </Link>
                           </SidebarMenuButton>
 
-                          {/* Project Actions */}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <SidebarMenuAction
@@ -525,12 +523,13 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                         </SidebarMenuItem>
                       ))}
 
-                    {/* Archived Projects */}
                     <SidebarMenuItem>
                       <SidebarMenuButton
                         onClick={() => {
                           trigger("toggle");
-                          setArchivedProjectsOpen(true);
+                          openOverlayFromSidebar(() =>
+                            setArchivedProjectsOpen(true),
+                          );
                         }}
                         tooltip="Archived Projects"
                       >
@@ -643,12 +642,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                 <SidebarMenuButton
                   onClick={() => {
                     trigger("toggle");
-                    if (isMobile) {
-                      setOpenMobile(false);
-                      runAfterModalBack(() => setConflictReviewOpen(true));
-                    } else {
-                      setConflictReviewOpen(true);
-                    }
+                    openOverlayFromSidebar(() => setConflictReviewOpen(true));
                   }}
                   tooltip={`${conflictCount} ${conflictCount === 1 ? "conflict" : "conflicts"}`}
                   aria-label={`Review ${conflictCount} ${conflictCount === 1 ? "conflict" : "conflicts"}`}
@@ -674,12 +668,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
               <SidebarMenuButton
                 onClick={() => {
                   trigger("toggle");
-                  if (isMobile) {
-                    setOpenMobile(false);
-                    runAfterModalBack(() => setInspectorOpen(true));
-                  } else {
-                    setInspectorOpen(true);
-                  }
+                  openOverlayFromSidebar(() => setInspectorOpen(true));
                 }}
                 tooltip={`${ownershipMeta.label} · ${ownershipMeta.status}`}
                 aria-label={`Data & Ownership: ${ownershipMeta.label} · ${ownershipMeta.status}`}
@@ -736,7 +725,6 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
         </SidebarFooter>
       </Sidebar>
 
-      {/* Mobile Project Action Drawer */}
       <Drawer
         open={!!mobileActionProject}
         onOpenChange={(open) => !open && setMobileActionProject(null)}
@@ -757,8 +745,11 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                 className="w-full"
                 onClick={() => {
                   trigger("toggle");
+                  const project = mobileActionProject;
                   setMobileActionProject(null);
-                  if (mobileActionProject) openEditProject(mobileActionProject);
+                  if (project) {
+                    openOverlayFromSidebar(() => openEditProject(project));
+                  }
                 }}
               >
                 Edit Project
@@ -770,9 +761,11 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
                 className="w-full"
                 onClick={() => {
                   trigger("thud");
+                  const project = mobileActionProject;
                   setMobileActionProject(null);
-                  if (mobileActionProject)
-                    openDeleteProject(mobileActionProject);
+                  if (project) {
+                    openOverlayFromSidebar(() => openDeleteProject(project));
+                  }
                 }}
               >
                 Delete Project

@@ -22,6 +22,9 @@ const mockUseSidebar = vi.fn(() => ({
 }));
 const mockOwnershipInspector = vi.fn((_props: { open: boolean }) => null);
 const mockUseConflictCopies = vi.fn(() => [] as Array<{ key: string }>);
+const mockOpenCreateProject = vi.fn();
+const mockOpenEditProject = vi.fn();
+const mockOpenDeleteProject = vi.fn();
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -65,9 +68,9 @@ vi.mock("@/lib/hooks/useProjects", () => ({
 
 vi.mock("@/components/ProjectActionsProvider", () => ({
   useProjectActions: () => ({
-    openCreateProject: vi.fn(),
-    openEditProject: vi.fn(),
-    openDeleteProject: vi.fn(),
+    openCreateProject: mockOpenCreateProject,
+    openEditProject: mockOpenEditProject,
+    openDeleteProject: mockOpenDeleteProject,
   }),
 }));
 
@@ -158,6 +161,9 @@ describe("AppSidebar offline queue counter", () => {
     mockUseEncryptionGate.mockReturnValue({ status: "unlocked" });
     mockUseSidebar.mockReturnValue({ isMobile: false, setOpenMobile: vi.fn() });
     mockOwnershipInspector.mockClear();
+    mockOpenCreateProject.mockClear();
+    mockOpenEditProject.mockClear();
+    mockOpenDeleteProject.mockClear();
   });
 
   afterEach(() => {
@@ -389,5 +395,56 @@ describe("AppSidebar offline queue counter", () => {
     fireEvent.click(conflictBtn);
     expect(useUiStore.getState().isConflictReviewOpen).toBe(true);
     mockUseConflictCopies.mockReturnValue([]);
+  });
+
+  it("closes mobile sidebar and defers opening CreateProjectDialog until popstate", async () => {
+    const setOpenMobile = vi.fn();
+    mockUseSidebar.mockReturnValue({ isMobile: true, setOpenMobile });
+    window.history.pushState({ modalId: 1 }, "");
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const addProjectBtn = screen.getByRole("button", { name: "Add Project" });
+    fireEvent.click(addProjectBtn);
+
+    expect(setOpenMobile).toHaveBeenCalledWith(false);
+    expect(mockOpenCreateProject).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    await waitFor(() => {
+      expect(mockOpenCreateProject).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("closes mobile sidebar before opening ArchivedProjectsDialog", async () => {
+    const { useUiStore } = await import("@/lib/store/uiStore");
+    useUiStore.getState().setArchivedProjectsOpen(false);
+    const setOpenMobile = vi.fn();
+    mockUseSidebar.mockReturnValue({ isMobile: true, setOpenMobile });
+    window.history.replaceState(null, "");
+
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const archivedBtn = screen.getByRole("button", {
+      name: /Archived Projects/i,
+    });
+    fireEvent.click(archivedBtn);
+
+    expect(setOpenMobile).toHaveBeenCalledWith(false);
+    expect(useUiStore.getState().isArchivedProjectsOpen).toBe(true);
+    useUiStore.getState().setArchivedProjectsOpen(false);
   });
 });
