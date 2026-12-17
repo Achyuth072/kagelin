@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.60.0-preview.1",
+    "date": "2026-12-17",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add quiet postponement tally and gentle 3-strike prompt",
+        "Add postponement metadata persistence and forward-move tracking"
+      ]
+    }
+  },
+  {
     "version": "1.60.0-preview.0",
     "date": "2026-12-17",
     "channel": "preview",
@@ -885,26 +896,6 @@
         "Preserve increasing graph silhouette and fix top padding overflow in PriorityGlyph",
         "Eliminate low-contrast Kagelin blue on Do Date chip",
         "Address tasks and stats review findings"
-      ]
-    }
-  },
-  {
-    "version": "1.51.0-preview.0",
-    "date": "2026-11-05",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Align swipeable task content with mobile touch standards",
-        "Improve mobile swipe physics and gesture discoverability",
-        "Calendar and settings safety, confirmations, and accessibility",
-        "Tasks module UX, gestures and interaction polish"
-      ],
-      "Fixed": [
-        "Escalate prerelease when new commits require higher bump",
-        "Restore mobile toast swipe gesture and exit animations",
-        "Prevent text selection on toasts and add desktop close button",
-        "Improve habit affordances, touch targets, and focus stop safety",
-        "Align task sheet background tokens with standard dialog styling"
       ]
     }
   }
