@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.59.0-preview.2",
+    "date": "2026-12-17",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add AuthPage parked-queue banner, unified pending counter, and sync docs",
+        "Add content-key-sealed parked queue and purge lifecycle",
+        "Persist rollback descriptors and centralize MutationCache rollback"
+      ],
+      "Fixed": [
+        "Close mobile sidebar before opening project dialogs",
+        "Park expired offline-boot sessions, preserve undefined rollbacks, and clean up review findings"
+      ]
+    }
+  },
+  {
     "version": "1.59.0-preview.1",
     "date": "2026-12-16",
     "channel": "preview",
@@ -899,25 +915,6 @@
         "Remove hardcoded brand text color on PeriodSelector tabs",
         "Improve visual accessibility of active tabs by standardizing high-contrast text",
         "Align task ghost visual parity, subtasks progress badge, and dynamic list width"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.5",
-    "date": "2026-11-02",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Board view overlay drawer, canvas click-outside dismissal, and architecture consolidation",
-        "Dynamic dual-sheet inspector, breakpoint hardening, and vim focus contract",
-        "Headless task editor controller and detail surface normalization"
-      ],
-      "Improved": [
-        "Drop duplicate drag aliases, dual TaskBoard props, dead export, and hardcoded title ids"
-      ],
-      "Fixed": [
-        "Board view horizontal wheel scroll, scrollbar affordance, and dnd auto-scroll",
-        "Hydrate ?task= deep links on all tiers and preserve unsaved editor drafts"
       ]
     }
   }
