@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.60.0-preview.0",
+    "date": "2026-12-17",
+    "channel": "preview",
+    "sections": {
+      "Fixed": [
+        "Isolate modal and DayCutDialog hotkeys",
+        "Preserve due_date on DnD drops, align TaskGhost, and fix mobile drop lag"
+      ]
+    }
+  },
+  {
     "version": "1.59.1",
     "date": "2026-12-17",
     "channel": "stable",
@@ -894,17 +905,6 @@
         "Prevent text selection on toasts and add desktop close button",
         "Improve habit affordances, touch targets, and focus stop safety",
         "Align task sheet background tokens with standard dialog styling"
-      ]
-    }
-  },
-  {
-    "version": "1.50.1-preview.0",
-    "date": "2026-11-04",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Keep task selection ring keyboard-only",
-        "Board inspector scroll clearance, split bring-into-view, and shadow outline"
       ]
     }
   }
