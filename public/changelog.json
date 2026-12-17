@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.59.0",
+    "date": "2026-12-17",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Review and resolve offline sync conflicts from the sidebar",
+        "Preserve conflicting offline edits instead of overwriting",
+        "Save pending offline edits when your session expires",
+        "Resume parked offline edits from the sign-in banner",
+        "View sync queue status in the ownership inspector"
+      ],
+      "Improved": [
+        "Prevent silent overwrites when editing across devices",
+        "Restore previous state reliably when a sync fails"
+      ],
+      "Fixed": [
+        "Close mobile sidebar before opening project dialogs"
+      ]
+    }
+  },
+  {
     "version": "1.59.0-preview.3",
     "date": "2026-12-17",
     "channel": "preview",
@@ -903,16 +924,6 @@
         "Layout shifts and icon border jumps in settings panels",
         "Toast stacking overflow and timing conflicts with telemetry consent prompts",
         "Diagnostic report refresh flashing and duplicate close actions"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.7",
-    "date": "2026-11-03",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Redesign compact habit view with synchronized timeline matrix"
       ]
     }
   }
