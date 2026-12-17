@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.59.0-preview.3",
+    "date": "2026-12-17",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Surface sync queue status in ownership inspector dialog"
+      ]
+    }
+  },
+  {
     "version": "1.59.0-preview.2",
     "date": "2026-12-17",
     "channel": "preview",
@@ -903,18 +913,6 @@
     "sections": {
       "Added": [
         "Redesign compact habit view with synchronized timeline matrix"
-      ]
-    }
-  },
-  {
-    "version": "1.50.0-preview.6",
-    "date": "2026-11-02",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Remove hardcoded brand text color on PeriodSelector tabs",
-        "Improve visual accessibility of active tabs by standardizing high-contrast text",
-        "Align task ghost visual parity, subtasks progress badge, and dynamic list width"
       ]
     }
   }
