@@ -91,7 +91,10 @@ export function normalizeBackupData(data: BackupData): BackupData {
     projects: data.projects ?? [],
     habits: data.habits ?? [],
     habit_entries: data.habit_entries ?? [],
-    focus_logs: data.focus_logs ?? [],
+    focus_logs: (data.focus_logs ?? []).map((log) => ({
+      ...log,
+      habit_id: log.habit_id ?? null,
+    })),
     events: data.events ?? [],
     labels: data.labels ?? [],
     task_labels: data.task_labels ?? [],

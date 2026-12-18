@@ -710,4 +710,41 @@ describe("useTimerSync", () => {
     expect(isServerClockReady()).toBe(true);
     expect(getServerOffset()).toBe(0);
   });
+
+  it("replicates active_habit_id via Timer handoff and enforces mutual exclusivity on remote rows", async () => {
+    hydrate.row = {
+      mode: "focus",
+      remaining_seconds: 900,
+      is_running: true,
+      active_task_id: null,
+      active_habit_id: "habit-live",
+      ends_at: new Date(Date.now() + 600_000).toISOString(),
+      source_device_id: "other-device",
+      completed_sessions: 1,
+      updated_at: "2024-01-01T12:20:00Z",
+    };
+
+    await act(async () => {
+      renderHook(() => useTimerSync());
+    });
+
+    const state = useTimerStore.getState().state;
+    expect(state.activeHabitId).toBe("habit-live");
+    expect(state.activeTaskId).toBeNull();
+
+    // Outbound upsert includes active_habit_id and clears active_task_id
+    useTimerStore.getState().setActiveHabitId("habit-outbound");
+
+    const { result } = renderHook(() => useTimerSync());
+    await act(async () => {
+      await result.current.upsertTimerState();
+    });
+
+    expect(mockUpsertTimerState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        active_habit_id: "habit-outbound",
+        active_task_id: null,
+      }),
+    );
+  });
 });

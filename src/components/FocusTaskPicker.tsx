@@ -11,12 +11,14 @@ import {
 } from "@/components/ui/responsive-dialog";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useActiveTask } from "@/lib/hooks/useActiveTask";
+import { useHabit, useHabits } from "@/lib/hooks/useHabits";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useTimerActions } from "@/components/TimerProvider";
 import { useQuery } from "@tanstack/react-query";
 import { getDataAdapter } from "@/lib/data";
 import { notify } from "@/lib/notify";
 import type { Task } from "@/lib/types/task";
+import type { HabitWithEntries } from "@/lib/types/habit";
 import { cn } from "@/lib/utils";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 import { Target, Check, Repeat, Plus } from "lucide-react";
@@ -42,14 +44,22 @@ export function FocusTaskPicker() {
   const { openAddTask } = useTaskActions();
 
   const activeTaskId = useTimerStore((s) => s.state.activeTaskId);
+  const activeHabitId = useTimerStore((s) => s.state.activeHabitId);
+  const [activeTab, setActiveTab] = useState<"tasks" | "habits">(
+    activeHabitId ? "habits" : "tasks",
+  );
   const taskSwitchBehavior = useTimerStore(
     (s) => s.settings.taskSwitchBehavior,
   );
   const { pause, cancel } = useTimerActions();
   const setActiveTaskId = useTimerStore((s) => s.setActiveTaskId);
+  const setActiveHabitId = useTimerStore((s) => s.setActiveHabitId);
 
   const { data: resolvedActiveTask, isLoading: resolvedActiveTaskLoading } =
     useActiveTask(activeTaskId);
+  const { data: resolvedActiveHabit, isLoading: resolvedActiveHabitLoading } =
+    useHabit(activeHabitId ?? null);
+  const { data: habitsData = [], isLoading: habitsLoading } = useHabits();
 
   const projectsMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -120,35 +130,58 @@ export function FocusTaskPicker() {
 
   const handleChipTap = useCallback(() => {
     trigger("toggle");
+    setActiveTab(activeHabitId ? "habits" : "tasks");
     setOpen(true);
-  }, [trigger]);
+  }, [trigger, activeHabitId]);
+
+  const applySwitchBehavior = useCallback(() => {
+    switch (taskSwitchBehavior) {
+      case "pauseOnSwitch":
+        pause();
+        break;
+      case "resetOnSwitch":
+        cancel();
+        break;
+      case "keepRunning":
+      default:
+        break;
+    }
+  }, [taskSwitchBehavior, pause, cancel]);
+
+  const selectTarget = useCallback(
+    (label: string, applySelection: () => void) => {
+      trigger("toggle");
+      applySwitchBehavior();
+      applySelection();
+      setOpen(false);
+      notify("Now focusing on " + label);
+    },
+    [applySwitchBehavior, trigger],
+  );
 
   const handleSelectTask = useCallback(
     (task: Task) => {
-      trigger("toggle");
-
-      switch (taskSwitchBehavior) {
-        case "pauseOnSwitch":
-          pause();
-          break;
-        case "resetOnSwitch":
-          cancel();
-          break;
-        case "keepRunning":
-        default:
-          break;
-      }
-
-      setActiveTaskId(task.id);
-      setOpen(false);
-      notify("Now focusing on " + task.content);
+      selectTarget(task.content ?? "", () => setActiveTaskId(task.id));
     },
-    [taskSwitchBehavior, pause, cancel, setActiveTaskId, trigger],
+    [selectTarget, setActiveTaskId],
   );
 
+  const handleSelectHabit = useCallback(
+    (habit: HabitWithEntries) => {
+      selectTarget(habit.name ?? "", () => setActiveHabitId(habit.id));
+    },
+    [selectTarget, setActiveHabitId],
+  );
+
+  const isTargetLoading =
+    (Boolean(activeTaskId) && resolvedActiveTaskLoading) ||
+    (Boolean(activeHabitId) && resolvedActiveHabitLoading);
+  const hasActiveTarget = Boolean(resolvedActiveTask || resolvedActiveHabit);
   const chipLabel = resolvedActiveTask
     ? `Change focus task: ${resolvedActiveTask?.content || ""}`
-    : "Select focus task";
+    : resolvedActiveHabit
+      ? `Change focus habit: ${resolvedActiveHabit?.name || ""}`
+      : "Select focus task";
 
   const renderTaskList = () => {
     if (pickerLoading) {
@@ -258,6 +291,68 @@ export function FocusTaskPicker() {
     );
   };
 
+  const renderHabitList = () => {
+    if (habitsLoading) {
+      return (
+        <div className="space-y-3 py-4 px-4">
+          <Skeleton className="h-10 w-full rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md" />
+        </div>
+      );
+    }
+
+    if (habitsData.length === 0) {
+      return (
+        <EmptyState
+          icon={Target}
+          description="No active habits yet. Create a habit on the Habits page to time it here."
+          className="py-8 gap-4"
+        />
+      );
+    }
+
+    return (
+      <div className="py-1" role="listbox" aria-label="Habits">
+        {habitsData.map((habit) => {
+          const isActive = habit.id === activeHabitId;
+          return (
+            <button
+              key={habit.id}
+              data-testid="habit-row"
+              type="button"
+              onClick={() => handleSelectHabit(habit)}
+              className={cn(
+                "w-full flex items-center gap-3 py-3 px-4 text-left transition-colors duration-100 cursor-pointer",
+                isActive ? "bg-brand/8" : "hover:bg-secondary/40",
+              )}
+              role="option"
+              aria-selected={isActive}
+            >
+              <div
+                className="w-1 h-8 rounded-full shrink-0"
+                style={{ backgroundColor: habit.color || "transparent" }}
+              />
+              <span className="flex-1 text-[15px] font-normal truncate">
+                <ReadableText text={habit.name} />
+              </span>
+              {habit.habit_type === "measurable" && habit.unit && (
+                <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                  {habit.unit}
+                </span>
+              )}
+              {isActive && (
+                <Check
+                  className="h-3.5 w-3.5 text-brand shrink-0"
+                  strokeWidth={2.25}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <>
       <div className="flex justify-center mt-4 mb-0">
@@ -266,7 +361,7 @@ export function FocusTaskPicker() {
           whileTap={{ scale: 0.97 }}
           className={cn(
             "flex items-center gap-2 rounded-full px-3 py-2 min-h-[32px] max-w-[240px] truncate transition-colors duration-150 cursor-pointer",
-            resolvedActiveTask
+            hasActiveTarget
               ? "bg-secondary/40 border border-border/60 hover:bg-secondary/60 hover:border-brand/40"
               : "border-dashed border-border/60 bg-transparent hover:bg-secondary/40 hover:border-brand/40",
           )}
@@ -277,11 +372,15 @@ export function FocusTaskPicker() {
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
             strokeWidth={2.25}
           />
-          {resolvedActiveTaskLoading ? (
+          {isTargetLoading ? (
             <Skeleton className="h-3.5 w-20" />
           ) : resolvedActiveTask ? (
             <span className="text-foreground truncate text-[15px]">
               {resolvedActiveTask.content}
+            </span>
+          ) : resolvedActiveHabit ? (
+            <span className="text-foreground truncate text-[15px]">
+              {resolvedActiveHabit.name}
             </span>
           ) : (
             <span className="text-[13px] text-muted-foreground">Add task</span>
@@ -294,11 +393,40 @@ export function FocusTaskPicker() {
           <ResponsiveDialogHeader className="p-4 pb-2 shrink-0 text-left">
             <ResponsiveDialogTitle>Focus on</ResponsiveDialogTitle>
             <ResponsiveDialogDescription className="sr-only">
-              Choose a task for your focus session
+              Choose a task or habit for your focus session
             </ResponsiveDialogDescription>
+            <div
+              role="tablist"
+              aria-label="Focus target type"
+              className="mt-2 inline-flex w-full rounded-lg bg-secondary/60 p-0.5 border border-border/60"
+            >
+              {(["tasks", "habits"] as const).map((tab) => {
+                const isSelected = activeTab === tab;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      trigger("toggle");
+                      setActiveTab(tab);
+                    }}
+                    className={cn(
+                      "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer",
+                      isSelected
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {tab === "tasks" ? "Tasks" : "Habits"}
+                  </button>
+                );
+              })}
+            </div>
           </ResponsiveDialogHeader>
           <div className="overflow-y-auto flex-1 min-h-0 scrollbar-hide px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">
-            {renderTaskList()}
+            {activeTab === "tasks" ? renderTaskList() : renderHabitList()}
           </div>
         </ResponsiveDialogContent>
       </ResponsiveDialog>

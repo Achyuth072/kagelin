@@ -38,6 +38,7 @@ export interface UserTimerStateRow {
   remaining_seconds?: number;
   is_running?: boolean;
   active_task_id?: string | null;
+  active_habit_id?: string | null;
   ends_at?: string | null;
   source_device_id?: string | null;
   completed_sessions?: number;

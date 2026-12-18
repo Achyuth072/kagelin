@@ -114,15 +114,23 @@ CREATE TABLE IF NOT EXISTS focus_logs (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
+  habit_id UUID REFERENCES habits(id) ON DELETE SET NULL,
   start_time TIMESTAMPTZ NOT NULL,
   end_time TIMESTAMPTZ,
   duration_seconds INT,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  CONSTRAINT focus_logs_task_or_habit_check CHECK (
+    NOT (task_id IS NOT NULL AND habit_id IS NOT NULL)
+  )
 );
 
 -- Leftmost prefix also covers user_id-only lookups.
 CREATE INDEX IF NOT EXISTS focus_logs_user_id_start_time_idx
   ON public.focus_logs (user_id, start_time);
+
+CREATE INDEX IF NOT EXISTS focus_logs_habit_id_idx
+  ON public.focus_logs (habit_id)
+  WHERE habit_id IS NOT NULL;
 
 -- =============================================================================
 -- 7. PUSH_SUBSCRIPTIONS TABLE (Web Push)
@@ -1751,6 +1759,7 @@ CREATE TABLE IF NOT EXISTS public.user_timer_state (
   remaining_seconds INT NOT NULL DEFAULT 1500,
   is_running BOOLEAN NOT NULL DEFAULT false,
   active_task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
+  active_habit_id UUID REFERENCES habits(id) ON DELETE SET NULL,
   -- ends_at: server-epoch deadline while running (null when paused/idle).
   -- source_device_id: device that last explicitly wrote the running state
   -- (ownership/echo marker). completed_sessions: synced cycle counter.
@@ -1760,7 +1769,10 @@ CREATE TABLE IF NOT EXISTS public.user_timer_state (
   source_device_id TEXT,
   completed_sessions INT NOT NULL DEFAULT 0,
   settings JSONB,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
+  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  CONSTRAINT user_timer_state_active_target_check CHECK (
+    NOT (active_task_id IS NOT NULL AND active_habit_id IS NOT NULL)
+  )
 );
 
 -- Unique index for one-row-per-user upsert

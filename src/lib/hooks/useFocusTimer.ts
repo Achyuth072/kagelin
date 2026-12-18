@@ -120,14 +120,16 @@ export function useFocusTimer() {
       }
 
       if (!options?.skipLog && prevState.mode === "focus") {
-        if (prevState.activeTaskId) {
+        if (prevState.activeTaskId || prevState.activeHabitId) {
           logFocusSessionMutation({
             task_id: prevState.activeTaskId,
+            habit_id: prevState.activeHabitId,
             durationSeconds: settings.focusDuration * 60,
           });
         }
         useFocusHistoryStore.getState().addSession({
           taskId: prevState.activeTaskId,
+          habitId: prevState.activeHabitId,
           duration: settings.focusDuration * 60,
           completedAt: new Date().toISOString(),
         });
@@ -245,10 +247,10 @@ export function useFocusTimer() {
   }, [state.isRunning, tick, play]);
 
   const start = useCallback(
-    async (taskId?: string) => {
+    async (taskId?: string, habitId?: string) => {
       play("focusStart");
       markFirstAction();
-      storeStart(taskId);
+      storeStart(taskId, habitId);
       syncToServer();
     },
     [play, storeStart, syncToServer],

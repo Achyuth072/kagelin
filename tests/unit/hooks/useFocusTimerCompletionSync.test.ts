@@ -127,4 +127,56 @@ describe("useFocusTimer — completion claim", () => {
     expect(mockLogMutate).toHaveBeenCalled();
     warnSpy.mockRestore();
   });
+
+  it("logs focus_logs with habit_id and null task_id when completing a habit-bound session", async () => {
+    mockClaimTimerCompletion.mockResolvedValue(true);
+    vi.setSystemTime(NOW);
+    useTimerStore.setState({
+      state: {
+        mode: "focus",
+        isRunning: true,
+        remainingSeconds: 2,
+        completedSessions: 0,
+        activeTaskId: null,
+        activeHabitId: "habit-1",
+        endsAt: NOW + 2000,
+        sourceDeviceId: "device-a",
+      },
+      settings: DEFAULT_TIMER_SETTINGS,
+      isLoaded: true,
+    });
+    renderHook(() => useFocusTimer());
+    mockLogMutate.mockClear();
+
+    await act(async () => {
+      vi.setSystemTime(NOW + 3000);
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(mockLogMutate).toHaveBeenCalledWith({
+      task_id: null,
+      habit_id: "habit-1",
+      durationSeconds: DEFAULT_TIMER_SETTINGS.focusDuration * 60,
+    });
+  });
+
+  it("enforces mutual exclusivity between activeTaskId and activeHabitId in timerStore", () => {
+    act(() => {
+      useTimerStore.getState().setActiveTaskId("task-1");
+    });
+    expect(useTimerStore.getState().state.activeTaskId).toBe("task-1");
+    expect(useTimerStore.getState().state.activeHabitId).toBeNull();
+
+    act(() => {
+      useTimerStore.getState().setActiveHabitId("habit-1");
+    });
+    expect(useTimerStore.getState().state.activeHabitId).toBe("habit-1");
+    expect(useTimerStore.getState().state.activeTaskId).toBeNull();
+
+    act(() => {
+      useTimerStore.getState().setActiveTaskId("task-2");
+    });
+    expect(useTimerStore.getState().state.activeTaskId).toBe("task-2");
+    expect(useTimerStore.getState().state.activeHabitId).toBeNull();
+  });
 });

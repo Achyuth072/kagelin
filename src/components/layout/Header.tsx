@@ -22,6 +22,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useCompletedTasks } from "@/components/CompletedTasksProvider";
 import { useActiveTask } from "@/lib/hooks/useActiveTask";
+import { useHabit } from "@/lib/hooks/useHabits";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useShortcutTips } from "@/lib/hooks/useShortcutTips";
 import {
@@ -40,9 +41,11 @@ const HeaderTimer = React.memo(function HeaderTimer() {
   const remainingSeconds = useTimerStore((s) => s.state.remainingSeconds);
   const isRunning = useTimerStore((s) => s.state.isRunning);
   const activeTaskId = useTimerStore((s) => s.state.activeTaskId);
+  const activeHabitId = useTimerStore((s) => s.state.activeHabitId);
   const { trigger } = useHaptic();
   const router = useRouter();
   const { data: activeTask } = useActiveTask(activeTaskId);
+  const { data: activeHabit } = useHabit(activeHabitId ?? null);
 
   const minutes = Math.floor(remainingSeconds / 60);
   const seconds = remainingSeconds % 60;
@@ -72,11 +75,15 @@ const HeaderTimer = React.memo(function HeaderTimer() {
         >
           {displayTime}
         </span>
-        {activeTask && (
+        {activeTask ? (
           <span className="text-xs text-muted-foreground truncate max-w-full">
             <ReadableText text={activeTask.content} />
           </span>
-        )}
+        ) : activeHabit ? (
+          <span className="text-xs text-muted-foreground truncate max-w-full">
+            <ReadableText text={activeHabit.name} />
+          </span>
+        ) : null}
       </div>
     </button>
   );

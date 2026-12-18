@@ -339,6 +339,11 @@ export function useMigrationStrategy() {
               ? (taskIdMap.get(l.task_id) ??
                 (await deriveMigrationId(`task:${l.task_id}`)))
               : null,
+            habit_id:
+              !l.task_id && l.habit_id
+                ? (habitIdMap.get(l.habit_id) ??
+                  (await deriveMigrationId(`habit:${l.habit_id}`)))
+                : null,
             start_time: l.start_time,
             end_time: l.end_time,
             duration_seconds: l.duration_seconds,

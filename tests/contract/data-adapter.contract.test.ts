@@ -538,6 +538,38 @@ function runAdapterContractSuite(
       const state = await adapter.focus.getTimerState(userId);
       expect(state?.is_running).toBe(false);
       expect(state?.updated_at).toBe("2026-12-08T12:00:00.000Z");
+
+      const habit = await adapter.habits.createHabit({
+        name: "Meditation",
+        color: "#4B6CB7",
+      });
+      await adapter.focus.createFocusLog({
+        user_id: userId,
+        habit_id: habit.id,
+        start_time: "2026-12-08T13:00:00.000Z",
+        end_time: "2026-12-08T13:20:00.000Z",
+        duration_seconds: 1200,
+      });
+      const logs = await adapter.focus.listFocusLogs();
+      expect(
+        logs.some(
+          (l) => l.habit_id === habit.id && (l.task_id ?? null) === null,
+        ),
+      ).toBe(true);
+
+      await adapter.focus.upsertTimerState({
+        user_id: userId,
+        mode: "focus",
+        remaining_seconds: 1200,
+        is_running: false,
+        active_task_id: null,
+        active_habit_id: habit.id,
+        ends_at: null,
+        updated_at: "2026-12-08T13:25:00.000Z",
+      });
+      const habitTimerState = await adapter.focus.getTimerState(userId);
+      expect(habitTimerState?.active_habit_id).toBe(habit.id);
+      expect(habitTimerState?.active_task_id).toBeNull();
     });
 
     it("supports profile, auth session, capabilities, and WebDAV path", async () => {
@@ -1184,6 +1216,44 @@ describe("RestApiAdapter (SQLite + Hono) optimistic concurrency & idempotent cre
         body: JSON.stringify({ id: "other-user-task", content: "Hijack" }),
       });
       expect(conflictRes.status).toBe(409);
+    } finally {
+      kagelinDb.close();
+    }
+  });
+
+  it("enforces mutual exclusivity between task and habit on focus_logs and user_timer_state", async () => {
+    const { kagelinDb, adapter } = await createRestHarness();
+    const userId = (await adapter.auth.getUserId())!;
+    try {
+      const task = await adapter.tasks.createTask({ content: "Task A" });
+      const habit = await adapter.habits.createHabit({
+        name: "Habit B",
+        color: "#4B6CB7",
+      });
+
+      await expect(
+        adapter.focus.createFocusLog({
+          user_id: userId,
+          task_id: task.id,
+          habit_id: habit.id,
+          start_time: "2026-12-08T10:00:00.000Z",
+          end_time: "2026-12-08T10:25:00.000Z",
+          duration_seconds: 1500,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        adapter.focus.upsertTimerState({
+          user_id: userId,
+          mode: "focus",
+          remaining_seconds: 1500,
+          is_running: false,
+          active_task_id: task.id,
+          active_habit_id: habit.id,
+          ends_at: null,
+          updated_at: "2026-12-08T10:00:00.000Z",
+        }),
+      ).rejects.toThrow();
     } finally {
       kagelinDb.close();
     }

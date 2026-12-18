@@ -20,6 +20,7 @@ export interface TimerState {
   remainingSeconds: number;
   completedSessions: number;
   activeTaskId: string | null;
+  activeHabitId?: string | null;
   sessionDurationSeconds?: number | null; // Full duration stamped when a session starts; null when idle
   endsAt: number | null; // Absolute server-epoch deadline (ms) while running; null when paused/idle
   sourceDeviceId: string | null; // Device that last explicitly wrote the running state (ownership marker)
@@ -36,6 +37,17 @@ export const DEFAULT_TIMER_SETTINGS: TimerSettings = {
   taskSwitchBehavior: "keepRunning",
   keepScreenAwake: false,
 };
+
+export function normalizeExclusiveFocusTarget(
+  taskId: string | null | undefined,
+  habitId: string | null | undefined,
+): { taskId: string | null; habitId: string | null } {
+  const resolvedTaskId = taskId ?? null;
+  return {
+    taskId: resolvedTaskId,
+    habitId: resolvedTaskId ? null : (habitId ?? null),
+  };
+}
 
 export function getDurationForMode(
   mode: TimerMode,

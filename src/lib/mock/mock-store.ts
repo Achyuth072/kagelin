@@ -1259,7 +1259,9 @@ export function stripDemoData(data: GuestData): GuestData {
       keptHabitIds.has(e.habit_id),
     ),
     focus_logs: (data.focus_logs ?? []).filter(
-      (l) => l.task_id === null || keptTaskIds.has(l.task_id),
+      (l) =>
+        (l.task_id === null || keptTaskIds.has(l.task_id)) &&
+        (!l.habit_id || keptHabitIds.has(l.habit_id)),
     ),
     seed_ids: [],
   };

@@ -36,10 +36,14 @@ import { useTodayFocusSessions } from "@/lib/hooks/useTodayFocusSessions";
 import { usePrefersReducedMotion } from "@/lib/hooks/usePrefersReducedMotion";
 import { useWakeLock } from "@/lib/hooks/useWakeLock";
 import { useEffect, useRef, useState } from "react";
+import { format } from "date-fns";
 import { ResetCycleButton } from "@/components/ResetCycleButton";
 import { notify } from "@/lib/notify";
 import { useTask } from "@/lib/hooks/useTasks";
 import { useToggleTask } from "@/lib/hooks/useTaskMutations";
+import { useHabit } from "@/lib/hooks/useHabits";
+import { useMarkHabitComplete } from "@/lib/hooks/useHabitMutations";
+import type { SessionClosurePrompt } from "@/components/focus/SessionClosureCard";
 
 const MODE_LABELS: Record<TimerMode, string> = {
   focus: "Focus",
@@ -66,13 +70,13 @@ export default function FocusPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
-  const [closurePrompt, setClosurePrompt] = useState<{
-    taskId: string | null;
-    durationMinutes: number;
-  } | null>(null);
+  const [closurePrompt, setClosurePrompt] =
+    useState<SessionClosurePrompt | null>(null);
 
   const { data: closureTask } = useTask(closurePrompt?.taskId ?? null);
+  const { data: closureHabit } = useHabit(closurePrompt?.habitId ?? null);
   const toggleTask = useToggleTask();
+  const markHabitComplete = useMarkHabitComplete();
 
   // Auto-starts only on an explicit "play focus" intent; plain navigation must never auto-start.
   useEffect(() => {
@@ -165,15 +169,20 @@ export default function FocusPage() {
       );
       announcedMilestoneRef.current = null;
       if (prevState?.mode === "focus" && !custom.detail?.options?.skipLog) {
+        const durationSeconds =
+          prevState.totalSeconds ??
+          prevState.sessionDurationSeconds ??
+          settings.focusDuration * 60;
         setClosurePrompt({
           taskId: prevState.activeTaskId,
-          durationMinutes: Math.round((prevState.totalSeconds || 1500) / 60),
+          habitId: prevState.activeHabitId ?? null,
+          durationMinutes: Math.round(durationSeconds / 60),
         });
       }
     };
     window.addEventListener("timer-complete", onComplete);
     return () => window.removeEventListener("timer-complete", onComplete);
-  }, [state.mode]);
+  }, [state.mode, settings.focusDuration]);
 
   // Focus page keyboard shortcuts.
   useEffect(() => {
@@ -442,10 +451,18 @@ export default function FocusPage() {
             <SessionClosureCard
               prompt={closurePrompt}
               task={closureTask}
+              habit={closureHabit}
               onMarkTaskDone={(taskId) => {
                 toggleTask.mutate({
                   id: taskId,
                   is_completed: true,
+                });
+              }}
+              onLogHabitEntry={(habitId, value) => {
+                markHabitComplete.mutate({
+                  habitId,
+                  date: format(new Date(), "yyyy-MM-dd"),
+                  value,
                 });
               }}
               onStartTimer={start}

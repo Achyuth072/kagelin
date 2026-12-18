@@ -10,7 +10,12 @@ import { focusMutations } from "@/lib/mutations/focus";
 import type { UpsertTimerStateInput } from "@/lib/mutations/focus";
 import { getDeviceId } from "@/lib/store/deviceId";
 import { computeOffset, setServerOffset } from "@/lib/store/serverClock";
-import type { TimerMode, TimerState, TimerSettings } from "@/lib/types/timer";
+import {
+  normalizeExclusiveFocusTarget,
+  type TimerMode,
+  type TimerState,
+  type TimerSettings,
+} from "@/lib/types/timer";
 import { notify } from "@/lib/notify";
 
 const VALID_MODES: TimerMode[] = ["focus", "shortBreak", "longBreak"];
@@ -24,12 +29,17 @@ function timerStateToRow(
   state: TimerState,
   settings: TimerSettings,
 ): UpsertTimerStateInput {
+  const target = normalizeExclusiveFocusTarget(
+    state.activeTaskId,
+    state.activeHabitId,
+  );
   return {
     user_id: userId,
     mode: state.mode,
     remaining_seconds: state.remainingSeconds,
     is_running: state.isRunning,
-    active_task_id: state.activeTaskId,
+    active_task_id: target.taskId,
+    active_habit_id: target.habitId,
     ends_at: state.endsAt ? new Date(state.endsAt).toISOString() : null,
     source_device_id: getDeviceId(),
     completed_sessions: state.completedSessions,
@@ -65,6 +75,14 @@ function remoteRowToState(
       : null;
   const isStaleDay = !isRunning && remoteDate !== null && remoteDate < today;
 
+  const { taskId: activeTaskId, habitId: activeHabitId } =
+    normalizeExclusiveFocusTarget(
+      typeof remote.active_task_id === "string" ? remote.active_task_id : null,
+      typeof remote.active_habit_id === "string"
+        ? remote.active_habit_id
+        : null,
+    );
+
   return {
     ...current,
     mode: isStaleDay ? "focus" : parseMode(remote.mode, current.mode),
@@ -74,8 +92,8 @@ function remoteRowToState(
         ? remote.remaining_seconds
         : current.remainingSeconds,
     isRunning,
-    activeTaskId:
-      typeof remote.active_task_id === "string" ? remote.active_task_id : null,
+    activeTaskId,
+    activeHabitId,
     completedSessions: isStaleDay ? 0 : rawCompleted,
     endsAt:
       typeof remote.ends_at === "string" ? Date.parse(remote.ends_at) : null,
