@@ -83,6 +83,44 @@ function isIdleFocusSession(
   return state.remainingSeconds === expectedSeconds;
 }
 
+function switchFocusTarget(
+  state: TimerState,
+  settings: TimerSettings,
+  target:
+    | { kind: "task"; id: string | null }
+    | { kind: "habit"; id: string | null; durationMinutes?: number | null },
+): TimerState {
+  const applyDuration = isIdleFocusSession(state, settings);
+  const hasCustomHabitDuration =
+    target.kind === "habit" &&
+    target.id !== null &&
+    target.durationMinutes != null &&
+    target.durationMinutes > 0;
+  const nextMinutes = hasCustomHabitDuration
+    ? target.durationMinutes!
+    : settings.focusDuration;
+  const nextSeconds = nextMinutes * 60;
+
+  return {
+    ...state,
+    ...(target.kind === "task"
+      ? {
+          activeTaskId: target.id,
+          ...(target.id !== null ? { activeHabitId: null } : {}),
+        }
+      : {
+          activeHabitId: target.id,
+          ...(target.id !== null ? { activeTaskId: null } : {}),
+        }),
+    ...(applyDuration
+      ? {
+          remainingSeconds: nextSeconds,
+          sessionDurationSeconds: hasCustomHabitDuration ? nextSeconds : null,
+        }
+      : {}),
+  };
+}
+
 export const useTimerStore = create<TimerStore>()(
   persist(
     (set, get) => ({
@@ -197,54 +235,25 @@ export const useTimerStore = create<TimerStore>()(
       },
 
       setActiveTaskId: (taskId: string | null) => {
-        set((s) => {
-          const resetToDefault = isIdleFocusSession(s.state, s.settings);
-          return {
-            state: {
-              ...s.state,
-              activeTaskId: taskId,
-              ...(taskId !== null ? { activeHabitId: null } : {}),
-              ...(resetToDefault
-                ? {
-                    remainingSeconds: s.settings.focusDuration * 60,
-                    sessionDurationSeconds: null,
-                  }
-                : {}),
-            },
-          };
-        });
+        set((s) => ({
+          state: switchFocusTarget(s.state, s.settings, {
+            kind: "task",
+            id: taskId,
+          }),
+        }));
       },
 
       setActiveHabitId: (
         habitId: string | null,
         durationMinutes?: number | null,
       ) => {
-        set((s) => {
-          const applyDuration = isIdleFocusSession(s.state, s.settings);
-          const nextMinutes =
-            habitId !== null && durationMinutes != null && durationMinutes > 0
-              ? durationMinutes
-              : s.settings.focusDuration;
-          const nextSeconds = nextMinutes * 60;
-          return {
-            state: {
-              ...s.state,
-              activeHabitId: habitId,
-              ...(habitId !== null ? { activeTaskId: null } : {}),
-              ...(applyDuration
-                ? {
-                    remainingSeconds: nextSeconds,
-                    sessionDurationSeconds:
-                      habitId !== null &&
-                      durationMinutes != null &&
-                      durationMinutes > 0
-                        ? nextSeconds
-                        : null,
-                  }
-                : {}),
-            },
-          };
-        });
+        set((s) => ({
+          state: switchFocusTarget(s.state, s.settings, {
+            kind: "habit",
+            id: habitId,
+            durationMinutes,
+          }),
+        }));
       },
 
       skip: () => {

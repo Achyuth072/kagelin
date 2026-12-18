@@ -51,3 +51,22 @@ export function shouldDefaultAllowFocusTimer(
     isTimeUnit(habit.unit)
   );
 }
+
+/**
+ * Normalizes `allow_focus_timer` for legacy backups and local guest storage
+ * where the field may be undefined.
+ */
+export function resolveAllowFocusTimer(
+  habit: Pick<
+    Habit,
+    | "allow_focus_timer"
+    | "habit_type"
+    | "target_type"
+    | "unit"
+    | "show_on_calendar"
+  >,
+): boolean {
+  return habit.allow_focus_timer !== undefined
+    ? Boolean(habit.allow_focus_timer)
+    : shouldDefaultAllowFocusTimer(habit);
+}

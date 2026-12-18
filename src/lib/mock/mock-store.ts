@@ -22,7 +22,7 @@ import {
 } from "@/lib/backup/types";
 import { MEET_KAGELIN_PROJECT, meetKagelinSteps } from "@/lib/meet-kagelin";
 import { periodForFrequencyDays } from "@/lib/utils/habit-frequency";
-import { shouldDefaultAllowFocusTimer } from "@/lib/utils/habit-focus";
+import { resolveAllowFocusTimer } from "@/lib/utils/habit-focus";
 import { syncDayPartWrite } from "@/lib/utils/day-part";
 
 export const STORAGE_KEY = "kanso_guest_data_v11";
@@ -636,10 +636,7 @@ class MockStore {
       if (Array.isArray(parsed.habits)) {
         parsed.habits = parsed.habits.map((h) => ({
           ...h,
-          allow_focus_timer:
-            h.allow_focus_timer !== undefined
-              ? Boolean(h.allow_focus_timer)
-              : shouldDefaultAllowFocusTimer(h),
+          allow_focus_timer: resolveAllowFocusTimer(h),
         }));
       }
       return parsed;

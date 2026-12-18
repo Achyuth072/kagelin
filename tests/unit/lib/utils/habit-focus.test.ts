@@ -3,6 +3,7 @@ import {
   isTimeUnit,
   convertMinutesToHabitUnit,
   shouldDefaultAllowFocusTimer,
+  resolveAllowFocusTimer,
 } from "@/lib/utils/habit-focus";
 
 describe("habit-focus helpers", () => {
@@ -69,6 +70,25 @@ describe("habit-focus helpers", () => {
       shouldDefaultAllowFocusTimer({
         habit_type: "measurable",
         target_type: "at_most",
+        unit: "minutes",
+      }),
+    ).toBe(false);
+  });
+
+  it("normalizes undefined allow_focus_timer via default heuristic while preserving explicit values", () => {
+    expect(
+      resolveAllowFocusTimer({
+        allow_focus_timer: undefined,
+        habit_type: "measurable",
+        target_type: "at_least",
+        unit: "minutes",
+      }),
+    ).toBe(true);
+    expect(
+      resolveAllowFocusTimer({
+        allow_focus_timer: false,
+        habit_type: "measurable",
+        target_type: "at_least",
         unit: "minutes",
       }),
     ).toBe(false);

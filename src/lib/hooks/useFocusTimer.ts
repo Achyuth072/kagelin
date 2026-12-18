@@ -121,25 +121,31 @@ export function useFocusTimer() {
       }
 
       if (!options?.skipLog && prevState.mode === "focus") {
+        const completedSeconds =
+          prevState.sessionDurationSeconds ?? settings.focusDuration * 60;
         if (prevState.activeTaskId || prevState.activeHabitId) {
           logFocusSessionMutation({
             task_id: prevState.activeTaskId,
             habit_id: prevState.activeHabitId,
-            durationSeconds: settings.focusDuration * 60,
+            durationSeconds: completedSeconds,
           });
         }
         useFocusHistoryStore.getState().addSession({
           taskId: prevState.activeTaskId,
           habitId: prevState.activeHabitId,
-          duration: settings.focusDuration * 60,
+          duration: completedSeconds,
           completedAt: new Date().toISOString(),
         });
       }
 
       if (prevState.mode === "focus") {
+        const completedSeconds =
+          prevState.sessionDurationSeconds ?? settings.focusDuration * 60;
         trackTelemetry("focus_session", {
           status: "completed",
-          duration_minutes: clampFocusDurationMinutes(settings.focusDuration),
+          duration_minutes: clampFocusDurationMinutes(
+            Math.round(completedSeconds / 60),
+          ),
         });
         play("sessionComplete");
       } else {

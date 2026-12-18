@@ -1,7 +1,6 @@
 "use client";
 
 import { createElement, useState } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { format, parseISO } from "date-fns";
 import {
@@ -46,7 +45,7 @@ import {
   useHabitFocusSummary,
   type HabitFocusSummary,
 } from "@/lib/hooks/useHabitFocusSummary";
-import { primeHabitFocus } from "@/lib/hooks/useStartTaskFocus";
+import { HabitFocusLink } from "@/components/habits/shared/HabitFocusLink";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { getContrastingColor } from "@/lib/utils/color";
 import { dayValue } from "@/lib/utils/habit-score";
@@ -175,18 +174,7 @@ function HabitQuickLogBar({
 
       <div className="flex items-center gap-1.5 shrink-0">
         {habit.allow_focus_timer && (
-          <Link
-            href="/focus"
-            onClick={() => {
-              trigger("thud");
-              primeHabitFocus(habit);
-            }}
-            aria-label={`Start focus for ${habitLabel}`}
-            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-border bg-background hover:bg-accent text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
-          >
-            <Timer className="h-3.5 w-3.5" strokeWidth={2.25} />
-            <span>Focus</span>
-          </Link>
+          <HabitFocusLink habit={habit} label={habitLabel} />
         )}
 
         {isMeasurable ? (

@@ -201,6 +201,20 @@ export function useHabitEditorForm({
     }
   };
 
+  const maybeAutoEnableFocus = (
+    nextTargetType: CreateHabitInput["target_type"],
+    nextUnit: string | undefined,
+  ) => {
+    if (
+      !habit &&
+      !focusTouchedRef.current &&
+      nextTargetType !== "at_most" &&
+      isTimeUnit(nextUnit)
+    ) {
+      setValue("allow_focus_timer", true, { shouldValidate: true });
+    }
+  };
+
   const habitViewProps = {
     name,
     setName: (v: string) => setValue("name", v, { shouldValidate: true }),
@@ -231,19 +245,14 @@ export function useHabitEditorForm({
     setTargetValue: (v: number | undefined) =>
       setValue("target_value", v, { shouldValidate: true }),
     targetType,
-    setTargetType: (v: CreateHabitInput["target_type"]) =>
-      setValue("target_type", v, { shouldValidate: true }),
+    setTargetType: (v: CreateHabitInput["target_type"]) => {
+      setValue("target_type", v, { shouldValidate: true });
+      maybeAutoEnableFocus(v, unit);
+    },
     unit,
     setUnit: (v: string) => {
       setValue("unit", v, { shouldValidate: true });
-      if (
-        !habit &&
-        !focusTouchedRef.current &&
-        targetType !== "at_most" &&
-        isTimeUnit(v)
-      ) {
-        setValue("allow_focus_timer", true, { shouldValidate: true });
-      }
+      maybeAutoEnableFocus(targetType, v);
     },
     question,
     setQuestion: (v: string) =>

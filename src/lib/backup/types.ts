@@ -5,7 +5,7 @@ import type { FocusLog } from "@/lib/types/focus";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { Profile, UserSettings } from "@/lib/types/profile";
 import { resolveTaskDayPart } from "@/lib/utils/day-part";
-import { shouldDefaultAllowFocusTimer } from "@/lib/utils/habit-focus";
+import { resolveAllowFocusTimer } from "@/lib/utils/habit-focus";
 
 export interface Label extends MaybeUnreadable {
   id: string;
@@ -70,10 +70,7 @@ export function normalizeBackupHabit(habit: Habit): Habit {
   return {
     ...habit,
     show_on_calendar: Boolean(habit.show_on_calendar ?? false),
-    allow_focus_timer:
-      habit.allow_focus_timer !== undefined
-        ? Boolean(habit.allow_focus_timer)
-        : shouldDefaultAllowFocusTimer(habit),
+    allow_focus_timer: resolveAllowFocusTimer(habit),
     default_duration_minutes: habit.default_duration_minutes ?? null,
   };
 }
