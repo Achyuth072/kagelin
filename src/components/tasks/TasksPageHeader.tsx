@@ -33,7 +33,6 @@ import {
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useShortcutTips } from "@/lib/hooks/useShortcutTips";
 import { cn } from "@/lib/utils";
-import { SyncIndicator } from "@/components/ui/SyncIndicator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import * as m from "motion/react-m";
 import { SEIJAKU_SPRING_FAST } from "@/lib/motion";
@@ -103,11 +102,6 @@ function TasksPageHeaderBase({
 
   return (
     <div className="flex items-center gap-2.5 sm:gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide touch-pan-x">
-      {/* Desktop only — on mobile the spinner lives in the top Header bar */}
-      <span className="hidden md:flex items-center">
-        <SyncIndicator />
-      </span>
-
       <Tabs
         value={activeView}
         onValueChange={(v) => {

@@ -20,10 +20,6 @@ vi.mock("@/components/CompletedTasksProvider", () => ({
   useCompletedTasks: vi.fn(() => ({ openSheet: vi.fn() })),
 }));
 
-vi.mock("@/components/ui/SyncIndicator", () => ({
-  SyncIndicator: () => null,
-}));
-
 describe("TasksPageHeader", () => {
   it("offers the Board tab", () => {
     render(
