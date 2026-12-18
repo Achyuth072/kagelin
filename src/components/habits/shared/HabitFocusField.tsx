@@ -30,7 +30,7 @@ export function HabitDurationPresets({
   const { trigger } = useHaptic();
   const chipClass = (active: boolean) =>
     cn(
-      "h-8 px-2 rounded-lg text-xs font-medium tabular-nums border transition-seijaku-fast cursor-pointer",
+      "h-9 sm:h-8 px-2 rounded-lg text-xs font-medium tabular-nums border transition-seijaku-fast cursor-pointer",
       active
         ? "bg-accent border-border-strong text-brand-text font-semibold"
         : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
@@ -99,7 +99,7 @@ export function HabitFocusField({
           aria-pressed={allowFocusTimer}
           aria-label="Focus timer"
           className={cn(
-            "h-8 px-2.5 rounded-lg text-[13px] font-medium tracking-tight border transition-seijaku-fast shrink-0 cursor-pointer",
+            "h-9 sm:h-8 px-2.5 rounded-lg text-[13px] font-medium tracking-tight border transition-seijaku-fast shrink-0 cursor-pointer",
             allowFocusTimer
               ? "bg-accent border-border-strong text-brand-text font-semibold"
               : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QueryClientContext } from "@tanstack/react-query";
@@ -18,10 +18,19 @@ import { useHabits, type HabitWithEntries } from "@/lib/hooks/useHabits";
 import { selectHabitsToday } from "@/lib/utils/habits-today";
 import { HabitsTodayModule } from "@/components/habits/HabitsTodayModule";
 import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 import { getLingeringTasks } from "@/lib/utils/day-cut";
 import { formatTodayLimitLabel } from "@/lib/utils/dayContext";
@@ -107,6 +116,9 @@ function DailyBriefStripView({
 }: DailyBriefStripViewProps) {
   const router = useRouter();
   const { trigger } = useHaptic();
+  const isMobile = useMediaQuery("(max-width: 640px)");
+  const [habitsOpen, setHabitsOpen] = useState(false);
+  useBackNavigation(habitsOpen && isMobile, () => setHabitsOpen(false));
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
   const todayLimit = useUiStore((state) => state.todayLimit);
@@ -211,29 +223,61 @@ function DailyBriefStripView({
         </span>
       </button>
 
-      {habitsTotal > 0 && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              onClick={() => trigger("toggle")}
-              className={PILL_CLASS}
-              aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
+      {habitsTotal > 0 &&
+        (isMobile ? (
+          <Drawer open={habitsOpen} onOpenChange={setHabitsOpen}>
+            <DrawerTrigger asChild>
+              <button
+                type="button"
+                onClick={() => trigger("toggle")}
+                className={PILL_CLASS}
+                aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
+              >
+                <Repeat
+                  className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                  strokeWidth={2.25}
+                />
+                <span>
+                  {habitsDone}/{habitsTotal} habits
+                </span>
+              </button>
+            </DrawerTrigger>
+            <DrawerContent className="p-0 overflow-hidden">
+              <DrawerTitle className="sr-only">Habits Today</DrawerTitle>
+              <DrawerDescription className="sr-only">
+                Quick check-in for habits due today
+              </DrawerDescription>
+              <div className="overflow-y-auto scrollbar-hide px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+                <HabitsTodayModule habits={habits} variant="drawer" />
+              </div>
+            </DrawerContent>
+          </Drawer>
+        ) : (
+          <Popover open={habitsOpen} onOpenChange={setHabitsOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                onClick={() => trigger("toggle")}
+                className={PILL_CLASS}
+                aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
+              >
+                <Repeat
+                  className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                  strokeWidth={2.25}
+                />
+                <span>
+                  {habitsDone}/{habitsTotal} habits
+                </span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-80 max-w-[calc(100vw-2rem)] p-3"
             >
-              <Repeat
-                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                strokeWidth={2.25}
-              />
-              <span>
-                {habitsDone}/{habitsTotal} habits
-              </span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-80 p-3">
-            <HabitsTodayModule habits={habits} variant="popover" />
-          </PopoverContent>
-        </Popover>
-      )}
+              <HabitsTodayModule habits={habits} variant="popover" />
+            </PopoverContent>
+          </Popover>
+        ))}
 
       <Link href="/calendar" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
         <Calendar

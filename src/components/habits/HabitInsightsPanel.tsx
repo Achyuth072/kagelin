@@ -165,7 +165,7 @@ function HabitQuickLogBar({
   return (
     <div
       data-testid="habit-quick-log-bar"
-      className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5"
     >
       <div className="min-w-0">
         <div className="type-ui text-foreground truncate">{dateLabel}</div>
@@ -191,7 +191,7 @@ function HabitQuickLogBar({
                 data-testid="habit-quick-log-quantity"
                 aria-label={`Log ${habitLabel} for ${dateLabel}`}
                 className={cn(
-                  "h-7 px-2.5 rounded-md border text-xs font-mono tabular-nums transition-colors cursor-pointer",
+                  "h-9 sm:h-7 px-2.5 rounded-md border text-xs font-mono tabular-nums transition-colors cursor-pointer",
                   isDone
                     ? "border-border/60 bg-card text-foreground"
                     : "border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground",
@@ -208,7 +208,7 @@ function HabitQuickLogBar({
                 onLogValue(targetDate, currentNumericValue + 1);
                 trigger("success");
               }}
-              className="h-7 w-7 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
+              className="h-9 w-9 sm:h-7 sm:w-7 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
             </button>
@@ -225,7 +225,7 @@ function HabitQuickLogBar({
             aria-pressed={isDone}
             onClick={() => onToggle(targetDate)}
             className={cn(
-              "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer shrink-0",
+              "inline-flex items-center gap-1.5 h-9 sm:h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer shrink-0",
               isDone
                 ? "border-transparent"
                 : isSkipped || isRest
@@ -387,7 +387,7 @@ export function HabitInsightsPanel({
             size="sm"
             onClick={handleExportHistory}
             disabled={isExporting || entries.length === 0}
-            className="gap-1.5 h-7 text-xs text-muted-foreground hover:text-brand transition-colors -my-1"
+            className="gap-1.5 h-9 sm:h-7 text-xs text-muted-foreground hover:text-brand transition-colors -my-1"
           >
             {isExporting ? (
               <Loader2

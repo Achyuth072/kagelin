@@ -89,17 +89,23 @@ function LogWinPopoverView({
             variant="ghost"
             size="sm"
             aria-label="Log a Win"
-            className="h-9 items-center gap-1.5 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 text-xs font-medium"
+            className="h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
           >
-            <Award className="h-3.5 w-3.5 text-brand-text" strokeWidth={2.25} />
-            <span>Log a Win</span>
+            <Award
+              className="h-4 w-4 text-foreground/70 shrink-0"
+              strokeWidth={2.25}
+            />
+            <span className="hidden lg:inline">Log a Win</span>
           </Button>
         )}
       </PopoverTrigger>
-      <PopoverContent align={align} className="w-72 p-3">
+      <PopoverContent
+        align={align}
+        className="w-72 max-w-[calc(100vw-2rem)] p-3"
+      >
         <form onSubmit={handleSubmit} className="space-y-2.5">
           <div>
-            <p className="text-xs font-medium text-foreground">Log a Win</p>
+            <p className="type-ui text-foreground">Log a Win</p>
             <p className="type-micro text-muted-foreground mt-0.5">
               Record something you already finished today.
             </p>
@@ -111,13 +117,13 @@ function LogWinPopoverView({
               placeholder="What did you finish?"
               aria-label="Win description"
               autoFocus
-              className="h-8 text-xs"
+              className="h-9 sm:h-8 text-base sm:text-xs"
             />
             <Button
               type="submit"
               size="sm"
               disabled={!trimmed}
-              className="h-8 px-2.5 text-xs shrink-0"
+              className="h-9 sm:h-8 px-3 sm:px-2.5 text-xs shrink-0"
             >
               Log
             </Button>

@@ -81,9 +81,19 @@ const INITIAL_TALLIES: DayCutTallies = {
 
 const MAX_TOMORROW_ANCHORS = 3;
 
-export function DayCutDialog(props: DayCutDialogProps) {
-  if (!props.open) return null;
-  return <DayCutDialogContent {...props} />;
+export function DayCutDialog({ open, onOpenChange }: DayCutDialogProps) {
+  const [hasOpened, setHasOpened] = useState(open);
+  if (open && !hasOpened) {
+    setHasOpened(true);
+  }
+
+  return (
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      {hasOpened ? (
+        <DayCutDialogContent open={open} onOpenChange={onOpenChange} />
+      ) : null}
+    </ResponsiveDialog>
+  );
 }
 
 function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
@@ -446,73 +456,71 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
           : "Close the Day.";
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="sm:max-w-lg bg-card border border-border rounded-xl p-0 overflow-hidden gap-0">
-        <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
-          <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand-text">
-            {headerEyebrow}
-          </p>
-          <ResponsiveDialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
-            {headerTitle}
-          </ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className="sr-only">
-            Three-step Close the Day ritual to review progress, triage
-            unfinished tasks, and pick tomorrow&apos;s anchors.
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+    <ResponsiveDialogContent className="sm:max-w-lg bg-card border border-border rounded-t-xl sm:rounded-xl p-0 overflow-hidden gap-0">
+      <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
+        <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand-text">
+          {headerEyebrow}
+        </p>
+        <ResponsiveDialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
+          {headerTitle}
+        </ResponsiveDialogTitle>
+        <ResponsiveDialogDescription className="sr-only">
+          Three-step Close the Day ritual to review progress, triage unfinished
+          tasks, and pick tomorrow&apos;s anchors.
+        </ResponsiveDialogDescription>
+      </ResponsiveDialogHeader>
 
-        {step === 1 && (
-          <StepOneReview
-            completedToday={completedToday}
-            loggedWins={pendingLoggedWins}
-            focusMinutes={focusMinutes}
-            pendingHabits={pendingHabits}
-            winInput={winInput}
-            onWinInputChange={setWinInput}
-            onLogWinSubmit={handleLogWinSubmit}
-            onCheckOffHabit={handleCheckOffHabit}
-            onContinue={() => setStep(2)}
-          />
-        )}
+      {step === 1 && (
+        <StepOneReview
+          completedToday={completedToday}
+          loggedWins={pendingLoggedWins}
+          focusMinutes={focusMinutes}
+          pendingHabits={pendingHabits}
+          winInput={winInput}
+          onWinInputChange={setWinInput}
+          onLogWinSubmit={handleLogWinSubmit}
+          onCheckOffHabit={handleCheckOffHabit}
+          onContinue={() => setStep(2)}
+        />
+      )}
 
-        {step === 2 && (
-          <StepTwoTriage
-            queueLength={queue.length}
-            remaining={remaining}
-            currentTask={currentTask}
-            projectsMap={projectsMap}
-            summaryParts={summaryParts}
-            stepFormOpen={stepFormOpen}
-            stepInput={stepInput}
-            onOpenStepForm={() => setStepFormOpen(true)}
-            onStepInputChange={setStepInput}
-            onBreakIntoStepSubmit={handleBreakIntoStepSubmit}
-            onScheduleDecision={handleScheduleDecision}
-            onDrop={handleDrop}
-            onMoveRemainingToday={handleMoveRemainingToday}
-            onContinue={enterStep3}
-          />
-        )}
+      {step === 2 && (
+        <StepTwoTriage
+          queueLength={queue.length}
+          remaining={remaining}
+          currentTask={currentTask}
+          projectsMap={projectsMap}
+          summaryParts={summaryParts}
+          stepFormOpen={stepFormOpen}
+          stepInput={stepInput}
+          onOpenStepForm={() => setStepFormOpen(true)}
+          onStepInputChange={setStepInput}
+          onBreakIntoStepSubmit={handleBreakIntoStepSubmit}
+          onScheduleDecision={handleScheduleDecision}
+          onDrop={handleDrop}
+          onMoveRemainingToday={handleMoveRemainingToday}
+          onContinue={enterStep3}
+        />
+      )}
 
-        {step === 3 && (
-          <StepThreeAnchor
-            candidates={tomorrowCandidates}
-            selectedAnchorIds={selectedAnchorIds}
-            onToggleAnchor={toggleAnchor}
-            onConfirm={handleConfirmAnchors}
-          />
-        )}
+      {step === 3 && (
+        <StepThreeAnchor
+          candidates={tomorrowCandidates}
+          selectedAnchorIds={selectedAnchorIds}
+          onToggleAnchor={toggleAnchor}
+          onConfirm={handleConfirmAnchors}
+        />
+      )}
 
-        {step === "closed" && (
-          <DayClosedView
-            completedCount={completedToday.length + pendingLoggedWins.length}
-            focusMinutes={focusMinutes}
-            anchorCount={selectedAnchorIds.length}
-            onDone={() => onOpenChange(false)}
-          />
-        )}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+      {step === "closed" && (
+        <DayClosedView
+          completedCount={completedToday.length + pendingLoggedWins.length}
+          focusMinutes={focusMinutes}
+          anchorCount={selectedAnchorIds.length}
+          onDone={() => onOpenChange(false)}
+        />
+      )}
+    </ResponsiveDialogContent>
   );
 }
 
@@ -790,7 +798,7 @@ function StepTwoTriage({
                   variant="outline"
                   size="sm"
                   onClick={onOpenStepForm}
-                  className="h-7 text-xs"
+                  className="h-9 sm:h-7 text-xs"
                 >
                   Break into a Step
                 </Button>
@@ -878,7 +886,7 @@ function StepTwoTriage({
         <button
           type="button"
           onClick={onMoveRemainingToday}
-          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-seijaku-fast"
+          className="min-h-9 sm:min-h-0 px-2 -mx-2 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-seijaku-fast"
         >
           Move remaining ({remaining}) to Today
         </button>

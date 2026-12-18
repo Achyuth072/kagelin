@@ -175,7 +175,7 @@ const ScheduleView = memo(
                           })}
                         >
                           {/* Time */}
-                          <div className="shrink-0 w-20 text-sm text-foreground/80">
+                          <div className="shrink-0 w-16 sm:w-20 text-sm text-foreground/80">
                             {event.allDay ? (
                               "All day"
                             ) : (

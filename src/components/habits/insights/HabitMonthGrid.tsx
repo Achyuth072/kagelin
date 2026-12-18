@@ -129,7 +129,7 @@ export function HabitMonthGrid({ habit }: HabitMonthGridProps) {
               aria-label="Previous month"
               disabled={!canGoPrev}
               onClick={handlePrev}
-              className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg text-muted-foreground hover:text-brand hover:bg-brand/10 transition-seijaku-fast focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+              className="h-9 w-9 sm:h-8 sm:w-8 rounded-lg text-muted-foreground hover:text-brand hover:bg-brand/10 transition-seijaku-fast focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={2.25} />
             </Button>
@@ -139,7 +139,7 @@ export function HabitMonthGrid({ habit }: HabitMonthGridProps) {
               aria-label="Next month"
               disabled={!canGoNext}
               onClick={handleNext}
-              className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg text-muted-foreground hover:text-brand hover:bg-brand/10 transition-seijaku-fast focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+              className="h-9 w-9 sm:h-8 sm:w-8 rounded-lg text-muted-foreground hover:text-brand hover:bg-brand/10 transition-seijaku-fast focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
             >
               <ChevronRight className="h-4 w-4" strokeWidth={2.25} />
             </Button>

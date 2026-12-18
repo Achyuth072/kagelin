@@ -57,7 +57,7 @@ export function FirstStepForm({
         type="submit"
         size={isSmall ? "sm" : undefined}
         disabled={!value.trim()}
-        className={cn("shrink-0", isSmall && "h-8 text-xs")}
+        className={cn("shrink-0", isSmall && "h-9 sm:h-8 text-xs")}
       >
         {submitLabel}
       </Button>

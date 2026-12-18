@@ -127,7 +127,13 @@ function ThreeStrikePromptContent({
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/80">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onClose}
+            className="h-9 sm:h-8"
+          >
             Move anyway
           </Button>
           <div className="flex items-center gap-2">
@@ -136,6 +142,7 @@ function ThreeStrikePromptContent({
               variant="outline"
               size="sm"
               onClick={handleSomeday}
+              className="h-9 sm:h-8"
             >
               Someday
             </Button>
@@ -144,6 +151,7 @@ function ThreeStrikePromptContent({
               variant="destructive"
               size="sm"
               onClick={handleDrop}
+              className="h-9 sm:h-8"
             >
               Drop
             </Button>

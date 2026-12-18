@@ -77,7 +77,7 @@ function TasksPageHeaderBase({
   const isFilterActive = currentSort !== "date" || currentGroup !== "none";
 
   return (
-    <div className="flex items-center gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide">
+    <div className="flex items-center gap-2.5 sm:gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide touch-pan-x">
       {/* Desktop only — on mobile the spinner lives in the top Header bar */}
       <span className="hidden md:flex items-center">
         <SyncIndicator />
@@ -91,7 +91,7 @@ function TasksPageHeaderBase({
           trigger("toggle");
           onViewModeChange(next);
         }}
-        className="h-10"
+        className="h-10 shrink-0"
       >
         <TabsList>
           <TabsTrigger
@@ -135,7 +135,7 @@ function TasksPageHeaderBase({
 
       <div
         className={cn(
-          "flex items-center h-10 bg-secondary/10 hover:bg-secondary/15 border border-border/40 transition-colors duration-100 shadow-none min-w-0",
+          "flex items-center h-10 bg-secondary/10 hover:bg-secondary/15 border border-border/40 transition-colors duration-100 shadow-none shrink-0 md:shrink md:min-w-0",
           isFilterActive
             ? "pl-1 pr-1.5 rounded-lg"
             : "w-10 justify-center rounded-lg",
@@ -199,7 +199,7 @@ function TasksPageHeaderBase({
 
         {isFilterActive && (
           <div
-            className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide min-w-0 pl-1.5 pr-1.5 animate-in fade-in duration-150 flex-nowrap"
+            className="flex items-center gap-1.5 md:overflow-x-auto scrollbar-hide md:min-w-0 pl-1.5 pr-1.5 animate-in fade-in duration-150 flex-nowrap"
             style={{
               touchAction: "pan-x",
               overscrollBehaviorX: "contain",

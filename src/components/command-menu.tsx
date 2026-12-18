@@ -1138,9 +1138,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         }}
       />
 
-      {dayCutOpen && (
-        <DayCutDialog open={dayCutOpen} onOpenChange={setDayCutOpen} />
-      )}
+      <DayCutDialog open={dayCutOpen} onOpenChange={setDayCutOpen} />
     </>
   );
 }

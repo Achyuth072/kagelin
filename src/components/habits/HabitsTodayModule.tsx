@@ -37,7 +37,7 @@ import { HabitQuantityPopover } from "@/components/habits/HabitQuantityPopover";
 
 interface HabitsTodayModuleProps {
   habits: HabitWithEntries[];
-  variant?: "rail" | "popover";
+  variant?: "rail" | "popover" | "drawer";
   defaultCollapsed?: boolean;
 }
 
@@ -74,8 +74,8 @@ export function HabitsTodayModule({
         id={listId}
         data-testid="habits-today-list"
         className={cn(
-          "space-y-1.5",
-          variant === "popover" && "max-h-72 overflow-y-auto pr-0.5",
+          "space-y-1",
+          variant === "popover" && "max-h-96 overflow-y-auto scrollbar-hide",
         )}
       >
         {items.map((item) => (
@@ -84,7 +84,7 @@ export function HabitsTodayModule({
       </ul>
     );
 
-  if (variant === "popover") {
+  if (variant === "popover" || variant === "drawer") {
     return (
       <div data-testid="habits-today-module" className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -101,7 +101,7 @@ export function HabitsTodayModule({
           </div>
           <Link
             href="/habits"
-            className="type-micro text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 transition-colors"
+            className="type-micro text-muted-foreground hover:text-foreground min-h-9 sm:min-h-0 px-1.5 -mr-1.5 rounded-md inline-flex items-center gap-0.5 transition-colors"
           >
             <span>Habits</span>
             <ArrowUpRight className="h-3 w-3" strokeWidth={2.25} />
@@ -188,16 +188,16 @@ function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
   return (
     <li
       data-testid={`habits-today-row-${habit.id}`}
-      className="flex items-center justify-between gap-2 py-1 px-1.5 -mx-1.5 rounded-lg hover:bg-secondary/40 transition-colors"
+      className="flex items-center justify-between gap-2 min-h-11 sm:min-h-9 py-1.5 px-1.5 rounded-lg hover:bg-secondary/40 transition-colors"
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         {isMeasurable ? (
           <span
             className={cn(
-              "h-5 w-5 rounded-full shrink-0 inline-flex items-center justify-center border",
+              "h-5 w-5 rounded-md shrink-0 inline-flex items-center justify-center border",
               completedToday
                 ? "border-transparent"
-                : "border-border-strong bg-transparent",
+                : "border-border-strong bg-secondary/50",
             )}
             style={
               completedToday
@@ -210,10 +210,10 @@ function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
             aria-hidden="true"
           >
             {completedToday ? (
-              <Check className="h-3 w-3" strokeWidth={2.25} />
+              <Check className="h-3.5 w-3.5" strokeWidth={2.25} />
             ) : (
               <span
-                className="h-1.5 w-1.5 rounded-full"
+                className="h-2 w-2 rounded-[3px]"
                 style={{ backgroundColor: habit.color }}
               />
             )}
@@ -229,12 +229,12 @@ function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
             aria-pressed={completedToday}
             onClick={() => onToggle(todayKey)}
             className={cn(
-              "h-5 w-5 rounded-full shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer",
+              "relative h-5 w-5 rounded-md shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer before:content-[''] before:absolute before:-inset-2",
               completedToday
                 ? "border-transparent"
                 : isSkippedOrRest
-                  ? "border-border bg-secondary text-muted-foreground"
-                  : "border-border-strong hover:border-foreground/60 bg-transparent",
+                  ? "border-dashed border-border-strong bg-secondary text-muted-foreground"
+                  : "border-border-strong bg-secondary/50 hover:border-foreground/60",
             )}
             style={
               completedToday
@@ -292,7 +292,7 @@ function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
                 type="button"
                 aria-label={`Log ${habitLabel}`}
                 className={cn(
-                  "h-6 px-2 rounded-md border text-[11px] font-mono tabular-nums transition-colors cursor-pointer",
+                  "h-9 sm:h-6 px-2.5 sm:px-2 rounded-md border text-[11px] font-mono tabular-nums transition-colors cursor-pointer",
                   completedToday
                     ? "border-border/60 bg-secondary/50 text-foreground"
                     : "border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground",
@@ -308,7 +308,7 @@ function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
                 onLogValue(todayKey, currentNumericValue + 1);
                 trigger("success");
               }}
-              className="h-6 w-6 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
+              className="h-9 w-9 sm:h-6 sm:w-6 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
             >
               <Plus className="h-3 w-3" strokeWidth={2.25} />
             </button>

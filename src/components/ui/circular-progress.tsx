@@ -55,7 +55,7 @@ export function CircularProgress({
           r={radius}
           fill="none"
           strokeWidth={strokeWidth}
-          className="stroke-secondary"
+          className="stroke-border-strong"
         />
         <circle
           cx={size / 2}

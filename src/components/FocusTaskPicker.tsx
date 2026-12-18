@@ -382,7 +382,7 @@ export function FocusTaskPicker() {
                 trigger("toggle");
                 setShowAllHabits((prev) => !prev);
               }}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="min-h-9 sm:min-h-0 py-1.5 sm:py-0 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
               {showAllHabits
                 ? "Hide non-focus habits"
@@ -401,7 +401,7 @@ export function FocusTaskPicker() {
           onClick={handleChipTap}
           whileTap={{ scale: 0.97 }}
           className={cn(
-            "flex items-center gap-2 rounded-full px-3 py-2 min-h-[32px] max-w-[240px] truncate transition-colors duration-150 cursor-pointer",
+            "flex items-center gap-2 rounded-full px-3 py-2 min-h-[36px] sm:min-h-[32px] max-w-[240px] truncate transition-colors duration-150 cursor-pointer",
             hasActiveTarget
               ? "bg-secondary/40 border border-border/60 hover:bg-secondary/60 hover:border-brand/40"
               : "border-dashed border-border/60 bg-transparent hover:bg-secondary/40 hover:border-brand/40",
@@ -454,7 +454,7 @@ export function FocusTaskPicker() {
                       setActiveTab(tab);
                     }}
                     className={cn(
-                      "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer",
+                      "flex-1 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer",
                       isSelected
                         ? "bg-card text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground",

@@ -478,7 +478,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                 setPriorityOpen((prev) => !prev);
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
+                "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-9 sm:h-8 shadow-none",
                 priority !== 4
                   ? "bg-accent border-border-strong font-semibold text-foreground"
                   : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
@@ -511,7 +511,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
             <div
               role="group"
               aria-label="Day Part"
-              className="inline-flex items-center rounded-md border border-border bg-secondary p-0.5 h-7 sm:h-8"
+              className="inline-flex items-center rounded-md border border-border bg-secondary p-0.5 h-9 sm:h-8"
             >
               {DAY_PARTS.map((part) => {
                 const isSelected = dayPart === part;
@@ -703,7 +703,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         >
           <SelectTrigger
             onPointerDown={() => trigger("toggle")}
-            className="flex items-center gap-2 bg-secondary hover:bg-accent border border-border rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors max-w-[180px] h-9 shadow-none text-foreground [&>svg]:opacity-100 [&>svg]:text-foreground shrink-0"
+            className="flex items-center gap-2 bg-secondary hover:bg-accent border border-border rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors min-w-0 max-w-[180px] h-9 shadow-none text-foreground [&>svg]:opacity-100 [&>svg]:text-foreground"
           >
             <SelectValue placeholder="Inbox" />
           </SelectTrigger>
@@ -740,7 +740,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           </SelectContent>
         </Select>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {mode === "create" && (
             <span className="type-micro font-mono text-muted-foreground hidden sm:inline">
               Shift+↵ add another

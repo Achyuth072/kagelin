@@ -29,8 +29,8 @@ export function HabitFocusLink({
       aria-label={`Start focus for ${label}`}
       className={
         compact
-          ? "h-6 w-6 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors shrink-0"
-          : "inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-border bg-background hover:bg-accent text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          ? "h-9 w-9 sm:h-6 sm:w-6 rounded-md border border-border-strong/70 bg-secondary/70 hover:bg-accent text-foreground/80 hover:text-foreground inline-flex items-center justify-center transition-colors shrink-0"
+          : "inline-flex items-center gap-1 h-9 sm:h-7 px-2.5 rounded-lg border border-border-strong/70 bg-secondary/70 hover:bg-accent text-xs font-medium text-foreground/80 hover:text-foreground transition-colors shrink-0"
       }
     >
       <Timer
