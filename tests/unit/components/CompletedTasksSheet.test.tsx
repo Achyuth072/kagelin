@@ -144,4 +144,35 @@ describe("CompletedTasksSheet (Logbook)", () => {
       screen.getByText(new RegExp(format(new Date(daysAgo(90)), "MMM d"))),
     ).toBeDefined();
   });
+
+  it("uncompleting a task in Logbook clears completed_at and does not add a do_date", async () => {
+    const yesterdayStr = new Date(Date.now() - 86400000).toISOString();
+    mockStore.addTask({
+      id: "logbook-uncomplete-1",
+      content: "Finished yesterday without dates",
+      is_completed: true,
+      completed_at: yesterdayStr,
+      do_date: null,
+      due_date: null,
+    });
+
+    render(
+      <Wrapper>
+        <CompletedTasksSheet open={true} onOpenChange={() => {}} />
+      </Wrapper>,
+    );
+
+    await screen.findByText("Finished yesterday without dates");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark task incomplete" }),
+    );
+
+    await vi.waitFor(() => {
+      const updated = mockStore.getTask("logbook-uncomplete-1");
+      expect(updated?.is_completed).toBe(false);
+      expect(updated?.completed_at).toBeNull();
+      expect(updated?.do_date).toBeNull();
+      expect(updated?.due_date).toBeNull();
+    });
+  });
 });

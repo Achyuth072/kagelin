@@ -90,6 +90,7 @@ export interface UpdateTaskInput {
   is_evening?: boolean;
   day_part?: DayPart | null;
   is_completed?: boolean;
+  completed_at?: string | null;
   day_order?: number;
   project_id?: string | null;
   recurrence?: RecurrenceRule | null;

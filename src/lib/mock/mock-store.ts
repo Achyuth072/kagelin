@@ -764,12 +764,20 @@ class MockStore {
 
     const updatedTasks = [...this.data.tasks];
     const current = updatedTasks[index];
-    updatedTasks[index] = {
+    const now = new Date().toISOString();
+    const updated: Task = {
       ...current,
       ...updates,
       version: (current.version ?? 1) + 1,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     };
+    if (
+      updates.is_completed !== undefined &&
+      updates.completed_at === undefined
+    ) {
+      updated.completed_at = updates.is_completed ? now : null;
+    }
+    updatedTasks[index] = updated;
     this.data.tasks = updatedTasks;
 
     this.saveToStorage();

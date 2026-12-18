@@ -182,17 +182,18 @@ function findCachedTaskVersion(
   snapshot: TasksSnapshot,
   id: string,
 ): number | undefined {
-  const fromList = findCachedEntityVersion(
+  let maxVersion = findCachedEntityVersion(
     [...snapshot.tasks, ...snapshot.subtasks],
     id,
   );
-  if (fromList !== undefined) return fromList;
   for (const [, task] of snapshot.singleTasks) {
     if (task?.id === id && typeof task.version === "number") {
-      return task.version;
+      if (maxVersion === undefined || task.version > maxVersion) {
+        maxVersion = task.version;
+      }
     }
   }
-  return undefined;
+  return maxVersion;
 }
 
 function writeServerTaskToCache(
@@ -513,10 +514,18 @@ export function useUpdateTask() {
         rawRest,
         existing ? resolveTaskDayPart(existing) : undefined,
       );
+      const completionPatch =
+        rest.is_completed !== undefined && rest.completed_at === undefined
+          ? {
+              completed_at: rest.is_completed ? new Date().toISOString() : null,
+            }
+          : null;
       const postponePatch = resolvePostponementPatch(existing, rest);
-      const optimisticRest = postponePatch
-        ? { ...rest, ...postponePatch }
-        : rest;
+      const optimisticRest = {
+        ...rest,
+        ...(completionPatch ?? {}),
+        ...(postponePatch ?? {}),
+      };
       const previousFields = capturePreviousFields(existing, optimisticRest);
 
       snapshot.tasks.forEach(([key]) => {

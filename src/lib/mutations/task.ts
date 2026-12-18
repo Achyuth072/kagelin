@@ -447,6 +447,15 @@ export const taskMutations = {
         resolveTaskDayPart(existing),
       );
 
+      if (
+        updates.is_completed !== undefined &&
+        updates.completed_at === undefined
+      ) {
+        updates.completed_at = updates.is_completed
+          ? new Date().toISOString()
+          : null;
+      }
+
       if (updates.recurrence && !existing.recurring_series_id) {
         updates.recurring_series_id = crypto.randomUUID();
       }
@@ -477,6 +486,15 @@ export const taskMutations = {
       rawUpdates,
       current ? resolveTaskDayPart(current) : undefined,
     );
+
+    if (
+      updates.is_completed !== undefined &&
+      updates.completed_at === undefined
+    ) {
+      updates.completed_at = updates.is_completed
+        ? new Date().toISOString()
+        : null;
+    }
 
     if (updates.recurrence && current && !current.recurring_series_id) {
       updates.recurring_series_id = crypto.randomUUID();
