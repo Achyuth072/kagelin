@@ -226,6 +226,10 @@ describe("SessionClosureCard", () => {
       />,
     );
 
+    expect(
+      screen.queryByRole("button", { name: "+25 min" }),
+    ).not.toBeInTheDocument();
+
     const qtyInput = screen.getByLabelText("Habit quantity");
     fireEvent.change(qtyInput, { target: { value: "12" } });
     fireEvent.blur(qtyInput);
@@ -240,5 +244,34 @@ describe("SessionClosureCard", () => {
       "habit-2",
     );
     expect(onStartTimer).toHaveBeenCalledWith(undefined, "habit-2");
+  });
+
+  it("suppresses habit entry logging for at_most measurable habits", () => {
+    render(
+      <SessionClosureCard
+        prompt={{ taskId: null, habitId: "habit-3", durationMinutes: 25 }}
+        task={null}
+        habit={makeHabit({
+          id: "habit-3",
+          name: "Limit Coffee",
+          habit_type: "measurable",
+          target_type: "at_most",
+          target_value: 1,
+          unit: "cups",
+        })}
+        onMarkTaskDone={vi.fn()}
+        onLogHabitEntry={vi.fn()}
+        onStartTimer={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "+25 min" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Habit quantity")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Log" }),
+    ).not.toBeInTheDocument();
   });
 });

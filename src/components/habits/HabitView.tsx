@@ -27,6 +27,7 @@ import { ColorPicker } from "@/components/shared/ColorPicker";
 import { HabitQuestionField } from "./shared/HabitQuestionField";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { FrequencyPeriod, HabitType, TargetType } from "@/lib/types/habit";
+import { HabitFocusField } from "./shared/HabitFocusField";
 import { HabitReminderField } from "./shared/HabitReminderField";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useOptionalAuth } from "@/components/AuthProvider";
@@ -62,6 +63,8 @@ interface HabitViewBaseProps {
   setReminderDays: (value: number) => void;
   showOnCalendar?: boolean;
   setShowOnCalendar?: (value: boolean) => void;
+  allowFocusTimer?: boolean;
+  setAllowFocusTimer?: (value: boolean) => void;
   defaultDurationMinutes?: number | null;
   setDefaultDurationMinutes?: (value: number | null) => void;
   hasContent: boolean;
@@ -115,6 +118,8 @@ export function HabitView(props: HabitViewProps) {
     setReminderDays,
     showOnCalendar,
     setShowOnCalendar,
+    allowFocusTimer = false,
+    setAllowFocusTimer,
     defaultDurationMinutes,
     setDefaultDurationMinutes,
     hasContent,
@@ -186,6 +191,7 @@ export function HabitView(props: HabitViewProps) {
 
   const moreSummary = [
     question.trim() && "Question",
+    allowFocusTimer && "Focus timer",
     reminderTime && (isGuestMode ? "Reminder (needs account)" : "Reminder"),
   ]
     .filter(Boolean)
@@ -448,6 +454,14 @@ export function HabitView(props: HabitViewProps) {
                 onQuestionChange={setQuestion}
                 habitType={habitType}
               />
+              {setAllowFocusTimer && (
+                <HabitFocusField
+                  allowFocusTimer={allowFocusTimer}
+                  onAllowFocusTimerChange={setAllowFocusTimer}
+                  defaultDurationMinutes={defaultDurationMinutes}
+                  onDefaultDurationMinutesChange={setDefaultDurationMinutes}
+                />
+              )}
               <HabitReminderField
                 reminderTime={reminderTime}
                 onReminderTimeChange={setReminderTime}

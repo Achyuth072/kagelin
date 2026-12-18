@@ -215,5 +215,32 @@ describe("HabitInsightsPanel", () => {
       date: todayKey,
       value: 4,
     });
+    expect(
+      screen.queryByRole("link", { name: /Start focus/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("habit-focus-summary")).not.toBeInTheDocument();
+  });
+
+  it("renders Start focus and Focus time summary only for focus-enabled habits", () => {
+    const focusHabit: Habit = {
+      ...mockHabit,
+      id: "h-focus",
+      name: "Read",
+      allow_focus_timer: true,
+      default_duration_minutes: 30,
+    };
+
+    vi.mocked(useHabitsModule.useHabit).mockReturnValue({
+      data: { ...focusHabit, entries: [] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useHabitsModule.useHabit>);
+
+    render(<HabitInsightsPanel habit={focusHabit} />);
+
+    expect(screen.getByRole("link", { name: /Start focus/i })).toHaveAttribute(
+      "href",
+      "/focus",
+    );
+    expect(screen.getByTestId("habit-focus-summary")).toBeInTheDocument();
   });
 });

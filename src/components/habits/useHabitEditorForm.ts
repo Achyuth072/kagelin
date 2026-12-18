@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CreateHabitSchema, type CreateHabitInput } from "@/lib/schemas/habit";
 import { REMINDER_EVERY_DAY, type Habit } from "@/lib/types/habit";
+import { isTimeUnit } from "@/lib/utils/habit-focus";
 import {
   useCreateHabit,
   useUpdateHabit,
@@ -33,6 +34,7 @@ function habitToFormValues(habit?: Habit | null): CreateHabitInput {
       reminder_time: null,
       reminder_days: REMINDER_EVERY_DAY,
       show_on_calendar: false,
+      allow_focus_timer: false,
       default_duration_minutes: null,
     };
   }
@@ -54,6 +56,7 @@ function habitToFormValues(habit?: Habit | null): CreateHabitInput {
     reminder_time: habit.reminder_time ?? null,
     reminder_days: habit.reminder_days ?? REMINDER_EVERY_DAY,
     show_on_calendar: habit.show_on_calendar ?? false,
+    allow_focus_timer: habit.allow_focus_timer ?? false,
     default_duration_minutes: habit.default_duration_minutes ?? null,
   };
 }
@@ -80,6 +83,7 @@ export function useHabitEditorForm({
   const deleteMutation = useDeleteHabit();
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const focusTouchedRef = useRef(false);
 
   const {
     handleSubmit,
@@ -96,6 +100,7 @@ export function useHabitEditorForm({
 
   useEffect(() => {
     if (!isActive) return;
+    focusTouchedRef.current = false;
     reset(habitToFormValues(habit));
     if (habit) {
       void triggerValidation();
@@ -121,6 +126,8 @@ export function useHabitEditorForm({
     useWatch({ control, name: "reminder_days" }) ?? REMINDER_EVERY_DAY;
   const showOnCalendar =
     useWatch({ control, name: "show_on_calendar" }) ?? false;
+  const allowFocusTimer =
+    useWatch({ control, name: "allow_focus_timer" }) ?? false;
   const defaultDurationMinutes =
     useWatch({ control, name: "default_duration_minutes" }) ?? null;
 
@@ -147,6 +154,7 @@ export function useHabitEditorForm({
       reminder_time: data.reminder_time,
       reminder_days: data.reminder_days,
       show_on_calendar: data.show_on_calendar ?? false,
+      allow_focus_timer: data.allow_focus_timer ?? false,
       default_duration_minutes: data.default_duration_minutes ?? null,
     };
 
@@ -226,7 +234,17 @@ export function useHabitEditorForm({
     setTargetType: (v: CreateHabitInput["target_type"]) =>
       setValue("target_type", v, { shouldValidate: true }),
     unit,
-    setUnit: (v: string) => setValue("unit", v, { shouldValidate: true }),
+    setUnit: (v: string) => {
+      setValue("unit", v, { shouldValidate: true });
+      if (
+        !habit &&
+        !focusTouchedRef.current &&
+        targetType !== "at_most" &&
+        isTimeUnit(v)
+      ) {
+        setValue("allow_focus_timer", true, { shouldValidate: true });
+      }
+    },
     question,
     setQuestion: (v: string) =>
       setValue("question", v, { shouldValidate: true }),
@@ -237,8 +255,17 @@ export function useHabitEditorForm({
     setReminderDays: (v: number) =>
       setValue("reminder_days", v, { shouldValidate: true }),
     showOnCalendar,
-    setShowOnCalendar: (v: boolean) =>
-      setValue("show_on_calendar", v, { shouldValidate: true }),
+    setShowOnCalendar: (v: boolean) => {
+      setValue("show_on_calendar", v, { shouldValidate: true });
+      if (!habit && !focusTouchedRef.current && v) {
+        setValue("allow_focus_timer", true, { shouldValidate: true });
+      }
+    },
+    allowFocusTimer,
+    setAllowFocusTimer: (v: boolean) => {
+      focusTouchedRef.current = true;
+      setValue("allow_focus_timer", v, { shouldValidate: true });
+    },
     defaultDurationMinutes,
     setDefaultDurationMinutes: (v: number | null) =>
       setValue("default_duration_minutes", v, { shouldValidate: true }),

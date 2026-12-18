@@ -11,6 +11,7 @@ import {
   Minus,
   Plus,
   Repeat,
+  Timer,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +31,7 @@ import { getContrastingColor } from "@/lib/utils/color";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
 import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { primeHabitFocus } from "@/lib/hooks/useStartTaskFocus";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { HabitQuantityPopover } from "@/components/habits/HabitQuantityPopover";
@@ -263,6 +265,20 @@ function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0">
+        {habit.allow_focus_timer && (
+          <Link
+            href="/focus"
+            onClick={() => {
+              trigger("thud");
+              primeHabitFocus(habit);
+            }}
+            aria-label={`Start focus for ${habitLabel}`}
+            className="h-6 w-6 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors shrink-0"
+          >
+            <Timer className="h-3 w-3" strokeWidth={2.25} />
+          </Link>
+        )}
+
         {showRing && (
           <CircularProgress
             value={progress.completed}

@@ -15,6 +15,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useIsDrawer } from "@/components/ui/responsive-dialog";
+import { HabitDurationPresets } from "./HabitFocusField";
 
 interface HabitReminderFieldProps {
   reminderTime: string | null | undefined;
@@ -26,8 +27,6 @@ interface HabitReminderFieldProps {
   defaultDurationMinutes?: number | null;
   onDefaultDurationMinutesChange?: (value: number | null) => void;
 }
-
-const DURATION_PRESETS = [15, 30, 45, 60] as const;
 
 const DEFAULT_TIME = "09:00";
 
@@ -207,36 +206,12 @@ export function HabitReminderField({
             </button>
 
             {showOnCalendar && onDefaultDurationMinutesChange && (
-              <div
-                className="flex items-center gap-1 shrink-0"
-                role="group"
-                aria-label="Calendar block duration"
-              >
-                {DURATION_PRESETS.map((mins) => {
-                  const active =
-                    (defaultDurationMinutes ??
-                      DEFAULT_HABIT_DURATION_MINUTES) === mins;
-                  return (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => {
-                        trigger("tick");
-                        onDefaultDurationMinutesChange(mins);
-                      }}
-                      aria-pressed={active}
-                      className={cn(
-                        "h-8 px-2 rounded-lg text-xs font-medium tabular-nums border transition-seijaku-fast",
-                        active
-                          ? "bg-brand text-brand-foreground border-transparent"
-                          : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
-                      )}
-                    >
-                      {mins}m
-                    </button>
-                  );
-                })}
-              </div>
+              <HabitDurationPresets
+                value={defaultDurationMinutes ?? DEFAULT_HABIT_DURATION_MINUTES}
+                onChange={onDefaultDurationMinutesChange}
+                ariaLabel="Calendar block duration"
+                className="shrink-0"
+              />
             )}
           </div>
         )}

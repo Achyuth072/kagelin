@@ -48,6 +48,8 @@ let mockHabits: Array<{
   color: string;
   habit_type: "boolean" | "measurable";
   unit: string | null;
+  allow_focus_timer?: boolean;
+  default_duration_minutes?: number | null;
 }> = [];
 
 // ===== Module mocks =====
@@ -925,6 +927,8 @@ describe("FocusTaskPicker", () => {
           color: "#4B6CB7",
           habit_type: "measurable",
           unit: "min",
+          allow_focus_timer: true,
+          default_duration_minutes: null,
         },
         {
           id: "habit-2",
@@ -932,6 +936,17 @@ describe("FocusTaskPicker", () => {
           color: "#22C55E",
           habit_type: "boolean",
           unit: null,
+          allow_focus_timer: true,
+          default_duration_minutes: 15,
+        },
+        {
+          id: "habit-3",
+          name: "Drink Water",
+          color: "#5B7C99",
+          habit_type: "measurable",
+          unit: "glasses",
+          allow_focus_timer: false,
+          default_duration_minutes: null,
         },
       ];
     });
@@ -996,7 +1011,7 @@ describe("FocusTaskPicker", () => {
       fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
       fireEvent.click(screen.getByText("Deep Reading"));
 
-      expect(mockSetActiveHabitId).toHaveBeenCalledWith("habit-1");
+      expect(mockSetActiveHabitId).toHaveBeenCalledWith("habit-1", null);
       expect(mockNotify).toHaveBeenCalledWith("Now focusing on Deep Reading");
 
       mockActiveHabitId = "habit-1";
@@ -1006,6 +1021,30 @@ describe("FocusTaskPicker", () => {
           name: "Change focus habit: Deep Reading",
         }),
       ).toBeInTheDocument();
+    });
+
+    it("hides non-focus habits like Drink Water by default behind Show all habits and passes habit duration", () => {
+      mockSetActiveHabitId.mockClear();
+
+      render(<FocusTaskPicker />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select focus task" }),
+      );
+      fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+
+      expect(screen.getByText("Deep Reading")).toBeInTheDocument();
+      expect(screen.getByText("Meditation")).toBeInTheDocument();
+      expect(screen.queryByText("Drink Water")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByText("Meditation"));
+      expect(mockSetActiveHabitId).toHaveBeenCalledWith("habit-2", 15);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select focus task" }),
+      );
+      fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+      fireEvent.click(screen.getByRole("button", { name: /Show all habits/i }));
+      expect(screen.getByText("Drink Water")).toBeInTheDocument();
     });
   });
 });

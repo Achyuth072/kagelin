@@ -1,9 +1,18 @@
 "use client";
 
 import { createElement, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { format, parseISO } from "date-fns";
-import { BarChart3, Check, Download, Loader2, Minus, Plus } from "lucide-react";
+import {
+  BarChart3,
+  Check,
+  Download,
+  Loader2,
+  Minus,
+  Plus,
+  Timer,
+} from "lucide-react";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -33,6 +42,11 @@ import { HabitFrequencyGrid } from "@/components/habits/insights/HabitFrequencyG
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
 import { useHabit } from "@/lib/hooks/useHabits";
 import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
+import {
+  useHabitFocusSummary,
+  type HabitFocusSummary,
+} from "@/lib/hooks/useHabitFocusSummary";
+import { primeHabitFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { getContrastingColor } from "@/lib/utils/color";
 import { dayValue } from "@/lib/utils/habit-score";
@@ -159,80 +173,140 @@ function HabitQuickLogBar({
         <div className="type-micro text-muted-foreground">{statusText}</div>
       </div>
 
-      {isMeasurable ? (
-        <div className="flex items-center gap-1.5 shrink-0">
-          <HabitQuantityPopover
-            stored={stored}
-            unit={habit.unit}
-            targetValue={habit.target_value}
-            onLog={(val) => onLogValue(targetDate, val)}
-            onClear={() => onClearValue(targetDate)}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {habit.allow_focus_timer && (
+          <Link
+            href="/focus"
+            onClick={() => {
+              trigger("thud");
+              primeHabitFocus(habit);
+            }}
+            aria-label={`Start focus for ${habitLabel}`}
+            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-border bg-background hover:bg-accent text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
           >
+            <Timer className="h-3.5 w-3.5" strokeWidth={2.25} />
+            <span>Focus</span>
+          </Link>
+        )}
+
+        {isMeasurable ? (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <HabitQuantityPopover
+              stored={stored}
+              unit={habit.unit}
+              targetValue={habit.target_value}
+              onLog={(val) => onLogValue(targetDate, val)}
+              onClear={() => onClearValue(targetDate)}
+            >
+              <button
+                type="button"
+                data-testid="habit-quick-log-quantity"
+                aria-label={`Log ${habitLabel} for ${dateLabel}`}
+                className={cn(
+                  "h-7 px-2.5 rounded-md border text-xs font-mono tabular-nums transition-colors cursor-pointer",
+                  isDone
+                    ? "border-border/60 bg-card text-foreground"
+                    : "border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {measurableDisplay}
+              </button>
+            </HabitQuantityPopover>
             <button
               type="button"
-              data-testid="habit-quick-log-quantity"
-              aria-label={`Log ${habitLabel} for ${dateLabel}`}
-              className={cn(
-                "h-7 px-2.5 rounded-md border text-xs font-mono tabular-nums transition-colors cursor-pointer",
-                isDone
-                  ? "border-border/60 bg-card text-foreground"
-                  : "border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground",
-              )}
+              data-testid="habit-quick-log-increment"
+              aria-label={`Increment ${habitLabel} for ${dateLabel}`}
+              onClick={() => {
+                onLogValue(targetDate, currentNumericValue + 1);
+                trigger("success");
+              }}
+              className="h-7 w-7 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
             >
-              {measurableDisplay}
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
             </button>
-          </HabitQuantityPopover>
+          </div>
+        ) : (
           <button
             type="button"
-            data-testid="habit-quick-log-increment"
-            aria-label={`Increment ${habitLabel} for ${dateLabel}`}
-            onClick={() => {
-              onLogValue(targetDate, currentNumericValue + 1);
-              trigger("success");
-            }}
-            className="h-7 w-7 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
+            data-testid="habit-quick-log-toggle"
+            aria-label={
+              isDone
+                ? `Mark ${habitLabel} incomplete for ${dateLabel}`
+                : `Log ${habitLabel} for ${dateLabel}`
+            }
+            aria-pressed={isDone}
+            onClick={() => onToggle(targetDate)}
+            className={cn(
+              "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer shrink-0",
+              isDone
+                ? "border-transparent"
+                : isSkipped || isRest
+                  ? "border-border bg-secondary text-muted-foreground hover:text-foreground"
+                  : "border-border bg-background hover:bg-accent text-foreground",
+            )}
+            style={
+              isDone
+                ? {
+                    backgroundColor: habit.color,
+                    color: getContrastingColor(habit.color),
+                  }
+                : undefined
+            }
           >
-            <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
+            {isDone ? (
+              <Check className="h-3.5 w-3.5" strokeWidth={2.25} />
+            ) : isSkipped || isRest ? (
+              <Minus className="h-3.5 w-3.5" strokeWidth={2.25} />
+            ) : (
+              <span className="h-2.5 w-2.5 rounded-full border border-border-strong" />
+            )}
+            <span>{isDone ? "Done" : isSkipped ? "Skipped" : "Mark done"}</span>
           </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function formatFocusDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round((minutes / 60) * 10) / 10;
+  return `${hours}h`;
+}
+
+function HabitFocusSummaryRow({
+  habit,
+  summary,
+}: {
+  habit: Habit;
+  summary: HabitFocusSummary;
+}) {
+  if (!habit.allow_focus_timer && summary.totalMinutes <= 0) {
+    return null;
+  }
+
+  return (
+    <div
+      data-testid="habit-focus-summary"
+      className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card px-3.5 py-2.5"
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <Timer
+          className="h-4 w-4 text-muted-foreground shrink-0"
+          strokeWidth={2.25}
+        />
+        <div className="min-w-0">
+          <div className="type-ui text-foreground">Focus time</div>
+          <div className="type-micro text-muted-foreground tabular-nums">
+            {summary.sessionCount > 0
+              ? `${summary.sessionCount} ${summary.sessionCount === 1 ? "session" : "sessions"} · ${formatFocusDuration(summary.last30DaysMinutes)} in 30d`
+              : "No timed sessions yet"}
+          </div>
         </div>
-      ) : (
-        <button
-          type="button"
-          data-testid="habit-quick-log-toggle"
-          aria-label={
-            isDone
-              ? `Mark ${habitLabel} incomplete for ${dateLabel}`
-              : `Log ${habitLabel} for ${dateLabel}`
-          }
-          aria-pressed={isDone}
-          onClick={() => onToggle(targetDate)}
-          className={cn(
-            "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer shrink-0",
-            isDone
-              ? "border-transparent"
-              : isSkipped || isRest
-                ? "border-border bg-secondary text-muted-foreground hover:text-foreground"
-                : "border-border bg-background hover:bg-accent text-foreground",
-          )}
-          style={
-            isDone
-              ? {
-                  backgroundColor: habit.color,
-                  color: getContrastingColor(habit.color),
-                }
-              : undefined
-          }
-        >
-          {isDone ? (
-            <Check className="h-3.5 w-3.5" strokeWidth={2.25} />
-          ) : isSkipped || isRest ? (
-            <Minus className="h-3.5 w-3.5" strokeWidth={2.25} />
-          ) : (
-            <span className="h-2.5 w-2.5 rounded-full border border-border-strong" />
-          )}
-          <span>{isDone ? "Done" : isSkipped ? "Skipped" : "Mark done"}</span>
-        </button>
-      )}
+      </div>
+      <span className="text-sm font-semibold tabular-nums text-foreground shrink-0">
+        {formatFocusDuration(summary.totalMinutes)}
+      </span>
     </div>
   );
 }
@@ -242,6 +316,7 @@ export function HabitInsightsPanel({
   entryDate,
 }: HabitInsightsPanelProps) {
   const { data, isLoading } = useHabit(habitProp.id);
+  const focusSummary = useHabitFocusSummary(habitProp.id);
   const { trigger } = useHaptic();
   const [isExporting, setIsExporting] = useState(false);
 
@@ -293,6 +368,7 @@ export function HabitInsightsPanel({
       <div className="px-4 pt-4 pb-4 md:px-6 space-y-4 contain-layout">
         <HabitIdentityHeader habit={habit} />
         <HabitQuickLogBar habit={habit} entryDate={entryDate} />
+        <HabitFocusSummaryRow habit={habit} summary={focusSummary} />
         <EmptyState
           icon={BarChart3}
           title="No data yet"
@@ -308,6 +384,7 @@ export function HabitInsightsPanel({
       <HabitIdentityHeader habit={habit} />
       <HabitQuickLogBar habit={habit} entryDate={entryDate} />
       <HabitOverviewCards habit={habit} entries={entries} />
+      <HabitFocusSummaryRow habit={habit} summary={focusSummary} />
 
       <InsightSection title="Score">
         <HabitScoreChart habit={habit} entries={entries} />

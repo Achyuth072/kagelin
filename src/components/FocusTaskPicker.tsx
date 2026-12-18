@@ -38,6 +38,7 @@ function getEndOfToday(): Date {
 
 export function FocusTaskPicker() {
   const [open, setOpen] = useState(false);
+  const [showAllHabits, setShowAllHabits] = useState(false);
   const { trigger } = useHaptic();
   const { isGuestMode } = useAuth();
   const { data: projectsData } = useProjects();
@@ -131,6 +132,7 @@ export function FocusTaskPicker() {
   const handleChipTap = useCallback(() => {
     trigger("toggle");
     setActiveTab(activeHabitId ? "habits" : "tasks");
+    setShowAllHabits(false);
     setOpen(true);
   }, [trigger, activeHabitId]);
 
@@ -168,7 +170,9 @@ export function FocusTaskPicker() {
 
   const handleSelectHabit = useCallback(
     (habit: HabitWithEntries) => {
-      selectTarget(habit.name ?? "", () => setActiveHabitId(habit.id));
+      selectTarget(habit.name ?? "", () =>
+        setActiveHabitId(habit.id, habit.default_duration_minutes),
+      );
     },
     [selectTarget, setActiveHabitId],
   );
@@ -311,44 +315,81 @@ export function FocusTaskPicker() {
       );
     }
 
+    const focusHabits = habitsData.filter((h) => h.allow_focus_timer);
+    const otherHabits = habitsData.filter((h) => !h.allow_focus_timer);
+    const visibleHabits = showAllHabits
+      ? habitsData
+      : habitsData.filter((h) => h.allow_focus_timer || h.id === activeHabitId);
+
+    const renderHabitRow = (habit: HabitWithEntries) => {
+      const isActive = habit.id === activeHabitId;
+      return (
+        <button
+          key={habit.id}
+          data-testid="habit-row"
+          type="button"
+          onClick={() => handleSelectHabit(habit)}
+          className={cn(
+            "w-full flex items-center gap-3 py-3 px-4 text-left transition-colors duration-100 cursor-pointer",
+            isActive ? "bg-accent" : "hover:bg-secondary/40",
+          )}
+          role="option"
+          aria-selected={isActive}
+        >
+          <div
+            className="w-1 h-8 rounded-full shrink-0"
+            style={{ backgroundColor: habit.color || "transparent" }}
+          />
+          <span className="flex-1 text-[15px] font-normal truncate">
+            <ReadableText text={habit.name} />
+          </span>
+          {habit.default_duration_minutes != null && (
+            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+              {habit.default_duration_minutes}m
+            </span>
+          )}
+          {habit.habit_type === "measurable" && habit.unit && (
+            <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+              {habit.unit}
+            </span>
+          )}
+          {isActive && (
+            <Check
+              className="h-3.5 w-3.5 text-brand-text shrink-0"
+              strokeWidth={2.25}
+            />
+          )}
+        </button>
+      );
+    };
+
     return (
       <div className="py-1" role="listbox" aria-label="Habits">
-        {habitsData.map((habit) => {
-          const isActive = habit.id === activeHabitId;
-          return (
+        {visibleHabits.length === 0 ? (
+          <EmptyState
+            icon={Target}
+            description={`No focus-enabled habits yet. Enable Focus timer on a habit like Read or Exercise (${focusHabits.length} ready).`}
+            className="py-6 gap-3"
+          />
+        ) : (
+          visibleHabits.map(renderHabitRow)
+        )}
+        {otherHabits.length > 0 && (
+          <div className="px-4 pt-2 pb-1">
             <button
-              key={habit.id}
-              data-testid="habit-row"
               type="button"
-              onClick={() => handleSelectHabit(habit)}
-              className={cn(
-                "w-full flex items-center gap-3 py-3 px-4 text-left transition-colors duration-100 cursor-pointer",
-                isActive ? "bg-accent" : "hover:bg-secondary/40",
-              )}
-              role="option"
-              aria-selected={isActive}
+              onClick={() => {
+                trigger("toggle");
+                setShowAllHabits((prev) => !prev);
+              }}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
-              <div
-                className="w-1 h-8 rounded-full shrink-0"
-                style={{ backgroundColor: habit.color || "transparent" }}
-              />
-              <span className="flex-1 text-[15px] font-normal truncate">
-                <ReadableText text={habit.name} />
-              </span>
-              {habit.habit_type === "measurable" && habit.unit && (
-                <span className="text-[11px] font-mono text-muted-foreground shrink-0">
-                  {habit.unit}
-                </span>
-              )}
-              {isActive && (
-                <Check
-                  className="h-3.5 w-3.5 text-brand-text shrink-0"
-                  strokeWidth={2.25}
-                />
-              )}
+              {showAllHabits
+                ? "Hide non-focus habits"
+                : `Show all habits (${otherHabits.length} more)`}
             </button>
-          );
-        })}
+          </div>
+        )}
       </div>
     );
   };

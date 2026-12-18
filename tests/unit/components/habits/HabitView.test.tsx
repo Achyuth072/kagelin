@@ -224,4 +224,37 @@ describe("HabitView", () => {
       "inactive",
     );
   });
+
+  it("toggles Focus timer and configures decoupled session duration inside More options", () => {
+    const setAllowFocusTimer = vi.fn();
+    const setDefaultDurationMinutes = vi.fn();
+
+    const { rerender } = render(
+      <HabitView
+        {...baseProps}
+        allowFocusTimer={false}
+        setAllowFocusTimer={setAllowFocusTimer}
+        defaultDurationMinutes={null}
+        setDefaultDurationMinutes={setDefaultDurationMinutes}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Focus timer/i }));
+    expect(setAllowFocusTimer).toHaveBeenCalledWith(true);
+
+    rerender(
+      <HabitView
+        {...baseProps}
+        allowFocusTimer={true}
+        setAllowFocusTimer={setAllowFocusTimer}
+        defaultDurationMinutes={null}
+        setDefaultDurationMinutes={setDefaultDurationMinutes}
+      />,
+    );
+
+    expect(screen.getByText("Focus timer · On")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "45m" }));
+    expect(setDefaultDurationMinutes).toHaveBeenCalledWith(45);
+  });
 });
