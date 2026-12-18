@@ -597,6 +597,17 @@ Task. Its grid placement is read-only — selecting it opens the Habit for
 inspection or check-in rather than dragging an individual day's occurrence.
 _Avoid_: "habit event", "habit timeblock", "scheduled habit task".
 
+### Focus-enabled Habit
+
+A **Habit** (either a **Boolean Habit** or a **Measurable Habit**) that has opted
+into being timed with the Focus timer, optionally carrying a preferred session
+duration independent of any **Habit reminder** or **Habit Block**. Opting in is
+orthogonal to how the Habit's **Entry** is scored: a Focus session credits Focus
+time, while logging today's **Entry** remains explicit and respects the Habit's
+own unit or boolean state.
+_Avoid_: "timed habit" (as a third Habit kind alongside Boolean and Measurable),
+"focus habit type", "duration habit".
+
 ---
 
 ## Goals
