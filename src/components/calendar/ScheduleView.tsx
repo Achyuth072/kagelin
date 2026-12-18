@@ -38,6 +38,7 @@ const ScheduleView = memo(
     const openCreateEvent = useCalendarStore((s) => s.openCreateEvent);
     const { recordMouseAction } = useShortcutTips();
     const startOfToday = startOfDay(startDate);
+    const rangeEndDay = addDays(startOfToday, Math.max(daysToShow - 1, 0));
 
     // Memoize date range generation
     const dateRange = useMemo(
@@ -51,19 +52,41 @@ const ScheduleView = memo(
     // Memoize event grouping by day
     const eventsByDay = useMemo(() => {
       const map = new Map<string, CalendarEvent[]>();
+      if (daysToShow <= 0) return map;
 
-      events
-        .filter((event) => startOfDay(event.start) >= startOfToday)
-        .sort((a, b) => a.start.getTime() - b.start.getTime())
-        .forEach((event) => {
-          const dayKey = format(startOfDay(event.start), "yyyy-MM-dd");
-          if (!map.has(dayKey)) {
-            map.set(dayKey, []);
+      const sorted = [...events].sort(
+        (a, b) => a.start.getTime() - b.start.getTime(),
+      );
+
+      for (const event of sorted) {
+        const eventStartDay = startOfDay(event.start);
+        // Subtract 1ms when end > start so events ending at 00:00 don't spill into the next day.
+        const eventEndDay =
+          event.end && event.end.getTime() > event.start.getTime()
+            ? startOfDay(new Date(event.end.getTime() - 1))
+            : eventStartDay;
+
+        if (eventEndDay < startOfToday || eventStartDay > rangeEndDay) {
+          continue;
+        }
+
+        const firstDay =
+          eventStartDay > startOfToday ? eventStartDay : startOfToday;
+        const lastDay = eventEndDay < rangeEndDay ? eventEndDay : rangeEndDay;
+
+        for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
+          const dayKey = format(day, "yyyy-MM-dd");
+          let list = map.get(dayKey);
+          if (!list) {
+            list = [];
+            map.set(dayKey, list);
           }
-          map.get(dayKey)!.push(event);
-        });
+          list.push(event);
+        }
+      }
+
       return map;
-    }, [events, startOfToday]);
+    }, [events, startOfToday, rangeEndDay, daysToShow]);
 
     const todayStr = format(new Date(), "yyyy-MM-dd");
 
