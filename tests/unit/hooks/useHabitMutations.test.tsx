@@ -139,6 +139,7 @@ describe("useHabitMutations", () => {
           reminder_time: null,
           reminder_days: 127,
           show_on_calendar: false,
+          allow_focus_timer: false,
           default_duration_minutes: null,
           source_uuid: null,
         });

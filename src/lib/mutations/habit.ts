@@ -32,6 +32,7 @@ export interface CreateHabitInput {
   reminder_time?: string | null;
   reminder_days?: number;
   show_on_calendar?: boolean;
+  allow_focus_timer?: boolean;
   default_duration_minutes?: number | null;
   source_uuid?: string;
   sort_order?: number;
@@ -54,6 +55,7 @@ export interface UpdateHabitInput {
   reminder_time?: string | null;
   reminder_days?: number;
   show_on_calendar?: boolean;
+  allow_focus_timer?: boolean;
   default_duration_minutes?: number | null;
   archived_at?: string | null;
   expectedVersion?: number;
@@ -113,6 +115,7 @@ export const habitMutations = {
       reminder_time: input.reminder_time ?? null,
       reminder_days: input.reminder_days ?? REMINDER_EVERY_DAY,
       show_on_calendar: input.show_on_calendar ?? false,
+      allow_focus_timer: input.allow_focus_timer ?? false,
       default_duration_minutes: input.default_duration_minutes ?? null,
       source_uuid: input.source_uuid ?? null,
     };
@@ -161,6 +164,7 @@ export const habitMutations = {
       reminder_time,
       reminder_days,
       show_on_calendar,
+      allow_focus_timer,
       default_duration_minutes,
       archived_at,
     } = input;
@@ -183,6 +187,8 @@ export const habitMutations = {
     if (reminder_days !== undefined) updates.reminder_days = reminder_days;
     if (show_on_calendar !== undefined)
       updates.show_on_calendar = show_on_calendar;
+    if (allow_focus_timer !== undefined)
+      updates.allow_focus_timer = allow_focus_timer;
     if (default_duration_minutes !== undefined)
       updates.default_duration_minutes = default_duration_minutes;
     if (archived_at !== undefined) updates.archived_at = archived_at;

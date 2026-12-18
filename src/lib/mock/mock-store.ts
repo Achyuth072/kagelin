@@ -22,6 +22,7 @@ import {
 } from "@/lib/backup/types";
 import { MEET_KAGELIN_PROJECT, meetKagelinSteps } from "@/lib/meet-kagelin";
 import { periodForFrequencyDays } from "@/lib/utils/habit-frequency";
+import { shouldDefaultAllowFocusTimer } from "@/lib/utils/habit-focus";
 import { syncDayPartWrite } from "@/lib/utils/day-part";
 
 export const STORAGE_KEY = "kanso_guest_data_v11";
@@ -391,6 +392,7 @@ class MockStore {
       color: string,
       frequency: { count: number; days: number },
       measurable?: { target: number; unit: string },
+      allowFocusTimer = false,
     ): Habit => ({
       id,
       user_id: "guest",
@@ -414,6 +416,7 @@ class MockStore {
       reminder_time: null,
       reminder_days: REMINDER_EVERY_DAY,
       show_on_calendar: false,
+      allow_focus_timer: allowFocusTimer,
       default_duration_minutes: null,
     });
 
@@ -441,6 +444,8 @@ class MockStore {
         "Book",
         "#9F8189",
         { count: 1, days: 1 },
+        undefined,
+        true,
       ),
       habit(
         hWalk,
@@ -450,10 +455,19 @@ class MockStore {
         "#A3B18A",
         { count: 5, days: 7 },
       ),
-      habit(hStretch, "Stretch", "Every 2 days", "Leaf", "#6B8E8A", {
-        count: 1,
-        days: 2,
-      }),
+      habit(
+        hStretch,
+        "Stretch",
+        "Every 2 days",
+        "Leaf",
+        "#6B8E8A",
+        {
+          count: 1,
+          days: 2,
+        },
+        undefined,
+        true,
+      ),
       habit(hCallFamily, "Call Family", "Once a week", "Heart", "#B56C5A", {
         count: 1,
         days: 7,
@@ -617,7 +631,18 @@ class MockStore {
 
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as GuestData;
+      if (Array.isArray(parsed.habits)) {
+        parsed.habits = parsed.habits.map((h) => ({
+          ...h,
+          allow_focus_timer:
+            h.allow_focus_timer !== undefined
+              ? Boolean(h.allow_focus_timer)
+              : shouldDefaultAllowFocusTimer(h),
+        }));
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -955,6 +980,7 @@ class MockStore {
       reminder_time: habit.reminder_time ?? null,
       reminder_days: habit.reminder_days ?? REMINDER_EVERY_DAY,
       show_on_calendar: habit.show_on_calendar ?? false,
+      allow_focus_timer: habit.allow_focus_timer ?? false,
       default_duration_minutes: habit.default_duration_minutes ?? null,
       id:
         habit.id ??

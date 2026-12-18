@@ -95,6 +95,7 @@ export function useFocusTimer() {
       queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
       queryClient.invalidateQueries({ queryKey: ["today-focus-count"] });
       queryClient.invalidateQueries({ queryKey: ["has-focus-log"] });
+      queryClient.invalidateQueries({ queryKey: ["habit-focus-summary"] });
     },
   });
 

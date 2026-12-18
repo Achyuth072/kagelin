@@ -560,4 +560,34 @@ describe("useTimerStore", () => {
       expect(progress).toBeLessThanOrEqual(100);
     });
   });
+
+  describe("Habit session duration binding", () => {
+    it("applies habit duration when idle and restores global focusDuration when switching to a task", () => {
+      useTimerStore.getState().stop();
+      useTimerStore.getState().setActiveHabitId("habit-1", 45);
+      expect(useTimerStore.getState().state.activeHabitId).toBe("habit-1");
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(45 * 60);
+      expect(useTimerStore.getState().state.sessionDurationSeconds).toBe(
+        45 * 60,
+      );
+
+      useTimerStore.getState().setActiveTaskId("task-1");
+      expect(useTimerStore.getState().state.activeTaskId).toBe("task-1");
+      expect(useTimerStore.getState().state.activeHabitId).toBeNull();
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(25 * 60);
+      expect(useTimerStore.getState().state.sessionDurationSeconds).toBeNull();
+    });
+
+    it("preserves remainingSeconds when switching to a habit mid-session while paused", () => {
+      useTimerStore.getState().stop();
+      useTimerStore.getState().start("task-1");
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      useTimerStore.getState().tick();
+      useTimerStore.getState().pause();
+
+      useTimerStore.getState().setActiveHabitId("habit-1", 45);
+      expect(useTimerStore.getState().state.activeHabitId).toBe("habit-1");
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(20 * 60);
+    });
+  });
 });

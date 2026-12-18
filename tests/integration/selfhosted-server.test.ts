@@ -645,11 +645,13 @@ describe("Self-Hosted Hono Server Integration", () => {
           id: string;
           version: number;
           show_on_calendar: boolean;
+          allow_focus_timer: boolean;
           default_duration_minutes: number | null;
         };
       }
     ).data;
     expect(boolHabit.show_on_calendar).toBe(false);
+    expect(boolHabit.allow_focus_timer).toBe(false);
     expect(boolHabit.default_duration_minutes).toBeNull();
 
     const habitPatch = await app.request(
@@ -663,6 +665,7 @@ describe("Self-Hosted Hono Server Integration", () => {
         body: JSON.stringify({
           reminder_time: "08:00",
           show_on_calendar: true,
+          allow_focus_timer: true,
           default_duration_minutes: 45,
         }),
       },
@@ -671,10 +674,12 @@ describe("Self-Hosted Hono Server Integration", () => {
     const habitPatchJson = (await habitPatch.json()) as {
       data: {
         show_on_calendar: boolean;
+        allow_focus_timer: boolean;
         default_duration_minutes: number | null;
       };
     };
     expect(habitPatchJson.data.show_on_calendar).toBe(true);
+    expect(habitPatchJson.data.allow_focus_timer).toBe(true);
     expect(habitPatchJson.data.default_duration_minutes).toBe(45);
     const skipRes = await app.request("http://localhost/api/v1/habits/entry", {
       method: "POST",

@@ -23,6 +23,7 @@ export interface Habit extends MaybeUnreadable {
   reminder_time?: string | null;
   reminder_days?: number;
   show_on_calendar?: boolean;
+  allow_focus_timer?: boolean;
   default_duration_minutes?: number | null;
   // Preserves raw source id (e.g. uhabits uuid) for round-trip export (ADR 0006).
   source_uuid?: string | null;

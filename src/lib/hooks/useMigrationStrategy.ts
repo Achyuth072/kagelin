@@ -225,6 +225,7 @@ export function useMigrationStrategy() {
               reminder_time: habit.reminder_time,
               reminder_days: habit.reminder_days,
               show_on_calendar: habit.show_on_calendar ?? false,
+              allow_focus_timer: habit.allow_focus_timer ?? false,
               default_duration_minutes: habit.default_duration_minutes ?? null,
               source_uuid: habit.source_uuid,
             };
