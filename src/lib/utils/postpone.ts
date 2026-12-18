@@ -44,6 +44,31 @@ export function computePostponementUpdate(
 }
 
 /**
+ * Resolves postponement metadata for a task update patch when `do_date` is
+ * modified without explicit `postpone_count` / `original_do_date` overrides
+ * (so undo restores pass through untouched).
+ */
+export function resolvePostponementPatch(
+  existing:
+    Pick<Task, "do_date" | "postpone_count" | "original_do_date"> | undefined,
+  patch: {
+    do_date?: string | null;
+    postpone_count?: number;
+    original_do_date?: string | null;
+  },
+): PostponementPatch | null {
+  if (
+    !existing ||
+    !("do_date" in patch) ||
+    patch.postpone_count !== undefined ||
+    patch.original_do_date !== undefined
+  ) {
+    return null;
+  }
+  return computePostponementUpdate(existing, patch.do_date);
+}
+
+/**
  * Returns true when a postponement count lands on a 3-Strike cadence (3, 6, 9, ...).
  */
 export function shouldTriggerThreeStrike(

@@ -8,7 +8,7 @@ import type { Task, CreateTaskInput, UpdateTaskInput } from "@/lib/types/task";
 import { assertReadable, requireReadable } from "@/lib/crypto/unreadable";
 import { applyTaskCrudTransition } from "@/lib/sync/crud-state";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
-import { computePostponementUpdate } from "@/lib/utils/postpone";
+import { resolvePostponementPatch } from "@/lib/utils/postpone";
 import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
 
 async function getBoundVtodoCalendarMap(
@@ -451,18 +451,9 @@ export const taskMutations = {
         updates.recurring_series_id = crypto.randomUUID();
       }
 
-      if (
-        "do_date" in updates &&
-        updates.postpone_count === undefined &&
-        updates.original_do_date === undefined
-      ) {
-        const postponePatch = computePostponementUpdate(
-          existing,
-          updates.do_date,
-        );
-        if (postponePatch) {
-          Object.assign(updates, postponePatch);
-        }
+      const postponePatch = resolvePostponementPatch(existing, updates);
+      if (postponePatch) {
+        Object.assign(updates, postponePatch);
       }
 
       const result = mockStore.updateTask(id, updates);
@@ -492,16 +483,9 @@ export const taskMutations = {
     }
 
     const syncUpdates: Record<string, unknown> = { ...updates };
-    if (
-      "do_date" in updates &&
-      updates.postpone_count === undefined &&
-      updates.original_do_date === undefined &&
-      current
-    ) {
-      const postponePatch = computePostponementUpdate(current, updates.do_date);
-      if (postponePatch) {
-        Object.assign(syncUpdates, postponePatch);
-      }
+    const postponePatch = resolvePostponementPatch(current, updates);
+    if (postponePatch) {
+      Object.assign(syncUpdates, postponePatch);
     }
     let shouldNotifySync = false;
     let pendingDelete: {
@@ -638,10 +622,7 @@ export const taskMutations = {
         for (const id of ids) {
           const existing = mockStore.getTask(id);
           if (!existing) continue;
-          const postponePatch = computePostponementUpdate(
-            existing,
-            updates.do_date,
-          );
+          const postponePatch = resolvePostponementPatch(existing, payload);
           mockStore.updateTask(
             id,
             postponePatch ? { ...payload, ...postponePatch } : payload,
@@ -660,12 +641,9 @@ export const taskMutations = {
     const hasSyncedOrMove = existingTasks.some(
       (t) => t && (t.remote_calendar_id || updates.project_id !== undefined),
     );
-    const postponePatches =
-      updates.do_date !== undefined
-        ? existingTasks.map((t) =>
-            t ? computePostponementUpdate(t, updates.do_date) : null,
-          )
-        : existingTasks.map(() => null);
+    const postponePatches = existingTasks.map((t) =>
+      resolvePostponementPatch(t ?? undefined, payload),
+    );
     const hasPostponeChange = postponePatches.some(Boolean);
 
     if (!hasSyncedOrMove && !hasPostponeChange) {

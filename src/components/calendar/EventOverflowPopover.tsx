@@ -4,7 +4,10 @@ import { memo } from "react";
 import { format } from "date-fns";
 import { Check, MapPin } from "lucide-react";
 import type { CalendarEvent } from "@/lib/calendar/types";
-import { getCalendarEventChipStyle } from "./calendar-event-chip";
+import {
+  getCalendarEventChipStyle,
+  isHabitBlockDone,
+} from "./calendar-event-chip";
 import {
   Popover,
   PopoverContent,
@@ -61,7 +64,7 @@ export const EventOverflowPopover = memo(
               {remainingEvents.map((event) => {
                 const isTask = event.category === "task";
                 const isHabit = event.category === "habit";
-                const isHabitDone = isHabit && Boolean(event.metadata?.isDone);
+                const isHabitDone = isHabitBlockDone(event);
                 const timeText = formatTime(event.start);
                 const titleText = event.title ?? "";
                 return (

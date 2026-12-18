@@ -55,6 +55,7 @@ import RecurrencePicker from "./TaskSheet/RecurrencePicker";
 import { TaskReminderField } from "./shared/TaskReminderField";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { isUnreadable } from "@/lib/crypto/unreadable";
+import type { DayPart } from "@/lib/types/task";
 import { TASK_TITLE_CREATE_ID, TASK_TITLE_EDIT_ID } from "./task-utils";
 import { useTaskEditorContext } from "./TaskEditorProvider";
 import { formatTaskNlpChip } from "@/lib/utils/nlp-task";
@@ -131,8 +132,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     editorDayPart !== undefined ? editorDayPart : isEvening ? "evening" : null;
   const setDayPart =
     editorSetDayPart ??
-    ((value: "morning" | "afternoon" | "evening" | null) =>
-      setIsEvening(value === "evening"));
+    ((value: DayPart | null) => setIsEvening(value === "evening"));
 
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");

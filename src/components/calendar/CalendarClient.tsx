@@ -86,7 +86,7 @@ const CALENDAR_DISMISS_IGNORE_SELECTOR = [
 type InspectorSelection =
   | { kind: "event"; event: CalendarEventUI }
   | { kind: "task"; taskId: string }
-  | { kind: "habit"; habitId: string };
+  | { kind: "habit"; habitId: string; date?: string };
 
 export interface TimeblockDragPreview {
   dateKey: string;
@@ -119,6 +119,8 @@ export function CalendarClient() {
   const selectedTaskId = selection?.kind === "task" ? selection.taskId : null;
   const selectedHabitId =
     selection?.kind === "habit" ? selection.habitId : null;
+  const selectedHabitDate =
+    selection?.kind === "habit" ? selection.date : undefined;
   const { data: fullTask } = useTask(selectedTaskId);
   const { data: habits } = useHabits({ includeArchived: false });
   const fullHabit =
@@ -227,7 +229,7 @@ export function CalendarClient() {
         : selection.kind === "task" && fullTask
           ? { kind: "task", task: fullTask }
           : selection.kind === "habit" && fullHabit
-            ? { kind: "habit", habit: fullHabit }
+            ? { kind: "habit", habit: fullHabit, date: selection.date }
             : null;
 
   const isInspectorOpen = Boolean(isDockedWide && selection);
@@ -241,7 +243,11 @@ export function CalendarClient() {
     } else if (selection.kind === "task" && fullTask) {
       setPreservedItem({ kind: "task", task: fullTask });
     } else if (selection.kind === "habit" && fullHabit) {
-      setPreservedItem({ kind: "habit", habit: fullHabit });
+      setPreservedItem({
+        kind: "habit",
+        habit: fullHabit,
+        date: selection.date,
+      });
     }
   }, [isDockedWide, selection, resolvedEvent, fullTask, fullHabit]);
 
@@ -328,7 +334,15 @@ export function CalendarClient() {
         event.category === "habit" &&
         typeof event.metadata?.habitId === "string"
       ) {
-        setSelection({ kind: "habit", habitId: event.metadata.habitId });
+        const blockDate =
+          typeof event.metadata.date === "string"
+            ? event.metadata.date
+            : undefined;
+        setSelection({
+          kind: "habit",
+          habitId: event.metadata.habitId,
+          date: blockDate,
+        });
       } else if (isDockedWide) {
         setSelection({ kind: "event", event });
       } else {
@@ -408,6 +422,7 @@ export function CalendarClient() {
             events={events}
             startDate={new Date()}
             daysToShow={30}
+            onEventClick={handleEventClick}
           />
         );
 
@@ -510,6 +525,7 @@ export function CalendarClient() {
         onClose={() => setSelection(null)}
         initialHabit={fullHabit}
         initialTab="insights"
+        entryDate={selectedHabitDate}
       />
     </div>
   );

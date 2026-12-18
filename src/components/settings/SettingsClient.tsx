@@ -47,6 +47,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useAnchoredBack } from "@/lib/hooks/useBackAnchor";
 import { useQueryClient } from "@tanstack/react-query";
@@ -968,24 +969,17 @@ export function SettingsClient({ version }: SettingsClientProps) {
                     </p>
                   </div>
                 </div>
-                <Input
+                <NumberField
                   id="today-limit-input"
-                  type="number"
-                  min={0}
-                  value={todayLimit}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    if (raw === "") {
-                      setTodayLimit(0);
-                      return;
-                    }
-                    const parsed = Number(raw);
-                    if (Number.isFinite(parsed)) {
-                      setTodayLimit(parsed);
-                    }
-                  }}
                   aria-label="Today Limit"
-                  className="w-20 h-9 md:h-8 text-right font-mono tabular-nums text-base md:text-sm shrink-0"
+                  min={0}
+                  step={1}
+                  value={todayLimit}
+                  onValueChange={(val) => setTodayLimit(val ?? 0)}
+                  decrementAriaLabel="Decrease today limit"
+                  incrementAriaLabel="Increase today limit"
+                  inputClassName="w-10 font-mono tabular-nums"
+                  className="shrink-0"
                 />
               </div>
             </div>

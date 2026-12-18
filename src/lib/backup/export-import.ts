@@ -1,5 +1,11 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
-import { pickBackupProfile, type BackupData } from "./types";
+import {
+  normalizeBackupFocusLog,
+  normalizeBackupHabit,
+  normalizeBackupTask,
+  pickBackupProfile,
+  type BackupData,
+} from "./types";
 import { generateICS } from "@/lib/utils/ics-generator";
 import { toCalendarEventUI } from "@/lib/types/calendar-event";
 
@@ -83,18 +89,15 @@ export function downloadBackup(blob: Blob, filename?: string): void {
   URL.revokeObjectURL(url);
 }
 
-// Defaults omitted v2 fields so version 1 archives import cleanly.
+// Defaults omitted v2 fields so version 1 and older v2 archives import cleanly.
 export function normalizeBackupData(data: BackupData): BackupData {
   return {
     ...data,
-    tasks: data.tasks ?? [],
+    tasks: (data.tasks ?? []).map(normalizeBackupTask),
     projects: data.projects ?? [],
-    habits: data.habits ?? [],
+    habits: (data.habits ?? []).map(normalizeBackupHabit),
     habit_entries: data.habit_entries ?? [],
-    focus_logs: (data.focus_logs ?? []).map((log) => ({
-      ...log,
-      habit_id: log.habit_id ?? null,
-    })),
+    focus_logs: (data.focus_logs ?? []).map(normalizeBackupFocusLog),
     events: data.events ?? [],
     labels: data.labels ?? [],
     task_labels: data.task_labels ?? [],

@@ -14,7 +14,10 @@ import { useMemo, memo } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEvent } from "@/lib/calendar/types";
-import { getCalendarEventChipStyle } from "./calendar-event-chip";
+import {
+  getCalendarEventChipStyle,
+  isHabitBlockDone,
+} from "./calendar-event-chip";
 import { EventOverflowPopover } from "./EventOverflowPopover";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { useSwipe } from "@/lib/hooks/useSwipe";
@@ -121,7 +124,7 @@ const MonthDayCell = memo(
             {visibleEvents.map((event) => {
               const isTask = event.category === "task";
               const isHabit = event.category === "habit";
-              const isHabitDone = isHabit && Boolean(event.metadata?.isDone);
+              const isHabitDone = isHabitBlockDone(event);
               const titleText = event.title ?? UNREADABLE_LABEL;
               const timeText = formatTime(event.start);
               return (

@@ -13,7 +13,7 @@ import type { Task } from "@/lib/types/task";
 export type CalendarInspectorItem =
   | { kind: "event"; event: CalendarEventUI }
   | { kind: "task"; task: Task }
-  | { kind: "habit"; habit: Habit };
+  | { kind: "habit"; habit: Habit; date?: string };
 
 export interface CalendarInspectorPanelProps {
   item: CalendarInspectorItem | null;
@@ -32,7 +32,11 @@ export function CalendarInspectorPanel({
       {item?.kind === "task" ? (
         <TaskDetailPanel task={item.task} onClose={onClose} />
       ) : item?.kind === "habit" ? (
-        <HabitDetailPanel habit={item.habit} onClose={onClose} />
+        <HabitDetailPanel
+          habit={item.habit}
+          entryDate={item.date}
+          onClose={onClose}
+        />
       ) : item?.kind === "event" ? (
         <div className="flex flex-col h-full bg-card">
           <div className="shrink-0 flex items-center justify-end gap-2 px-4 pt-3">

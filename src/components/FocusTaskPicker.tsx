@@ -226,7 +226,7 @@ export function FocusTaskPicker() {
           onClick={() => !isCompleted && handleSelectTask(task)}
           className={cn(
             "w-full flex items-center gap-3 py-3 px-4 text-left transition-colors duration-100",
-            isActive && "bg-brand/8",
+            isActive && "bg-accent",
             isCompleted && "opacity-40 pointer-events-none",
             !isCompleted && !isActive && "hover:bg-secondary/40 cursor-pointer",
           )}
@@ -257,7 +257,7 @@ export function FocusTaskPicker() {
           )}
           {isActive && (
             <Check
-              className="h-3.5 w-3.5 text-brand shrink-0"
+              className="h-3.5 w-3.5 text-brand-text shrink-0"
               strokeWidth={2.25}
             />
           )}
@@ -323,7 +323,7 @@ export function FocusTaskPicker() {
               onClick={() => handleSelectHabit(habit)}
               className={cn(
                 "w-full flex items-center gap-3 py-3 px-4 text-left transition-colors duration-100 cursor-pointer",
-                isActive ? "bg-brand/8" : "hover:bg-secondary/40",
+                isActive ? "bg-accent" : "hover:bg-secondary/40",
               )}
               role="option"
               aria-selected={isActive}
@@ -342,7 +342,7 @@ export function FocusTaskPicker() {
               )}
               {isActive && (
                 <Check
-                  className="h-3.5 w-3.5 text-brand shrink-0"
+                  className="h-3.5 w-3.5 text-brand-text shrink-0"
                   strokeWidth={2.25}
                 />
               )}

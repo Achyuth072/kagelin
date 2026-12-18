@@ -198,7 +198,7 @@ export function HabitReminderField({
               className={cn(
                 "h-8 px-2.5 rounded-lg text-[12px] font-medium tracking-tight border transition-seijaku-fast inline-flex items-center gap-1.5 shrink-0",
                 showOnCalendar
-                  ? "bg-brand/15 border-brand/40 text-foreground"
+                  ? "bg-accent border-border-strong text-brand-text font-semibold"
                   : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
               )}
             >

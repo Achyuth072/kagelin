@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, renderHook } from "@testing-library/react";
 import { DndContext } from "@dnd-kit/core";
 import type { Task } from "@/lib/types/task";
-import { useTaskViewData } from "@/lib/hooks/useTaskViewData";
+import { getBoardColumns, useTaskViewData } from "@/lib/hooks/useTaskViewData";
 import { TaskListView } from "@/components/tasks/TaskListView";
 import { getTaskUpdatesForGroup } from "@/lib/utils/task-dnd";
 
@@ -187,5 +187,23 @@ describe("Today Day Parts (useTaskViewData, TaskListView, task-dnd)", () => {
       day_part: null,
       is_evening: false,
     });
+  });
+
+  it("includes non-empty Morning and Afternoon columns in ungrouped getBoardColumns", () => {
+    const columns = getBoardColumns({
+      active: [makeTask({ id: "t-main" })],
+      morning: [makeTask({ id: "t-morning", day_part: "morning" })],
+      afternoon: [],
+      evening: [],
+      completed: [],
+      groups: null,
+    });
+
+    expect(columns.map((c) => c.title)).toEqual([
+      "Tasks",
+      "Morning",
+      "This Evening",
+    ]);
+    expect(columns[1].tasks.map((t) => t.id)).toEqual(["t-morning"]);
   });
 });

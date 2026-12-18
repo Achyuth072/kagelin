@@ -91,7 +91,7 @@ function LogWinPopoverView({
             aria-label="Log a Win"
             className="h-9 items-center gap-1.5 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 text-xs font-medium"
           >
-            <Award className="h-3.5 w-3.5 text-brand" strokeWidth={2.25} />
+            <Award className="h-3.5 w-3.5 text-brand-text" strokeWidth={2.25} />
             <span>Log a Win</span>
           </Button>
         )}

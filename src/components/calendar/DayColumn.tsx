@@ -16,7 +16,10 @@ import type {
 } from "@/lib/calendar/types";
 import { CurrentTimeIndicator } from "./CurrentTimeIndicator";
 import { ReadableText } from "@/components/encryption/ReadableText";
-import { getCalendarEventChipStyle } from "./calendar-event-chip";
+import {
+  getCalendarEventChipStyle,
+  isHabitBlockDone,
+} from "./calendar-event-chip";
 
 interface DayColumnProps {
   column: DayColumnData;
@@ -126,7 +129,7 @@ export function DayColumn({
         const heightPx = (event.height / 100) * (24 * HOUR_HEIGHT);
         const isTask = event.category === "task";
         const isHabit = event.category === "habit";
-        const isHabitDone = isHabit && Boolean(event.metadata?.isDone);
+        const isHabitDone = isHabitBlockDone(event);
         const timeText = formatTime(event.start);
         const titleText = event.title ?? "";
 

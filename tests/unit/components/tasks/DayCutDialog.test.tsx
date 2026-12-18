@@ -397,4 +397,77 @@ describe("DayCutDialog (Close the Day 3-step ritual)", () => {
       document.removeEventListener("keydown", docKeyDown);
     }
   });
+
+  it("does not double-count a logged win once it appears optimistically in completedToday", () => {
+    const now = new Date();
+    const todayStr = format(now, "yyyy-MM-dd");
+    mockTasksData = [
+      makeTask({
+        id: "done-1",
+        content: "Existing win",
+        is_completed: true,
+        completed_at: now.toISOString(),
+        do_date: todayStr,
+      }),
+    ];
+
+    const { rerender } = render(
+      <DayCutDialog open={true} onOpenChange={vi.fn()} />,
+    );
+    expect(screen.getByText("1 completed")).toBeInTheDocument();
+
+    const winInput = screen.getByLabelText("Log a win");
+    fireEvent.change(winInput, { target: { value: "Logged win" } });
+    fireEvent.submit(winInput.closest("form")!);
+
+    // Before cache updates, optimistic fallback counts 2
+    expect(screen.getByText("2 completed")).toBeInTheDocument();
+
+    // Once tasks cache includes the optimistic/created win, count stays 2 (not 3)
+    mockTasksData = [
+      ...mockTasksData,
+      makeTask({
+        id: "done-2",
+        content: "Logged win",
+        is_completed: true,
+        completed_at: new Date().toISOString(),
+        do_date: todayStr,
+      }),
+    ];
+    rerender(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+    expect(screen.getByText("2 completed")).toBeInTheDocument();
+  });
+
+  it("orders Step 3 anchors strictly above unselected tomorrow tasks with day_order <= 0", () => {
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    mockTasksData = [
+      makeTask({
+        id: "tmw-a",
+        content: "Unselected default order",
+        do_date: tomorrowStr,
+        day_order: 0,
+      }),
+      makeTask({
+        id: "tmw-b",
+        content: "Promoted anchor",
+        do_date: tomorrowStr,
+        day_order: 2,
+      }),
+    ];
+
+    render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByText("CLOSE THE DAY · STEP 3 OF 3")).toBeInTheDocument();
+
+    // Deselect tmw-a so only tmw-b remains anchored
+    fireEvent.click(screen.getByText("Unselected default order"));
+    fireEvent.keyDown(window, { key: "Enter" });
+
+    expect(mockUpdateTaskMutate).toHaveBeenCalledWith({
+      id: "tmw-b",
+      do_date: tomorrowStr,
+      day_order: -1,
+    });
+  });
 });

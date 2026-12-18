@@ -2,13 +2,16 @@
 
 import { createElement, useState } from "react";
 import dynamic from "next/dynamic";
-import { BarChart3, Download, Loader2 } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { BarChart3, Check, Download, Loader2, Minus, Plus } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { InsightSection } from "@/components/ui/InsightSection";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { HabitOverviewCards } from "@/components/habits/insights/HabitOverviewCards";
+import { HabitQuantityPopover } from "@/components/habits/HabitQuantityPopover";
 const HabitScoreChart = dynamic(
   () =>
     import("@/components/habits/insights/HabitScoreChart").then(
@@ -29,7 +32,10 @@ import { HabitBestStreaksCard } from "@/components/habits/insights/HabitBestStre
 import { HabitFrequencyGrid } from "@/components/habits/insights/HabitFrequencyGrid";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
 import { useHabit } from "@/lib/hooks/useHabits";
+import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { getContrastingColor } from "@/lib/utils/color";
+import { dayValue } from "@/lib/utils/habit-score";
 import {
   getFrequencyProgress,
   frequencyProgressLabel,
@@ -41,10 +47,16 @@ import {
   habitHistoryToCsv,
   triggerDownload,
 } from "@/lib/utils/stats-export";
-import type { Habit, HabitWithEntries } from "@/lib/types/habit";
+import {
+  ENTRY_VALUE_REST,
+  ENTRY_VALUE_SKIPPED,
+  type Habit,
+  type HabitWithEntries,
+} from "@/lib/types/habit";
 
 interface HabitInsightsPanelProps {
   habit: Habit;
+  entryDate?: string;
 }
 
 interface HabitIdentityHeaderProps {
@@ -90,8 +102,144 @@ function HabitIdentityHeader({ habit }: HabitIdentityHeaderProps) {
   );
 }
 
+function HabitQuickLogBar({
+  habit,
+  entryDate,
+}: {
+  habit: HabitWithEntries;
+  entryDate?: string;
+}) {
+  const { onToggle, onLogValue, onClearValue } = useHabitCellActions(habit);
+  const { trigger } = useHaptic();
+  const todayKey = format(new Date(), "yyyy-MM-dd");
+  const targetDate =
+    entryDate &&
+    entryDate <= todayKey &&
+    (!habit.start_date || entryDate >= habit.start_date)
+      ? entryDate
+      : todayKey;
+  const dateLabel =
+    targetDate === todayKey
+      ? "Today"
+      : format(parseISO(targetDate), "EEE, MMM d");
+  const entry = habit.entries.find((e) => e.date === targetDate) ?? null;
+  const stored = entry?.value ?? null;
+  const isDone = entry !== null && dayValue(entry.value, habit) >= 1;
+  const isMeasurable = habit.habit_type === "measurable";
+  const isSkipped = stored === ENTRY_VALUE_SKIPPED;
+  const isRest = stored === ENTRY_VALUE_REST;
+  const currentNumericValue = stored !== null && stored >= 0 ? stored : 0;
+  const habitLabel = habit.name || "Habit";
+
+  const statusText = isDone
+    ? "Done"
+    : isSkipped
+      ? "Skipped"
+      : isRest
+        ? "Rest day"
+        : "Not logged";
+
+  const measurableDisplay = isSkipped
+    ? "Skipped"
+    : stored !== null && stored >= 0
+      ? habit.target_value != null
+        ? `${stored}/${habit.target_value}${habit.unit ? ` ${habit.unit}` : ""}`
+        : `${stored}${habit.unit ? ` ${habit.unit}` : ""}`
+      : habit.target_value != null
+        ? `0/${habit.target_value}${habit.unit ? ` ${habit.unit}` : ""}`
+        : "Log";
+
+  return (
+    <div
+      data-testid="habit-quick-log-bar"
+      className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5"
+    >
+      <div className="min-w-0">
+        <div className="type-ui text-foreground truncate">{dateLabel}</div>
+        <div className="type-micro text-muted-foreground">{statusText}</div>
+      </div>
+
+      {isMeasurable ? (
+        <div className="flex items-center gap-1.5 shrink-0">
+          <HabitQuantityPopover
+            stored={stored}
+            unit={habit.unit}
+            targetValue={habit.target_value}
+            onLog={(val) => onLogValue(targetDate, val)}
+            onClear={() => onClearValue(targetDate)}
+          >
+            <button
+              type="button"
+              data-testid="habit-quick-log-quantity"
+              aria-label={`Log ${habitLabel} for ${dateLabel}`}
+              className={cn(
+                "h-7 px-2.5 rounded-md border text-xs font-mono tabular-nums transition-colors cursor-pointer",
+                isDone
+                  ? "border-border/60 bg-card text-foreground"
+                  : "border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {measurableDisplay}
+            </button>
+          </HabitQuantityPopover>
+          <button
+            type="button"
+            data-testid="habit-quick-log-increment"
+            aria-label={`Increment ${habitLabel} for ${dateLabel}`}
+            onClick={() => {
+              onLogValue(targetDate, currentNumericValue + 1);
+              trigger("success");
+            }}
+            className="h-7 w-7 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          data-testid="habit-quick-log-toggle"
+          aria-label={
+            isDone
+              ? `Mark ${habitLabel} incomplete for ${dateLabel}`
+              : `Log ${habitLabel} for ${dateLabel}`
+          }
+          aria-pressed={isDone}
+          onClick={() => onToggle(targetDate)}
+          className={cn(
+            "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer shrink-0",
+            isDone
+              ? "border-transparent"
+              : isSkipped || isRest
+                ? "border-border bg-secondary text-muted-foreground hover:text-foreground"
+                : "border-border bg-background hover:bg-accent text-foreground",
+          )}
+          style={
+            isDone
+              ? {
+                  backgroundColor: habit.color,
+                  color: getContrastingColor(habit.color),
+                }
+              : undefined
+          }
+        >
+          {isDone ? (
+            <Check className="h-3.5 w-3.5" strokeWidth={2.25} />
+          ) : isSkipped || isRest ? (
+            <Minus className="h-3.5 w-3.5" strokeWidth={2.25} />
+          ) : (
+            <span className="h-2.5 w-2.5 rounded-full border border-border-strong" />
+          )}
+          <span>{isDone ? "Done" : isSkipped ? "Skipped" : "Mark done"}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function HabitInsightsPanel({
   habit: habitProp,
+  entryDate,
 }: HabitInsightsPanelProps) {
   const { data, isLoading } = useHabit(habitProp.id);
   const { trigger } = useHaptic();
@@ -144,6 +292,7 @@ export function HabitInsightsPanel({
     return (
       <div className="px-4 pt-4 pb-4 md:px-6 space-y-4 contain-layout">
         <HabitIdentityHeader habit={habit} />
+        <HabitQuickLogBar habit={habit} entryDate={entryDate} />
         <EmptyState
           icon={BarChart3}
           title="No data yet"
@@ -157,6 +306,7 @@ export function HabitInsightsPanel({
   return (
     <div className="px-4 pt-4 pb-4 md:px-6 space-y-4 contain-layout">
       <HabitIdentityHeader habit={habit} />
+      <HabitQuickLogBar habit={habit} entryDate={entryDate} />
       <HabitOverviewCards habit={habit} entries={entries} />
 
       <InsightSection title="Score">

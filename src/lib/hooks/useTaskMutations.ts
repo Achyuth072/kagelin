@@ -20,7 +20,7 @@ import { trackTelemetry } from "@/lib/telemetry/client";
 import { markFirstAction } from "@/lib/telemetry/store";
 import { applyReadableUpdate, requireReadable } from "@/lib/crypto/unreadable";
 import {
-  computePostponementUpdate,
+  resolvePostponementPatch,
   shouldTriggerThreeStrike,
 } from "@/lib/utils/postpone";
 import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
@@ -513,13 +513,7 @@ export function useUpdateTask() {
         rawRest,
         existing ? resolveTaskDayPart(existing) : undefined,
       );
-      const postponePatch =
-        existing &&
-        "do_date" in rest &&
-        rest.postpone_count === undefined &&
-        rest.original_do_date === undefined
-          ? computePostponementUpdate(existing, rest.do_date)
-          : null;
+      const postponePatch = resolvePostponementPatch(existing, rest);
       const optimisticRest = postponePatch
         ? { ...rest, ...postponePatch }
         : rest;
@@ -944,10 +938,7 @@ export function useBatchUpdateTasks() {
       };
 
       const applyTaskPatch = (task: Task): Task => {
-        const postponePatch =
-          "do_date" in patch
-            ? computePostponementUpdate(task, patch.do_date)
-            : null;
+        const postponePatch = resolvePostponementPatch(task, patch);
         return applyReadableUpdate(
           task,
           postponePatch ? { ...patch, ...postponePatch } : patch,

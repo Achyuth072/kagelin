@@ -11,6 +11,9 @@ import {
 import type { FocusLog } from "@/lib/types/focus";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import {
+  normalizeBackupFocusLog,
+  normalizeBackupHabit,
+  normalizeBackupTask,
   pickBackupProfile,
   type BackupData,
   type BackupProfile,
@@ -19,7 +22,7 @@ import {
 } from "@/lib/backup/types";
 import { MEET_KAGELIN_PROJECT, meetKagelinSteps } from "@/lib/meet-kagelin";
 import { periodForFrequencyDays } from "@/lib/utils/habit-frequency";
-import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
+import { syncDayPartWrite } from "@/lib/utils/day-part";
 
 export const STORAGE_KEY = "kanso_guest_data_v11";
 export const DEMO_TUTORIAL_PROJECT_ID = "demo-project-meet-kagelin";
@@ -1151,24 +1154,11 @@ class MockStore {
 
   restoreBackup(data: BackupPayload): void {
     this.data = {
-      tasks: (data.tasks || []).map((task) => {
-        const dayPart = resolveTaskDayPart(task);
-        return {
-          ...task,
-          postpone_count: task.postpone_count ?? 0,
-          original_do_date: task.original_do_date ?? null,
-          day_part: dayPart,
-          is_evening: dayPart === "evening",
-        };
-      }),
+      tasks: (data.tasks || []).map(normalizeBackupTask),
       projects: [...(data.projects || [])],
-      habits: (data.habits || []).map((habit) => ({
-        ...habit,
-        show_on_calendar: Boolean(habit.show_on_calendar ?? false),
-        default_duration_minutes: habit.default_duration_minutes ?? null,
-      })),
+      habits: (data.habits || []).map(normalizeBackupHabit),
       habit_entries: [...(data.habit_entries || [])],
-      focus_logs: [...(data.focus_logs || [])],
+      focus_logs: (data.focus_logs || []).map(normalizeBackupFocusLog),
       events: [...(data.events || [])],
       labels: [...(data.labels || [])],
       task_labels: [...(data.task_labels || [])],

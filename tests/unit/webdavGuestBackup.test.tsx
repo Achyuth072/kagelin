@@ -139,7 +139,7 @@ describe("WebDAV backup for Guests", () => {
     await waitFor(() => expect(uploadWebDavBackup).toHaveBeenCalled());
 
     const payload = await parseBackupZip(uploadWebDavBackup.mock.calls[0][1]);
-    expect(payload.tasks).toEqual([GUEST_TASK]);
+    expect(payload.tasks).toEqual([expect.objectContaining(GUEST_TASK)]);
     expect(mockSupabase.from).not.toHaveBeenCalled();
   });
 

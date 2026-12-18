@@ -6,22 +6,32 @@ import { cn } from "@/lib/utils";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { ReadableText } from "@/components/encryption/ReadableText";
-import { getCalendarEventChipStyle } from "./calendar-event-chip";
+import {
+  getCalendarEventChipStyle,
+  isHabitBlockDone,
+} from "./calendar-event-chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useShortcutTips } from "@/lib/hooks/useShortcutTips";
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, Check, Plus } from "lucide-react";
 
 interface ScheduleViewProps {
   events: CalendarEvent[];
   startDate: Date;
   daysToShow?: number; // How many days ahead to show
   className?: string;
+  onEventClick?: (event: CalendarEvent) => void;
 }
 
 const ScheduleView = memo(
-  ({ events, startDate, daysToShow = 30, className }: ScheduleViewProps) => {
+  ({
+    events,
+    startDate,
+    daysToShow = 30,
+    className,
+    onEventClick,
+  }: ScheduleViewProps) => {
     const { formatTime } = useTimeFormat();
     const density = useUiStore((s) => s.density);
     const isCompact = density === "compact";
@@ -132,9 +142,26 @@ const ScheduleView = memo(
                         Boolean(event.metadata?.taskId) ||
                         event.category === "task";
                       const isHabit = event.category === "habit";
+                      const isHabitDone = isHabitBlockDone(event);
                       return (
                         <div
                           key={event.id}
+                          data-calendar-item="true"
+                          role={onEventClick ? "button" : undefined}
+                          tabIndex={onEventClick ? 0 : undefined}
+                          onClick={
+                            onEventClick ? () => onEventClick(event) : undefined
+                          }
+                          onKeyDown={
+                            onEventClick
+                              ? (e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    onEventClick(event);
+                                  }
+                                }
+                              : undefined
+                          }
                           className={cn(
                             "flex rounded-xl cursor-pointer transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] font-medium",
                             isCompact ? "gap-3 p-2.5 mb-1.5" : "gap-4 p-4 mb-2",
@@ -164,8 +191,21 @@ const ScheduleView = memo(
                           </div>
 
                           <div className="flex-1 min-w-0">
-                            <div className="font-semibold truncate text-foreground">
-                              <ReadableText text={event.title} />
+                            <div
+                              className={cn(
+                                "font-semibold truncate text-foreground flex items-center gap-1.5",
+                                isHabitDone && "line-through opacity-75",
+                              )}
+                            >
+                              {isHabitDone && (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  strokeWidth={2.25}
+                                />
+                              )}
+                              <span className="truncate">
+                                <ReadableText text={event.title} />
+                              </span>
                             </div>
                           </div>
                         </div>

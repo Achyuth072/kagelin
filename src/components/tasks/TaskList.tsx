@@ -417,14 +417,13 @@ function TaskListBase({
   const navigableTasks = useMemo(() => {
     const activeOrGrouped = processedTasks.groups
       ? processedTasks.groups.flatMap((g) => g.tasks)
-      : processedTasks.active;
-    return [
-      ...activeOrGrouped,
-      ...(processedTasks.morning ?? []),
-      ...(processedTasks.afternoon ?? []),
-      ...processedTasks.evening,
-      ...processedTasks.completed,
-    ];
+      : [
+          ...processedTasks.active,
+          ...(processedTasks.morning ?? []),
+          ...(processedTasks.afternoon ?? []),
+          ...processedTasks.evening,
+        ];
+    return [...activeOrGrouped, ...processedTasks.completed];
   }, [processedTasks]);
 
   const handleTaskClick = useCallback(
@@ -1065,6 +1064,9 @@ function TaskListBase({
 
   if (
     processedTasks.active.length === 0 &&
+    (processedTasks.morning?.length ?? 0) === 0 &&
+    (processedTasks.afternoon?.length ?? 0) === 0 &&
+    processedTasks.evening.length === 0 &&
     processedTasks.completed.length === 0
   ) {
     return (

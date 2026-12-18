@@ -30,6 +30,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { buildLogWinInput } from "@/components/tasks/LogWinPopover";
+import {
+  FirstStepForm,
+  buildFirstStepInput,
+} from "@/components/tasks/shared/FirstStepForm";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { useProjects } from "@/lib/hooks/useProjects";
 import { useHabits } from "@/lib/hooks/useHabits";
@@ -110,6 +114,9 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
 
   const [winInput, setWinInput] = useState("");
   const [loggedWins, setLoggedWins] = useState<string[]>([]);
+  const [baselineCompletedIds, setBaselineCompletedIds] = useState<Set<string>>(
+    () => new Set(getCompletedTodayTasks(tasks, now).map((t) => t.id)),
+  );
   const [stepFormOpen, setStepFormOpen] = useState(false);
   const [stepInput, setStepInput] = useState("");
 
@@ -126,6 +133,9 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       setAnchorsInitialized(false);
       setWinInput("");
       setLoggedWins([]);
+      setBaselineCompletedIds(
+        new Set(getCompletedTodayTasks(tasks, now).map((t) => t.id)),
+      );
       setStepFormOpen(false);
       setStepInput("");
     }
@@ -144,6 +154,25 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     () => getCompletedTodayTasks(tasks, now),
     [tasks, now],
   );
+  const pendingLoggedWins = useMemo(() => {
+    if (loggedWins.length === 0) return [];
+    const newContentCounts = new Map<string, number>();
+    for (const task of completedToday) {
+      if (baselineCompletedIds.has(task.id)) continue;
+      const key = (task.content ?? "").trim();
+      newContentCounts.set(key, (newContentCounts.get(key) ?? 0) + 1);
+    }
+    const pending: string[] = [];
+    for (const win of loggedWins) {
+      const count = newContentCounts.get(win) ?? 0;
+      if (count > 0) {
+        newContentCounts.set(win, count - 1);
+      } else {
+        pending.push(win);
+      }
+    }
+    return pending;
+  }, [loggedWins, completedToday, baselineCompletedIds]);
   const focusMinutes = Math.round(focusSeconds / 60);
 
   const pendingHabits = useMemo(() => {
@@ -254,12 +283,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     if (!currentTask) return;
     const trimmed = stepInput.trim();
     if (!trimmed) return;
-    createTask.mutate({
-      content: trimmed,
-      project_id: currentTask.project_id ?? undefined,
-      parent_id: currentTask.id,
-      priority: 4,
-    });
+    createTask.mutate(buildFirstStepInput(currentTask, trimmed));
     setStepInput("");
     setStepFormOpen(false);
     notify.success("Added step");
@@ -278,15 +302,24 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   }, []);
 
   const handleConfirmAnchors = useCallback(() => {
+    const selectedSet = new Set(selectedAnchorIds);
+    const unselectedOrders = tomorrowCandidates
+      .filter((t) => !selectedSet.has(t.id))
+      .map((t) => t.day_order);
+    const baseOrder =
+      unselectedOrders.length > 0
+        ? Math.min(0, Math.min(...unselectedOrders) - selectedAnchorIds.length)
+        : 0;
+
     selectedAnchorIds.forEach((id, idx) => {
       updateTask.mutate({
         id,
         do_date: tomorrowKey,
-        day_order: idx,
+        day_order: baseOrder + idx,
       });
     });
     setStep("closed");
-  }, [selectedAnchorIds, updateTask, tomorrowKey]);
+  }, [selectedAnchorIds, tomorrowCandidates, updateTask, tomorrowKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -416,7 +449,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="sm:max-w-lg bg-card border border-border rounded-xl p-0 overflow-hidden gap-0">
         <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
-          <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand">
+          <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand-text">
             {headerEyebrow}
           </p>
           <ResponsiveDialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
@@ -431,7 +464,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
         {step === 1 && (
           <StepOneReview
             completedToday={completedToday}
-            loggedWins={loggedWins}
+            loggedWins={pendingLoggedWins}
             focusMinutes={focusMinutes}
             pendingHabits={pendingHabits}
             winInput={winInput}
@@ -472,7 +505,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
 
         {step === "closed" && (
           <DayClosedView
-            completedCount={completedToday.length}
+            completedCount={completedToday.length + pendingLoggedWins.length}
             focusMinutes={focusMinutes}
             anchorCount={selectedAnchorIds.length}
             onDone={() => onOpenChange(false)}
@@ -513,7 +546,7 @@ function StepOneReview({
       <div className="p-6 flex flex-col gap-5 max-h-[65dvh] overflow-y-auto">
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-foreground">
-            <Check className="h-3.5 w-3.5 text-brand" strokeWidth={2.25} />
+            <Check className="h-3.5 w-3.5 text-brand-text" strokeWidth={2.25} />
             {totalCompleted} completed
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-foreground">
@@ -551,7 +584,7 @@ function StepOneReview({
                   className="text-xs text-foreground flex items-center gap-2"
                 >
                   <Sparkles
-                    className="h-3 w-3 text-brand shrink-0"
+                    className="h-3 w-3 text-brand-text shrink-0"
                     strokeWidth={2.25}
                   />
                   <span className="truncate">{win}</span>
@@ -762,27 +795,14 @@ function StepTwoTriage({
                   Break into a Step
                 </Button>
               ) : (
-                <form
+                <FirstStepForm
+                  value={stepInput}
+                  onChange={onStepInputChange}
                   onSubmit={onBreakIntoStepSubmit}
-                  className="flex items-center gap-2 pt-1"
-                >
-                  <Input
-                    value={stepInput}
-                    onChange={(e) => onStepInputChange(e.target.value)}
-                    placeholder="Write a concrete 5-minute first step..."
-                    aria-label="First step"
-                    className="h-8 text-xs"
-                    autoFocus
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={!stepInput.trim()}
-                    className="h-8 shrink-0 text-xs"
-                  >
-                    Add Step
-                  </Button>
-                </form>
+                  submitLabel="Add Step"
+                  size="sm"
+                  className="pt-1"
+                />
               )}
             </div>
           )}
@@ -968,7 +988,7 @@ function DayClosedView({
   return (
     <div className="px-6 py-10 text-center">
       <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
-        <Check className="h-5 w-5 text-brand" strokeWidth={2.25} />
+        <Check className="h-5 w-5 text-brand-text" strokeWidth={2.25} />
       </div>
       <h3 className="text-base font-medium tracking-tight text-foreground">
         Day closed.

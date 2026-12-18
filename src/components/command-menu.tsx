@@ -540,7 +540,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             <div className="flex items-center justify-between border-b border-border bg-secondary px-3 py-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <Award
-                  className="h-3.5 w-3.5 shrink-0 text-brand"
+                  className="h-3.5 w-3.5 shrink-0 text-brand-text"
                   strokeWidth={2.25}
                 />
                 <span className="truncate font-medium">Log a Win</span>
@@ -666,7 +666,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     value={`log-win-${trimmedSearch}`}
                     onSelect={() => handleLogWin(trimmedSearch)}
                   >
-                    <Award className="text-brand" strokeWidth={2.25} />
+                    <Award className="text-brand-text" strokeWidth={2.25} />
                     <span>Log win: &ldquo;{trimmedSearch}&rdquo;</span>
                   </CommandItem>
                 </CommandGroup>

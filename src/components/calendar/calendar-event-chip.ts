@@ -7,6 +7,13 @@ export interface CalendarEventChipOptions {
   borderLeftWidth?: 3 | 4;
 }
 
+export function isHabitBlockDone(event: {
+  category?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): boolean {
+  return event.category === "habit" && Boolean(event.metadata?.isDone);
+}
+
 /**
  * Builds opaque matte styles for calendar event chips adhering to the Kagelin Design System.
  * Uses Tailwind v4's resolved CSS variables (var(--color-card), var(--color-brand)) inside color-mix().

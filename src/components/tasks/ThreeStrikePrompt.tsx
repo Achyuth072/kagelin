@@ -10,8 +10,11 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import {
+  FirstStepForm,
+  buildFirstStepInput,
+} from "@/components/tasks/shared/FirstStepForm";
 import { useTasks } from "@/lib/hooks/useTasks";
 import {
   useCreateTask,
@@ -80,12 +83,7 @@ function ThreeStrikePromptContent({
     const trimmed = stepContent.trim();
     if (!trimmed) return;
 
-    createTask.mutate({
-      content: trimmed,
-      project_id: task.project_id ?? undefined,
-      parent_id: task.id,
-      priority: 4,
-    });
+    createTask.mutate(buildFirstStepInput(task, trimmed));
     onClose();
   };
 
@@ -120,24 +118,13 @@ function ThreeStrikePromptContent({
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
-        <form onSubmit={handleBreakItDown} className="space-y-2.5 pt-1">
-          <div className="flex items-center gap-2">
-            <Input
-              value={stepContent}
-              onChange={(e) => setStepContent(e.target.value)}
-              placeholder="Write a concrete 5-minute first step..."
-              aria-label="First step"
-              autoFocus
-            />
-            <Button
-              type="submit"
-              disabled={!stepContent.trim()}
-              className="shrink-0"
-            >
-              Break it down
-            </Button>
-          </div>
-        </form>
+        <FirstStepForm
+          value={stepContent}
+          onChange={setStepContent}
+          onSubmit={handleBreakItDown}
+          submitLabel="Break it down"
+          className="pt-1"
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/80">
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>

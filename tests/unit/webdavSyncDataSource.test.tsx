@@ -166,7 +166,7 @@ describe("WebDAV sync for registered users", () => {
     await waitFor(() => expect(uploadWebDavBackup).toHaveBeenCalled());
 
     const payload = await parseBackupZip(uploadWebDavBackup.mock.calls[0][1]);
-    expect(payload.tasks).toEqual([CLOUD_TASK]);
+    expect(payload.tasks).toEqual([expect.objectContaining(CLOUD_TASK)]);
     expect(mockStoreSpy.getTasks).not.toHaveBeenCalled();
   });
 

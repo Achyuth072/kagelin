@@ -569,7 +569,9 @@ describe("BackupData v2 portability", () => {
 
       const zip = await createBackupZip(legacyAndTracked);
       const parsed = await parseBackupZip(zip);
-      expect(parsed.tasks[0].postpone_count).toBeUndefined();
+      expect(parsed.tasks[0].postpone_count).toBe(0);
+      expect(parsed.tasks[0].original_do_date).toBeNull();
+      expect(parsed.tasks[0].day_part).toBeNull();
       expect(parsed.tasks[1].postpone_count).toBe(2);
       expect(parsed.tasks[1].original_do_date).toBe("2026-12-15");
 
@@ -679,6 +681,8 @@ describe("BackupData v2 portability", () => {
 
       const zip = await createBackupZip(backup);
       const parsed = await parseBackupZip(zip);
+      expect(parsed.habits[0].show_on_calendar).toBe(false);
+      expect(parsed.habits[0].default_duration_minutes).toBeNull();
       mockStore.restoreBackup(parsed);
       const exported = buildGuestBackupData();
 

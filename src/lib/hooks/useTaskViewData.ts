@@ -26,18 +26,25 @@ interface useTaskViewDataProps {
   projects?: Project[];
 }
 
-// Board view columns: real groups if grouped, else Tasks/This Evening.
-// Empty columns are kept — an empty "This Evening" is a valid drop target.
+// Board view columns: real groups if grouped, else Tasks, non-empty Morning/Afternoon, and This Evening.
+// Empty "Tasks" and "This Evening" columns are kept as valid drop targets.
 export function getBoardColumns({
   groups,
   active,
+  morning = [],
+  afternoon = [],
   evening,
 }: ProcessedTasks): TaskGroup[] {
   if (groups && groups.length > 0) return groups;
-  return [
-    { title: "Tasks", tasks: active },
-    { title: "This Evening", tasks: evening },
-  ];
+  const columns: TaskGroup[] = [{ title: "Tasks", tasks: active }];
+  if (morning.length > 0) {
+    columns.push({ title: "Morning", tasks: morning });
+  }
+  if (afternoon.length > 0) {
+    columns.push({ title: "Afternoon", tasks: afternoon });
+  }
+  columns.push({ title: "This Evening", tasks: evening });
+  return columns;
 }
 
 export function useTaskViewData({

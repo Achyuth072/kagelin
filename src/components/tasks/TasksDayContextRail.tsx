@@ -133,7 +133,7 @@ export function TasksDayContextRail({
               className="w-full h-8 rounded-lg border border-border/80 bg-secondary/70 hover:bg-accent text-foreground text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Award
-                className="h-3.5 w-3.5 text-brand"
+                className="h-3.5 w-3.5 text-brand-text"
                 strokeWidth={2.25}
                 aria-hidden="true"
               />
@@ -238,7 +238,7 @@ export function TasksDayContextRail({
           className="w-full h-9 rounded-lg border border-border/80 bg-secondary hover:bg-accent text-foreground text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <Play
-            className="h-3.5 w-3.5 fill-current text-brand"
+            className="h-3.5 w-3.5 fill-current text-brand-text"
             strokeWidth={2.25}
             aria-hidden="true"
           />

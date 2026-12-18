@@ -3,13 +3,15 @@ import { fetchAllRows } from "@/lib/supabase/paginate";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type { Profile } from "@/lib/types/profile";
 import {
+  normalizeBackupFocusLog,
+  normalizeBackupHabit,
+  normalizeBackupTask,
   pickBackupProfile,
   stripCalDavSyncState,
   type BackupData,
   type BackupMetadata,
   type TaskLabel,
 } from "./types";
-import { resolveTaskDayPart } from "@/lib/utils/day-part";
 import pkg from "../../../package.json";
 
 // RLS scopes selects to the caller; no user_id filter needed.
@@ -216,33 +218,13 @@ export async function replaceCloudBackup(
 
     const readable = rowsFor(table).filter((row) => !unrestorable.has(row.id));
     const rows = readable.map((row) => {
-      const taskRow = row as BackupData["tasks"][number];
-      const dayPart =
-        table === "tasks" ? resolveTaskDayPart(taskRow) : undefined;
-      const habitRow = row as BackupData["habits"][number];
-      const focusRow = row as BackupData["focus_logs"][number];
       const base =
         table === "tasks"
-          ? {
-              ...row,
-              postpone_count: taskRow.postpone_count ?? 0,
-              original_do_date: taskRow.original_do_date ?? null,
-              day_part: dayPart ?? null,
-              is_evening: dayPart === "evening",
-            }
+          ? normalizeBackupTask(row as BackupData["tasks"][number])
           : table === "habits"
-            ? {
-                ...row,
-                show_on_calendar: Boolean(habitRow.show_on_calendar ?? false),
-                default_duration_minutes:
-                  habitRow.default_duration_minutes ?? null,
-              }
+            ? normalizeBackupHabit(row as BackupData["habits"][number])
             : table === "focus_logs"
-              ? {
-                  ...row,
-                  task_id: focusRow.task_id ?? null,
-                  habit_id: focusRow.habit_id ?? null,
-                }
+              ? normalizeBackupFocusLog(row as BackupData["focus_logs"][number])
               : { ...row };
       const cleaned =
         table === "tasks" || table === "calendar_events"

@@ -4,6 +4,7 @@ import type { Habit, HabitEntry } from "@/lib/types/habit";
 import type { FocusLog } from "@/lib/types/focus";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import type { Profile, UserSettings } from "@/lib/types/profile";
+import { resolveTaskDayPart } from "@/lib/utils/day-part";
 
 export interface Label extends MaybeUnreadable {
   id: string;
@@ -51,6 +52,33 @@ export function stripCalDavSyncState<T extends Record<string, unknown>>(
   delete copy.etag;
   delete copy.sync_state;
   return copy as T;
+}
+
+export function normalizeBackupTask(task: Task): Task {
+  const dayPart = resolveTaskDayPart(task);
+  return {
+    ...task,
+    postpone_count: task.postpone_count ?? 0,
+    original_do_date: task.original_do_date ?? null,
+    day_part: dayPart,
+    is_evening: dayPart === "evening",
+  };
+}
+
+export function normalizeBackupHabit(habit: Habit): Habit {
+  return {
+    ...habit,
+    show_on_calendar: Boolean(habit.show_on_calendar ?? false),
+    default_duration_minutes: habit.default_duration_minutes ?? null,
+  };
+}
+
+export function normalizeBackupFocusLog(log: FocusLog): FocusLog {
+  return {
+    ...log,
+    task_id: log.task_id ?? null,
+    habit_id: log.habit_id ?? null,
+  };
 }
 
 export interface BackupMetadata {

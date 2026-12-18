@@ -167,12 +167,18 @@ vi.mock("@/components/tasks/TaskSheet", () => ({
 vi.mock("@/components/habits/HabitDetailPanel", () => ({
   HabitDetailPanel: ({
     habit,
+    entryDate,
     onClose,
   }: {
     habit: HabitWithEntries | null;
+    entryDate?: string;
     onClose?: () => void;
   }) => (
-    <div data-testid="mock-habit-detail-panel" data-habit-id={habit?.id ?? ""}>
+    <div
+      data-testid="mock-habit-detail-panel"
+      data-habit-id={habit?.id ?? ""}
+      data-entry-date={entryDate ?? ""}
+    >
       <span>{habit?.name}</span>
       {onClose && (
         <button
@@ -191,14 +197,17 @@ vi.mock("@/components/habits/HabitSheet", () => ({
   HabitSheet: ({
     open,
     initialHabit,
+    entryDate,
   }: {
     open: boolean;
     initialHabit: HabitWithEntries | null;
+    entryDate?: string;
   }) =>
     open ? (
       <div
         data-testid="mock-habit-sheet"
         data-habit-id={initialHabit?.id ?? ""}
+        data-entry-date={entryDate ?? ""}
       >
         {initialHabit?.name}
       </div>
@@ -388,6 +397,7 @@ describe("Calendar Dual-Sheet Inspector", () => {
     );
     const panel = screen.getByTestId("mock-habit-detail-panel");
     expect(panel.getAttribute("data-habit-id")).toBe("habit-1");
+    expect(panel.getAttribute("data-entry-date")).toBe("2026-12-03");
     unmount();
 
     mockIsDockedWide = false;
@@ -397,5 +407,6 @@ describe("Calendar Dual-Sheet Inspector", () => {
     );
     const sheet = screen.getByTestId("mock-habit-sheet");
     expect(sheet.getAttribute("data-habit-id")).toBe("habit-1");
+    expect(sheet.getAttribute("data-entry-date")).toBe("2026-12-03");
   });
 });
