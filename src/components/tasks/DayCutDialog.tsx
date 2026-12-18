@@ -609,7 +609,7 @@ function StepOneReview({
               <span>Remaining habits today</span>
             </div>
             <ul className="space-y-1.5">
-              {pendingHabits.map((item, idx) => {
+              {pendingHabits.map((item) => {
                 const name = item.habit.name ?? "Habit";
                 return (
                   <li key={item.habit.id}>
@@ -622,17 +622,10 @@ function StepOneReview({
                       <span className="truncate">
                         <ReadableText text={name} />
                       </span>
-                      <span className="inline-flex items-center gap-1.5 shrink-0">
-                        {idx < 9 && (
-                          <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                            {idx + 1}
-                          </kbd>
-                        )}
-                        <Check
-                          className="h-3.5 w-3.5 text-muted-foreground"
-                          strokeWidth={2.25}
-                        />
-                      </span>
+                      <Check
+                        className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                        strokeWidth={2.25}
+                      />
                     </button>
                   </li>
                 );
@@ -673,10 +666,7 @@ function StepOneReview({
 
       <div className="px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-end">
         <Button type="button" onClick={onContinue} className="text-xs">
-          <span>Continue</span>
-          <kbd className="hidden sm:inline-flex font-mono text-[10px] text-brand-foreground/90 bg-brand-foreground/15 rounded px-1 py-0.5 leading-none">
-            Enter
-          </kbd>
+          Continue
         </Button>
       </div>
     </>
@@ -733,10 +723,7 @@ function StepTwoTriage({
           </p>
         )}
         <Button type="button" onClick={onContinue} className="mt-5 text-xs">
-          <span>Continue</span>
-          <kbd className="hidden sm:inline-flex font-mono text-[10px] text-brand-foreground/90 bg-brand-foreground/15 rounded px-1 py-0.5 leading-none">
-            Enter
-          </kbd>
+          Continue
         </Button>
       </div>
     );
@@ -921,7 +908,7 @@ function StepThreeAnchor({
           </div>
         ) : (
           <ul className="space-y-2">
-            {candidates.map((task, idx) => {
+            {candidates.map((task) => {
               const selectedIndex = selectedAnchorIds.indexOf(task.id);
               const isSelected = selectedIndex !== -1;
               return (
@@ -952,11 +939,6 @@ function StepThreeAnchor({
                         <ReadableText text={task.content} />
                       </span>
                     </span>
-                    {idx < 9 && (
-                      <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none shrink-0">
-                        {idx + 1}
-                      </kbd>
-                    )}
                   </button>
                 </li>
               );
@@ -970,10 +952,7 @@ function StepThreeAnchor({
           {selectedAnchorIds.length}/{MAX_TOMORROW_ANCHORS} selected
         </span>
         <Button type="button" onClick={onConfirm} className="text-xs">
-          <span>Close the Day</span>
-          <kbd className="hidden sm:inline-flex font-mono text-[10px] text-brand-foreground/90 bg-brand-foreground/15 rounded px-1 py-0.5 leading-none">
-            Enter
-          </kbd>
+          Close the Day
         </Button>
       </div>
     </>
@@ -1006,10 +985,7 @@ function DayClosedView({
         {anchorCount === 1 ? "anchor" : "anchors"} for tomorrow
       </p>
       <Button type="button" onClick={onDone} className="mt-5 text-xs">
-        <span>Done</span>
-        <kbd className="hidden sm:inline-flex font-mono text-[10px] text-brand-foreground/90 bg-brand-foreground/15 rounded px-1 py-0.5 leading-none">
-          Enter
-        </kbd>
+        Done
       </Button>
     </div>
   );

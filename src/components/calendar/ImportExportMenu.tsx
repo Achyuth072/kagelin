@@ -164,7 +164,7 @@ export function ImportExportMenu({ events }: ImportExportMenuProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 bg-transparent hover:bg-transparent border-none shadow-none transition-seijaku-fast"
+            className="h-9 w-9 bg-transparent hover:bg-secondary/40 border-none shadow-none transition-seijaku-fast rounded-lg"
             disabled={isImporting}
           >
             {isImporting ? (

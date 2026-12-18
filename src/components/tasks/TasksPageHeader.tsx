@@ -96,7 +96,7 @@ function TasksPageHeaderBase({
         <TabsList>
           <TabsTrigger
             value="list"
-            className="relative h-9 sm:h-8 min-w-10 sm:min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+            className="relative min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
             title="List View (Shift+1)"
           >
             {activeView === "list" && (
@@ -114,7 +114,7 @@ function TasksPageHeaderBase({
           </TabsTrigger>
           <TabsTrigger
             value="board"
-            className="relative h-9 sm:h-8 min-w-10 sm:min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+            className="relative min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
             title="Board View (Shift+2)"
           >
             {activeView === "board" && (
@@ -135,10 +135,10 @@ function TasksPageHeaderBase({
 
       <div
         className={cn(
-          "flex items-center h-10 bg-secondary/10 hover:bg-secondary/15 border border-border/40 transition-colors duration-100 shadow-none shrink-0 md:shrink md:min-w-0",
+          "flex items-center h-9 bg-secondary/10 hover:bg-secondary/15 border border-border/40 transition-colors duration-100 shadow-none shrink-0 md:shrink md:min-w-0",
           isFilterActive
-            ? "pl-1 pr-1.5 rounded-lg"
-            : "w-10 justify-center rounded-lg",
+            ? "pl-0.5 pr-1.5 rounded-lg"
+            : "w-9 justify-center rounded-lg",
         )}
       >
         <DropdownMenu>
@@ -148,7 +148,7 @@ function TasksPageHeaderBase({
               size="sm"
               aria-label="Filter and sort options"
               className={cn(
-                "p-0 hover:bg-accent shrink-0 transition-colors h-9 w-9 sm:h-8 sm:w-8 rounded-md",
+                "p-0 hover:bg-accent shrink-0 transition-colors h-8 w-8 rounded-md",
                 !isFilterActive && "hover:bg-transparent",
               )}
               onPointerDown={() => trigger("toggle")}
@@ -278,7 +278,7 @@ function TasksPageHeaderBase({
           recordMouseAction("logbook");
           openSheet();
         }}
-        className="hidden md:flex h-9 items-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2 lg:px-3 text-[13px] font-medium"
+        className="hidden md:flex h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
       >
         <CheckCircle2
           className="h-4 w-4 text-foreground/70"
@@ -292,7 +292,7 @@ function TasksPageHeaderBase({
         onClick={() => {
           onNewTask?.();
         }}
-        className="hidden md:flex h-9 items-center gap-2 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 px-2.5 lg:px-4 text-[13px] font-semibold"
+        className="hidden md:flex h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 px-0 lg:px-4 text-[13px] font-semibold"
       >
         <Plus className="h-4 w-4" strokeWidth={2.25} />
         <span className="hidden lg:inline">New Task</span>

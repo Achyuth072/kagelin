@@ -171,158 +171,157 @@ function DailyBriefStripView({
   };
 
   return (
-    <div
-      data-testid="daily-brief-strip"
-      className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-4 md:px-6 pb-2 h-10 shrink-0"
-    >
-      <button type="button" onClick={handleTasksClick} className={PILL_CLASS}>
-        <CheckCircle2
-          className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-          strokeWidth={2.25}
-        />
-        {todayCount === 0 && overdueCount === 0 ? (
-          <span>All clear today</span>
-        ) : (
+    <div data-testid="daily-brief-strip" className="px-4 md:px-6 pb-2 shrink-0">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide touch-pan-x h-8">
+        <button type="button" onClick={handleTasksClick} className={PILL_CLASS}>
+          <CheckCircle2
+            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+            strokeWidth={2.25}
+          />
+          {todayCount === 0 && overdueCount === 0 ? (
+            <span>All clear today</span>
+          ) : (
+            <span>
+              {todayCount} today
+              {overdueCount > 0 && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {overdueCount} overdue
+                </span>
+              )}
+              {todayLimitLabel && (
+                <span
+                  data-testid="today-limit-indicator"
+                  className="text-warning-surface-foreground"
+                >
+                  {" "}
+                  · {todayLimitLabel}
+                </span>
+              )}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            trigger("toggle");
+            setDayCutOpen(true);
+          }}
+          className={PILL_CLASS}
+        >
+          <Scissors
+            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+            strokeWidth={2.25}
+          />
           <span>
-            {todayCount} today
-            {overdueCount > 0 && (
+            {lingeringCount > 0
+              ? `Close the Day · ${lingeringCount}`
+              : "Close the Day"}
+          </span>
+        </button>
+
+        {habitsTotal > 0 &&
+          (isMobile ? (
+            <Drawer open={habitsOpen} onOpenChange={setHabitsOpen}>
+              <DrawerTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => trigger("toggle")}
+                  className={PILL_CLASS}
+                  aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
+                >
+                  <Repeat
+                    className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                    strokeWidth={2.25}
+                  />
+                  <span>
+                    {habitsDone}/{habitsTotal} habits
+                  </span>
+                </button>
+              </DrawerTrigger>
+              <DrawerContent className="p-0 overflow-hidden">
+                <DrawerTitle className="sr-only">Habits Today</DrawerTitle>
+                <DrawerDescription className="sr-only">
+                  Quick check-in for habits due today
+                </DrawerDescription>
+                <div className="overflow-y-auto scrollbar-hide px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+                  <HabitsTodayModule habits={habits} variant="drawer" />
+                </div>
+              </DrawerContent>
+            </Drawer>
+          ) : (
+            <Popover open={habitsOpen} onOpenChange={setHabitsOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => trigger("toggle")}
+                  className={PILL_CLASS}
+                  aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
+                >
+                  <Repeat
+                    className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                    strokeWidth={2.25}
+                  />
+                  <span>
+                    {habitsDone}/{habitsTotal} habits
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-80 max-w-[calc(100vw-2rem)] p-3"
+              >
+                <HabitsTodayModule habits={habits} variant="popover" />
+              </PopoverContent>
+            </Popover>
+          ))}
+
+        <Link href="/calendar" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
+          <Calendar
+            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+            strokeWidth={2.25}
+          />
+          {nextEvent ? (
+            <span className="inline-flex items-center gap-1">
+              <span>Next:</span>
+              <span className="truncate max-w-[140px] sm:max-w-[200px]">
+                {nextEvent.event.title || "Untitled"}
+              </span>
               <span className="text-muted-foreground">
-                {" "}
-                · {overdueCount} overdue
+                · {formatTime(nextEvent.start)}
               </span>
-            )}
-            {todayLimitLabel && (
-              <span
-                data-testid="today-limit-indicator"
-                className="text-warning-surface-foreground"
-              >
-                {" "}
-                · {todayLimitLabel}
-              </span>
-            )}
-          </span>
-        )}
-      </button>
-
-      <button
-        type="button"
-        onClick={() => {
-          trigger("toggle");
-          setDayCutOpen(true);
-        }}
-        className={PILL_CLASS}
-      >
-        <Scissors
-          className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-          strokeWidth={2.25}
-        />
-        <span>
-          {lingeringCount > 0
-            ? `Close the Day · ${lingeringCount}`
-            : "Close the Day"}
-        </span>
-      </button>
-
-      {habitsTotal > 0 &&
-        (isMobile ? (
-          <Drawer open={habitsOpen} onOpenChange={setHabitsOpen}>
-            <DrawerTrigger asChild>
-              <button
-                type="button"
-                onClick={() => trigger("toggle")}
-                className={PILL_CLASS}
-                aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
-              >
-                <Repeat
-                  className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                  strokeWidth={2.25}
-                />
-                <span>
-                  {habitsDone}/{habitsTotal} habits
-                </span>
-              </button>
-            </DrawerTrigger>
-            <DrawerContent className="p-0 overflow-hidden">
-              <DrawerTitle className="sr-only">Habits Today</DrawerTitle>
-              <DrawerDescription className="sr-only">
-                Quick check-in for habits due today
-              </DrawerDescription>
-              <div className="overflow-y-auto scrollbar-hide px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-                <HabitsTodayModule habits={habits} variant="drawer" />
-              </div>
-            </DrawerContent>
-          </Drawer>
-        ) : (
-          <Popover open={habitsOpen} onOpenChange={setHabitsOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                onClick={() => trigger("toggle")}
-                className={PILL_CLASS}
-                aria-label={`Habits today: ${habitsDone} of ${habitsTotal}`}
-              >
-                <Repeat
-                  className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                  strokeWidth={2.25}
-                />
-                <span>
-                  {habitsDone}/{habitsTotal} habits
-                </span>
-              </button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-80 max-w-[calc(100vw-2rem)] p-3"
-            >
-              <HabitsTodayModule habits={habits} variant="popover" />
-            </PopoverContent>
-          </Popover>
-        ))}
-
-      <Link href="/calendar" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
-        <Calendar
-          className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-          strokeWidth={2.25}
-        />
-        {nextEvent ? (
-          <span className="inline-flex items-center gap-1">
-            <span>Next:</span>
-            <span className="truncate max-w-[140px] sm:max-w-[200px]">
-              {nextEvent.event.title || "Untitled"}
             </span>
-            <span className="text-muted-foreground">
-              · {formatTime(nextEvent.start)}
-            </span>
+          ) : (
+            <span>No more events</span>
+          )}
+        </Link>
+
+        <Link href="/focus" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
+          <Timer
+            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+            strokeWidth={2.25}
+          />
+          <span>
+            {focusCount === 0
+              ? "Start focus"
+              : `${focusCount} focus ${focusCount === 1 ? "session" : "sessions"} today`}
           </span>
-        ) : (
-          <span>No more events</span>
-        )}
-      </Link>
+        </Link>
 
-      <Link href="/focus" prefetch={LINK_PREFETCH} className={PILL_CLASS}>
-        <Timer
-          className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-          strokeWidth={2.25}
-        />
-        <span>
-          {focusCount === 0
-            ? "Start focus"
-            : `${focusCount} focus ${focusCount === 1 ? "session" : "sessions"} today`}
-        </span>
-      </Link>
-
-      <button
-        type="button"
-        onClick={() => {
-          trigger("toggle");
-          setShowDailyBrief(false);
-        }}
-        aria-label="Hide Daily Brief"
-        title="Hide brief (re-enable in Preferences)"
-        className="shrink-0 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-150"
-      >
-        <X className="h-3.5 w-3.5" strokeWidth={2.25} />
-      </button>
+        <button
+          type="button"
+          onClick={() => {
+            trigger("toggle");
+            setShowDailyBrief(false);
+          }}
+          aria-label="Hide Daily Brief"
+          title="Hide brief (re-enable in Preferences)"
+          className="shrink-0 inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-150"
+        >
+          <X className="h-3.5 w-3.5" strokeWidth={2.25} />
+        </button>
+      </div>
     </div>
   );
 }

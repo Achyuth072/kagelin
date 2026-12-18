@@ -172,7 +172,7 @@ export function CalendarToolbar({
                 toggleCalendarTaskRail();
               }}
               className={cn(
-                "hidden xl:inline-flex h-9 px-3 lg:px-3 gap-1.5 border border-border shadow-none transition-seijaku-fast rounded-lg text-[13px] font-medium",
+                "hidden xl:inline-flex h-9 px-3 gap-2 border border-border shadow-none transition-seijaku-fast rounded-lg text-[13px] font-medium",
                 calendarTaskRailOpen
                   ? "bg-accent text-foreground"
                   : "bg-secondary hover:bg-accent",
@@ -189,9 +189,9 @@ export function CalendarToolbar({
               trigger("tick");
               goToToday();
             }}
-            className="h-9 bg-secondary hover:bg-accent border border-border shadow-none transition-seijaku-fast text-[13px] font-medium rounded-lg px-3 lg:px-3"
+            className="h-9 w-9 lg:w-auto justify-center gap-2 bg-secondary hover:bg-accent border border-border shadow-none transition-seijaku-fast text-[13px] font-medium rounded-lg px-0 lg:px-3"
           >
-            <CalendarIcon className="h-4 w-4 lg:mr-2" strokeWidth={2.25} />
+            <CalendarIcon className="h-4 w-4 shrink-0" strokeWidth={2.25} />
             <span className="hidden lg:inline">Today</span>
           </Button>
 
@@ -314,7 +314,7 @@ export function CalendarToolbar({
               recordMouseAction("newEvent");
               onCreateEvent();
             }}
-            className="h-9 items-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 text-[13px] font-semibold"
+            className="h-9 items-center justify-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 text-[13px] font-semibold"
           >
             <Plus className="h-4 w-4" strokeWidth={2.25} />
             <span>New Event</span>

@@ -385,4 +385,16 @@ describe("DailyBriefStrip", () => {
       screen.queryByTestId("today-limit-indicator"),
     ).not.toBeInTheDocument();
   });
+
+  it("keeps horizontal padding on an outer wrapper outside the scroll container", () => {
+    renderWithQuery(<DailyBriefStrip />);
+    const strip = screen.getByTestId("daily-brief-strip");
+    expect(strip).toHaveClass("px-4", "md:px-6");
+    expect(strip).not.toHaveClass("overflow-x-auto");
+
+    const scroller = strip.firstElementChild;
+    expect(scroller).not.toBeNull();
+    expect(scroller).toHaveClass("overflow-x-auto", "touch-pan-x");
+    expect(scroller).not.toHaveClass("px-4", "md:px-6");
+  });
 });
