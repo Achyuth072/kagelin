@@ -102,6 +102,8 @@ const FIELD_LABELS: Record<string, string> = {
   unit: "Unit",
   reminder_time: "Reminder time",
   reminder_days: "Reminder days",
+  show_on_calendar: "Show on calendar",
+  default_duration_minutes: "Duration (minutes)",
   reminder_minutes: "Reminder",
   category: "Category",
   recurrence: "Recurrence",

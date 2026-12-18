@@ -628,5 +628,64 @@ describe("BackupData v2 portability", () => {
       expect(exported.tasks[0].day_part).toBe("evening");
       expect(exported.tasks[0].is_evening).toBe(true);
     });
+
+    it("normalizes and preserves show_on_calendar and default_duration_minutes on habits in v2 backups", async () => {
+      const backup = {
+        metadata: {
+          version: 2 as const,
+          appVersion: "1.60.0",
+          exportedAt: "2026-12-18T00:00:00.000Z",
+        },
+        tasks: [],
+        projects: [],
+        habits: [
+          {
+            id: "habit-legacy",
+            user_id: "guest",
+            name: "Legacy habit",
+            description: null,
+            color: "#4B6CB7",
+            icon: null,
+            created_at: "2026-12-01T00:00:00.000Z",
+            updated_at: "2026-12-01T00:00:00.000Z",
+            archived_at: null,
+            start_date: "2026-12-01",
+            sort_order: 0,
+            reminder_time: "07:30",
+            reminder_days: 127,
+          },
+          {
+            id: "habit-calendar",
+            user_id: "guest",
+            name: "Morning walk",
+            description: null,
+            color: "#4B6CB7",
+            icon: null,
+            created_at: "2026-12-01T00:00:00.000Z",
+            updated_at: "2026-12-01T00:00:00.000Z",
+            archived_at: null,
+            start_date: "2026-12-01",
+            sort_order: 1,
+            reminder_time: "08:00",
+            reminder_days: 127,
+            show_on_calendar: true,
+            default_duration_minutes: 45,
+          },
+        ],
+        habit_entries: [],
+        focus_logs: [],
+        events: [],
+      };
+
+      const zip = await createBackupZip(backup);
+      const parsed = await parseBackupZip(zip);
+      mockStore.restoreBackup(parsed);
+      const exported = buildGuestBackupData();
+
+      expect(exported.habits[0].show_on_calendar).toBe(false);
+      expect(exported.habits[0].default_duration_minutes).toBeNull();
+      expect(exported.habits[1].show_on_calendar).toBe(true);
+      expect(exported.habits[1].default_duration_minutes).toBe(45);
+    });
   });
 });

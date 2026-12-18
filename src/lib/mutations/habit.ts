@@ -31,6 +31,8 @@ export interface CreateHabitInput {
   question?: string | null;
   reminder_time?: string | null;
   reminder_days?: number;
+  show_on_calendar?: boolean;
+  default_duration_minutes?: number | null;
   source_uuid?: string;
   sort_order?: number;
 }
@@ -51,6 +53,8 @@ export interface UpdateHabitInput {
   question?: string | null;
   reminder_time?: string | null;
   reminder_days?: number;
+  show_on_calendar?: boolean;
+  default_duration_minutes?: number | null;
   archived_at?: string | null;
   expectedVersion?: number;
 }
@@ -108,6 +112,8 @@ export const habitMutations = {
       question: input.question || null,
       reminder_time: input.reminder_time ?? null,
       reminder_days: input.reminder_days ?? REMINDER_EVERY_DAY,
+      show_on_calendar: input.show_on_calendar ?? false,
+      default_duration_minutes: input.default_duration_minutes ?? null,
       source_uuid: input.source_uuid ?? null,
     };
 
@@ -154,6 +160,8 @@ export const habitMutations = {
       question,
       reminder_time,
       reminder_days,
+      show_on_calendar,
+      default_duration_minutes,
       archived_at,
     } = input;
 
@@ -173,6 +181,10 @@ export const habitMutations = {
     if (question !== undefined) updates.question = question;
     if (reminder_time !== undefined) updates.reminder_time = reminder_time;
     if (reminder_days !== undefined) updates.reminder_days = reminder_days;
+    if (show_on_calendar !== undefined)
+      updates.show_on_calendar = show_on_calendar;
+    if (default_duration_minutes !== undefined)
+      updates.default_duration_minutes = default_duration_minutes;
     if (archived_at !== undefined) updates.archived_at = archived_at;
     if (habit_type === "boolean") {
       updates.target_type = null;

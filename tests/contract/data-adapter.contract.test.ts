@@ -1041,12 +1041,20 @@ describe("RestApiAdapter (SQLite + Hono) optimistic concurrency & idempotent cre
 
       const habit = await adapter.habits.createHabit({ name: "H1" });
       expect(habit.version).toBe(1);
+      expect(habit.show_on_calendar).toBe(false);
+      expect(habit.default_duration_minutes).toBeNull();
       const habitV2 = await adapter.habits.updateHabit(
         habit.id,
-        { name: "H1-v2" },
+        {
+          name: "H1-v2",
+          show_on_calendar: true,
+          default_duration_minutes: 45,
+        },
         { expectedVersion: 1 },
       );
       expect(habitV2.version).toBe(2);
+      expect(habitV2.show_on_calendar).toBe(true);
+      expect(habitV2.default_duration_minutes).toBe(45);
       await expect(
         adapter.habits.updateHabit(
           habit.id,

@@ -128,7 +128,10 @@ const ScheduleView = memo(
                 >
                   {dayEvents.length > 0 ? (
                     dayEvents.map((event) => {
-                      const isTask = Boolean(event.metadata?.taskId);
+                      const isTask =
+                        Boolean(event.metadata?.taskId) ||
+                        event.category === "task";
+                      const isHabit = event.category === "habit";
                       return (
                         <div
                           key={event.id}
@@ -140,6 +143,7 @@ const ScheduleView = memo(
                           style={getCalendarEventChipStyle({
                             color: event.color,
                             isTask,
+                            isHabit,
                             borderLeftWidth: 3,
                           })}
                         >

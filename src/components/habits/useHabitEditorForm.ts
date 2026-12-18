@@ -32,6 +32,8 @@ function habitToFormValues(habit?: Habit | null): CreateHabitInput {
       question: "",
       reminder_time: null,
       reminder_days: REMINDER_EVERY_DAY,
+      show_on_calendar: false,
+      default_duration_minutes: null,
     };
   }
 
@@ -51,6 +53,8 @@ function habitToFormValues(habit?: Habit | null): CreateHabitInput {
     question: habit.question ?? "",
     reminder_time: habit.reminder_time ?? null,
     reminder_days: habit.reminder_days ?? REMINDER_EVERY_DAY,
+    show_on_calendar: habit.show_on_calendar ?? false,
+    default_duration_minutes: habit.default_duration_minutes ?? null,
   };
 }
 
@@ -115,6 +119,10 @@ export function useHabitEditorForm({
   const reminderTime = useWatch({ control, name: "reminder_time" });
   const reminderDays =
     useWatch({ control, name: "reminder_days" }) ?? REMINDER_EVERY_DAY;
+  const showOnCalendar =
+    useWatch({ control, name: "show_on_calendar" }) ?? false;
+  const defaultDurationMinutes =
+    useWatch({ control, name: "default_duration_minutes" }) ?? null;
 
   const onFormSubmit = (data: CreateHabitInput) => {
     triggerHaptic("thud");
@@ -138,6 +146,8 @@ export function useHabitEditorForm({
       question: data.question,
       reminder_time: data.reminder_time,
       reminder_days: data.reminder_days,
+      show_on_calendar: data.show_on_calendar ?? false,
+      default_duration_minutes: data.default_duration_minutes ?? null,
     };
 
     if (habit) {
@@ -226,6 +236,12 @@ export function useHabitEditorForm({
     reminderDays,
     setReminderDays: (v: number) =>
       setValue("reminder_days", v, { shouldValidate: true }),
+    showOnCalendar,
+    setShowOnCalendar: (v: boolean) =>
+      setValue("show_on_calendar", v, { shouldValidate: true }),
+    defaultDurationMinutes,
+    setDefaultDurationMinutes: (v: number | null) =>
+      setValue("default_duration_minutes", v, { shouldValidate: true }),
     hasContent: isValid,
     isPending: createMutation.isPending || updateMutation.isPending,
     onSubmit: handleSubmit(onFormSubmit),

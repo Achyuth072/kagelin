@@ -30,6 +30,14 @@ export const CreateHabitSchema = z.object({
     .optional()
     .nullable(),
   reminder_days: z.number().int().min(0).max(REMINDER_EVERY_DAY).optional(),
+  show_on_calendar: z.boolean().optional(),
+  default_duration_minutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(1440)
+    .optional()
+    .nullable(),
 });
 
 export type CreateHabitInput = z.infer<typeof CreateHabitSchema>;

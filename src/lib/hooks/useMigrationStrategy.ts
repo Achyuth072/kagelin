@@ -224,6 +224,8 @@ export function useMigrationStrategy() {
               question: habit.question,
               reminder_time: habit.reminder_time,
               reminder_days: habit.reminder_days,
+              show_on_calendar: habit.show_on_calendar ?? false,
+              default_duration_minutes: habit.default_duration_minutes ?? null,
               source_uuid: habit.source_uuid,
             };
           }),

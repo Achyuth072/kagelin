@@ -3,6 +3,7 @@
 import { format, isSameDay } from "date-fns";
 import { useDroppable } from "@dnd-kit/core";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   HOUR_HEIGHT,
@@ -124,6 +125,8 @@ export function DayColumn({
         const topPx = (event.top / 100) * (24 * HOUR_HEIGHT);
         const heightPx = (event.height / 100) * (24 * HOUR_HEIGHT);
         const isTask = event.category === "task";
+        const isHabit = event.category === "habit";
+        const isHabitDone = isHabit && Boolean(event.metadata?.isDone);
         const timeText = formatTime(event.start);
         const titleText = event.title ?? "";
 
@@ -158,12 +161,23 @@ export function DayColumn({
               ...getCalendarEventChipStyle({
                 color: event.color,
                 isTask,
+                isHabit,
                 borderLeftWidth: 4,
               }),
             }}
           >
-            <div className="font-bold truncate text-[10px] md:text-[11px] leading-tight text-foreground">
-              <ReadableText text={event.title} />
+            <div
+              className={cn(
+                "font-bold truncate text-[10px] md:text-[11px] leading-tight text-foreground flex items-center gap-1",
+                isHabitDone && "line-through opacity-75",
+              )}
+            >
+              {isHabitDone && (
+                <Check className="h-3 w-3 shrink-0" strokeWidth={2.25} />
+              )}
+              <span className="truncate">
+                <ReadableText text={event.title} />
+              </span>
             </div>
             {heightPx > 40 && (
               <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80">

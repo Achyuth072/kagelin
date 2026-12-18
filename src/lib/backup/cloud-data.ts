@@ -219,6 +219,7 @@ export async function replaceCloudBackup(
       const taskRow = row as BackupData["tasks"][number];
       const dayPart =
         table === "tasks" ? resolveTaskDayPart(taskRow) : undefined;
+      const habitRow = row as BackupData["habits"][number];
       const base =
         table === "tasks"
           ? {
@@ -228,7 +229,14 @@ export async function replaceCloudBackup(
               day_part: dayPart ?? null,
               is_evening: dayPart === "evening",
             }
-          : { ...row };
+          : table === "habits"
+            ? {
+                ...row,
+                show_on_calendar: Boolean(habitRow.show_on_calendar ?? false),
+                default_duration_minutes:
+                  habitRow.default_duration_minutes ?? null,
+              }
+            : { ...row };
       const cleaned =
         table === "tasks" || table === "calendar_events"
           ? stripCalDavSyncState(base as unknown as Record<string, unknown>)

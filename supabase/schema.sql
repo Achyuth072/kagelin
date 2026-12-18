@@ -1007,6 +1007,8 @@ CREATE TABLE IF NOT EXISTS public.habits (
   question TEXT,
   reminder_time TEXT,
   reminder_days INT NOT NULL DEFAULT 127,
+  show_on_calendar BOOLEAN NOT NULL DEFAULT false,
+  default_duration_minutes INT CHECK (default_duration_minutes IS NULL OR default_duration_minutes > 0),
   -- N-in-D window length; source of truth over frequency_period (ADR 0019).
   frequency_days INT CHECK (frequency_days BETWEEN 1 AND 365)
 );

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, CalendarDays } from "lucide-react";
+import { DEFAULT_HABIT_DURATION_MINUTES } from "@/lib/types/habit";
 import { cn } from "@/lib/utils";
 import { IconCell } from "@/components/ui/IconCell";
 import {
@@ -20,7 +21,13 @@ interface HabitReminderFieldProps {
   onReminderTimeChange: (value: string | null) => void;
   reminderDays: number;
   onReminderDaysChange: (value: number) => void;
+  showOnCalendar?: boolean;
+  onShowOnCalendarChange?: (value: boolean) => void;
+  defaultDurationMinutes?: number | null;
+  onDefaultDurationMinutesChange?: (value: number | null) => void;
 }
+
+const DURATION_PRESETS = [15, 30, 45, 60] as const;
 
 const DEFAULT_TIME = "09:00";
 
@@ -53,6 +60,10 @@ export function HabitReminderField({
   onReminderTimeChange,
   reminderDays,
   onReminderDaysChange,
+  showOnCalendar = false,
+  onShowOnCalendarChange,
+  defaultDurationMinutes = null,
+  onDefaultDurationMinutesChange,
 }: HabitReminderFieldProps) {
   const { trigger } = useHaptic();
   const { formatTime } = useTimeFormat();
@@ -172,6 +183,61 @@ export function HabitReminderField({
             }}
           >
             {picker}
+          </div>
+        )}
+
+        {isOn && onShowOnCalendarChange && (
+          <div className="basis-full flex items-center gap-2 flex-wrap pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                trigger("toggle");
+                onShowOnCalendarChange(!showOnCalendar);
+              }}
+              aria-pressed={showOnCalendar}
+              className={cn(
+                "h-8 px-2.5 rounded-lg text-[12px] font-medium tracking-tight border transition-seijaku-fast inline-flex items-center gap-1.5 shrink-0",
+                showOnCalendar
+                  ? "bg-brand/15 border-brand/40 text-foreground"
+                  : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
+              )}
+            >
+              <CalendarDays className="h-3.5 w-3.5" strokeWidth={2.25} />
+              Show on calendar
+            </button>
+
+            {showOnCalendar && onDefaultDurationMinutesChange && (
+              <div
+                className="flex items-center gap-1 shrink-0"
+                role="group"
+                aria-label="Calendar block duration"
+              >
+                {DURATION_PRESETS.map((mins) => {
+                  const active =
+                    (defaultDurationMinutes ??
+                      DEFAULT_HABIT_DURATION_MINUTES) === mins;
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => {
+                        trigger("tick");
+                        onDefaultDurationMinutesChange(mins);
+                      }}
+                      aria-pressed={active}
+                      className={cn(
+                        "h-8 px-2 rounded-lg text-xs font-medium tabular-nums border transition-seijaku-fast",
+                        active
+                          ? "bg-brand text-brand-foreground border-transparent"
+                          : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
+                      )}
+                    >
+                      {mins}m
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

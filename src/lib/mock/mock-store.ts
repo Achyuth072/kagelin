@@ -410,6 +410,8 @@ class MockStore {
       question: null,
       reminder_time: null,
       reminder_days: REMINDER_EVERY_DAY,
+      show_on_calendar: false,
+      default_duration_minutes: null,
     });
 
     const hWater = "habit-water";
@@ -949,6 +951,8 @@ class MockStore {
       question: habit.question ?? null,
       reminder_time: habit.reminder_time ?? null,
       reminder_days: habit.reminder_days ?? REMINDER_EVERY_DAY,
+      show_on_calendar: habit.show_on_calendar ?? false,
+      default_duration_minutes: habit.default_duration_minutes ?? null,
       id:
         habit.id ??
         `guest-habit-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -1158,7 +1162,11 @@ class MockStore {
         };
       }),
       projects: [...(data.projects || [])],
-      habits: [...(data.habits || [])],
+      habits: (data.habits || []).map((habit) => ({
+        ...habit,
+        show_on_calendar: Boolean(habit.show_on_calendar ?? false),
+        default_duration_minutes: habit.default_duration_minutes ?? null,
+      })),
       habit_entries: [...(data.habit_entries || [])],
       focus_logs: [...(data.focus_logs || [])],
       events: [...(data.events || [])],

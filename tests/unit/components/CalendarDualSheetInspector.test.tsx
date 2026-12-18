@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import CalendarPage from "../../../app/calendar/page";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
+import type { HabitWithEntries } from "@/lib/types/habit";
 import type { Task } from "@/lib/types/task";
 
 let mockIsDockedWide = true;
@@ -10,6 +11,7 @@ const mockSetView = vi.fn();
 const mockSetDate = vi.fn();
 let mockEvents: CalendarEventUI[] = [];
 let mockFullTask: Task | null = null;
+let mockHabits: HabitWithEntries[] = [];
 
 vi.mock("@/lib/hooks/useMediaQuery", () => ({
   useMediaQuery: (query: string) =>
@@ -40,6 +42,10 @@ vi.mock("@/lib/hooks/useTasks", () => ({
   useTask: (id: string | null) => ({
     data: id && mockFullTask && mockFullTask.id === id ? mockFullTask : null,
   }),
+}));
+
+vi.mock("@/lib/hooks/useHabits", () => ({
+  useHabits: () => ({ data: mockHabits }),
 }));
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
@@ -154,6 +160,47 @@ vi.mock("@/components/tasks/TaskSheet", () => ({
     open ? (
       <div data-testid="mock-task-sheet" data-task-id={initialTask?.id ?? ""}>
         {initialTask?.content}
+      </div>
+    ) : null,
+}));
+
+vi.mock("@/components/habits/HabitDetailPanel", () => ({
+  HabitDetailPanel: ({
+    habit,
+    onClose,
+  }: {
+    habit: HabitWithEntries | null;
+    onClose?: () => void;
+  }) => (
+    <div data-testid="mock-habit-detail-panel" data-habit-id={habit?.id ?? ""}>
+      <span>{habit?.name}</span>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close habit details"
+        >
+          Close
+        </button>
+      )}
+    </div>
+  ),
+}));
+
+vi.mock("@/components/habits/HabitSheet", () => ({
+  HabitSheet: ({
+    open,
+    initialHabit,
+  }: {
+    open: boolean;
+    initialHabit: HabitWithEntries | null;
+  }) =>
+    open ? (
+      <div
+        data-testid="mock-habit-sheet"
+        data-habit-id={initialHabit?.id ?? ""}
+      >
+        {initialHabit?.name}
       </div>
     ) : null,
 }));
@@ -296,5 +343,59 @@ describe("Calendar Dual-Sheet Inspector", () => {
     fireEvent.click(screen.getByTestId("calendar-item-task-1"));
     const taskSheet = screen.getByTestId("mock-task-sheet");
     expect(taskSheet.getAttribute("data-task-id")).toBe("task-1");
+  });
+
+  it("opens a virtual Habit Block in HabitDetailPanel on xl+ and HabitSheet below 1280px", () => {
+    const habit: HabitWithEntries = {
+      id: "habit-1",
+      user_id: "user-1",
+      name: "Morning Walk",
+      description: null,
+      color: "#4A7C59",
+      icon: null,
+      created_at: "2026-12-01T00:00:00Z",
+      updated_at: "2026-12-01T00:00:00Z",
+      archived_at: null,
+      start_date: "2026-12-01",
+      sort_order: 0,
+      reminder_time: "08:00",
+      reminder_days: 127,
+      show_on_calendar: true,
+      default_duration_minutes: 30,
+      entries: [],
+    };
+    const habitBlock: CalendarEventUI = {
+      id: "habit:habit-1:2026-12-03",
+      title: "Morning Walk",
+      start: new Date("2026-12-03T08:00:00Z"),
+      end: new Date("2026-12-03T08:30:00Z"),
+      allDay: false,
+      color: "#4A7C59",
+      category: "habit",
+      metadata: {
+        habitId: "habit-1",
+        date: "2026-12-03",
+        isDone: false,
+        isVirtualHabitBlock: true,
+      },
+    };
+    mockHabits = [habit];
+    mockEvents = [habitBlock];
+
+    const { unmount } = render(<CalendarPage />);
+    fireEvent.click(
+      screen.getByTestId("calendar-item-habit:habit-1:2026-12-03"),
+    );
+    const panel = screen.getByTestId("mock-habit-detail-panel");
+    expect(panel.getAttribute("data-habit-id")).toBe("habit-1");
+    unmount();
+
+    mockIsDockedWide = false;
+    render(<CalendarPage />);
+    fireEvent.click(
+      screen.getByTestId("calendar-item-habit:habit-1:2026-12-03"),
+    );
+    const sheet = screen.getByTestId("mock-habit-sheet");
+    expect(sheet.getAttribute("data-habit-id")).toBe("habit-1");
   });
 });

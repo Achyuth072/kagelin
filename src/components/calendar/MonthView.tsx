@@ -11,6 +11,7 @@ import {
   isToday,
 } from "date-fns";
 import { useMemo, memo } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { getCalendarEventChipStyle } from "./calendar-event-chip";
@@ -119,6 +120,8 @@ const MonthDayCell = memo(
           >
             {visibleEvents.map((event) => {
               const isTask = event.category === "task";
+              const isHabit = event.category === "habit";
+              const isHabitDone = isHabit && Boolean(event.metadata?.isDone);
               const titleText = event.title ?? UNREADABLE_LABEL;
               const timeText = formatTime(event.start);
               return (
@@ -142,14 +145,22 @@ const MonthDayCell = memo(
                   className={cn(
                     "text-[10px] md:text-[11px] px-1 md:px-2 py-0.5 mx-[1px] md:mx-0 rounded-sm truncate font-semibold leading-tight cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                     "border-t border-r border-b border-border hover:border-border-strong transition-colors text-foreground",
+                    isHabitDone && "line-through opacity-75",
                   )}
                   style={getCalendarEventChipStyle({
                     color: event.color,
                     isTask,
+                    isHabit,
                     borderLeftWidth: 3,
                   })}
                   title={titleText}
                 >
+                  {isHabitDone && (
+                    <Check
+                      className="inline h-2.5 w-2.5 mr-0.5 align-middle"
+                      strokeWidth={2.25}
+                    />
+                  )}
                   <span className="hidden md:inline font-mono tabular-nums text-foreground/80">
                     {timeText}{" "}
                   </span>

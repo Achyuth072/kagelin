@@ -640,8 +640,42 @@ describe("Self-Hosted Hono Server Integration", () => {
           headers: authHeaders,
           body: JSON.stringify({ name: "Read", habit_type: "boolean" }),
         })
-      ).json()) as { data: { id: string } }
+      ).json()) as {
+        data: {
+          id: string;
+          version: number;
+          show_on_calendar: boolean;
+          default_duration_minutes: number | null;
+        };
+      }
     ).data;
+    expect(boolHabit.show_on_calendar).toBe(false);
+    expect(boolHabit.default_duration_minutes).toBeNull();
+
+    const habitPatch = await app.request(
+      `http://localhost/api/v1/habits/${boolHabit.id}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...authHeaders,
+          "If-Match": `"${boolHabit.version}"`,
+        },
+        body: JSON.stringify({
+          reminder_time: "08:00",
+          show_on_calendar: true,
+          default_duration_minutes: 45,
+        }),
+      },
+    );
+    expect(habitPatch.status).toBe(200);
+    const habitPatchJson = (await habitPatch.json()) as {
+      data: {
+        show_on_calendar: boolean;
+        default_duration_minutes: number | null;
+      };
+    };
+    expect(habitPatchJson.data.show_on_calendar).toBe(true);
+    expect(habitPatchJson.data.default_duration_minutes).toBe(45);
     const skipRes = await app.request("http://localhost/api/v1/habits/entry", {
       method: "POST",
       headers: authHeaders,

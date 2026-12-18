@@ -60,6 +60,10 @@ interface HabitViewBaseProps {
   setReminderTime: (value: string | null) => void;
   reminderDays: number;
   setReminderDays: (value: number) => void;
+  showOnCalendar?: boolean;
+  setShowOnCalendar?: (value: boolean) => void;
+  defaultDurationMinutes?: number | null;
+  setDefaultDurationMinutes?: (value: number | null) => void;
   hasContent: boolean;
   isPending: boolean;
   onSubmit: () => void;
@@ -109,6 +113,10 @@ export function HabitView(props: HabitViewProps) {
     setReminderTime,
     reminderDays,
     setReminderDays,
+    showOnCalendar,
+    setShowOnCalendar,
+    defaultDurationMinutes,
+    setDefaultDurationMinutes,
     hasContent,
     isPending,
     onSubmit,
@@ -445,6 +453,10 @@ export function HabitView(props: HabitViewProps) {
                 onReminderTimeChange={setReminderTime}
                 reminderDays={reminderDays}
                 onReminderDaysChange={setReminderDays}
+                showOnCalendar={showOnCalendar}
+                onShowOnCalendarChange={setShowOnCalendar}
+                defaultDurationMinutes={defaultDurationMinutes}
+                onDefaultDurationMinutesChange={setDefaultDurationMinutes}
               />
             </div>
           </CollapsibleReveal>
