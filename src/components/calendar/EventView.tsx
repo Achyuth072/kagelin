@@ -503,17 +503,17 @@ export function EventView({
           )}
         </div>
 
-        <div className="px-4 py-1.5 flex flex-col gap-1 shrink-0">
-          <div className="flex items-center gap-2.5">
+        <div className="px-3 sm:px-4 py-1.5 flex flex-col gap-1 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="w-5 shrink-0 flex items-center justify-center text-muted-foreground">
               <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.25} />
             </div>
             <div
               ref={scrollRef}
               data-testid="property-strip"
-              className="py-1 px-0.5 flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0 flex-1 pr-2"
+              className="py-1 px-0.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide min-w-0 flex-1 pr-2"
             >
-              <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2.5 py-1 border border-border shrink-0 min-h-10">
+              <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2 sm:px-2.5 py-1 border border-border shrink-0 h-7 sm:h-8">
                 <Sun
                   className="h-3.5 w-3.5 text-muted-foreground"
                   strokeWidth={2.25}
@@ -544,9 +544,9 @@ export function EventView({
                   setReminderOpen((prev) => !prev);
                 }}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md px-2.5 py-1 border transition-colors shrink-0 h-7 sm:h-8 text-xs sm:text-[13px] font-medium cursor-pointer",
+                  "flex items-center gap-1.5 rounded-md px-2 sm:px-2.5 py-1 border transition-seijaku-fast shrink-0 h-7 sm:h-8 text-xs sm:text-[13px] font-medium cursor-pointer",
                   reminderMinutes !== null
-                    ? "bg-accent border-border-strong font-semibold text-foreground"
+                    ? "bg-accent border-border-strong font-semibold text-brand-text"
                     : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
                   (isRecurring || isGuestMode) &&
                     "opacity-50 cursor-not-allowed hover:bg-secondary hover:text-muted-foreground",
@@ -578,7 +578,7 @@ export function EventView({
             open={reminderOpen && !isGuestMode && !isRecurring}
             className="w-full"
           >
-            <div className="pt-1.5 pb-2 my-1 pl-2.5 ml-7 border-l-2 border-brand/40 rounded-r-md">
+            <div className="pt-1.5 pb-2 my-1 pl-2.5 ml-6 sm:ml-7 border-l-2 border-brand/40 rounded-r-md">
               <div
                 role="group"
                 aria-label="Reminder options"
@@ -601,10 +601,10 @@ export function EventView({
                       }}
                       aria-pressed={isSelected}
                       className={cn(
-                        "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer",
+                        "h-7 sm:h-8 flex items-center gap-1.5 px-2 sm:px-2.5 rounded-md text-xs font-medium border transition-seijaku-fast cursor-pointer",
                         isSelected
-                          ? "bg-accent border-border-strong text-foreground font-semibold"
-                          : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
+                          ? "bg-accent border-border-strong text-brand-text font-semibold"
+                          : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
                       )}
                     >
                       <span>{o.label}</span>
@@ -967,14 +967,14 @@ export function EventView({
             />
           </div>
 
-          <div className="mx-2">
+          <div className="mx-2 mt-1 border-t border-border/50">
             <div
               className={cn(
-                "flex items-start gap-3 px-3 py-2.5 rounded-md transition-colors",
+                "flex items-start gap-3 px-3 py-3 rounded-md transition-colors",
                 !isRecurring && "hover:bg-muted/40",
               )}
             >
-              <IconCell>
+              <IconCell className="pt-[5px]">
                 <AlignLeft
                   className="h-4 w-4 text-muted-foreground"
                   strokeWidth={2.25}
@@ -992,11 +992,10 @@ export function EventView({
                     aria-label="Event notes"
                     disabled={isRecurring}
                     rows={1}
-                    style={{ fontSize: "0.875rem" }}
                     className={cn(
                       "flex-1 bg-transparent border-0 outline-none resize-none",
-                      "text-sm text-foreground placeholder:text-muted-foreground",
-                      "leading-normal p-0 min-h-6 field-sizing-content max-h-32",
+                      "text-base sm:text-[14px] text-foreground placeholder:text-muted-foreground",
+                      "leading-relaxed p-0 min-h-7 field-sizing-content max-h-32",
                     )}
                   />
                 )}

@@ -30,7 +30,7 @@ export function HabitsPageHeader({
   const { trigger } = useHaptic();
 
   return (
-    <div className="flex items-center gap-2 shrink-0 max-md:justify-between">
+    <div className="flex items-center gap-2 shrink-0">
       <Tabs
         value={activeView}
         onValueChange={(v) => {

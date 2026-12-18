@@ -43,7 +43,6 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { IconCell } from "@/components/ui/IconCell";
 import SubtaskList from "./SubtaskList";
@@ -414,8 +413,8 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         )}
       </div>
 
-      {/* Property Strip — 2-Row Balanced Grid (Row 1: Dates, Row 2: Priority & Cadence) */}
-      <div className="px-4 py-1.5 flex items-start gap-2.5 shrink-0">
+      {/* Property Strip — Balanced Grid (Row 1: Dates, Row 2: Priority & Cadence, Row 3: Day Part) */}
+      <div className="px-3 sm:px-4 py-1.5 flex items-start gap-2 sm:gap-2.5 shrink-0">
         <div className="w-5 shrink-0 flex items-center justify-center text-muted-foreground pt-1.5">
           <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.25} />
         </div>
@@ -424,7 +423,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           className="py-0.5 px-0.5 flex flex-col gap-1.5 min-w-0 flex-1"
         >
           {/* Row 1: Dates & Notification Schedule (Do Date, Due Date, Alerts) */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <TaskDatePicker
               date={doDate}
               setDate={setDoDate}
@@ -467,7 +466,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           </div>
 
           {/* Row 2: Priority & Cadence */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             {/* Priority Chip */}
             <Button
               type="button"
@@ -478,9 +477,9 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                 setPriorityOpen((prev) => !prev);
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-9 sm:h-8 shadow-none",
+                "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2 sm:px-2.5 py-1 rounded-md border transition-seijaku-fast shrink-0 h-7 sm:h-8 shadow-none",
                 priority !== 4
-                  ? "bg-accent border-border-strong font-semibold text-foreground"
+                  ? "bg-accent border-border-strong font-semibold text-brand-text"
                   : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
               )}
               aria-label={`Priority P${priority}`}
@@ -506,75 +505,76 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               variant="chip"
               isMobile={isMobile}
             />
+          </div>
 
-            {/* Day Part Picker */}
-            <div
-              role="group"
-              aria-label="Day Part"
-              className="inline-flex items-center rounded-md border border-border bg-secondary p-0.5 h-9 sm:h-8"
-            >
-              {DAY_PARTS.map((part) => {
-                const isSelected = dayPart === part;
-                return (
-                  <button
-                    key={part}
-                    type="button"
-                    aria-label={`Day Part: ${DAY_PART_LABELS[part]}`}
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      trigger("tick");
-                      setDayPart(isSelected ? null : part);
-                    }}
-                    className={cn(
-                      "px-2 h-full rounded text-xs font-medium transition-colors cursor-pointer",
-                      isSelected
-                        ? "bg-background text-foreground shadow-xs font-semibold"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {DAY_PART_LABELS[part]}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Priority Inline Expansion */}
-            <CollapsibleReveal
-              open={priorityOpen}
-              className="basis-full w-full"
-            >
-              <div className="space-y-1.5 pt-1.5 pb-2 my-1 pl-2.5 ml-2 border-l-2 border-brand/40 rounded-r-md">
-                <Tabs
-                  value={String(priority)}
-                  onValueChange={(val) => {
-                    if (val) {
-                      trigger("tick");
-                      setPriority(Number(val) as 1 | 2 | 3 | 4);
-                      setPriorityOpen(false);
-                    }
-                  }}
-                  className="w-fit shrink-0"
-                >
-                  <TabsList
-                    size="xs"
-                    pillLayoutId="task-priority-pill"
-                    data-testid="priority-segmented-toggle"
-                  >
-                    {([1, 2, 3, 4] as const).map((p) => (
-                      <TabsTrigger
-                        key={p}
-                        value={String(p)}
-                        aria-label={`Priority P${p}`}
-                        className="font-mono text-xs px-2.5"
-                      >
-                        <PriorityGlyph level={p} />
-                        <span>P{p}</span>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
+          {/* Priority Inline Expansion (directly under Priority row) */}
+          <CollapsibleReveal open={priorityOpen} className="w-full">
+            <div className="space-y-1.5 pt-1.5 pb-2 my-1 pl-2.5 ml-1.5 sm:ml-2 border-l-2 border-brand/40 rounded-r-md">
+              <div
+                role="radiogroup"
+                aria-label="Priority"
+                data-testid="priority-segmented-toggle"
+                className="flex items-center gap-1.5 flex-wrap"
+              >
+                {([1, 2, 3, 4] as const).map((p) => {
+                  const active = priority === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={`Priority P${p}`}
+                      onClick={() => {
+                        trigger("tick");
+                        setPriority(p);
+                        setPriorityOpen(false);
+                      }}
+                      className={cn(
+                        "h-7 sm:h-8 px-2.5 rounded-md font-mono text-xs font-medium border transition-seijaku-fast cursor-pointer inline-flex items-center gap-1.5",
+                        active
+                          ? "bg-accent border-border-strong text-brand-text font-semibold"
+                          : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
+                      )}
+                    >
+                      <PriorityGlyph level={p} />
+                      <span>P{p}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </CollapsibleReveal>
+            </div>
+          </CollapsibleReveal>
+
+          {/* Row 3: Day Part */}
+          <div
+            role="group"
+            aria-label="Day Part"
+            className="flex items-center gap-1.5 flex-wrap"
+          >
+            {DAY_PARTS.map((part) => {
+              const isSelected = dayPart === part;
+              return (
+                <button
+                  key={part}
+                  type="button"
+                  aria-label={`Day Part: ${DAY_PART_LABELS[part]}`}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    trigger("tick");
+                    setDayPart(isSelected ? null : part);
+                  }}
+                  className={cn(
+                    "h-7 sm:h-8 px-2 sm:px-2.5 rounded-md text-xs font-medium border transition-seijaku-fast cursor-pointer",
+                    isSelected
+                      ? "bg-accent border-border-strong text-brand-text font-semibold"
+                      : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
+                  )}
+                >
+                  {DAY_PART_LABELS[part]}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

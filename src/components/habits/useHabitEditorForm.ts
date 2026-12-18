@@ -113,10 +113,11 @@ export function useHabitEditorForm({
   const icon = useWatch({ control, name: "icon" }) || "Flame";
   const habitType = useWatch({ control, name: "habit_type" }) ?? "boolean";
   const frequencyCount = useWatch({ control, name: "frequency_count" }) ?? 1;
-  const frequencyPeriod =
-    useWatch({ control, name: "frequency_period" }) ?? "day";
+  const watchedPeriod = useWatch({ control, name: "frequency_period" });
   const frequencyDays = useWatch({ control, name: "frequency_days" }) as
     number | undefined;
+  const frequencyPeriod =
+    watchedPeriod ?? (frequencyDays !== undefined ? undefined : "day");
   const targetValue = useWatch({ control, name: "target_value" });
   const targetType = useWatch({ control, name: "target_type" }) ?? "at_least";
   const unit = useWatch({ control, name: "unit" }) || "";

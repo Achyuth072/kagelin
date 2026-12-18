@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Repeat } from "lucide-react";
-import { IconCell } from "@/components/ui/IconCell";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NumberField } from "@/components/ui/number-field";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { cn } from "@/lib/utils";
 import { MAX_FREQUENCY_DAYS, type FrequencyPeriod } from "@/lib/types/habit";
 import {
   frequencyWindowDays,
@@ -99,84 +97,84 @@ export function HabitFrequencyField({
   };
 
   return (
-    <div className="flex items-start gap-3 px-3 py-2.5 rounded-md">
-      <IconCell className="pt-[7px] items-center">
-        <Repeat className="h-4 w-4 text-muted-foreground" strokeWidth={2.25} />
-      </IconCell>
-      <div className="flex-1 min-w-0 flex flex-col gap-2">
-        <Tabs
-          value={mode}
-          onValueChange={(val) => {
-            if (val) {
-              selectMode(val as FrequencyMode);
-            }
-          }}
-          className="w-full"
-        >
-          <TabsList
-            size="sm"
-            pillLayoutId="habit-frequency-mode-pill"
-            className="grid grid-cols-4 w-full"
-          >
-            {MODES.map((m) => (
-              <TabsTrigger key={m} value={m}>
-                {MODE_LABELS[m]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-
-        {/* Daily is 1-in-1, but pre-D habits may still be N per day. */}
-        {(mode !== "daily" || count > 1) && (
-          <div className="flex items-center gap-2 flex-wrap text-[13px] text-muted-foreground">
-            <NumberField
-              value={count}
-              min={MIN_COUNT}
-              max={MAX_COUNT}
-              onValueChange={setCount}
-              aria-label="Habit frequency count"
-              decrementAriaLabel="Fewer times"
-              incrementAriaLabel="More times"
-              showSteppers
-              inputClassName="w-6 text-center"
-            />
-            <span className="shrink-0">
-              {count === 1 ? "time" : "times"}
-              {mode === "daily" && " per day"}
-              {mode === "weekly" && " per week"}
-              {mode === "monthly" && " per month"}
-              {mode === "custom" && " every"}
-            </span>
-            {mode === "custom" && (
-              <>
-                <NumberField
-                  value={days}
-                  min={MIN_DAYS}
-                  max={MAX_FREQUENCY_DAYS}
-                  allowOutOfRange
-                  onValueChange={(val, details) => {
-                    if (details.reason === "input-blur") {
-                      if (val != null) {
-                        onFrequencyDaysChange(
-                          Math.max(MIN_DAYS, Math.min(MAX_FREQUENCY_DAYS, val)),
-                        );
-                      }
-                    } else if (val != null) {
-                      if (val >= MIN_DAYS && val <= MAX_FREQUENCY_DAYS) {
-                        onFrequencyDaysChange(val);
-                      }
-                    }
-                  }}
-                  showSteppers={false}
-                  aria-label="Number of days"
-                  inputClassName="w-16 text-center"
-                />
-                <span className="shrink-0">days</span>
-              </>
-            )}
-          </div>
-        )}
+    <div className="px-1.5 sm:px-3 py-2 rounded-md flex flex-col gap-2.5">
+      <div
+        role="radiogroup"
+        aria-label="Habit frequency"
+        className="grid grid-cols-4 gap-1.5 w-full"
+      >
+        {MODES.map((m) => {
+          const active = mode === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => selectMode(m)}
+              className={cn(
+                "h-7 sm:h-8 px-2 sm:px-2.5 rounded-md text-xs sm:text-[13px] font-medium border transition-seijaku-fast cursor-pointer truncate",
+                active
+                  ? "bg-accent border-border-strong text-brand-text font-semibold"
+                  : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
+              )}
+            >
+              {MODE_LABELS[m]}
+            </button>
+          );
+        })}
       </div>
+
+      {/* Daily is 1-in-1, but pre-D habits may still be N per day. */}
+      {(mode !== "daily" || count > 1) && (
+        <div className="flex items-center gap-2 flex-wrap text-[13px] text-muted-foreground">
+          <NumberField
+            value={count}
+            min={MIN_COUNT}
+            max={MAX_COUNT}
+            onValueChange={setCount}
+            aria-label="Habit frequency count"
+            decrementAriaLabel="Fewer times"
+            incrementAriaLabel="More times"
+            showSteppers
+            inputClassName="w-6 text-center"
+          />
+          <span className="shrink-0">
+            {count === 1 ? "time" : "times"}
+            {mode === "daily" && " per day"}
+            {mode === "weekly" && " per week"}
+            {mode === "monthly" && " per month"}
+            {mode === "custom" && " every"}
+          </span>
+          {mode === "custom" && (
+            <>
+              <NumberField
+                value={days}
+                min={MIN_DAYS}
+                max={MAX_FREQUENCY_DAYS}
+                allowOutOfRange
+                onValueChange={(val, details) => {
+                  if (details.reason === "input-blur") {
+                    if (val != null) {
+                      onFrequencyDaysChange(
+                        Math.max(MIN_DAYS, Math.min(MAX_FREQUENCY_DAYS, val)),
+                      );
+                    }
+                  } else if (val != null) {
+                    if (val >= MIN_DAYS && val <= MAX_FREQUENCY_DAYS) {
+                      onFrequencyDaysChange(val);
+                    }
+                  }
+                }}
+                showSteppers={false}
+                aria-label="Number of days"
+                inputClassName="w-16 text-center"
+              />
+              <span className="shrink-0">days</span>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

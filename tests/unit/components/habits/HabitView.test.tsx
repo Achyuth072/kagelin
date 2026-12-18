@@ -170,7 +170,7 @@ describe("HabitView", () => {
 
     fireEvent.click(screen.getByText("More options"));
     expect(screen.getByLabelText("Habit question")).toBeInTheDocument();
-    expect(screen.getByText("Off")).toBeInTheDocument();
+    expect(screen.getByText("Reminder · Off")).toBeInTheDocument();
   });
 
   it("summarises what is set while More options is collapsed", () => {
@@ -256,5 +256,39 @@ describe("HabitView", () => {
     expect(screen.getByText("Focus timer · On")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "45m" }));
     expect(setDefaultDurationMinutes).toHaveBeenCalledWith(45);
+  });
+
+  it("renders a single unified Duration control when both Focus timer and Show on calendar are enabled", () => {
+    render(
+      <HabitView
+        {...baseProps}
+        allowFocusTimer={true}
+        setAllowFocusTimer={vi.fn()}
+        reminderTime="09:00"
+        showOnCalendar={true}
+        setShowOnCalendar={vi.fn()}
+        defaultDurationMinutes={30}
+        setDefaultDurationMinutes={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    expect(
+      screen.getAllByRole("group", { name: "Habit duration" }),
+    ).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "30m" })).toHaveLength(1);
+  });
+
+  it("shows custom interval label instead of Daily when frequencyDays is set", () => {
+    render(
+      <HabitView
+        {...baseProps}
+        frequencyCount={1}
+        frequencyPeriod="day"
+        frequencyDays={3}
+      />,
+    );
+    expect(screen.getByText("1x / 3d")).toBeInTheDocument();
+    expect(screen.queryByText("Daily")).not.toBeInTheDocument();
   });
 });

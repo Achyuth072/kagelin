@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils";
 interface HabitFocusFieldProps {
   allowFocusTimer: boolean;
   onAllowFocusTimerChange: (value: boolean) => void;
-  defaultDurationMinutes?: number | null;
-  onDefaultDurationMinutesChange?: (value: number | null) => void;
 }
 
 const DURATION_PRESETS = [15, 30, 45, 60] as const;
@@ -30,10 +28,10 @@ export function HabitDurationPresets({
   const { trigger } = useHaptic();
   const chipClass = (active: boolean) =>
     cn(
-      "h-9 sm:h-8 px-2 rounded-lg text-xs font-medium tabular-nums border transition-seijaku-fast cursor-pointer",
+      "h-7 sm:h-8 px-2 sm:px-2.5 rounded-md text-xs font-medium tabular-nums border transition-seijaku-fast cursor-pointer",
       active
         ? "bg-accent border-border-strong text-brand-text font-semibold"
-        : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
+        : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
     );
 
   return (
@@ -79,14 +77,12 @@ export function HabitDurationPresets({
 export function HabitFocusField({
   allowFocusTimer,
   onAllowFocusTimerChange,
-  defaultDurationMinutes = null,
-  onDefaultDurationMinutesChange,
 }: HabitFocusFieldProps) {
   const { trigger } = useHaptic();
 
   return (
-    <div className="flex items-start gap-3 px-3 py-2.5 rounded-md hover:bg-muted/40 transition-seijaku-fast">
-      <IconCell className="h-8 items-center pt-0">
+    <div className="flex items-start gap-2.5 sm:gap-3 px-1.5 sm:px-3 py-2.5 rounded-md hover:bg-muted/40 transition-seijaku-fast">
+      <IconCell className="h-7 sm:h-8 items-center pt-0">
         <Timer className="h-4 w-4 text-muted-foreground" strokeWidth={2.25} />
       </IconCell>
       <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
@@ -99,24 +95,39 @@ export function HabitFocusField({
           aria-pressed={allowFocusTimer}
           aria-label="Focus timer"
           className={cn(
-            "h-9 sm:h-8 px-2.5 rounded-lg text-[13px] font-medium tracking-tight border transition-seijaku-fast shrink-0 cursor-pointer",
+            "h-7 sm:h-8 px-2 sm:px-2.5 rounded-md text-xs sm:text-[13px] font-medium tracking-tight border transition-seijaku-fast shrink-0 cursor-pointer",
             allowFocusTimer
               ? "bg-accent border-border-strong text-brand-text font-semibold"
-              : "bg-secondary/10 border-border/40 text-muted-foreground hover:text-foreground hover:bg-secondary/40",
+              : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
           )}
         >
           {allowFocusTimer ? "Focus timer · On" : "Focus timer · Off"}
         </button>
+      </div>
+    </div>
+  );
+}
 
-        {allowFocusTimer && onDefaultDurationMinutesChange && (
-          <HabitDurationPresets
-            value={defaultDurationMinutes}
-            onChange={onDefaultDurationMinutesChange}
-            includeDefault
-            ariaLabel="Focus session duration"
-            className="basis-full pt-1"
-          />
-        )}
+export function HabitDurationField({
+  defaultDurationMinutes = null,
+  onDefaultDurationMinutesChange,
+}: {
+  defaultDurationMinutes: number | null;
+  onDefaultDurationMinutesChange: (value: number | null) => void;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 sm:gap-3 px-1.5 sm:px-3 py-2.5 rounded-md hover:bg-muted/40 transition-seijaku-fast">
+      <IconCell className="h-7 sm:h-8 items-center pt-0">{null}</IconCell>
+      <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+        <span className="text-xs sm:text-[13px] font-medium text-muted-foreground shrink-0">
+          Duration
+        </span>
+        <HabitDurationPresets
+          value={defaultDurationMinutes}
+          onChange={onDefaultDurationMinutesChange}
+          includeDefault
+          ariaLabel="Habit duration"
+        />
       </div>
     </div>
   );
