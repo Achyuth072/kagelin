@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import {
   closestCorners,
   KeyboardSensor,
@@ -9,6 +16,7 @@ import {
   useSensor,
   useSensors,
   type DragStartEvent,
+  type MouseSensorOptions,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import type { Task, Project } from "@/lib/types/task";
@@ -33,6 +41,26 @@ import { notify } from "@/lib/notify";
 import { taskDomId } from "./task-utils";
 
 const EMPTY_MAP = new Map<string, Project>();
+
+interface ConditionalMouseSensorOptions extends MouseSensorOptions {
+  enabled?: boolean;
+}
+
+// Keep DndContext's sensor count fixed across viewport changes while ignoring mouse events on touch-only mobile.
+class ConditionalMouseSensor extends MouseSensor {
+  static activators = [
+    {
+      eventName: "onMouseDown" as const,
+      handler: (
+        event: MouseEvent,
+        options: ConditionalMouseSensorOptions,
+      ): boolean => {
+        if (options.enabled === false) return false;
+        return MouseSensor.activators[0].handler(event, options);
+      },
+    },
+  ];
+}
 
 type BucketKey = "active" | "morning" | "afternoon" | "evening";
 
@@ -151,7 +179,8 @@ export function useTaskDnd({
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const enableMouseSensor = isDesktop || isFinePointer;
 
-  const mouseSensor = useSensor(MouseSensor, {
+  const mouseSensor = useSensor(ConditionalMouseSensor, {
+    enabled: enableMouseSensor,
     activationConstraint: isDesktop
       ? { distance: 5 }
       : { delay: 250, tolerance: 5 },
@@ -163,11 +192,7 @@ export function useTaskDnd({
     coordinateGetter: sortableKeyboardCoordinates,
   });
 
-  const sensors = useSensors(
-    enableMouseSensor ? mouseSensor : null,
-    touchSensor,
-    keyboardSensor,
-  );
+  const sensors = useSensors(mouseSensor, touchSensor, keyboardSensor);
 
   const getTaskUpdates = useCallback(
     (groupTitle: string) =>

@@ -1,4 +1,5 @@
-import { renderHook, act } from "@testing-library/react";
+import React, { StrictMode } from "react";
+import { render, renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useTaskDnd } from "@/components/tasks/useTaskDnd";
 import type { TaskPresentation, TaskGroup } from "@/lib/types/task-view";
@@ -7,7 +8,12 @@ import { useUpdateTask, useReorderTasks } from "@/lib/hooks/useTaskMutations";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
-import { MouseSensor, TouchSensor, KeyboardSensor } from "@dnd-kit/core";
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  KeyboardSensor,
+} from "@dnd-kit/core";
 import type {
   DragStartEvent,
   DragOverEvent,
@@ -512,7 +518,73 @@ describe("useTaskDnd", () => {
     expect(notify).toHaveBeenCalledWith("Work date cleared; deadline kept");
   });
 
-  it("does not register MouseSensor on touch-only mobile viewports", () => {
+  it("keeps DndContext sensor count constant without useEffect errors when toggling desktop <-> mobile", () => {
+    let fineMatches = true;
+    const listeners = new Set<() => void>();
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("pointer: fine") ? fineMatches : false,
+      media: query,
+      addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+      removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+    }));
+
+    function DndHarness({ isDesktop }: { isDesktop: boolean }) {
+      const dnd = useTaskDnd({
+        presentation: initialPresentation,
+        groupBy: "priority",
+        sortBy: "custom",
+        isDesktop,
+      });
+      return React.createElement(DndContext, { sensors: dnd.sensors });
+    }
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { rerender } = render(
+        React.createElement(
+          StrictMode,
+          null,
+          React.createElement(DndHarness, { isDesktop: true }),
+        ),
+      );
+
+      act(() => {
+        fineMatches = false;
+        listeners.forEach((cb) => cb());
+      });
+      rerender(
+        React.createElement(
+          StrictMode,
+          null,
+          React.createElement(DndHarness, { isDesktop: false }),
+        ),
+      );
+
+      act(() => {
+        fineMatches = true;
+        listeners.forEach((cb) => cb());
+      });
+      rerender(
+        React.createElement(
+          StrictMode,
+          null,
+          React.createElement(DndHarness, { isDesktop: true }),
+        ),
+      );
+
+      const hookSizeErrors = errorSpy.mock.calls.filter((args) =>
+        String(args[0]).includes("changed size between renders"),
+      );
+      expect(hookSizeErrors).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("blocks MouseSensor activation on touch-only mobile viewports while keeping TouchSensor and KeyboardSensor", () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: false,
@@ -530,10 +602,27 @@ describe("useTaskDnd", () => {
           isDesktop: false,
         }),
       );
-      const mobileSensors = mobileResult.current.sensors.map((s) => s.sensor);
-      expect(mobileSensors).not.toContain(MouseSensor);
-      expect(mobileSensors).toContain(TouchSensor);
-      expect(mobileSensors).toContain(KeyboardSensor);
+      const mobileSensorClasses = mobileResult.current.sensors.map(
+        (s) => s.sensor,
+      );
+      expect(mobileSensorClasses).toContain(TouchSensor);
+      expect(mobileSensorClasses).toContain(KeyboardSensor);
+
+      const mobileMouseDescriptor = mobileResult.current.sensors.find(
+        (s) =>
+          s.sensor === MouseSensor || s.sensor.prototype instanceof MouseSensor,
+      );
+      expect(mobileMouseDescriptor).toBeDefined();
+      const fakeMouseDown = {
+        nativeEvent: new MouseEvent("mousedown", { button: 0 }),
+      } as unknown as React.MouseEvent;
+      expect(
+        mobileMouseDescriptor!.sensor.activators[0].handler(
+          fakeMouseDown,
+          mobileMouseDescriptor!.options,
+          { active: {} as never },
+        ),
+      ).toBe(false);
 
       const { result: desktopResult } = renderHook(() =>
         useTaskDnd({
@@ -543,8 +632,18 @@ describe("useTaskDnd", () => {
           isDesktop: true,
         }),
       );
-      const desktopSensors = desktopResult.current.sensors.map((s) => s.sensor);
-      expect(desktopSensors).toContain(MouseSensor);
+      const desktopMouseDescriptor = desktopResult.current.sensors.find(
+        (s) =>
+          s.sensor === MouseSensor || s.sensor.prototype instanceof MouseSensor,
+      );
+      expect(desktopMouseDescriptor).toBeDefined();
+      expect(
+        desktopMouseDescriptor!.sensor.activators[0].handler(
+          fakeMouseDown,
+          desktopMouseDescriptor!.options,
+          { active: {} as never },
+        ),
+      ).toBe(true);
     } finally {
       window.matchMedia = originalMatchMedia;
     }
