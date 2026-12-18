@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.60.0-preview.3",
+    "date": "2026-12-18",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Upgrade DayCutDialog to 3-step Close the Day ritual"
+      ]
+    }
+  },
+  {
     "version": "1.60.0-preview.2",
     "date": "2026-12-17",
     "channel": "preview",
@@ -852,24 +862,6 @@
         "Correct seconds tens digit position constraint in AnimatedCountdown",
         "Ink and matte surface tokens, virtualized dnd indexing, and responsive dialogs",
         "Address code review findings on React Compiler useMemo and constants"
-      ]
-    }
-  },
-  {
-    "version": "1.51.0-preview.2",
-    "date": "2026-11-11",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Mobile score chart scrubbing and tactile frequency grid",
-        "Habit identity header and 4-card overview parity"
-      ],
-      "Improved": [
-        "Compact habit month grid and unbox frequency grid"
-      ],
-      "Fixed": [
-        "Prevent automatic virtual keyboard popup when opening mobile drawers",
-        "Address code review findings on standards, a11y, and focus cycle safety"
       ]
     }
   }
