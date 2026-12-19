@@ -425,8 +425,11 @@ describe("useTaskEditor", () => {
         recurrence: { freq: "WEEKLY", interval: 1, mode: "flexible" },
         _clientId: expect.any(String),
       }),
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+    expect(mockAttachTaskLabelsMutate).not.toHaveBeenCalled();
     const createdId = mockCreateMutate.mock.calls[0][0]._clientId;
+    mockCreateMutate.mock.calls[0][1].onSuccess();
     expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
       taskId: createdId,
       names: ["urgent", "Work"],

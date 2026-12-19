@@ -274,8 +274,11 @@ describe("CommandMenu multi-line quick-capture paste", () => {
         recurrence: { freq: "WEEKLY", interval: 1, mode: "flexible" },
         _clientId: expect.any(String),
       }),
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+    expect(mockAttachTaskLabelsMutate).not.toHaveBeenCalled();
     const clientId = mockCreateTaskMutate.mock.calls[0][0]._clientId;
+    mockCreateTaskMutate.mock.calls[0][1].onSuccess();
     expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
       taskId: clientId,
       names: ["urgent"],
@@ -331,6 +334,8 @@ describe("CommandMenu multi-line quick-capture paste", () => {
         _clientId: expect.any(String),
       }),
     );
+    expect(mockAttachTaskLabelsMutate).not.toHaveBeenCalled();
+    mockCreateTasksMutate.mock.calls[0][1].onSuccess();
     expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
       taskId: payloads[0]._clientId,
       names: ["qa"],
@@ -362,6 +367,23 @@ describe("CommandMenu multi-line quick-capture paste", () => {
         all_day: false,
       }),
     );
+  });
+
+  it("applies standalone duration in >e quick capture when no explicit date/time is given", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: ">e Standup for 45m" } });
+
+    const item = screen.getByText("Create event:").closest("[cmdk-item]");
+    fireEvent.click(item!);
+
+    const payload = mockCreateEventMutate.mock.calls[0][0];
+    expect(payload.title).toBe("Standup");
+    const durationMs =
+      new Date(payload.end_time).getTime() -
+      new Date(payload.start_time).getTime();
+    expect(durationMs).toBe(45 * 60_000);
   });
 
   it("keeps >email client, >evaluate options, and >homework as task quick-capture", () => {

@@ -1,6 +1,7 @@
-import type {
-  RecurrenceFrequency,
-  RecurrenceRule,
+import {
+  formatRecurrenceRule,
+  type RecurrenceFrequency,
+  type RecurrenceRule,
 } from "@/lib/utils/recurrence";
 
 export interface TextSpan {
@@ -40,16 +41,6 @@ const DAY_NUMBER_TO_RRULE: readonly string[] = [
   "TH",
   "FR",
   "SA",
-];
-
-const DAY_NUMBER_TO_SHORT: readonly string[] = [
-  "Sun",
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
 ];
 
 const WEEKDAY_NAME_MAP: Record<string, number> = {
@@ -115,21 +106,17 @@ const RECURRENCE_PATTERNS: ReadonlyArray<{
 
       const uniqueSorted = Array.from(new Set(dayNums)).sort((a, b) => a - b);
       const byDay = uniqueSorted.map((d) => DAY_NUMBER_TO_RRULE[d]).join(",");
-      const isWeekdays =
-        uniqueSorted.length === 5 && uniqueSorted.every((d, i) => d === i + 1);
-      const label = isWeekdays
-        ? "Weekdays"
-        : `Every ${uniqueSorted.map((d) => DAY_NUMBER_TO_SHORT[d]).join(", ")}`;
+      const rule: RecurrenceRule = {
+        freq: "WEEKLY",
+        interval: 1,
+        days: uniqueSorted,
+        mode: "strict",
+      };
 
       return {
-        rule: {
-          freq: "WEEKLY",
-          interval: 1,
-          days: uniqueSorted,
-          mode: "strict",
-        },
+        rule,
         rrule: `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
-        label,
+        label: formatRecurrenceRule(rule),
       };
     },
   },

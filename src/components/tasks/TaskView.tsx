@@ -154,8 +154,9 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         color: "#D0BCFF",
       });
       setSelectedProjectId(created.id);
-      const before = content.slice(0, token.start);
-      const after = content.slice(token.end);
+      const trimmedContent = content.trim();
+      const before = trimmedContent.slice(0, token.start);
+      const after = trimmedContent.slice(token.end);
       setContent((before + after).replace(/\s+/g, " ").trim());
     } catch {
       // Mutation error toast is surfaced by useCreateProject's onError handler.

@@ -137,7 +137,7 @@ describe("useAttachTaskLabels", () => {
     expect(mockNotify.error).not.toHaveBeenCalled();
   });
 
-  it("never throws on network failure and surfaces a non-blocking toast", async () => {
+  it("surfaces a non-blocking toast on network failure without crashing mutate", async () => {
     mockAdapter.tasks.listLabels.mockRejectedValue(new Error("Offline"));
 
     const { result } = renderHook(() => useAttachTaskLabels(), {
@@ -147,10 +147,33 @@ describe("useAttachTaskLabels", () => {
     await act(async () => {
       await expect(
         result.current.mutateAsync({ taskId: "task-1", names: ["work"] }),
-      ).resolves.toBeUndefined();
+      ).rejects.toThrow("Offline");
     });
 
-    expect(mockNotify.error).toHaveBeenCalledOnce();
+    expect(mockNotify.error).toHaveBeenCalledWith(
+      "Task saved, but labels could not be attached.",
+    );
+  });
+
+  it("routes content_key_unavailable through handleMutationError", async () => {
+    const keyErr = new Error("content_key_unavailable");
+    keyErr.name = "ContentKeyUnavailableError";
+    Object.assign(keyErr, { code: "content_key_unavailable" });
+    mockAdapter.tasks.listLabels.mockRejectedValue(keyErr);
+
+    const { result } = renderHook(() => useAttachTaskLabels(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ taskId: "task-1", names: ["work"] }),
+      ).rejects.toThrow("content_key_unavailable");
+    });
+
+    expect(mockNotify.error).toHaveBeenCalledWith(
+      "Content is locked — unlock the app to save changes.",
+    );
   });
 
   it("creates and attaches labels in mockStore in guest mode", async () => {

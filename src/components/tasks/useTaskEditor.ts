@@ -313,13 +313,20 @@ export function useTaskEditor({
           _clientId: clientId,
         };
 
-        createMutation.mutate(createInput);
+        const labelsToAttach =
+          nlpDraft && nlpDraft.labels.length > 0 ? [...nlpDraft.labels] : [];
 
-        if (nlpDraft && nlpDraft.labels.length > 0) {
-          attachTaskLabels.mutate({
-            taskId: clientId,
-            names: nlpDraft.labels,
+        if (labelsToAttach.length > 0) {
+          createMutation.mutate(createInput, {
+            onSuccess: () => {
+              attachTaskLabels.mutate({
+                taskId: clientId,
+                names: labelsToAttach,
+              });
+            },
           });
+        } else {
+          createMutation.mutate(createInput);
         }
 
         const allSubtasks = stepToFlush

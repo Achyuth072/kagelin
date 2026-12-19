@@ -69,7 +69,7 @@ import { useAddMeetKagelin } from "@/lib/hooks/useAddMeetKagelin";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { useProjects } from "@/lib/hooks/useProjects";
-import { useLabels, useAttachTaskLabels } from "@/lib/hooks/useLabels";
+import { useAttachTaskLabels } from "@/lib/hooks/useLabels";
 import { useHabits } from "@/lib/hooks/useHabits";
 import { useCalendarEventsList } from "@/lib/hooks/useCalendarEventsList";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
@@ -310,7 +310,6 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const queryClient = useQueryClient();
   const { data: tasks = [] } = useTasks();
   const { data: projects = [] } = useProjects();
-  useLabels();
   const [showSignOutConfirm, setShowSignOutConfirm] = React.useState(false);
   const { setTheme, resolvedTheme } = useTheme();
   const { openAddTask } = useTaskActions();
@@ -446,9 +445,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       }
       return buildQuickTaskCreateInput(item.parsed, clientId);
     });
-    createTasks.mutate(payloads);
-    for (const attachment of labelAttachments) {
-      attachTaskLabels.mutate(attachment);
+    if (labelAttachments.length > 0) {
+      createTasks.mutate(payloads, {
+        onSuccess: () => {
+          for (const attachment of labelAttachments) {
+            attachTaskLabels.mutate(attachment);
+          }
+        },
+      });
+    } else {
+      createTasks.mutate(payloads);
     }
     const count = payloads.length;
     notify.success(
@@ -470,9 +476,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     if (!cleanRaw) return;
     const parsed = parseTaskDraft(cleanRaw, new Date(), { projects });
     const clientId = crypto.randomUUID();
-    createTask.mutate(buildQuickTaskCreateInput(parsed, clientId));
     if (parsed.labels.length > 0) {
-      attachTaskLabels.mutate({ taskId: clientId, names: parsed.labels });
+      createTask.mutate(buildQuickTaskCreateInput(parsed, clientId), {
+        onSuccess: () => {
+          attachTaskLabels.mutate({
+            taskId: clientId,
+            names: parsed.labels,
+          });
+        },
+      });
+    } else {
+      createTask.mutate(buildQuickTaskCreateInput(parsed, clientId));
     }
     notify.success("Task created");
     if (keepOpen) {
@@ -488,7 +502,11 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     if (!cleanRaw) return;
     const parsed = parseEventInput(cleanRaw, new Date());
     const start = parsed.start ?? new Date();
-    const end = parsed.end ?? new Date(start.getTime() + 3_600_000);
+    const durationMs =
+      !parsed.allDay && parsed.durationMinutes !== undefined
+        ? parsed.durationMinutes * 60_000
+        : 3_600_000;
+    const end = parsed.end ?? new Date(start.getTime() + durationMs);
     createCalendarEvent.mutate({
       title: parsed.title,
       start_time: start.toISOString(),
