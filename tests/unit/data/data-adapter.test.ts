@@ -179,4 +179,40 @@ describe("DataAdapter seam & mode routing", () => {
     expect(mockSupabaseClient.from).toHaveBeenCalledWith("projects");
     expect(mockEq).toHaveBeenCalledWith("id", "proj-1");
   });
+
+  it("deduplicates concurrent restApiAdapter listSubtaskSummaries and getTimerState calls", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/v1/tasks/subtask-summaries")) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      if (url.includes("/api/v1/timer")) {
+        return new Response(JSON.stringify({ data: null }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: null }), { status: 200 });
+    });
+    const { createRestApiAdapter } = await import("@/lib/data/restApiAdapter");
+    const adapter = createRestApiAdapter({
+      fetchImpl: fetchMock as typeof fetch,
+    });
+
+    await Promise.all([
+      adapter.tasks.listSubtaskSummaries(),
+      adapter.tasks.listSubtaskSummaries(),
+      adapter.tasks.listSubtaskSummaries(),
+    ]);
+    await Promise.all([
+      adapter.focus.getTimerState("user-1"),
+      adapter.focus.getTimerState("user-1"),
+    ]);
+
+    const summaryCalls = fetchMock.mock.calls.filter(([u]) =>
+      String(u).includes("/api/v1/tasks/subtask-summaries"),
+    );
+    const timerCalls = fetchMock.mock.calls.filter(([u]) =>
+      String(u).includes("/api/v1/timer"),
+    );
+    expect(summaryCalls).toHaveLength(1);
+    expect(timerCalls).toHaveLength(1);
+  });
 });

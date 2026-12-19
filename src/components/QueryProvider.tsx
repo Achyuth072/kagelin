@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, useEffect } from "react";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
+import { getDataAdapter, isSelfHostedMode, type AuthSession } from "@/lib/data";
 import { taskMutations } from "@/lib/mutations/task";
 import { habitMutations } from "@/lib/mutations/habit";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
@@ -22,12 +22,24 @@ import {
 } from "@/lib/data/errors";
 import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
-import {
-  parkAndPurgeOnExpiredSession,
-  restoreAndResumeParkedQueue,
-} from "@/lib/sync/parked-queue";
+import { parkAndPurgeOnExpiredSession } from "@/lib/sync/parked-queue";
 import { handleServerKeySignal } from "@/lib/utils/mutation-error";
 import { TASKS_UPDATED } from "@/lib/sw/notificationClickHandler";
+
+const startupSessionCache = new WeakMap<
+  QueryClient,
+  Promise<AuthSession | null>
+>();
+
+export function getStartupSession(
+  client: QueryClient,
+): Promise<AuthSession | null> {
+  const existing = startupSessionCache.get(client);
+  if (existing) return existing;
+  const promise = getDataAdapter().auth.getSession();
+  startupSessionCache.set(client, promise);
+  return promise;
+}
 
 export function setMutationNetworkMode(client: QueryClient, isGuest: boolean) {
   const current = client.getDefaultOptions();
@@ -184,16 +196,12 @@ export default function QueryProvider({
           typeof window !== "undefined" &&
           localStorage.getItem("kanso_guest_mode") === "true";
 
-        getDataAdapter()
-          .auth.getSession()
+        getStartupSession(queryClient)
           .then((session) => {
             const user = session?.user;
             if (user) {
               void conflictCopyStore.hydrate();
-              // Cloud E2EE gates both restoreParkedQueue and resumePausedMutations on EncryptionGate unlock.
-              if (isSelfHostedMode()) {
-                void restoreAndResumeParkedQueue(queryClient, user.id);
-              } else if (isGuest) {
+              if (!isSelfHostedMode() && isGuest) {
                 queryClient.resumePausedMutations();
               }
             } else if (isGuest) {

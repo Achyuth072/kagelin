@@ -683,3 +683,28 @@ describe("MockStore bulk habit entry writes", () => {
     expect((reported as DOMException).name).toBe("QuotaExceededError");
   });
 });
+
+describe("MockStore lazy initialization", () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("does not read or write localStorage when imported, and seeds lazily on first read", async () => {
+    localStorage.clear();
+    const getItem = vi.spyOn(localStorage, "getItem");
+    const setItem = vi.spyOn(localStorage, "setItem");
+
+    vi.resetModules();
+    const { mockStore: freshStore, STORAGE_KEY: key } =
+      await import("@/lib/mock/mock-store");
+
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBeNull();
+
+    const tasks = freshStore.getTasks();
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(setItem).toHaveBeenCalledWith(key, expect.any(String));
+  });
+});

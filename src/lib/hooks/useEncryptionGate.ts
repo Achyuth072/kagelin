@@ -114,8 +114,7 @@ export function useEncryptionGate(): {
   }, [autoLockEnabled, autoLockMinutes]);
 
   const selfHosted = isSelfHostedMode();
-  const notApplicable = selfHosted || (!authLoading && (!user || isGuestMode));
-  // Key on user ID so auth token refreshes do not re-run the gate effect.
+  const notApplicable = selfHosted || isGuestMode || (!authLoading && !user);
   const userId = user?.id;
 
   useEffect(() => {
@@ -253,13 +252,14 @@ export function useEncryptionGate(): {
   );
   const beginReseal = useCallback(() => setResealRun((run) => run + 1), []);
 
-  const status: EncryptionGateStatus = selfHosted
-    ? "not-applicable"
-    : authLoading
-      ? "loading"
-      : notApplicable
-        ? "not-applicable"
-        : asyncStatus;
+  const status: EncryptionGateStatus =
+    selfHosted || isGuestMode
+      ? "not-applicable"
+      : authLoading
+        ? "loading"
+        : notApplicable
+          ? "not-applicable"
+          : asyncStatus;
 
   return {
     status,

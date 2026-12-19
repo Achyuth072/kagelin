@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import esbuild from "esbuild";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -1518,6 +1519,57 @@ describe("Self-Hosted Hono Server Integration", () => {
       );
       expect(rscTree.status).toBe(200);
       expect(await rscTree.text()).toBe('0:{"b":"test","t":"habits-tree"}');
+    } finally {
+      fs.rmSync(tmpStaticDir, { recursive: true, force: true });
+    }
+  });
+
+  it("gzips compressible static assets when Accept-Encoding includes gzip", async () => {
+    const tmpStaticDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "kagelin-static-gzip-"),
+    );
+    const jsContent = `export const payload = "${"kagelin-".repeat(300)}";`;
+    const pngContent = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    try {
+      const chunksDir = path.join(tmpStaticDir, "_next", "static", "chunks");
+      fs.mkdirSync(chunksDir, { recursive: true });
+      fs.writeFileSync(path.join(chunksDir, "app.js"), jsContent, "utf8");
+      fs.writeFileSync(path.join(tmpStaticDir, "icon.png"), pngContent);
+
+      const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler,
+        staticDir: tmpStaticDir,
+      });
+
+      const gzipRes = await app.request(
+        "http://localhost/_next/static/chunks/app.js",
+        { headers: { "Accept-Encoding": "gzip, deflate, br" } },
+      );
+      expect(gzipRes.status).toBe(200);
+      expect(gzipRes.headers.get("content-encoding")).toBe("gzip");
+      expect(gzipRes.headers.get("vary")).toContain("Accept-Encoding");
+      const rawBuf = Buffer.from(await gzipRes.arrayBuffer());
+      expect(rawBuf.length).toBeLessThan(jsContent.length);
+      expect(zlib.gunzipSync(rawBuf).toString("utf8")).toBe(jsContent);
+
+      const plainRes = await app.request(
+        "http://localhost/_next/static/chunks/app.js",
+      );
+      expect(plainRes.status).toBe(200);
+      expect(plainRes.headers.get("content-encoding")).toBeNull();
+      expect(plainRes.headers.get("vary")).toContain("Accept-Encoding");
+      expect(await plainRes.text()).toBe(jsContent);
+
+      const pngRes = await app.request("http://localhost/icon.png", {
+        headers: { "Accept-Encoding": "gzip, br" },
+      });
+      expect(pngRes.status).toBe(200);
+      expect(pngRes.headers.get("content-encoding")).toBeNull();
     } finally {
       fs.rmSync(tmpStaticDir, { recursive: true, force: true });
     }

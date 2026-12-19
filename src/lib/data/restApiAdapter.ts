@@ -72,6 +72,10 @@ export function createRestApiAdapter(
   const authListeners = new Set<
     (event: string, session: AuthSession | null) => void
   >();
+  let inflightSubtaskSummaries: Promise<
+    Array<SubtaskSummary & { parent_id: string }>
+  > | null = null;
+  let inflightTimerState: Promise<UserTimerStateRow | null> | null = null;
 
   async function requestJson<T>(
     path: string,
@@ -303,11 +307,17 @@ export function createRestApiAdapter(
         });
       },
 
-      async listSubtaskSummaries() {
-        const res = await requestJson<{
-          data: Array<SubtaskSummary & { parent_id: string }>;
-        }>("/api/v1/tasks/subtask-summaries");
-        return res.data;
+      listSubtaskSummaries() {
+        if (!inflightSubtaskSummaries) {
+          inflightSubtaskSummaries = requestJson<{
+            data: Array<SubtaskSummary & { parent_id: string }>;
+          }>("/api/v1/tasks/subtask-summaries")
+            .then((res) => res.data)
+            .finally(() => {
+              inflightSubtaskSummaries = null;
+            });
+        }
+        return inflightSubtaskSummaries;
       },
 
       async getTask(id) {
@@ -914,11 +924,17 @@ export function createRestApiAdapter(
         });
       },
 
-      async getTimerState() {
-        const res = await requestJson<{ data: UserTimerStateRow | null }>(
-          "/api/v1/timer",
-        );
-        return res.data;
+      getTimerState() {
+        if (!inflightTimerState) {
+          inflightTimerState = requestJson<{
+            data: UserTimerStateRow | null;
+          }>("/api/v1/timer")
+            .then((res) => res.data)
+            .finally(() => {
+              inflightTimerState = null;
+            });
+        }
+        return inflightTimerState;
       },
 
       async upsertTimerState(row) {
