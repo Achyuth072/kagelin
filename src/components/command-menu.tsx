@@ -68,6 +68,8 @@ import {
 import { useAddMeetKagelin } from "@/lib/hooks/useAddMeetKagelin";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useTasks } from "@/lib/hooks/useTasks";
+import { useProjects } from "@/lib/hooks/useProjects";
+import { useLabels, useAttachTaskLabels } from "@/lib/hooks/useLabels";
 import { useHabits } from "@/lib/hooks/useHabits";
 import { useCalendarEventsList } from "@/lib/hooks/useCalendarEventsList";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
@@ -79,7 +81,11 @@ import { formatModChord } from "@/lib/utils/platform";
 import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
-import { parseTaskInput, formatTaskNlpChip } from "@/lib/utils/nlp-task";
+import {
+  appendDurationToDescription,
+  parseTaskDraft,
+  type ParsedTaskDraft,
+} from "@/lib/utils/nlp-task";
 import {
   CHECKLIST_PASTE_MAX_ITEMS,
   parseChecklistPaste,
@@ -112,7 +118,23 @@ const MAX_BULK_PREVIEW_ITEMS = 5;
 interface StagedBulkTask {
   raw: string;
   content: string;
-  parsed: ReturnType<typeof parseTaskInput>;
+  parsed: ParsedTaskDraft;
+}
+
+function buildQuickTaskCreateInput(draft: ParsedTaskDraft, clientId: string) {
+  return {
+    content: draft.cleanedTitle,
+    ...(draft.durationMinutes != null
+      ? { description: appendDurationToDescription("", draft.durationMinutes) }
+      : {}),
+    ...(draft.priority != null ? { priority: draft.priority } : {}),
+    ...(draft.projectId ? { project_id: draft.projectId } : {}),
+    ...(draft.recurrence ? { recurrence: draft.recurrence } : {}),
+    ...(draft.date && draft.dateField
+      ? { [draft.dateField]: draft.date.toISOString() }
+      : {}),
+    _clientId: clientId,
+  };
 }
 
 interface StagedBulkPaste {
@@ -265,6 +287,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: tasks = [] } = useTasks();
+  const { data: projects = [] } = useProjects();
+  useLabels();
   const [showSignOutConfirm, setShowSignOutConfirm] = React.useState(false);
   const { setTheme, resolvedTheme } = useTheme();
   const { openAddTask } = useTaskActions();
@@ -301,6 +325,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const createTask = useCreateTask();
   const createTasks = useCreateTasks();
+  const attachTaskLabels = useAttachTaskLabels();
   const toggleTask = useToggleTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -323,7 +348,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     ? trimmedStart.slice(1).trimStart()
     : "";
   const parsedQuickCapture = isQuickCapture
-    ? parseTaskInput(rawQuickCapture, new Date())
+    ? parseTaskDraft(rawQuickCapture, new Date(), { projects })
     : null;
 
   const trimmedSearch = search.trim();
@@ -362,10 +387,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     e.preventDefault();
     const now = new Date();
     const items: StagedBulkTask[] = parsed.items.map((raw) => {
-      const nlp = parseTaskInput(raw, now);
+      const nlp = parseTaskDraft(raw, now, { projects });
       return {
         raw,
-        content: nlp ? nlp.cleanedTitle : raw,
+        content: nlp.cleanedTitle,
         parsed: nlp,
       };
     });
@@ -377,16 +402,18 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const handleCreateBulkTasks = (keepOpen: boolean) => {
     if (!stagedBulkPaste || stagedBulkPaste.items.length === 0) return;
+    const labelAttachments: Array<{ taskId: string; names: string[] }> = [];
     const payloads = stagedBulkPaste.items.map((item) => {
-      const datePayload = item.parsed
-        ? { [item.parsed.field]: item.parsed.date.toISOString() }
-        : {};
-      return {
-        content: item.content,
-        ...datePayload,
-      };
+      const clientId = crypto.randomUUID();
+      if (item.parsed.labels.length > 0) {
+        labelAttachments.push({ taskId: clientId, names: item.parsed.labels });
+      }
+      return buildQuickTaskCreateInput(item.parsed, clientId);
     });
     createTasks.mutate(payloads);
+    for (const attachment of labelAttachments) {
+      attachTaskLabels.mutate(attachment);
+    }
     const count = payloads.length;
     notify.success(
       stagedBulkPaste.truncated
@@ -405,15 +432,12 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const handleCreateQuickTask = (inputText: string, keepOpen: boolean) => {
     const cleanRaw = inputText.trim();
     if (!cleanRaw) return;
-    const parsed = parseTaskInput(cleanRaw, new Date());
-    const content = parsed ? parsed.cleanedTitle : cleanRaw;
-    const datePayload = parsed
-      ? { [parsed.field]: parsed.date.toISOString() }
-      : {};
-    createTask.mutate({
-      content,
-      ...datePayload,
-    });
+    const parsed = parseTaskDraft(cleanRaw, new Date(), { projects });
+    const clientId = crypto.randomUUID();
+    createTask.mutate(buildQuickTaskCreateInput(parsed, clientId));
+    if (parsed.labels.length > 0) {
+      attachTaskLabels.mutate({ taskId: clientId, names: parsed.labels });
+    }
     notify.success("Task created");
     if (keepOpen) {
       setSearch("> ");
@@ -701,13 +725,27 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                 className="flex items-center justify-between gap-2 rounded px-2 py-0.5 text-xs text-muted-foreground"
                               >
                                 <span className="truncate">{item.content}</span>
-                                {item.parsed?.date && (
-                                  <span className="shrink-0 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground">
-                                    {formatTaskNlpChip(
-                                      item.parsed.field,
-                                      item.parsed.date,
-                                      item.parsed.hasTime,
-                                    )}
+                                {item.parsed.tokens.length > 0 && (
+                                  <span className="shrink-0 flex items-center gap-1 flex-wrap justify-end">
+                                    {item.parsed.tokens.map((token) => {
+                                      const isUnmatchedProject =
+                                        token.kind === "project" &&
+                                        token.projectId === null;
+                                      return (
+                                        <span
+                                          key={token.key}
+                                          className={
+                                            isUnmatchedProject
+                                              ? "shrink-0 font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
+                                              : "shrink-0 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground"
+                                          }
+                                        >
+                                          {isUnmatchedProject
+                                            ? `${token.label} — stays in title`
+                                            : token.label}
+                                        </span>
+                                      );
+                                    })}
                                   </span>
                                 )}
                               </div>
@@ -738,15 +776,30 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                             ? parsedQuickCapture.cleanedTitle
                             : rawQuickCapture.trim() || "Type a task title…"}
                         </span>
-                        {parsedQuickCapture?.date && (
-                          <span className="ml-auto font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5">
-                            {formatTaskNlpChip(
-                              parsedQuickCapture.field,
-                              parsedQuickCapture.date,
-                              parsedQuickCapture.hasTime,
-                            )}
-                          </span>
-                        )}
+                        {parsedQuickCapture &&
+                          parsedQuickCapture.tokens.length > 0 && (
+                            <span className="ml-auto flex items-center gap-1 flex-wrap justify-end">
+                              {parsedQuickCapture.tokens.map((token) => {
+                                const isUnmatchedProject =
+                                  token.kind === "project" &&
+                                  token.projectId === null;
+                                return (
+                                  <span
+                                    key={token.key}
+                                    className={
+                                      isUnmatchedProject
+                                        ? "font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
+                                        : "font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+                                    }
+                                  >
+                                    {isUnmatchedProject
+                                      ? `${token.label} — stays in title`
+                                      : token.label}
+                                  </span>
+                                );
+                              })}
+                            </span>
+                          )}
                       </CommandItem>
                     )}
                   </CommandGroup>

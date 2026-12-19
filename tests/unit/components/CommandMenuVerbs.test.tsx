@@ -38,6 +38,15 @@ vi.mock("@/lib/hooks/useTasks", () => ({
   useTasks: () => ({ data: mockTasks }),
 }));
 
+vi.mock("@/lib/hooks/useProjects", () => ({
+  useProjects: () => ({ data: [] }),
+}));
+
+vi.mock("@/lib/hooks/useLabels", () => ({
+  useLabels: () => ({ data: [] }),
+  useAttachTaskLabels: () => ({ mutate: vi.fn() }),
+}));
+
 vi.mock("@/lib/hooks/useHabits", () => ({
   useHabits: () => ({ data: [] }),
 }));

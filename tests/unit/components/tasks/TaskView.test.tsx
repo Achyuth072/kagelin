@@ -6,10 +6,12 @@ import type { Task } from "@/lib/types/task";
 import type { TaskEditorState, TaskFormValues } from "@/lib/types/task-view";
 import type { UseFormReturn } from "react-hook-form";
 
-const { mockCreateTasksMutate, mockNotify } = vi.hoisted(() => ({
-  mockCreateTasksMutate: vi.fn(),
-  mockNotify: vi.fn(),
-}));
+const { mockCreateTasksMutate, mockCreateProjectMutateAsync, mockNotify } =
+  vi.hoisted(() => ({
+    mockCreateTasksMutate: vi.fn(),
+    mockCreateProjectMutateAsync: vi.fn(),
+    mockNotify: vi.fn(),
+  }));
 
 vi.mock("@/lib/notify", () => ({
   notify: Object.assign((...args: unknown[]) => mockNotify(...args), {
@@ -25,6 +27,13 @@ vi.mock("@/lib/notify", () => ({
 
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useCreateTasks: () => ({ mutate: mockCreateTasksMutate }),
+}));
+
+vi.mock("@/lib/hooks/useProjectMutations", () => ({
+  useCreateProject: () => ({
+    mutateAsync: mockCreateProjectMutateAsync,
+    isPending: false,
+  }),
 }));
 
 vi.mock("@/lib/hooks/useHaptic", () => ({
@@ -140,9 +149,9 @@ function createMockEditorState(
     isPending: false,
     hasContent: true,
     errors: {},
-    nlpMatch: null,
-    dismissedMatchText: null,
-    setDismissedMatchText: vi.fn(),
+    nlpDraft: null,
+    dismissedTokenKeys: [],
+    dismissToken: vi.fn(),
     onSubmit: vi.fn(),
     onKeyDown: vi.fn(),
     showDeleteDialog: false,
@@ -531,17 +540,36 @@ describe("TaskView - normalized form patterns & surface parity", () => {
   });
 
   it("renders live NLP date chip when active in creation mode and handles dismissal", () => {
-    const setDismissedMatchText = vi.fn();
+    const dismissToken = vi.fn();
     renderTaskView({
       mode: "create",
-      nlpMatch: {
+      nlpDraft: {
         cleanedTitle: "Call dentist",
-        matchedText: "tomorrow",
+        tokens: [
+          {
+            key: "date:tomorrow",
+            kind: "date",
+            label: "Do: Tomorrow",
+            matchedText: "tomorrow",
+            start: 13,
+            end: 21,
+            cleanPreposition: true,
+            date: new Date("2026-11-26T10:00:00Z"),
+            field: "do_date",
+            hasTime: false,
+          },
+        ],
+        projectId: null,
+        unmatchedProjectName: null,
+        labels: [],
+        priority: null,
+        durationMinutes: null,
+        recurrence: null,
         date: new Date("2026-11-26T10:00:00Z"),
-        field: "do_date",
+        dateField: "do_date",
         hasTime: false,
       },
-      setDismissedMatchText,
+      dismissToken,
     });
 
     const chip = screen.getByTestId("task-nlp-chip");
@@ -552,18 +580,137 @@ describe("TaskView - normalized form patterns & surface parity", () => {
       name: /ignore detected date/i,
     });
     fireEvent.click(dismissBtn);
-    expect(setDismissedMatchText).toHaveBeenCalledWith("tomorrow");
+    expect(dismissToken).toHaveBeenCalledWith("date:tomorrow");
+  });
+
+  it("dismisses right-most active chip on Backspace at cursor position 0", () => {
+    const dismissToken = vi.fn();
+    renderTaskView({
+      mode: "create",
+      content: "Call dentist p1 tomorrow",
+      nlpDraft: {
+        cleanedTitle: "Call dentist",
+        tokens: [
+          {
+            key: "priority:p1",
+            kind: "priority",
+            label: "P1",
+            matchedText: "p1",
+            start: 13,
+            end: 15,
+            priority: 1,
+          },
+          {
+            key: "date:tomorrow",
+            kind: "date",
+            label: "Do: Tomorrow",
+            matchedText: "tomorrow",
+            start: 16,
+            end: 24,
+            cleanPreposition: true,
+            date: new Date("2026-11-26T10:00:00Z"),
+            field: "do_date",
+            hasTime: false,
+          },
+        ],
+        projectId: null,
+        unmatchedProjectName: null,
+        labels: [],
+        priority: 1,
+        durationMinutes: null,
+        recurrence: null,
+        date: new Date("2026-11-26T10:00:00Z"),
+        dateField: "do_date",
+        hasTime: false,
+      },
+      dismissToken,
+    });
+
+    const input = screen.getByLabelText("Task content") as HTMLInputElement;
+    input.setSelectionRange(0, 0);
+    fireEvent.keyDown(input, { key: "Backspace" });
+    expect(dismissToken).toHaveBeenCalledWith("date:tomorrow");
+  });
+
+  it("renders explicit Create #name button for unmatched project token", async () => {
+    mockCreateProjectMutateAsync.mockResolvedValueOnce({
+      id: "new-proj-1",
+      name: "newproj",
+    });
+    const setSelectedProjectId = vi.fn();
+    const setContent = vi.fn();
+
+    renderTaskView({
+      mode: "create",
+      content: "Plan launch #newproj",
+      setSelectedProjectId,
+      setContent,
+      nlpDraft: {
+        cleanedTitle: "Plan launch #newproj",
+        tokens: [
+          {
+            key: "project:newproj",
+            kind: "project",
+            label: "#newproj",
+            matchedText: "#newproj",
+            start: 12,
+            end: 20,
+            rawName: "newproj",
+            projectId: null,
+          },
+        ],
+        projectId: null,
+        unmatchedProjectName: "newproj",
+        labels: [],
+        priority: null,
+        durationMinutes: null,
+        recurrence: null,
+        date: null,
+        dateField: null,
+        hasTime: false,
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /create #newproj/i }));
+
+    await vi.waitFor(() => {
+      expect(mockCreateProjectMutateAsync).toHaveBeenCalledWith({
+        name: "newproj",
+        color: "#D0BCFF",
+      });
+      expect(setSelectedProjectId).toHaveBeenCalledWith("new-proj-1");
+      expect(setContent).toHaveBeenCalledWith("Plan launch");
+    });
   });
 
   it("does not render live NLP date chip in edit mode", () => {
     renderTaskView({
       mode: "edit",
       task: baseTask,
-      nlpMatch: {
+      nlpDraft: {
         cleanedTitle: "Call dentist",
-        matchedText: "tomorrow",
+        tokens: [
+          {
+            key: "date:tomorrow",
+            kind: "date",
+            label: "Do: Tomorrow",
+            matchedText: "tomorrow",
+            start: 13,
+            end: 21,
+            cleanPreposition: true,
+            date: new Date("2026-11-26T10:00:00Z"),
+            field: "do_date",
+            hasTime: false,
+          },
+        ],
+        projectId: null,
+        unmatchedProjectName: null,
+        labels: [],
+        priority: null,
+        durationMinutes: null,
+        recurrence: null,
         date: new Date("2026-11-26T10:00:00Z"),
-        field: "do_date",
+        dateField: "do_date",
         hasTime: false,
       },
     });

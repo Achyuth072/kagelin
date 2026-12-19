@@ -90,6 +90,10 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: vi.fn() }),
 }));
 
+vi.mock("@/lib/hooks/useProjectMutations", () => ({
+  useCreateProject: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 vi.mock("@/lib/hooks/useTimeFormat", () => ({
   useTimeFormat: () => ({
     formatDateWithTime: () => "Dec 7, 12:00 PM",
@@ -217,9 +221,9 @@ function makeTaskEditorState(
     onKeyDown: vi.fn(),
     errors: {},
     autoFocusTitle: false,
-    nlpMatch: null,
-    dismissedMatchText: null,
-    setDismissedMatchText: vi.fn(),
+    nlpDraft: null,
+    dismissedTokenKeys: [],
+    dismissToken: vi.fn(),
     ...overrides,
   };
 }

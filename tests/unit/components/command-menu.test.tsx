@@ -32,6 +32,18 @@ vi.mock("@/lib/notify", () => ({
   },
 }));
 
+const mockAttachTaskLabelsMutate = vi.fn();
+vi.mock("@/lib/hooks/useProjects", () => ({
+  useProjects: () => ({
+    data: [{ id: "proj-work", name: "Work", is_archived: false }],
+  }),
+}));
+
+vi.mock("@/lib/hooks/useLabels", () => ({
+  useLabels: () => ({ data: [] }),
+  useAttachTaskLabels: () => ({ mutate: mockAttachTaskLabelsMutate }),
+}));
+
 vi.mock("@/lib/hooks/useTasks", () => ({
   useTasks: () => ({ data: [] }),
 }));
@@ -145,7 +157,12 @@ describe("CommandMenu multi-line quick-capture paste", () => {
     expect(payloads).toHaveLength(2);
     expect(payloads[0].content).toBe("Draft spec");
     expect(payloads[0].do_date).toBeTruthy();
-    expect(payloads[1]).toEqual({ content: "Review PR" });
+    expect(payloads[1]).toEqual(
+      expect.objectContaining({
+        content: "Review PR",
+        _clientId: expect.any(String),
+      }),
+    );
     expect(notify.success).toHaveBeenCalledWith("Created 2 tasks");
     expect(handleOpenChange).toHaveBeenCalledWith(false);
   });
@@ -223,5 +240,94 @@ describe("CommandMenu multi-line quick-capture paste", () => {
     const singlePasted = pasteText(input, "Single task line");
     expect(singlePasted).toBe(true);
     expect(screen.queryByText("Create 1 tasks")).not.toBeInTheDocument();
+  });
+
+  it("parses full NLP tokens on single > quick capture and attaches labels via _clientId", () => {
+    const handleOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={handleOpenChange} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, {
+      target: { value: "> Ship spec #work @urgent p1 30m weekly" },
+    });
+
+    const createItem = screen.getByText("Create task:").closest("[cmdk-item]");
+    expect(createItem).toBeTruthy();
+    fireEvent.click(createItem!);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Ship spec",
+        project_id: "proj-work",
+        priority: 1,
+        description: "⏱ Est: 30m",
+        recurrence: { freq: "WEEKLY", interval: 1, mode: "flexible" },
+        _clientId: expect.any(String),
+      }),
+    );
+    const clientId = mockCreateTaskMutate.mock.calls[0][0]._clientId;
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: clientId,
+      names: ["urgent"],
+    });
+  });
+
+  it("shows muted hint for unmatched #project in > capture and keeps it literal", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "> Plan launch #newproj" } });
+
+    expect(screen.getByText("#newproj — stays in title")).toBeInTheDocument();
+
+    const createItem = screen.getByText("Create task:").closest("[cmdk-item]");
+    fireEvent.click(createItem!);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Plan launch #newproj",
+      }),
+    );
+    expect(mockCreateTaskMutate.mock.calls[0][0].project_id).toBeUndefined();
+  });
+
+  it("pre-generates _clientId per bulk-paste row and attaches @labels cleanly", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "> " } });
+
+    pasteText(input, "- Write tests @qa p2\n- Deploy #work 45m @ops");
+
+    const createBulk = screen
+      .getByText("Create 2 tasks")
+      .closest("[cmdk-item]");
+    fireEvent.click(createBulk!);
+
+    const payloads = mockCreateTasksMutate.mock.calls[0][0];
+    expect(payloads).toHaveLength(2);
+    expect(payloads[0]).toEqual(
+      expect.objectContaining({
+        content: "Write tests",
+        priority: 2,
+        _clientId: expect.any(String),
+      }),
+    );
+    expect(payloads[1]).toEqual(
+      expect.objectContaining({
+        content: "Deploy",
+        project_id: "proj-work",
+        description: "⏱ Est: 45m",
+        _clientId: expect.any(String),
+      }),
+    );
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: payloads[0]._clientId,
+      names: ["qa"],
+    });
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: payloads[1]._clientId,
+      names: ["ops"],
+    });
   });
 });

@@ -12,6 +12,7 @@ import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
 import { useCreateTasks } from "@/lib/hooks/useTaskMutations";
+import { useCreateProject } from "@/lib/hooks/useProjectMutations";
 import { notify } from "@/lib/notify";
 import {
   CHECKLIST_PASTE_MAX_ITEMS,
@@ -30,15 +31,20 @@ import {
   Calendar,
   CalendarClock,
   ChevronDown,
+  Clock,
+  Folder,
   Inbox,
   ListTodo,
   Play,
+  Plus,
+  Repeat,
   Save,
   Send,
   SlidersHorizontal,
   Sun,
   Sunrise,
   Sunset,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -57,7 +63,8 @@ import { isUnreadable } from "@/lib/crypto/unreadable";
 import type { DayPart } from "@/lib/types/task";
 import { TASK_TITLE_CREATE_ID, TASK_TITLE_EDIT_ID } from "./task-utils";
 import { useTaskEditorContext } from "./TaskEditorProvider";
-import { formatTaskNlpChip } from "@/lib/utils/nlp-task";
+import { getBackspaceDismissKey } from "@/lib/utils/nlp-shared";
+import type { TaskNlpToken } from "@/lib/utils/nlp-task";
 
 export interface TaskViewProps {
   layout?: "sheet" | "panel";
@@ -107,12 +114,13 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     onKeyDown,
     errors,
     autoFocusTitle,
-    nlpMatch,
-    setDismissedMatchText,
+    nlpDraft,
+    dismissToken,
   } = useTaskEditorContext();
 
   const { trigger } = useHaptic();
   const startFocus = useStartTaskFocus();
+  const createProject = useCreateProject();
   const isDrawer = useIsDrawer();
   const activeDrawerPicker = isDrawer
     ? doDatePickerOpen
@@ -138,7 +146,36 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
+  const handleCreateProjectFromToken = async (token: TaskNlpToken) => {
+    if (!token.rawName) return;
+    try {
+      const created = await createProject.mutateAsync({
+        name: token.rawName,
+        color: "#D0BCFF",
+      });
+      setSelectedProjectId(created.id);
+      const before = content.slice(0, token.start);
+      const after = content.slice(token.end);
+      setContent((before + after).replace(/\s+/g, " ").trim());
+    } catch {
+      // Mutation error toast is surfaced by useCreateProject's onError handler.
+    }
+  };
+
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && mode === "create" && nlpDraft) {
+      const key = getBackspaceDismissKey(
+        nlpDraft.tokens,
+        e.currentTarget.selectionStart,
+        e.currentTarget.selectionEnd,
+      );
+      if (key) {
+        e.preventDefault();
+        dismissToken(key);
+        return;
+      }
+    }
+
     if (e.key === "Enter") {
       e.preventDefault();
       // Stop Enter from bubbling to the container which also listens for Cmd+Enter
@@ -382,33 +419,91 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
             {errors.content.message}
           </p>
         )}
-        {mode === "create" && nlpMatch && (
-          <div className="mt-2 flex items-center">
-            <span
-              data-testid="task-nlp-chip"
-              className="bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none"
-            >
-              <Calendar
-                className="h-3.5 w-3.5 text-brand-text shrink-0"
-                strokeWidth={2.25}
-              />
-              <span>
-                {formatTaskNlpChip(
-                  nlpMatch.field,
-                  nlpMatch.date,
-                  nlpMatch.hasTime,
-                )}
-              </span>
-              <button
-                type="button"
-                aria-label="Ignore detected date"
-                data-testid="task-nlp-chip-dismiss"
-                onClick={() => setDismissedMatchText(nlpMatch.matchedText)}
-                className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
-              >
-                <X className="h-3 w-3" strokeWidth={2.25} />
-              </button>
-            </span>
+        {mode === "create" && nlpDraft && nlpDraft.tokens.length > 0 && (
+          <div
+            data-testid="task-nlp-chip-strip"
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+          >
+            {nlpDraft.tokens.map((token) => {
+              const isDate = token.kind === "date";
+              const isUnmatchedProject =
+                token.kind === "project" && token.projectId === null;
+              const chipTestId = isDate
+                ? "task-nlp-chip"
+                : `task-nlp-chip-${token.kind}`;
+              const dismissTestId = isDate
+                ? "task-nlp-chip-dismiss"
+                : `task-nlp-chip-dismiss-${token.kind}`;
+              const dismissAriaLabel = isDate
+                ? "Ignore detected date"
+                : `Ignore detected ${token.kind} ${token.label}`;
+
+              return (
+                <span
+                  key={token.key}
+                  data-testid={chipTestId}
+                  className={cn(
+                    "bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none",
+                    isUnmatchedProject && "border-dashed text-muted-foreground",
+                  )}
+                >
+                  {token.kind === "date" && (
+                    <Calendar
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "project" && (
+                    <Folder
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "label" && (
+                    <Tag
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "duration" && (
+                    <Clock
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "recurrence" && (
+                    <Repeat
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "priority" && token.priority && (
+                    <PriorityGlyph level={token.priority} />
+                  )}
+                  <span>{token.label}</span>
+                  {isUnmatchedProject && token.rawName && (
+                    <button
+                      type="button"
+                      disabled={createProject.isPending}
+                      onClick={() => void handleCreateProjectFromToken(token)}
+                      className="ml-0.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium bg-accent text-brand-text border border-border hover:bg-secondary transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="h-3 w-3" strokeWidth={2.25} />
+                      <span>Create #{token.rawName}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={dismissAriaLabel}
+                    data-testid={dismissTestId}
+                    onClick={() => dismissToken(token.key)}
+                    className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.25} />
+                  </button>
+                </span>
+              );
+            })}
           </div>
         )}
       </div>

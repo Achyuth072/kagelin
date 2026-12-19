@@ -18,7 +18,12 @@ import { omitUntouchedUnreadable } from "@/lib/crypto/unreadable";
 import { UNREADABLE_LABEL } from "@/components/encryption/ReadableText";
 import { taskToFormValues, defaultTaskFormValues } from "./task-utils";
 import { useTaskEditorDrafts } from "@/lib/store/taskEditorDrafts";
-import { parseTaskInput } from "@/lib/utils/nlp-task";
+import { useAttachTaskLabels } from "@/lib/hooks/useLabels";
+import { stripEscapes } from "@/lib/utils/nlp-shared";
+import {
+  appendDurationToDescription,
+  parseTaskDraft,
+} from "@/lib/utils/nlp-task";
 import type { DayPart } from "@/lib/types/task";
 import type {
   UseTaskEditorOptions,
@@ -73,13 +78,15 @@ export function useTaskEditor({
   const [draftSubtasks, setDraftSubtasks] = useState<string[]>([]);
   const [pendingStep, setPendingStep] = useState("");
   const [showSubtasks, setShowSubtasks] = useState(false);
-  const [dismissedMatchText, setDismissedMatchText] = useState<string | null>(
-    null,
-  );
+  const [dismissedTokenKeys, setDismissedTokenKeys] = useState<string[]>([]);
   const [hasManualDueDate, setHasManualDueDate] = useState<boolean>(
     Boolean(initialDate),
   );
   const [hasManualDoDate, setHasManualDoDate] = useState<boolean>(false);
+  const [hasManualProject, setHasManualProject] = useState<boolean>(false);
+  const [hasManualPriority, setHasManualPriority] = useState<boolean>(false);
+  const [hasManualRecurrence, setHasManualRecurrence] =
+    useState<boolean>(false);
 
   const content = useWatch({ control, name: "content" }) ?? "";
   const watchedDueDate = useWatch({ control, name: "due_date" });
@@ -113,6 +120,7 @@ export function useTaskEditor({
   const createMutation = useCreateTask();
   const updateMutation = useUpdateTask();
   const deleteMutation = useDeleteTask();
+  const attachTaskLabels = useAttachTaskLabels();
   const { data: inboxProject } = useInboxProject();
   const { data: projects } = useProjects();
   const isMobile = useMediaQuery("(max-width: 640px)");
@@ -128,9 +136,12 @@ export function useTaskEditor({
     if (open) {
       setDraftSubtasks([]);
       setPendingStep("");
-      setDismissedMatchText(null);
+      setDismissedTokenKeys([]);
       setHasManualDueDate(Boolean(initialDate));
       setHasManualDoDate(false);
+      setHasManualProject(false);
+      setHasManualPriority(false);
+      setHasManualRecurrence(false);
     }
   }
 
@@ -169,9 +180,12 @@ export function useTaskEditor({
 
   useEffect(() => {
     if (open) {
-      setDismissedMatchText(null);
+      setDismissedTokenKeys([]);
       setHasManualDueDate(Boolean(initialDate));
       setHasManualDoDate(false);
+      setHasManualProject(false);
+      setHasManualPriority(false);
+      setHasManualRecurrence(false);
       if (task) {
         const draft = useTaskEditorDrafts.getState().popDraft(task.id);
         reset(draft ?? taskToFormValues(task));
@@ -187,29 +201,41 @@ export function useTaskEditor({
     }
   }, [open, task, initialDate, initialContent, reset, triggerValidation]);
 
-  const nlpMatch = useMemo(() => {
+  const dismissToken = useCallback((key: string) => {
+    setDismissedTokenKeys((prev) =>
+      prev.includes(key) ? prev : [...prev, key],
+    );
+  }, []);
+
+  const nlpDraft = useMemo(() => {
     if (task) return null;
-    const trimmed = content.trim();
-    if (trimmed.length < 3) return null;
-    const match = parseTaskInput(trimmed);
-    if (!match) return null;
-    const isTargetManuallySet =
-      match.field === "due_date"
-        ? hasManualDueDate || Boolean(dueDate)
-        : hasManualDoDate || Boolean(doDate);
-    if (isTargetManuallySet) return null;
-    if (dismissedMatchText && match.matchedText === dismissedMatchText) {
-      return null;
-    }
-    return match;
+    if (!content.trim()) return null;
+    const draft = parseTaskDraft(content, new Date(), {
+      projects,
+      dismissedKeys: dismissedTokenKeys,
+      suppress: {
+        dueDate: hasManualDueDate || Boolean(dueDate),
+        doDate: hasManualDoDate || Boolean(doDate),
+        project: hasManualProject || Boolean(selectedProjectId),
+        priority: hasManualPriority,
+        recurrence: hasManualRecurrence || Boolean(recurrence),
+      },
+    });
+    return draft.tokens.length > 0 ? draft : null;
   }, [
     task,
     content,
-    dueDate,
-    doDate,
+    projects,
+    dismissedTokenKeys,
     hasManualDueDate,
     hasManualDoDate,
-    dismissedMatchText,
+    hasManualProject,
+    hasManualPriority,
+    hasManualRecurrence,
+    dueDate,
+    doDate,
+    selectedProjectId,
+    recurrence,
   ]);
 
   const onFormSubmit = useCallback(
@@ -242,11 +268,28 @@ export function useTaskEditor({
           setPendingStep("");
         }
       } else {
-        const finalContent = nlpMatch ? nlpMatch.cleanedTitle : data.content;
+        const finalContent = nlpDraft
+          ? nlpDraft.cleanedTitle
+          : stripEscapes(data.content.trim());
+        const finalDescription =
+          nlpDraft?.durationMinutes != null
+            ? appendDurationToDescription(
+                data.description || "",
+                nlpDraft.durationMinutes,
+              )
+            : data.description;
+        const finalPriority = nlpDraft?.priority ?? data.priority;
+        const finalProjectId =
+          nlpDraft?.projectId ?? data.project_id ?? undefined;
+        const finalRecurrence = nlpDraft?.recurrence ?? recurrence;
         const finalDueDate =
-          nlpMatch?.field === "due_date" ? nlpMatch.date : data.due_date;
+          nlpDraft?.dateField === "due_date" && nlpDraft.date
+            ? nlpDraft.date
+            : data.due_date;
         const finalDoDate =
-          nlpMatch?.field === "do_date" ? nlpMatch.date : data.do_date;
+          nlpDraft?.dateField === "do_date" && nlpDraft.date
+            ? nlpDraft.date
+            : data.do_date;
 
         const clientId = crypto.randomUUID();
         const resolvedDayPart =
@@ -257,20 +300,27 @@ export function useTaskEditor({
               : null;
         const createInput = {
           content: finalContent,
-          description: data.description,
-          priority: data.priority,
+          description: finalDescription,
+          priority: finalPriority,
           due_date: toIsoString(finalDueDate),
           do_date: toIsoString(finalDoDate),
           day_part: resolvedDayPart,
           is_evening: resolvedDayPart === "evening",
-          project_id: data.project_id ?? undefined,
+          project_id: finalProjectId,
           parent_id: data.parent_id,
-          recurrence: recurrence,
+          recurrence: finalRecurrence,
           reminder_days: data.reminder_days ?? 127,
           _clientId: clientId,
         };
 
         createMutation.mutate(createInput);
+
+        if (nlpDraft && nlpDraft.labels.length > 0) {
+          attachTaskLabels.mutate({
+            taskId: clientId,
+            names: nlpDraft.labels,
+          });
+        }
 
         const allSubtasks = stepToFlush
           ? [...draftSubtasks, stepToFlush]
@@ -288,9 +338,12 @@ export function useTaskEditor({
         }
         setDraftSubtasks([]);
         setPendingStep("");
-        setDismissedMatchText(null);
+        setDismissedTokenKeys([]);
         setHasManualDueDate(false);
         setHasManualDoDate(false);
+        setHasManualProject(false);
+        setHasManualPriority(false);
+        setHasManualRecurrence(false);
       }
       if (options?.keepOpen) {
         reset(defaultTaskFormValues({}));
@@ -300,12 +353,13 @@ export function useTaskEditor({
     },
     [
       task,
-      nlpMatch,
+      nlpDraft,
       pendingStep,
       updateMutation,
       inboxProject?.id,
       triggerHaptic,
       createMutation,
+      attachTaskLabels,
       recurrence,
       draftSubtasks,
       reset,
@@ -385,13 +439,17 @@ export function useTaskEditor({
     [setValue],
   );
   const setPriority = useCallback(
-    (value: 1 | 2 | 3 | 4) =>
-      setValue("priority", value, { shouldValidate: true }),
+    (value: 1 | 2 | 3 | 4) => {
+      setHasManualPriority(true);
+      setValue("priority", value, { shouldValidate: true });
+    },
     [setValue],
   );
   const setRecurrence = useCallback(
-    (value: RecurrenceRule | null) =>
-      setValue("recurrence", value, { shouldValidate: true }),
+    (value: RecurrenceRule | null) => {
+      setHasManualRecurrence(Boolean(value));
+      setValue("recurrence", value, { shouldValidate: true });
+    },
     [setValue],
   );
   const setReminderDays = useCallback(
@@ -400,8 +458,10 @@ export function useTaskEditor({
     [setValue],
   );
   const setSelectedProjectId = useCallback(
-    (value: string | null) =>
-      setValue("project_id", value, { shouldValidate: true }),
+    (value: string | null) => {
+      setHasManualProject(Boolean(value));
+      setValue("project_id", value, { shouldValidate: true });
+    },
     [setValue],
   );
 
@@ -457,9 +517,9 @@ export function useTaskEditor({
     hasContent,
     errors: form.formState.errors,
 
-    nlpMatch,
-    dismissedMatchText,
-    setDismissedMatchText,
+    nlpDraft,
+    dismissedTokenKeys,
+    dismissToken,
 
     onSubmit,
     onKeyDown,
