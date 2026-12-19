@@ -116,6 +116,7 @@ export interface MicrosoftTasksProjectPlan {
   action: "create" | "merge";
   status: "inbox" | "new" | "merged";
   existingProjectId: string | null;
+  clientId?: string;
   color: string;
   tasks: MappedMicrosoftTask[];
   duplicatesSkipped: number;

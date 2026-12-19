@@ -22,6 +22,7 @@ export interface TodoistProjectPlan {
   viewStyle: "list" | "board";
   color: string;
   existingProjectId: string | null;
+  clientId?: string;
   tasks: MappedTodoistTask[];
   duplicatesSkipped: number;
   /** tempId of a skipped duplicate -> the task that now holds its subtasks. */
@@ -377,6 +378,7 @@ export function buildTodoistImportPlan(
         "list",
       color: PROJECT_COLORS[paletteIndex % PROJECT_COLORS.length].hex,
       existingProjectId,
+      ...(status === "new" ? { clientId: crypto.randomUUID() } : {}),
       tasks: kept,
       duplicatesSkipped,
       parentRedirects,

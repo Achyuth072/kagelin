@@ -258,6 +258,7 @@ export async function executeTodoistArchiveImport(
           name: project.name,
           color: project.color,
           viewStyle: project.viewStyle,
+          _clientId: project.clientId ?? crypto.randomUUID(),
         });
         projectId = created.id;
         createdProjectIds.push(created.id);

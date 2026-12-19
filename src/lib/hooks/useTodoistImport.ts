@@ -147,6 +147,7 @@ export function useTodoistImport() {
           { id: loadingToastId },
         );
         trigger("success");
+        cancelImport();
         return true;
       }
 
@@ -165,6 +166,7 @@ export function useTodoistImport() {
         },
       );
       trigger("success");
+      cancelImport();
       return true;
     } catch (err) {
       console.error("Failed to import Todoist tasks:", err);
@@ -178,8 +180,8 @@ export function useTodoistImport() {
       trigger("thud");
       return false;
     } finally {
+      // Kept on failure so a retry reuses the plan's project clientIds.
       setIsImporting(false);
-      cancelImport();
     }
   };
 

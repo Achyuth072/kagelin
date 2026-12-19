@@ -112,6 +112,7 @@ export interface TickTickProjectPlan {
   status: "inbox" | "new" | "merged";
   isInbox: boolean;
   existingProjectId: string | null;
+  clientId?: string;
   color: string;
   tasks: MappedTickTickTask[];
   duplicatesSkipped: number;
