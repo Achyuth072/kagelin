@@ -53,12 +53,17 @@ vi.mock("@/lib/hooks/useHabits", () => ({
 }));
 
 const mockCreateEventMutate = vi.fn();
+const mockCreateHabitMutate = vi.fn();
 vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
   useCalendarEventsList: () => [],
 }));
 
 vi.mock("@/lib/hooks/useCalendarEventMutations", () => ({
   useCreateCalendarEvent: () => ({ mutate: mockCreateEventMutate }),
+}));
+
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useCreateHabit: () => ({ mutate: mockCreateHabitMutate }),
 }));
 
 vi.mock("@/lib/hooks/useAddMeetKagelin", () => ({
@@ -390,5 +395,47 @@ describe("CommandMenu multi-line quick-capture paste", () => {
 
     expect(screen.queryByText(/Create task:/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Create event:/i)).not.toBeInTheDocument();
+  });
+
+  it("parses and creates habits via >h and >habit quick capture", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, {
+      target: { value: ">h Read 20m daily at 8am" },
+    });
+
+    expect(screen.getByText("Target: 20 min")).toBeInTheDocument();
+    expect(screen.getByText("Freq: Daily")).toBeInTheDocument();
+    expect(screen.getByText("Remind: 8:00 AM")).toBeInTheDocument();
+
+    const item = screen.getByText("Create habit:").closest("[cmdk-item]");
+    fireEvent.click(item!);
+
+    expect(mockCreateHabitMutate).toHaveBeenCalledWith({
+      name: "Read",
+      habit_type: "measurable",
+      frequency_count: 1,
+      frequency_period: "day",
+      target_type: "at_least",
+      target_value: 20,
+      unit: "min",
+      reminder_time: "08:00",
+      allow_focus_timer: true,
+    });
+  });
+
+  it("keeps h: strictly as a search filter and >homework as task quick-capture", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "h:meditate" } });
+
+    expect(screen.queryByText(/Create task:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Create habit:/i)).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: ">homework" } });
+    expect(screen.getByText("Create task:")).toBeInTheDocument();
+    expect(screen.queryByText("Create habit:")).not.toBeInTheDocument();
   });
 });

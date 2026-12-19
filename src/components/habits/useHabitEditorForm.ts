@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CreateHabitSchema, type CreateHabitInput } from "@/lib/schemas/habit";
@@ -13,6 +13,8 @@ import {
   useDeleteHabit,
 } from "@/lib/hooks/useHabitMutations";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useOptionalAuth } from "@/components/AuthProvider";
+import { parseHabitInput, type HabitNlpTokenKind } from "@/lib/utils/nlp-habit";
 import { omitUntouchedUnreadable } from "@/lib/crypto/unreadable";
 
 function habitToFormValues(habit?: Habit | null): CreateHabitInput {
@@ -77,13 +79,19 @@ export function useHabitEditorForm({
   closeOnSubmit = false,
 }: UseHabitEditorFormOptions) {
   const { trigger: triggerHaptic } = useHaptic();
+  const auth = useOptionalAuth();
+  const isGuestMode = auth?.isGuestMode ?? false;
   const createMutation = useCreateHabit();
   const updateMutation = useUpdateHabit();
   const archiveMutation = useArchiveHabit();
   const deleteMutation = useDeleteHabit();
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const focusTouchedRef = useRef(false);
+  const [dismissedTokenKeys, setDismissedTokenKeys] = useState<string[]>([]);
+  const [manualFrequency, setManualFrequency] = useState(false);
+  const [manualTarget, setManualTarget] = useState(false);
+  const [manualReminder, setManualReminder] = useState(false);
+  const [focusTouched, setFocusTouched] = useState(false);
 
   const {
     handleSubmit,
@@ -100,7 +108,11 @@ export function useHabitEditorForm({
 
   useEffect(() => {
     if (!isActive) return;
-    focusTouchedRef.current = false;
+    setFocusTouched(false);
+    setDismissedTokenKeys([]);
+    setManualFrequency(false);
+    setManualTarget(false);
+    setManualReminder(false);
     reset(habitToFormValues(habit));
     if (habit) {
       void triggerValidation();
@@ -132,11 +144,59 @@ export function useHabitEditorForm({
   const defaultDurationMinutes =
     useWatch({ control, name: "default_duration_minutes" }) ?? null;
 
+  const suppressedKinds: HabitNlpTokenKind[] = [
+    ...(manualFrequency ? (["frequency"] as const) : []),
+    ...(manualTarget ? (["target"] as const) : []),
+    ...(manualReminder ? (["reminder", "reminder_days"] as const) : []),
+  ];
+
+  const parsedNlp = !habit
+    ? parseHabitInput(name ?? "", {
+        dismissedKeys: dismissedTokenKeys,
+        suppressedKinds,
+        isGuestMode,
+      })
+    : null;
+
+  const nlpTokens = parsedNlp?.tokens ?? [];
+
+  const handleDismissNlpToken = (key: string) => {
+    setDismissedTokenKeys((prev) =>
+      prev.includes(key) ? prev : [...prev, key],
+    );
+  };
+
   const onFormSubmit = (data: CreateHabitInput) => {
     triggerHaptic("thud");
 
+    const parsed = !habit
+      ? parseHabitInput(data.name, {
+          dismissedKeys: dismissedTokenKeys,
+          suppressedKinds,
+          isGuestMode,
+        })
+      : null;
+
+    const applyNlpFreq =
+      parsed &&
+      !manualFrequency &&
+      (parsed.frequency_count !== undefined ||
+        parsed.frequency_period !== undefined ||
+        parsed.frequency_days !== undefined);
+    const applyNlpTarget =
+      parsed && !manualTarget && parsed.habit_type === "measurable";
+    const applyNlpReminderTime =
+      parsed && !manualReminder && parsed.reminder_time !== undefined;
+    const applyNlpReminderDays =
+      parsed && !manualReminder && parsed.reminder_days !== undefined;
+    const applyNlpFocus =
+      parsed &&
+      !manualTarget &&
+      !focusTouched &&
+      parsed.allow_focus_timer === true;
+
     const formattedData = {
-      name: data.name,
+      name: parsed ? parsed.name : data.name,
       description: data.description,
       color: data.color,
       icon: data.icon,
@@ -144,18 +204,30 @@ export function useHabitEditorForm({
         data.start_date instanceof Date
           ? data.start_date.toISOString().split("T")[0]
           : data.start_date,
-      habit_type: data.habit_type,
-      frequency_count: data.frequency_count,
-      frequency_days: data.frequency_days,
-      frequency_period: data.frequency_period,
-      target_type: data.target_type,
-      target_value: data.target_value,
-      unit: data.unit,
+      habit_type: applyNlpTarget ? "measurable" : data.habit_type,
+      frequency_count: applyNlpFreq
+        ? parsed.frequency_count
+        : data.frequency_count,
+      frequency_days: applyNlpFreq
+        ? parsed.frequency_days
+        : data.frequency_days,
+      frequency_period: applyNlpFreq
+        ? parsed.frequency_period
+        : data.frequency_period,
+      target_type: applyNlpTarget ? parsed.target_type : data.target_type,
+      target_value: applyNlpTarget ? parsed.target_value : data.target_value,
+      unit: applyNlpTarget ? parsed.unit : data.unit,
       question: data.question,
-      reminder_time: data.reminder_time,
-      reminder_days: data.reminder_days,
+      reminder_time: applyNlpReminderTime
+        ? parsed.reminder_time
+        : data.reminder_time,
+      reminder_days: applyNlpReminderDays
+        ? parsed.reminder_days
+        : data.reminder_days,
       show_on_calendar: data.show_on_calendar ?? false,
-      allow_focus_timer: data.allow_focus_timer ?? false,
+      allow_focus_timer: applyNlpFocus
+        ? true
+        : (data.allow_focus_timer ?? false),
       default_duration_minutes: data.default_duration_minutes ?? null,
     };
 
@@ -208,7 +280,7 @@ export function useHabitEditorForm({
   ) => {
     if (
       !habit &&
-      !focusTouchedRef.current &&
+      !focusTouched &&
       nextTargetType !== "at_most" &&
       isTimeUnit(nextUnit)
     ) {
@@ -227,31 +299,41 @@ export function useHabitEditorForm({
     icon,
     setIcon: (v: string) => setValue("icon", v, { shouldValidate: true }),
     habitType,
-    setHabitType: (v: CreateHabitInput["habit_type"]) =>
-      setValue("habit_type", v, { shouldValidate: true }),
+    setHabitType: (v: CreateHabitInput["habit_type"]) => {
+      setManualTarget(true);
+      setValue("habit_type", v, { shouldValidate: true });
+    },
     frequencyCount,
-    setFrequencyCount: (v: number) =>
-      setValue("frequency_count", v, { shouldValidate: true }),
+    setFrequencyCount: (v: number) => {
+      setManualFrequency(true);
+      setValue("frequency_count", v, { shouldValidate: true });
+    },
     frequencyPeriod,
     setFrequencyPeriod: (v: CreateHabitInput["frequency_period"] | null) => {
+      setManualFrequency(true);
       setValue("frequency_period", v ?? undefined, { shouldValidate: true });
       setValue("frequency_days", undefined);
     },
     frequencyDays,
     setFrequencyDays: (v: number | undefined) => {
+      setManualFrequency(true);
       setValue("frequency_days", v, { shouldValidate: true });
       if (v !== undefined) setValue("frequency_period", undefined);
     },
     targetValue,
-    setTargetValue: (v: number | undefined) =>
-      setValue("target_value", v, { shouldValidate: true }),
+    setTargetValue: (v: number | undefined) => {
+      setManualTarget(true);
+      setValue("target_value", v, { shouldValidate: true });
+    },
     targetType,
     setTargetType: (v: CreateHabitInput["target_type"]) => {
+      setManualTarget(true);
       setValue("target_type", v, { shouldValidate: true });
       maybeAutoEnableFocus(v, unit);
     },
     unit,
     setUnit: (v: string) => {
+      setManualTarget(true);
       setValue("unit", v, { shouldValidate: true });
       maybeAutoEnableFocus(targetType, v);
     },
@@ -259,21 +341,25 @@ export function useHabitEditorForm({
     setQuestion: (v: string) =>
       setValue("question", v, { shouldValidate: true }),
     reminderTime,
-    setReminderTime: (v: string | null) =>
-      setValue("reminder_time", v, { shouldValidate: true }),
+    setReminderTime: (v: string | null) => {
+      setManualReminder(true);
+      setValue("reminder_time", v, { shouldValidate: true });
+    },
     reminderDays,
-    setReminderDays: (v: number) =>
-      setValue("reminder_days", v, { shouldValidate: true }),
+    setReminderDays: (v: number) => {
+      setManualReminder(true);
+      setValue("reminder_days", v, { shouldValidate: true });
+    },
     showOnCalendar,
     setShowOnCalendar: (v: boolean) => {
       setValue("show_on_calendar", v, { shouldValidate: true });
-      if (!habit && !focusTouchedRef.current && v) {
+      if (!habit && !focusTouched && v) {
         setValue("allow_focus_timer", true, { shouldValidate: true });
       }
     },
     allowFocusTimer,
     setAllowFocusTimer: (v: boolean) => {
-      focusTouchedRef.current = true;
+      setFocusTouched(true);
       setValue("allow_focus_timer", v, { shouldValidate: true });
     },
     defaultDurationMinutes,
@@ -284,6 +370,8 @@ export function useHabitEditorForm({
     onSubmit: handleSubmit(onFormSubmit),
     onKeyDown: handleKeyDown,
     errors,
+    nlpTokens,
+    onDismissNlpToken: handleDismissNlpToken,
   };
 
   return {

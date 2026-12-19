@@ -291,4 +291,61 @@ describe("HabitView", () => {
     expect(screen.getByText("1x / 3d")).toBeInTheDocument();
     expect(screen.queryByText("Daily")).not.toBeInTheDocument();
   });
+
+  it("renders inline NLP chips in create mode with dismiss and Backspace-at-0 support", () => {
+    const onDismissNlpToken = vi.fn();
+    const tokens = [
+      {
+        key: "target:20m",
+        kind: "target" as const,
+        label: "Target: 20 min",
+        matchedText: "20m",
+        start: 5,
+        end: 8,
+      },
+      {
+        key: "frequency:daily",
+        kind: "frequency" as const,
+        label: "Freq: Daily",
+        matchedText: "daily",
+        start: 9,
+        end: 14,
+      },
+    ];
+
+    const { rerender } = render(
+      <HabitView
+        {...baseProps}
+        mode="create"
+        name="Read 20m daily"
+        nlpTokens={tokens}
+        onDismissNlpToken={onDismissNlpToken}
+      />,
+    );
+
+    expect(screen.getByTestId("habit-nlp-chips")).toBeInTheDocument();
+    expect(screen.getByText("Target: 20 min")).toBeInTheDocument();
+    expect(screen.getByText("Freq: Daily")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("habit-nlp-chip-dismiss-target"));
+    expect(onDismissNlpToken).toHaveBeenCalledWith("target:20m");
+
+    const input = screen.getByLabelText("Habit name") as HTMLInputElement;
+    input.setSelectionRange(0, 0);
+    fireEvent.keyDown(input, { key: "Backspace" });
+    expect(onDismissNlpToken).toHaveBeenCalledWith("frequency:daily");
+
+    // Does not render NLP chips in edit mode
+    rerender(
+      <HabitView
+        {...baseProps}
+        mode="edit"
+        onArchive={vi.fn()}
+        onDelete={vi.fn()}
+        nlpTokens={tokens}
+        onDismissNlpToken={onDismissNlpToken}
+      />,
+    );
+    expect(screen.queryByTestId("habit-nlp-chips")).not.toBeInTheDocument();
+  });
 });

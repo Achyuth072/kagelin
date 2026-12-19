@@ -18,8 +18,12 @@ import {
   Target,
   Repeat,
   ChevronDown,
+  Bell,
+  X,
 } from "lucide-react";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { getBackspaceDismissKey } from "@/lib/utils/nlp-shared";
+import type { HabitNlpToken } from "@/lib/utils/nlp-habit";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import { HabitDisclosureRow } from "./shared/HabitDisclosureRow";
 import { HabitFrequencyField } from "./shared/HabitFrequencyField";
@@ -81,6 +85,8 @@ interface HabitViewBaseProps {
   habitId?: string;
   autoFocusTitle?: boolean;
   layout?: "sheet" | "panel";
+  nlpTokens?: HabitNlpToken[];
+  onDismissNlpToken?: (key: string) => void;
 }
 
 export type HabitViewProps =
@@ -136,6 +142,8 @@ export function HabitView(props: HabitViewProps) {
     habitId,
     autoFocusTitle,
     layout = "sheet",
+    nlpTokens,
+    onDismissNlpToken,
   } = props;
 
   const { trigger } = useHaptic();
@@ -169,6 +177,25 @@ export function HabitView(props: HabitViewProps) {
         : "HABIT-101";
 
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (
+      e.key === "Backspace" &&
+      mode === "create" &&
+      nlpTokens &&
+      nlpTokens.length > 0 &&
+      onDismissNlpToken
+    ) {
+      const key = getBackspaceDismissKey(
+        nlpTokens,
+        e.currentTarget.selectionStart,
+        e.currentTarget.selectionEnd,
+      );
+      if (key) {
+        e.preventDefault();
+        onDismissNlpToken(key);
+        return;
+      }
+    }
+
     if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
@@ -298,6 +325,53 @@ export function HabitView(props: HabitViewProps) {
             aria-describedby={errors?.name ? nameErrorId : undefined}
           />
         </div>
+
+        {mode === "create" && nlpTokens && nlpTokens.length > 0 && (
+          <div
+            data-testid="habit-nlp-chips"
+            className="flex flex-wrap items-center gap-1.5 pt-2"
+          >
+            {nlpTokens.map((token) => (
+              <span
+                key={token.key}
+                data-testid={`habit-nlp-chip-${token.kind}`}
+                className="bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none"
+              >
+                {token.kind === "frequency" && (
+                  <Repeat
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                )}
+                {token.kind === "target" && (
+                  <Target
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                )}
+                {(token.kind === "reminder" ||
+                  token.kind === "reminder_days") && (
+                  <Bell
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                )}
+                <span>{token.label}</span>
+                {onDismissNlpToken && (
+                  <button
+                    type="button"
+                    aria-label={`Ignore detected ${token.kind} ${token.label}`}
+                    data-testid={`habit-nlp-chip-dismiss-${token.kind}`}
+                    onClick={() => onDismissNlpToken(token.key)}
+                    className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.25} />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
 
         {errors?.name && (
           <p id={nameErrorId} className="text-xs text-destructive mt-1">

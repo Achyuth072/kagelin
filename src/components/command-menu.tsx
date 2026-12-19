@@ -87,7 +87,9 @@ import {
   type ParsedTaskDraft,
 } from "@/lib/utils/nlp-task";
 import { parseEventInput } from "@/lib/utils/nlp-event";
+import { parseHabitInput } from "@/lib/utils/nlp-habit";
 import { useCreateCalendarEvent } from "@/lib/hooks/useCalendarEventMutations";
+import { useCreateHabit } from "@/lib/hooks/useHabitMutations";
 import {
   CHECKLIST_PASTE_MAX_ITEMS,
   parseChecklistPaste,
@@ -346,6 +348,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const createTask = useCreateTask();
   const createTasks = useCreateTasks();
   const createCalendarEvent = useCreateCalendarEvent();
+  const createHabit = useCreateHabit();
   const attachTaskLabels = useAttachTaskLabels();
   const toggleTask = useToggleTask();
   const updateTask = useUpdateTask();
@@ -375,6 +378,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const parsedQuickEvent =
     captureMode === "event"
       ? parseEventInput(rawQuickCapture, new Date())
+      : null;
+  const parsedQuickHabit =
+    captureMode === "habit"
+      ? parseHabitInput(rawQuickCapture, { isGuestMode })
       : null;
 
   const trimmedSearch = search.trim();
@@ -498,6 +505,46 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     }
   };
 
+  const handleCreateQuickHabit = (inputText: string, keepOpen: boolean) => {
+    const cleanRaw = inputText.trim();
+    if (!cleanRaw) return;
+    const parsed = parseHabitInput(cleanRaw, { isGuestMode });
+    createHabit.mutate({
+      name: parsed.name,
+      habit_type: parsed.habit_type,
+      ...(parsed.frequency_count !== undefined
+        ? { frequency_count: parsed.frequency_count }
+        : {}),
+      ...(parsed.frequency_period !== undefined
+        ? { frequency_period: parsed.frequency_period }
+        : {}),
+      ...(parsed.frequency_days !== undefined
+        ? { frequency_days: parsed.frequency_days }
+        : {}),
+      ...(parsed.target_type !== undefined
+        ? { target_type: parsed.target_type }
+        : {}),
+      ...(parsed.target_value !== undefined
+        ? { target_value: parsed.target_value }
+        : {}),
+      ...(parsed.unit !== undefined ? { unit: parsed.unit } : {}),
+      ...(parsed.reminder_time !== undefined
+        ? { reminder_time: parsed.reminder_time }
+        : {}),
+      ...(parsed.reminder_days !== undefined
+        ? { reminder_days: parsed.reminder_days }
+        : {}),
+      ...(parsed.allow_focus_timer ? { allow_focus_timer: true } : {}),
+    });
+    notify.success("Habit created");
+    if (keepOpen) {
+      setSearch(">h ");
+    } else {
+      setSearch("");
+      onOpenChange(false);
+    }
+  };
+
   useBackNavigation(open, () => onOpenChange(false));
 
   const runCommand = (command: () => void) => {
@@ -545,6 +592,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       e.preventDefault();
       if (captureMode === "event") {
         handleCreateQuickEvent(rawQuickCapture, true);
+      } else if (captureMode === "habit") {
+        handleCreateQuickHabit(rawQuickCapture, true);
       } else if (captureMode === "task") {
         handleCreateQuickTask(rawQuickCapture, true);
       }
@@ -645,10 +694,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   : captureMode === "event"
                     ? "Lunch tomorrow 1-2pm weekly..."
                     : captureMode === "habit"
-                      ? "Habit quick capture coming soon..."
+                      ? "Read 20m daily at 8am..."
                       : isMobile
                         ? "Type a command or search..."
-                        : "Type a command or search, > task, >e event, or t:, h:, e:..."
+                        : "Type a command or search, > task, >e event, >h habit, or t:, h:, e:..."
             }
             value={search}
             onValueChange={handleSearchChange}
@@ -798,13 +847,31 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     ) : captureMode === "habit" ? (
                       <CommandItem
                         forceMount
-                        value="quick-capture-habit-stub"
-                        disabled
+                        value="quick-capture-habit-create"
+                        onSelect={() =>
+                          handleCreateQuickHabit(rawQuickCapture, false)
+                        }
                       >
                         <PlusIcon strokeWidth={2.25} />
-                        <span className="text-muted-foreground">
-                          Habit quick capture is coming next
+                        <span className="font-medium">Create habit:</span>
+                        <span className="truncate">
+                          {parsedQuickHabit?.name ||
+                            rawQuickCapture.trim() ||
+                            "Type a habit name…"}
                         </span>
+                        {parsedQuickHabit &&
+                          parsedQuickHabit.tokens.length > 0 && (
+                            <span className="ml-auto flex items-center gap-1 flex-wrap justify-end">
+                              {parsedQuickHabit.tokens.map((token) => (
+                                <span
+                                  key={token.key}
+                                  className="font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+                                >
+                                  {token.label}
+                                </span>
+                              ))}
+                            </span>
+                          )}
                       </CommandItem>
                     ) : stagedBulkPaste ? (
                       <>
@@ -1280,14 +1347,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                 : captureMode === "event"
                   ? "↵ Create event · ⌘/Ctrl+↵ Add another · Esc Close"
                   : captureMode === "habit"
-                    ? "Habit quick capture coming next · Esc Close"
+                    ? "↵ Create habit · ⌘/Ctrl+↵ Add another · Esc Close"
                     : captureMode === "task"
                       ? stagedBulkPaste
                         ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
                         : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
                       : selectedValue.startsWith("task-")
-                        ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event"
-                        : "↑↓ Navigate · ↵ Open · > Task · >e Event"}
+                        ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event · >h Habit"
+                        : "↑↓ Navigate · ↵ Open · > Task · >e Event · >h Habit"}
             </span>
           </div>
         </div>
