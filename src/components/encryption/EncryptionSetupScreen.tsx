@@ -4,7 +4,20 @@ import { useState } from "react";
 import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
-import { setupEncryption } from "@/lib/crypto/keyManager";
+import {
+  setupEncryption,
+  type SetupEncryptionPhase,
+} from "@/lib/crypto/keyManager";
+
+const SETUP_PHASE_LABELS: Record<SetupEncryptionPhase, string> = {
+  "loading-crypto": "Loading encryption...",
+  "generating-keys": "Generating vault key...",
+  "deriving-key": "Deriving key...",
+  "wrapping-key": "Wrapping vault key...",
+  "checking-data": "Checking existing data...",
+  "saving-key": "Saving vault key...",
+  "caching-key": "Opening workspace...",
+};
 import { RecoveryCodeDisplay } from "@/components/encryption/RecoveryCodeDisplay";
 import { NewPassphraseFields } from "@/components/encryption/NewPassphraseFields";
 import { useNewPassphraseForm } from "@/lib/hooks/useNewPassphraseForm";
@@ -27,6 +40,7 @@ function PassphraseStep({
     showMismatch,
   } = useNewPassphraseForm();
   const [submitting, setSubmitting] = useState(false);
+  const [phase, setPhase] = useState<SetupEncryptionPhase | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -34,9 +48,14 @@ function PassphraseStep({
     if (!passphrase || tooShort || mismatch) return;
 
     setSubmitting(true);
+    setPhase("loading-crypto");
     setError(null);
     try {
-      const { recoveryCode } = await setupEncryption(userId, passphrase);
+      const { recoveryCode } = await setupEncryption(
+        userId,
+        passphrase,
+        setPhase,
+      );
       onSetupComplete(recoveryCode);
     } catch (err) {
       setError(
@@ -44,6 +63,7 @@ function PassphraseStep({
       );
     } finally {
       setSubmitting(false);
+      setPhase(null);
     }
   };
 
@@ -115,7 +135,7 @@ function PassphraseStep({
         {submitting ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={2.25} />
-            Setting up...
+            {phase ? SETUP_PHASE_LABELS[phase] : "Setting up..."}
           </>
         ) : (
           "Set passphrase"

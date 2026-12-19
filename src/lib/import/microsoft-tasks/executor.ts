@@ -114,6 +114,14 @@ export async function executeMicrosoftTasksImport(
   const includeCompleted = options.includeCompleted ?? true;
   const createdTaskIds: string[] = [];
   const createdProjectIds: string[] = [];
+  const totalTasks = preview.projects.reduce(
+    (sum, project) =>
+      sum +
+      (includeCompleted
+        ? project.tasks.length
+        : project.tasks.filter((task) => !task.isCompleted).length),
+    0,
+  );
 
   const checkAborted = () => {
     if (options.signal?.aborted) {
@@ -139,6 +147,11 @@ export async function executeMicrosoftTasksImport(
       } else if (project.existingProjectId) {
         projectId = project.existingProjectId;
       } else {
+        options.onProgress?.({
+          phase: "Creating projects",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const createdProject = await projectMutations.create({
           name: project.name,
           color: project.color,
@@ -167,8 +180,18 @@ export async function executeMicrosoftTasksImport(
 
       for (const chunk of chunkArray(rootInputs, 100)) {
         checkAborted();
+        options.onProgress?.({
+          phase: "Importing tasks",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const createdRoots = await taskMutations.createMany(chunk);
         createdRoots.forEach((task) => createdTaskIds.push(task.id));
+        options.onProgress?.({
+          phase: "Importing tasks",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
       }
 
       const rootIdByTempId = new Map<string, string>();
@@ -206,8 +229,18 @@ export async function executeMicrosoftTasksImport(
 
         for (const chunk of chunkArray(stepInputs, 100)) {
           checkAborted();
+          options.onProgress?.({
+            phase: "Importing steps",
+            done: createdTaskIds.length,
+            total: totalTasks,
+          });
           const createdSteps = await taskMutations.createMany(chunk);
           createdSteps.forEach((task) => createdTaskIds.push(task.id));
+          options.onProgress?.({
+            phase: "Importing steps",
+            done: createdTaskIds.length,
+            total: totalTasks,
+          });
         }
       }
     }

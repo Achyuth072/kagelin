@@ -23,6 +23,7 @@ import type {
   MicrosoftTasksDataset,
   MicrosoftTasksImportPreview,
 } from "@/lib/import/microsoft-tasks/types";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export type MicrosoftTasksImportState =
   "idle" | "fetching" | "previewing" | "importing" | "error";
@@ -43,6 +44,7 @@ export function useMicrosoftTasksImport() {
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [currentFileName, setCurrentFileName] = useState<string>(
     "MicrosoftTasks.json",
   );
@@ -73,6 +75,7 @@ export function useMicrosoftTasksImport() {
     setState("idle");
     setPreview(null);
     setError(null);
+    setProgress(null);
     setCurrentFileName("MicrosoftTasks.json");
   };
 
@@ -311,6 +314,7 @@ export function useMicrosoftTasksImport() {
     if (!targetPreview) return false;
 
     setState("importing");
+    setProgress({ phase: "Preparing import" });
     trigger("toggle");
     const loadingToastId = notify.loading(
       `Importing ${targetPreview.totalTasks} tasks...`,
@@ -331,6 +335,7 @@ export function useMicrosoftTasksImport() {
         await executeMicrosoftTasksImport(targetPreview, {
           signal: controller.signal,
           includeCompleted: options?.includeCompleted ?? true,
+          onProgress: setProgress,
         });
 
       // 1. Invalidate TanStack query cache for affected entities
@@ -365,6 +370,7 @@ export function useMicrosoftTasksImport() {
 
       setState("idle");
       setPreview(null);
+      setProgress(null);
       return true;
     } catch (err) {
       console.error("Failed to import Microsoft Tasks:", err);
@@ -395,6 +401,7 @@ export function useMicrosoftTasksImport() {
       }
       trigger("thud");
       setError(msg);
+      setProgress(null);
       setState(isAborted ? "idle" : "error");
 
       trackTelemetry("migration_event", {
@@ -436,6 +443,7 @@ export function useMicrosoftTasksImport() {
     cancelImport,
     preview,
     state,
+    progress,
     isImporting: state === "fetching" || state === "importing",
     error,
     fileName: currentFileName,

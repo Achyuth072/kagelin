@@ -3,18 +3,21 @@
 import { useRef, useState, useId } from "react";
 import { ArrowLeft, FileUp, Link2, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ImportProgressIndicator } from "@/components/import/ImportProgressIndicator";
 import { BetaBadge } from "@/components/ui/beta-badge";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useAuth } from "@/components/AuthProvider";
 import { MicrosoftTasksGlyph } from "@/components/settings/MigrationIcons";
 import type { MicrosoftTasksImportPreview } from "@/lib/import/microsoft-tasks/types";
 import type { MicrosoftTasksImportState } from "@/lib/hooks/useMicrosoftTasksImport";
+import type { ImportProgress } from "@/lib/import/progress";
 import { cn } from "@/lib/utils";
 
 export interface MicrosoftTasksMigrationViewProps {
   onBack?: () => void;
   preview?: MicrosoftTasksImportPreview | null;
   state?: MicrosoftTasksImportState;
+  progress?: ImportProgress | null;
   isImporting?: boolean;
   isGuestMode?: boolean;
   onConnectOAuth?: () => void | Promise<unknown>;
@@ -31,6 +34,7 @@ export function MicrosoftTasksMigrationView({
   onBack,
   preview: externalPreview,
   state: externalState,
+  progress = null,
   isImporting: externalIsImporting,
   isGuestMode: externalIsGuestMode,
   onConnectOAuth,
@@ -295,21 +299,11 @@ export function MicrosoftTasksMigrationView({
 
         {/* Chunked progress indicator */}
         {isImporting && (
-          <div
-            className="space-y-1.5 pt-2 shrink-0"
-            role="progressbar"
-            aria-label="Importing tasks"
-          >
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Importing records in chunks of 100...</span>
-              <span className="animate-pulse motion-reduce:animate-none">
-                Processing
-              </span>
-            </div>
-            <div className="w-full bg-secondary/40 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-brand h-full animate-pulse motion-reduce:animate-none w-full" />
-            </div>
-          </div>
+          <ImportProgressIndicator
+            progress={progress}
+            ariaLabel="Microsoft To Do import progress"
+            className="pt-2"
+          />
         )}
 
         {/* Commit and Cancel Controls */}

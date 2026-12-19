@@ -17,6 +17,7 @@ import {
 } from "@/lib/import/ticktick/importTickTick";
 import { fetchTickTickWorkspace } from "@/lib/import/ticktick/workspace";
 import type { TickTickImportPreview } from "@/lib/import/ticktick/types";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export type TickTickImportState = "idle" | "previewing" | "importing" | "error";
 
@@ -24,6 +25,7 @@ export function useTickTickImport() {
   const [state, setState] = useState<TickTickImportState>("idle");
   const [preview, setPreview] = useState<TickTickImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [currentFileName, setCurrentFileName] =
     useState<string>("TickTickBackup.csv");
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -49,6 +51,7 @@ export function useTickTickImport() {
     setState("idle");
     setPreview(null);
     setError(null);
+    setProgress(null);
     setCurrentFileName("TickTickBackup.csv");
   };
 
@@ -151,6 +154,7 @@ export function useTickTickImport() {
     if (!preview) return false;
 
     setState("importing");
+    setProgress({ phase: "Preparing import" });
     trigger("toggle");
     const loadingToastId = notify.loading(
       `Importing ${preview.totalTasks} tasks...`,
@@ -173,6 +177,7 @@ export function useTickTickImport() {
           includeCompleted: options?.includeCompleted ?? true,
           isGuest: isGuestMode,
           fileName: currentFileName,
+          onProgress: setProgress,
         });
 
       await Promise.all([
@@ -205,6 +210,7 @@ export function useTickTickImport() {
 
       setState("idle");
       setPreview(null);
+      setProgress(null);
       return true;
     } catch (err) {
       console.error("Failed to import TickTick tasks:", err);
@@ -233,6 +239,7 @@ export function useTickTickImport() {
       }
       trigger("thud");
       setError(msg);
+      setProgress(null);
       setState(isAborted ? "idle" : "error");
 
       trackTelemetry("migration_event", {
@@ -251,6 +258,7 @@ export function useTickTickImport() {
     isImporting,
     preview,
     state,
+    progress,
     error,
     currentFileName,
     prepareImport,

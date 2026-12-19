@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UnlockScreen } from "@/components/encryption/UnlockScreen";
 import {
@@ -32,8 +38,56 @@ describe("UnlockScreen", () => {
     expect(unlockWithPassphrase).toHaveBeenCalledWith(
       "user-1",
       "my passphrase",
+      expect.any(Function),
     );
     expect(unlockWithRecoveryCode).not.toHaveBeenCalled();
+  });
+
+  it("displays stepped phase labels while unlocking", async () => {
+    let resolveUnlock!: (key: Uint8Array) => void;
+    let emitPhase!: (phase: string) => void;
+    vi.mocked(unlockWithPassphrase).mockImplementation(
+      (_userId, _passphrase, onPhase) => {
+        emitPhase = (phase) => onPhase?.(phase as never);
+        return new Promise((resolve) => {
+          resolveUnlock = resolve;
+        });
+      },
+    );
+    const onUnlocked = vi.fn();
+    render(<UnlockScreen userId="user-1" onUnlocked={onUnlocked} />);
+
+    fireEvent.change(screen.getByLabelText("Passphrase"), {
+      target: { value: "my passphrase" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+
+    expect(
+      screen.getByRole("button", { name: "Loading encryption..." }),
+    ).toBeDisabled();
+
+    act(() => {
+      emitPhase("deriving-key");
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Deriving key..." }),
+      ).toBeDisabled(),
+    );
+
+    act(() => {
+      emitPhase("unwrapping-key");
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Unwrapping vault..." }),
+      ).toBeDisabled(),
+    );
+
+    act(() => {
+      resolveUnlock(new Uint8Array([1]));
+    });
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalled());
   });
 
   it("switches to recovery-code mode, unlocks with it, and reissues a new one", async () => {
@@ -53,7 +107,11 @@ describe("UnlockScreen", () => {
     await waitFor(() =>
       expect(screen.getByText("NEW-CODE")).toBeInTheDocument(),
     );
-    expect(unlockWithRecoveryCode).toHaveBeenCalledWith("user-1", "ABCD-EFGH");
+    expect(unlockWithRecoveryCode).toHaveBeenCalledWith(
+      "user-1",
+      "ABCD-EFGH",
+      expect.any(Function),
+    );
     expect(unlockWithPassphrase).not.toHaveBeenCalled();
     expect(reissueRecoveryCode).toHaveBeenCalledWith("user-1");
     expect(onUnlocked).not.toHaveBeenCalled();

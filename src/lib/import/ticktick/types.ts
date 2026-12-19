@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RecurrenceRule } from "@/lib/utils/recurrence";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export const TICKTICK_CSV_COLUMNS = [
   "Folder Name",
@@ -155,4 +156,5 @@ export interface ExecuteTickTickImportOptions {
   includeCompleted?: boolean;
   isGuest?: boolean;
   fileName?: string;
+  onProgress?: (progress: ImportProgress) => void;
 }

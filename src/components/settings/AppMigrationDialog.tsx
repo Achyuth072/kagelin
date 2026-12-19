@@ -138,6 +138,7 @@ export function AppMigrationDialog({
     cancelImport: cancelMicrosoftTasksImport,
     preview: microsoftTasksPreview,
     state: microsoftTasksState,
+    progress: microsoftTasksProgress,
     isImporting: isImportingMicrosoftTasks,
   } = useMicrosoftTasksImport();
   const {
@@ -145,6 +146,7 @@ export function AppMigrationDialog({
     commitImport: commitTickTickImport,
     cancelImport: cancelTickTickImport,
     preview: tickTickPreview,
+    progress: tickTickProgress,
     isImporting: isImportingTickTick,
   } = useTickTickImport();
 
@@ -334,6 +336,7 @@ export function AppMigrationDialog({
           <MicrosoftTasksMigrationView
             preview={microsoftTasksPreview}
             state={microsoftTasksState}
+            progress={microsoftTasksProgress}
             isImporting={isImportingMicrosoftTasks}
             onCommit={async (opts) => {
               const success = await commitMicrosoftTasksImport(
@@ -367,6 +370,7 @@ export function AppMigrationDialog({
           <TickTickMigrationView
             preview={tickTickPreview}
             isImporting={isImportingTickTick}
+            progress={tickTickProgress}
             includeCompleted={includeCompletedTickTick}
             onIncludeCompletedChange={setIncludeCompletedTickTick}
             onCommit={handleConfirmTickTickImport}

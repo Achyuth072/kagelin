@@ -19,7 +19,19 @@ import {
   reissueRecoveryCode,
   unlockWithPassphrase,
   unlockWithRecoveryCode,
+  type UnlockPhase,
 } from "@/lib/crypto/keyManager";
+
+const UNLOCK_PHASE_LABELS: Record<UnlockPhase | "reissuing-recovery", string> =
+  {
+    "loading-crypto": "Loading encryption...",
+    "fetching-key": "Fetching vault key...",
+    "deriving-key": "Deriving key...",
+    "unwrapping-key": "Unwrapping vault...",
+    "flagging-reset": "Updating recovery status...",
+    "caching-key": "Opening workspace...",
+    "reissuing-recovery": "Creating new recovery code...",
+  };
 
 export function UnlockScreen({
   userId,
@@ -35,6 +47,9 @@ export function UnlockScreen({
   );
   const [value, setValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [phase, setPhase] = useState<UnlockPhase | "reissuing-recovery" | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [newRecoveryCode, setNewRecoveryCode] = useState<string | null>(null);
 
@@ -43,14 +58,16 @@ export function UnlockScreen({
     if (!value) return;
 
     setSubmitting(true);
+    setPhase("loading-crypto");
     setError(null);
     try {
       if (mode === "passphrase") {
-        await unlockWithPassphrase(userId, value);
+        await unlockWithPassphrase(userId, value, setPhase);
         onUnlocked();
       } else {
-        await unlockWithRecoveryCode(userId, value);
+        await unlockWithRecoveryCode(userId, value, setPhase);
         // Recovery codes are single-use.
+        setPhase("reissuing-recovery");
         const code = await reissueRecoveryCode(userId);
         setNewRecoveryCode(code);
       }
@@ -58,6 +75,7 @@ export function UnlockScreen({
       setError(err instanceof Error ? err.message : "Couldn't unlock.");
     } finally {
       setSubmitting(false);
+      setPhase(null);
     }
   };
 
@@ -110,7 +128,7 @@ export function UnlockScreen({
                 className="mr-2 h-4 w-4 animate-spin"
                 strokeWidth={2.25}
               />
-              Unlocking...
+              {phase ? UNLOCK_PHASE_LABELS[phase] : "Unlocking..."}
             </>
           ) : (
             "Unlock"

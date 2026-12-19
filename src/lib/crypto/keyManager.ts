@@ -1,6 +1,7 @@
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { getDeploymentPolicy } from "@/lib/data/policy";
 import { createClient } from "@/lib/supabase/client";
+import { getSodium } from "@/lib/crypto/sodium";
 import {
   DEFAULT_ARGON2_PARAMS,
   base64ToBytes,
@@ -254,6 +255,23 @@ export async function markResealComplete(
   return true;
 }
 
+export type SetupEncryptionPhase =
+  | "loading-crypto"
+  | "generating-keys"
+  | "deriving-key"
+  | "wrapping-key"
+  | "checking-data"
+  | "saving-key"
+  | "caching-key";
+
+export type UnlockPhase =
+  | "loading-crypto"
+  | "fetching-key"
+  | "deriving-key"
+  | "unwrapping-key"
+  | "flagging-reset"
+  | "caching-key";
+
 export interface SetupEncryptionResult {
   recoveryCode: string;
 }
@@ -261,12 +279,17 @@ export interface SetupEncryptionResult {
 export async function setupEncryption(
   userId: string,
   passphrase: string,
+  onPhase?: (phase: SetupEncryptionPhase) => void,
 ): Promise<SetupEncryptionResult> {
   if (!getDeploymentPolicy().e2eeEnabled) {
     throw new UnlockError(
       "End-to-end encryption is not enabled in self-hosted mode.",
     );
   }
+  onPhase?.("loading-crypto");
+  await getSodium();
+
+  onPhase?.("generating-keys");
   const masterKey = await generateMasterKey();
 
   const [passphraseSalt, recoveryCode, recoverySalt] = await Promise.all([
@@ -275,19 +298,24 @@ export async function setupEncryption(
     generateSalt(),
   ]);
 
+  onPhase?.("deriving-key");
+  const [passphraseKey, recoveryKey] = await Promise.all([
+    deriveKeyFromPassphrase(passphrase, passphraseSalt),
+    deriveKeyFromPassphrase(recoveryCode.raw, recoverySalt),
+  ]);
+
+  onPhase?.("wrapping-key");
   const [wrappedByPassphrase, wrappedByRecovery] = await Promise.all([
-    deriveKeyFromPassphrase(passphrase, passphraseSalt).then((key) =>
-      wrapMasterKey(masterKey, key),
-    ),
-    deriveKeyFromPassphrase(recoveryCode.raw, recoverySalt).then((key) =>
-      wrapMasterKey(masterKey, key),
-    ),
+    wrapMasterKey(masterKey, passphraseKey),
+    wrapMasterKey(masterKey, recoveryKey),
   ]);
 
   // Accounts with pre-existing plaintext must backfill before being marked migrated.
+  onPhase?.("checking-data");
   const pending = await findPendingRows(userId);
   const migratedAt = pending.length === 0 ? new Date().toISOString() : null;
 
+  onPhase?.("saving-key");
   const supabase = createClient();
   const { error } = await supabase.from("encryption_keys").insert({
     user_id: userId,
@@ -303,6 +331,7 @@ export async function setupEncryption(
   });
   if (error) throw error;
 
+  onPhase?.("caching-key");
   await cacheMasterKey(userId, masterKey, {});
 
   return { recoveryCode: recoveryCode.formatted };
@@ -311,12 +340,18 @@ export async function setupEncryption(
 export async function unlockWithPassphrase(
   userId: string,
   passphrase: string,
+  onPhase?: (phase: UnlockPhase) => void,
 ): Promise<Uint8Array> {
+  onPhase?.("loading-crypto");
+  await getSodium();
+
+  onPhase?.("fetching-key");
   const row = await fetchEncryptionKeyRow(userId);
   if (!row) {
     throw new UnlockError("Encryption isn't set up for this account yet.");
   }
 
+  onPhase?.("deriving-key");
   const salt = await base64ToBytes(row.passphrase_salt);
   const derivedKey = await deriveKeyFromPassphrase(
     passphrase,
@@ -324,12 +359,14 @@ export async function unlockWithPassphrase(
     row.passphrase_kdf_params,
   );
 
+  onPhase?.("unwrapping-key");
   const masterKey = await unwrapOrThrow(
     row.wrapped_key_passphrase,
     derivedKey,
     "That passphrase isn't right.",
   );
 
+  onPhase?.("caching-key");
   await cacheMasterKey(userId, masterKey, row);
   ensureRotationVerifierInBackground(userId, masterKey, row);
   return masterKey;
@@ -338,12 +375,18 @@ export async function unlockWithPassphrase(
 export async function unlockWithRecoveryCode(
   userId: string,
   recoveryCode: string,
+  onPhase?: (phase: UnlockPhase) => void,
 ): Promise<Uint8Array> {
+  onPhase?.("loading-crypto");
+  await getSodium();
+
+  onPhase?.("fetching-key");
   const row = await fetchEncryptionKeyRow(userId);
   if (!row) {
     throw new UnlockError("Encryption isn't set up for this account yet.");
   }
 
+  onPhase?.("deriving-key");
   const salt = await base64ToBytes(row.recovery_salt);
   const derivedKey = await deriveKeyFromPassphrase(
     normalizeRecoveryCode(recoveryCode),
@@ -351,6 +394,7 @@ export async function unlockWithRecoveryCode(
     row.recovery_kdf_params,
   );
 
+  onPhase?.("unwrapping-key");
   const masterKey = await unwrapOrThrow(
     row.wrapped_key_recovery,
     derivedKey,
@@ -359,7 +403,9 @@ export async function unlockWithRecoveryCode(
 
   // Must persist reset requirement before caching to avoid failing open on network error.
   // A direct write, unlike the others, so a mismatched proof cannot block the unlock itself.
+  onPhase?.("flagging-reset");
   await flagPassphraseReset(userId, currentKeyIdOf(row));
+  onPhase?.("caching-key");
   await cacheMasterKey(userId, masterKey, row);
   ensureRotationVerifierInBackground(userId, masterKey, row);
   return masterKey;

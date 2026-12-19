@@ -51,7 +51,21 @@ import {
   uploadWebDavBackup,
   downloadWebDavBackup,
   type WebDAVCredentials,
+  type WebDavDownloadPhase,
+  type WebDavUploadPhase,
 } from "@/lib/backup/webdav-sync";
+
+type WebDavSyncPhase =
+  "packing" | WebDavUploadPhase | WebDavDownloadPhase | "restoring";
+
+const WEBDAV_PHASE_LABELS: Record<WebDavSyncPhase, string> = {
+  packing: "Packing backup...",
+  uploading: "Uploading...",
+  downloading: "Downloading...",
+  parsing: "Parsing backup...",
+  restoring: "Restoring data...",
+  done: "Done",
+};
 import { mockStore } from "@/lib/mock/mock-store";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type { BackupData } from "@/lib/backup/types";
@@ -89,6 +103,7 @@ interface CloudSyncCardProps {
   isTestingConnection: boolean;
   connectionStatus: "idle" | "success" | "error";
   isSyncing: boolean;
+  syncPhase: WebDavSyncPhase | null;
   onTestConnection: () => void;
   onResetCredentials: () => void;
   onSyncUpload: () => void;
@@ -102,6 +117,7 @@ function CloudSyncCard({
   isTestingConnection,
   connectionStatus,
   isSyncing,
+  syncPhase,
   onTestConnection,
   onResetCredentials,
   onSyncUpload,
@@ -259,6 +275,16 @@ function CloudSyncCard({
             </Button>
           </div>
 
+          {isSyncing && syncPhase && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs text-muted-foreground text-center"
+            >
+              {WEBDAV_PHASE_LABELS[syncPhase]}
+            </p>
+          )}
+
           <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
             Your credentials are used only for this session — they aren&apos;t
             stored, and re-entering them is required after a reload.
@@ -387,6 +413,7 @@ export function BackupSyncSettings() {
     "idle" | "success" | "error"
   >("idle");
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncPhase, setSyncPhase] = useState<WebDavSyncPhase | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupData | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
@@ -531,6 +558,7 @@ export function BackupSyncSettings() {
     }
 
     setIsSyncing(true);
+    setSyncPhase("packing");
     trigger("toggle");
 
     try {
@@ -539,7 +567,12 @@ export function BackupSyncSettings() {
         : await getDataAdapter().profile.collectBackup();
 
       const blob = await createBackupZip(backupData);
-      const result = await uploadWebDavBackup(webdavCredentials, blob);
+      const result = await uploadWebDavBackup(
+        webdavCredentials,
+        blob,
+        undefined,
+        setSyncPhase,
+      );
 
       if (result.success) {
         localStorage.setItem(
@@ -557,6 +590,7 @@ export function BackupSyncSettings() {
       trigger("thud");
     } finally {
       setIsSyncing(false);
+      setSyncPhase(null);
     }
   };
 
@@ -568,9 +602,14 @@ export function BackupSyncSettings() {
 
     trigger("toggle");
     setIsSyncing(true);
+    setSyncPhase("downloading");
 
     try {
-      const result = await downloadWebDavBackup(webdavCredentials);
+      const result = await downloadWebDavBackup(
+        webdavCredentials,
+        undefined,
+        setSyncPhase,
+      );
 
       if (result.success && result.data) {
         setPendingRestore(result.data);
@@ -583,6 +622,7 @@ export function BackupSyncSettings() {
       trigger("thud");
     } finally {
       setIsSyncing(false);
+      setSyncPhase(null);
     }
   };
 
@@ -592,6 +632,7 @@ export function BackupSyncSettings() {
     setPendingRestore(null);
 
     setIsSyncing(true);
+    setSyncPhase("restoring");
 
     try {
       let skipped = 0;
@@ -606,6 +647,7 @@ export function BackupSyncSettings() {
       });
 
       await invalidateDataQueries();
+      setSyncPhase("done");
 
       notify.success(
         skipped === 0
@@ -618,6 +660,7 @@ export function BackupSyncSettings() {
       trigger("thud");
     } finally {
       setIsSyncing(false);
+      setSyncPhase(null);
     }
   };
 
@@ -755,6 +798,7 @@ export function BackupSyncSettings() {
           isTestingConnection={isTestingConnection}
           connectionStatus={connectionStatus}
           isSyncing={isSyncing}
+          syncPhase={syncPhase}
           onTestConnection={handleTestConnection}
           onResetCredentials={() => setShowResetConfirm(true)}
           onSyncUpload={handleSyncUpload}
