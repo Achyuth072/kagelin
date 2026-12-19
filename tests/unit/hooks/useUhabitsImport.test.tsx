@@ -220,12 +220,27 @@ describe("useUhabitsImport hook", () => {
       }),
     } as any);
 
+    const progressEvents: Array<{
+      phase: string;
+      done?: number;
+      total?: number;
+    }> = [];
     const file = new File(["fixture content"], "test.db");
     const { result } = renderHook(() => useUhabitsImport(), { wrapper });
 
     await act(async () => {
-      await result.current.importUhabits(file);
+      await result.current.importUhabits(file, {
+        onProgress: (p) => progressEvents.push(p),
+      });
     });
+
+    expect(progressEvents).toEqual([
+      { phase: "Parsing backup" },
+      { phase: "Importing habits", done: 0, total: 1 },
+      { phase: "Importing habits", done: 1, total: 1 },
+      { phase: "Importing history entries", done: 0, total: 1 },
+      { phase: "Importing history entries", done: 1, total: 1 },
+    ]);
 
     expect(insertedHabits).toHaveLength(1);
     expect(insertedHabits[0].name).toBe("Workout");

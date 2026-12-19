@@ -14,6 +14,7 @@ import {
 import { taskMutations } from "@/lib/mutations/task";
 import { projectMutations } from "@/lib/mutations/project";
 import { persistImportSource } from "@/lib/mutations/importSource";
+import type { ImportProgress } from "@/lib/import/progress";
 import type { Task } from "@/lib/types/task";
 
 const GUEST_MODE_KEY = "kanso_guest_mode";
@@ -125,18 +126,30 @@ async function createMappedTasks(
   projectId: string | undefined,
   parentRedirects: Record<string, ParentRedirect>,
   createdTaskIds: string[],
+  totalTasks: number,
+  onProgress?: (progress: ImportProgress) => void,
 ): Promise<Task[]> {
   const roots = tasks.filter((task) => !task.tempParentId);
   const subtasks = tasks.filter((task) => task.tempParentId);
 
   // Client-generated ids keep the mapping to the source rows.
   const rootClientIds = roots.map(() => crypto.randomUUID());
+  onProgress?.({
+    phase: "Importing tasks",
+    done: createdTaskIds.length,
+    total: totalTasks,
+  });
   const createdRoots = await taskMutations.createMany(
     roots.map((task, index) =>
       toCreateInput(task, projectId, undefined, rootClientIds[index]),
     ),
   );
   createdRoots.forEach((task) => createdTaskIds.push(task.id));
+  onProgress?.({
+    phase: "Importing tasks",
+    done: createdTaskIds.length,
+    total: totalTasks,
+  });
 
   const rootIdByTempId = new Map<string, string>();
   roots.forEach((task, index) => {
@@ -145,6 +158,11 @@ async function createMappedTasks(
 
   if (subtasks.length === 0) return createdRoots;
 
+  onProgress?.({
+    phase: "Importing steps",
+    done: createdTaskIds.length,
+    total: totalTasks,
+  });
   const createdSubtasks = await taskMutations.createMany(
     subtasks.map((task) =>
       toCreateInput(
@@ -156,6 +174,11 @@ async function createMappedTasks(
     ),
   );
   createdSubtasks.forEach((task) => createdTaskIds.push(task.id));
+  onProgress?.({
+    phase: "Importing steps",
+    done: createdTaskIds.length,
+    total: totalTasks,
+  });
 
   return [...createdRoots, ...createdSubtasks];
 }
@@ -192,6 +215,7 @@ export interface ExecuteTodoistImportOptions {
   projectId?: string | null;
   fileName?: string;
   isGuest?: boolean;
+  onProgress?: (progress: ImportProgress) => void;
 }
 
 export async function executeTodoistImport(
@@ -209,6 +233,8 @@ export async function executeTodoistImport(
       options.projectId || undefined,
       {},
       createdTaskIds,
+      preview.tasks.length,
+      options.onProgress,
     );
     return { importedCount: created.length };
   } catch (error) {
@@ -227,6 +253,7 @@ export async function executeTodoistImport(
 export interface ExecuteTodoistArchiveOptions {
   isGuest: boolean;
   fileName?: string;
+  onProgress?: (progress: ImportProgress) => void;
 }
 
 export async function executeTodoistArchiveImport(
@@ -241,6 +268,10 @@ export async function executeTodoistArchiveImport(
 
   const createdTaskIds: string[] = [];
   const createdProjectIds: string[] = [];
+  const totalTasks = preview.projects.reduce(
+    (sum, project) => sum + project.tasks.length,
+    0,
+  );
   let importedCount = 0;
   let createdProjectCount = 0;
 
@@ -254,6 +285,11 @@ export async function executeTodoistArchiveImport(
       } else if (project.status === "merged" && project.existingProjectId) {
         projectId = project.existingProjectId;
       } else {
+        options.onProgress?.({
+          phase: "Creating projects",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const created = await projectMutations.create({
           name: project.name,
           color: project.color,
@@ -270,6 +306,8 @@ export async function executeTodoistArchiveImport(
         projectId,
         project.parentRedirects,
         createdTaskIds,
+        totalTasks,
+        options.onProgress,
       );
       importedCount += created.length;
     }

@@ -15,6 +15,7 @@ import {
   isIcsUidConflict,
 } from "@/lib/import/dedupeIcsEvents";
 import type { CreateCalendarEventInput } from "@/lib/types/calendar-event";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export const ICS_CONFIRM_THRESHOLD = 50;
 
@@ -58,6 +59,7 @@ function dateRangeOf(events: CreateCalendarEventInput[]): {
 
 export function useIcsImport() {
   const [isImporting, setIsImporting] = useState(false);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [preview, setPreview] = useState<IcsImportPreview | null>(null);
   const { trigger } = useHaptic();
   const queryClient = useQueryClient();
@@ -66,6 +68,7 @@ export function useIcsImport() {
     file: File,
   ): Promise<IcsImportPreview | null> => {
     setIsImporting(true);
+    setProgress({ phase: "Parsing calendar file" });
     try {
       const { events: parsedEvents, errors } = await parseICSFile(file);
 
@@ -104,17 +107,28 @@ export function useIcsImport() {
       return null;
     } finally {
       setIsImporting(false);
+      setProgress(null);
     }
   };
 
-  const cancelImport = () => setPreview(null);
+  const cancelImport = () => {
+    setPreview(null);
+    setProgress(null);
+  };
 
   const commitImport = async (
     target: IcsImportPreview | null = preview,
+    options?: { onProgress?: (progress: ImportProgress) => void },
   ): Promise<boolean> => {
     if (!target) return false;
 
+    const reportProgress = (next: ImportProgress) => {
+      setProgress(next);
+      options?.onProgress?.(next);
+    };
+
     setIsImporting(true);
+    setProgress(null);
     trigger("toggle");
     const loadingToastId = notify.loading("Importing events...");
 
@@ -133,6 +147,11 @@ export function useIcsImport() {
       let importedCount = 0;
       let conflictCount = 0;
       const failures: unknown[] = [];
+      reportProgress({
+        phase: "Importing events",
+        done: 0,
+        total: target.toCreate.length,
+      });
       for (const eventInput of target.toCreate) {
         try {
           await calendarEventMutations.create(eventInput);
@@ -144,6 +163,11 @@ export function useIcsImport() {
             failures.push(err);
           }
         }
+        reportProgress({
+          phase: "Importing events",
+          done: importedCount + conflictCount + failures.length,
+          total: target.toCreate.length,
+        });
       }
 
       // Invalidate once for the whole batch to avoid per-event refetch and decryption.
@@ -189,6 +213,7 @@ export function useIcsImport() {
       return false;
     } finally {
       setIsImporting(false);
+      setProgress(null);
       setPreview(null);
     }
   };
@@ -198,6 +223,7 @@ export function useIcsImport() {
     commitImport,
     cancelImport,
     preview,
+    progress,
     isImporting,
   };
 }

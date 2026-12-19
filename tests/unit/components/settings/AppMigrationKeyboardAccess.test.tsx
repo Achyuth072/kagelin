@@ -31,6 +31,7 @@ vi.mock("@/lib/hooks/useIcsImport", () => ({
     parsedEvents: [],
     fileName: null,
     isParsing: false,
+    progress: null,
     isImporting: mockIcsImporting,
   }),
 }));

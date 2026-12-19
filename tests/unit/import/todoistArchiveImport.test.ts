@@ -295,9 +295,31 @@ task,Child,4,2
       }),
     ).rejects.toThrow(/Transient task insert error/);
 
+    const progressEvents: Array<{
+      phase: string;
+      done?: number;
+      total?: number;
+    }> = [];
     await executeTodoistArchiveImport(plan, {
       isGuest: false,
       fileName: "Todoist-backup.zip",
+      onProgress: (p) => progressEvents.push(p),
+    });
+
+    expect(progressEvents[0]).toEqual({
+      phase: "Creating projects",
+      done: 0,
+      total: 2,
+    });
+    expect(progressEvents).toContainEqual({
+      phase: "Importing tasks",
+      done: 1,
+      total: 2,
+    });
+    expect(progressEvents).toContainEqual({
+      phase: "Importing steps",
+      done: 2,
+      total: 2,
     });
 
     const createCalls = vi.mocked(projectMutations.create).mock.calls;
