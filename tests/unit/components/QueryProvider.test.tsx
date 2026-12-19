@@ -16,6 +16,7 @@ import {
 import { dehydrate } from "@tanstack/query-core";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import QueryProvider, {
+  getStartupSession,
   setMutationNetworkMode,
 } from "@/components/QueryProvider";
 import { createClient } from "@/lib/supabase/client";
@@ -334,5 +335,22 @@ describe("QueryProvider", () => {
       expect(pending?.[0]?.state.isPaused).toBe(true);
     });
     expect(mutationFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares a single startup auth.getSession() call per QueryClient", async () => {
+    const getSession = vi.fn().mockResolvedValue({ data: { session: null } });
+    vi.mocked(createClient).mockReturnValue({
+      auth: { getSession },
+    } as unknown as ReturnType<typeof createClient>);
+
+    const client = new QueryClient();
+    const [first, second] = await Promise.all([
+      getStartupSession(client),
+      getStartupSession(client),
+    ]);
+
+    expect(first).toBeNull();
+    expect(second).toBeNull();
+    expect(getSession).toHaveBeenCalledTimes(1);
   });
 });

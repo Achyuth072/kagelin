@@ -802,4 +802,41 @@ describe("AuthProvider", () => {
       configurable: true,
     });
   });
+
+  it("unblocks returning guests immediately without waiting on getSession(), while still letting a real session override", async () => {
+    localStorage.setItem("kanso_guest_mode", "true");
+    let resolveSession: (value: {
+      data: { session: Session | null };
+    }) => void = () => {};
+    const supabase = mockSupabase(null);
+    supabase.auth.getSession = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveSession = resolve;
+        }),
+    );
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.isGuestMode).toBe(true);
+    expect(result.current.user?.id).toBe("guest");
+
+    resolveSession({ data: { session: mockSession } });
+
+    await waitFor(() => {
+      expect(result.current.isGuestMode).toBe(false);
+    });
+    expect(result.current.user?.id).toBe("real-user-id");
+  });
 });

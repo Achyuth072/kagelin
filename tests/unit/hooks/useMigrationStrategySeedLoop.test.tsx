@@ -24,9 +24,10 @@ vi.mock("idb-keyval", () => ({
   }),
 }));
 
-async function simulatePageLoad() {
+async function simulateGuestSeed() {
   vi.resetModules();
-  await import("@/lib/mock/mock-store");
+  const { mockStore: freshStore } = await import("@/lib/mock/mock-store");
+  freshStore.getTasks();
 }
 
 describe("migration does not loop on a freshly seeded guest blob", () => {
@@ -67,7 +68,7 @@ describe("migration does not loop on a freshly seeded guest blob", () => {
   });
 
   it("does not reload when the only guest data is self-seeded demo content", async () => {
-    await simulatePageLoad();
+    await simulateGuestSeed();
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
 
     renderHook(() => useMigrationStrategy());

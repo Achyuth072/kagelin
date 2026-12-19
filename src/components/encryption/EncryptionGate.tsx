@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { QueryClientContext, useIsRestoring } from "@tanstack/react-query";
 import { CloudOff } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
@@ -9,11 +10,44 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
 import { LoaderOverlay } from "@/components/ui/loader-overlay";
-import { EncryptionSetupScreen } from "@/components/encryption/EncryptionSetupScreen";
-import { UnlockScreen } from "@/components/encryption/UnlockScreen";
-import { EncryptionMigrationScreen } from "@/components/encryption/EncryptionMigrationScreen";
-import { NewPassphraseStep } from "@/components/encryption/NewPassphraseStep";
-import { ResealIndicator } from "@/components/encryption/ResealIndicator";
+
+const gateScreenLoading = () => <LoaderOverlay message="Loading..." />;
+
+const EncryptionSetupScreen = dynamic(
+  () =>
+    import("@/components/encryption/EncryptionSetupScreen").then(
+      (mod) => mod.EncryptionSetupScreen,
+    ),
+  { ssr: false, loading: gateScreenLoading },
+);
+const UnlockScreen = dynamic(
+  () =>
+    import("@/components/encryption/UnlockScreen").then(
+      (mod) => mod.UnlockScreen,
+    ),
+  { ssr: false, loading: gateScreenLoading },
+);
+const EncryptionMigrationScreen = dynamic(
+  () =>
+    import("@/components/encryption/EncryptionMigrationScreen").then(
+      (mod) => mod.EncryptionMigrationScreen,
+    ),
+  { ssr: false, loading: gateScreenLoading },
+);
+const NewPassphraseStep = dynamic(
+  () =>
+    import("@/components/encryption/NewPassphraseStep").then(
+      (mod) => mod.NewPassphraseStep,
+    ),
+  { ssr: false, loading: gateScreenLoading },
+);
+const ResealIndicator = dynamic(
+  () =>
+    import("@/components/encryption/ResealIndicator").then(
+      (mod) => mod.ResealIndicator,
+    ),
+  { ssr: false },
+);
 
 interface EncryptionGateActions {
   lock: () => Promise<void>;

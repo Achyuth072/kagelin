@@ -57,16 +57,23 @@ export function createSeededRandom(seed: number): () => number {
 }
 
 class MockStore {
-  private data: GuestData;
+  private _data: GuestData | null = null;
 
-  constructor() {
-    const stored = this.loadFromStorage();
-    if (stored) {
-      this.data = stored;
-    } else {
-      this.data = this.getInitialData();
-      this.saveToStorage();
+  private get data(): GuestData {
+    if (this._data === null) {
+      const stored = this.loadFromStorage();
+      if (stored) {
+        this._data = stored;
+      } else {
+        this._data = this.getInitialData();
+        this.saveToStorage();
+      }
     }
+    return this._data;
+  }
+
+  private set data(value: GuestData) {
+    this._data = value;
   }
 
   private getInitialData(rng: () => number = Math.random): GuestData {
