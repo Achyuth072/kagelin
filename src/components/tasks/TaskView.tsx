@@ -410,6 +410,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           }
           className={cn(
             "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
+            layout === "sheet" && "sm:pr-12",
             errors?.content && "placeholder:text-destructive/60",
           )}
           aria-invalid={!!errors?.content}

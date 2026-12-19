@@ -22,6 +22,8 @@ const DialogPortal = DialogPrimitive.Portal;
 
 const DialogClose = DialogPrimitive.Close;
 
+const DialogShowCloseContext = React.createContext(false);
+
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
@@ -71,7 +73,9 @@ const DialogContent = React.forwardRef<
         )}
         {...props}
       >
-        {children}
+        <DialogShowCloseContext.Provider value={showClose}>
+          {children}
+        </DialogShowCloseContext.Provider>
         {showClose && (
           <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-seijaku-fast hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground min-h-[44px] min-w-[44px] flex items-center justify-center">
             <X className="h-4 w-4" strokeWidth={2.25} />
@@ -87,15 +91,20 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 const DialogHeader = ({
   className,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
-      className,
-    )}
-    {...props}
-  />
-);
+}: React.HTMLAttributes<HTMLDivElement>) => {
+  const hasCloseButton = React.useContext(DialogShowCloseContext);
+  const isSrOnly = className?.split(/\s+/).includes("sr-only") ?? false;
+  return (
+    <div
+      className={cn(
+        "flex flex-col space-y-1.5 text-center sm:text-left",
+        className,
+        hasCloseButton && !isSrOnly && "pr-16 sm:pr-16",
+      )}
+      {...props}
+    />
+  );
+};
 DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({

@@ -722,14 +722,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             onPaste={handleInputPaste}
           />
           <CommandList className="pb-2">
-            <CommandEmpty>
-              <EmptyState
-                icon={SearchX}
-                title="No results found"
-                description="Try a different search term or prefix (t:, h:, e:)."
-                className="py-8 gap-3"
-              />
-            </CommandEmpty>
+            {!isQuickCapture && (
+              <CommandEmpty>
+                <EmptyState
+                  icon={SearchX}
+                  title="No results found"
+                  description="Try a different search term or prefix (t:, h:, e:)."
+                  className="py-8 gap-3"
+                />
+              </CommandEmpty>
+            )}
 
             {actionTargetTask ? (
               <CommandGroup heading="Task Actions">
@@ -825,6 +827,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               <>
                 {isQuickCapture && (
                   <CommandGroup
+                    forceMount
                     heading={
                       captureMode === "event"
                         ? "Quick Event"
@@ -837,20 +840,25 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                       <CommandItem
                         forceMount
                         value="quick-capture-event-create"
+                        className="flex-col items-stretch gap-1.5"
                         onSelect={() =>
                           handleCreateQuickEvent(rawQuickCapture, false)
                         }
                       >
-                        <CalendarPlus strokeWidth={2.25} />
-                        <span className="font-medium">Create event:</span>
-                        <span className="truncate">
-                          {parsedQuickEvent?.title ||
-                            rawQuickCapture.trim() ||
-                            "Type an event title…"}
-                        </span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <CalendarPlus strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create event:
+                          </span>
+                          <span className="truncate min-w-0 flex-1">
+                            {parsedQuickEvent?.title ||
+                              rawQuickCapture.trim() ||
+                              "Type an event title…"}
+                          </span>
+                        </div>
                         {parsedQuickEvent &&
                           parsedQuickEvent.tokens.length > 0 && (
-                            <span className="ml-auto flex items-center gap-1 flex-wrap justify-end">
+                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
                               {parsedQuickEvent.tokens.map((token) => (
                                 <span
                                   key={token.key}
@@ -859,27 +867,32 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                   {token.label}
                                 </span>
                               ))}
-                            </span>
+                            </div>
                           )}
                       </CommandItem>
                     ) : captureMode === "habit" ? (
                       <CommandItem
                         forceMount
                         value="quick-capture-habit-create"
+                        className="flex-col items-stretch gap-1.5"
                         onSelect={() =>
                           handleCreateQuickHabit(rawQuickCapture, false)
                         }
                       >
-                        <PlusIcon strokeWidth={2.25} />
-                        <span className="font-medium">Create habit:</span>
-                        <span className="truncate">
-                          {parsedQuickHabit?.name ||
-                            rawQuickCapture.trim() ||
-                            "Type a habit name…"}
-                        </span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <PlusIcon strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create habit:
+                          </span>
+                          <span className="truncate min-w-0 flex-1">
+                            {parsedQuickHabit?.name ||
+                              rawQuickCapture.trim() ||
+                              "Type a habit name…"}
+                          </span>
+                        </div>
                         {parsedQuickHabit &&
                           parsedQuickHabit.tokens.length > 0 && (
-                            <span className="ml-auto flex items-center gap-1 flex-wrap justify-end">
+                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
                               {parsedQuickHabit.tokens.map((token) => (
                                 <span
                                   key={token.key}
@@ -888,7 +901,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                   {token.label}
                                 </span>
                               ))}
-                            </span>
+                            </div>
                           )}
                       </CommandItem>
                     ) : stagedBulkPaste ? (
@@ -957,20 +970,25 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                       <CommandItem
                         forceMount
                         value="quick-capture-create"
+                        className="flex-col items-stretch gap-1.5"
                         onSelect={() =>
                           handleCreateQuickTask(rawQuickCapture, false)
                         }
                       >
-                        <PlusIcon strokeWidth={2.25} />
-                        <span className="font-medium">Create task:</span>
-                        <span className="truncate">
-                          {parsedQuickCapture
-                            ? parsedQuickCapture.cleanedTitle
-                            : rawQuickCapture.trim() || "Type a task title…"}
-                        </span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <PlusIcon strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create task:
+                          </span>
+                          <span className="truncate min-w-0 flex-1">
+                            {parsedQuickCapture
+                              ? parsedQuickCapture.cleanedTitle
+                              : rawQuickCapture.trim() || "Type a task title…"}
+                          </span>
+                        </div>
                         {parsedQuickCapture &&
                           parsedQuickCapture.tokens.length > 0 && (
-                            <span className="ml-auto flex items-center gap-1 flex-wrap justify-end">
+                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
                               {parsedQuickCapture.tokens.map((token) => {
                                 const isUnmatchedProject =
                                   token.kind === "project" &&
@@ -990,7 +1008,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                   </span>
                                 );
                               })}
-                            </span>
+                            </div>
                           )}
                       </CommandItem>
                     )}
