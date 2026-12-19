@@ -357,6 +357,7 @@ export function planTickTickImport(
       status,
       isInbox: group.isInbox,
       existingProjectId,
+      ...(status === "new" ? { clientId: crypto.randomUUID() } : {}),
       color: assignedColor,
       tasks: [...keptRoots, ...keptSteps],
       duplicatesSkipped,

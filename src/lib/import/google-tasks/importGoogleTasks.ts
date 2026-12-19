@@ -118,6 +118,7 @@ export async function executeGoogleTasksImport(
         const createdProject = await projectMutations.create({
           name: project.name,
           color: project.color,
+          _clientId: project.clientId ?? crypto.randomUUID(),
         });
         projectId = createdProject.id;
         createdProjectIds.push(createdProject.id);

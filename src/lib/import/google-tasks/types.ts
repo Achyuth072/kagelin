@@ -97,6 +97,7 @@ export interface GoogleTasksProjectPlan {
   status: "inbox" | "new" | "merged";
   color: string;
   existingProjectId: string | null;
+  clientId?: string;
   tasks: MappedGoogleTask[];
   duplicatesSkipped: number;
   parentRedirects: Record<string, ParentRedirect>;

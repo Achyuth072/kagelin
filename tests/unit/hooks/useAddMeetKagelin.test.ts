@@ -1,11 +1,22 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { addMeetKagelinProject } from "@/lib/hooks/useAddMeetKagelin";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import React from "react";
+import { renderHook, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  addMeetKagelinProject,
+  resetPendingMeetKagelinClientIdForTesting,
+  useAddMeetKagelin,
+} from "@/lib/hooks/useAddMeetKagelin";
 import { mockStore } from "@/lib/mock/mock-store";
 import { wrapSupabaseClient } from "@/lib/supabase/wrapClient";
 import { FIELD_MAP } from "@/lib/supabase/fieldMap";
 import { generateMasterKey } from "@/lib/crypto/masterKey";
 import { isCiphertext } from "@/lib/crypto/contentCipher";
 import { createFakeSupabaseClient } from "../support/fakeSupabaseClient";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: vi.fn(),
@@ -37,6 +48,10 @@ vi.mock("@/lib/crypto/keyStore", () => ({
 }));
 
 describe("addMeetKagelinProject", () => {
+  afterEach(() => {
+    resetPendingMeetKagelinClientIdForTesting();
+  });
+
   describe("guest", () => {
     beforeEach(() => {
       localStorage.setItem("kanso_guest_mode", "true");
@@ -67,6 +82,150 @@ describe("addMeetKagelinProject", () => {
       expect(mockStore.isSeedId(project.id)).toBe(false);
       expect(tasks.some((t) => mockStore.isSeedId(t.id))).toBe(false);
     });
+
+    it("dedupes retried project creation with the same caller-scoped projectClientId", async () => {
+      const clientId = crypto.randomUUID();
+      const first = await addMeetKagelinProject({ projectClientId: clientId });
+      const second = await addMeetKagelinProject({ projectClientId: clientId });
+
+      expect(first.id).toBe(clientId);
+      expect(second.id).toBe(clientId);
+      expect(mockStore.getProjects()).toHaveLength(1);
+    });
+
+    it("rolls back a partial add so a retry does not duplicate steps", async () => {
+      const originalAddTasks = mockStore.addTasks.bind(mockStore);
+      let calls = 0;
+      const spy = vi.spyOn(mockStore, "addTasks").mockImplementation((t) => {
+        calls += 1;
+        if (calls === 3) throw new Error("Simulated step failure");
+        return originalAddTasks(t);
+      });
+      const clientId = crypto.randomUUID();
+
+      try {
+        await expect(
+          addMeetKagelinProject({ projectClientId: clientId }),
+        ).rejects.toThrow("Simulated step failure");
+        expect(mockStore.getProjects()).toHaveLength(0);
+        expect(mockStore.getTasks()).toHaveLength(0);
+
+        const project = await addMeetKagelinProject({
+          projectClientId: clientId,
+        });
+        expect(project.id).toBe(clientId);
+        expect(mockStore.getProjects()).toHaveLength(1);
+        expect(
+          mockStore.getTasks().filter((t) => t.project_id === clientId),
+        ).toHaveLength(11);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("reuses _clientId across UI retries after a failure and mints a fresh one after success", async () => {
+      const queryClient = new QueryClient({
+        defaultOptions: { mutations: { retry: false } },
+      });
+      const wrapper = ({ children }: { children: React.ReactNode }) =>
+        React.createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          children,
+        );
+
+      const originalCreate = mockStore.addProject.bind(mockStore);
+      let failOnce = true;
+      const seenIds: string[] = [];
+      const addProjectSpy = vi
+        .spyOn(mockStore, "addProject")
+        .mockImplementation((input) => {
+          if (input.id) seenIds.push(input.id);
+          const created = originalCreate(input);
+          if (failOnce) {
+            failOnce = false;
+            throw new Error("Simulated post-insert drop");
+          }
+          return created;
+        });
+
+      try {
+        const { result } = renderHook(() => useAddMeetKagelin(), { wrapper });
+
+        await act(async () => {
+          const project = await result.current.addAndOpen();
+          expect(project).toBeNull();
+        });
+
+        await act(async () => {
+          const project = await result.current.addAndOpen();
+          expect(project).not.toBeNull();
+        });
+
+        expect(seenIds).toHaveLength(2);
+        expect(seenIds[1]).toBe(seenIds[0]);
+        expect(mockStore.getProjects()).toHaveLength(1);
+
+        await act(async () => {
+          const project = await result.current.addAndOpen();
+          expect(project).not.toBeNull();
+        });
+
+        expect(seenIds).toHaveLength(3);
+        expect(seenIds[2]).not.toBe(seenIds[0]);
+        expect(mockStore.getProjects()).toHaveLength(2);
+      } finally {
+        addProjectSpy.mockRestore();
+      }
+    });
+
+    it("reuses _clientId across unmount and remount after a failure", async () => {
+      const queryClient = new QueryClient({
+        defaultOptions: { mutations: { retry: false } },
+      });
+      const wrapper = ({ children }: { children: React.ReactNode }) =>
+        React.createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          children,
+        );
+
+      const originalCreate = mockStore.addProject.bind(mockStore);
+      let failOnce = true;
+      const seenIds: string[] = [];
+      const addProjectSpy = vi
+        .spyOn(mockStore, "addProject")
+        .mockImplementation((input) => {
+          if (input.id) seenIds.push(input.id);
+          const created = originalCreate(input);
+          if (failOnce) {
+            failOnce = false;
+            throw new Error("Simulated post-insert drop");
+          }
+          return created;
+        });
+
+      try {
+        const first = renderHook(() => useAddMeetKagelin(), { wrapper });
+        await act(async () => {
+          const project = await first.result.current.addAndOpen();
+          expect(project).toBeNull();
+        });
+        first.unmount();
+
+        const second = renderHook(() => useAddMeetKagelin(), { wrapper });
+        await act(async () => {
+          const project = await second.result.current.addAndOpen();
+          expect(project).not.toBeNull();
+        });
+
+        expect(seenIds).toHaveLength(2);
+        expect(seenIds[1]).toBe(seenIds[0]);
+        expect(mockStore.getProjects()).toHaveLength(1);
+      } finally {
+        addProjectSpy.mockRestore();
+      }
+    });
   });
 
   describe("account, with real encryption", () => {
@@ -90,6 +249,37 @@ describe("addMeetKagelinProject", () => {
         expect(row.project_id).toBe(project.id);
         expect(isCiphertext(row.content as string)).toBe(true);
       }
+    });
+
+    it("reuses _clientId on retry and dedupes on Postgres 23505 conflict", async () => {
+      const clientId = crypto.randomUUID();
+      const raw: ReturnType<typeof createFakeSupabaseClient> =
+        createFakeSupabaseClient(
+          { projects: [], tasks: [] },
+          {
+            failWrite: ({ table, kind, payload }) => {
+              if (table === "projects" && kind === "insert") {
+                const id = (payload as { id?: string }).id;
+                if (
+                  raw
+                    .rawRows("projects")
+                    .some((r: { id?: unknown }) => r.id === id)
+                ) {
+                  return { code: "23505", message: "duplicate key value" };
+                }
+              }
+              return null;
+            },
+          },
+        );
+      mockCreateClient.mockReturnValue(wrapSupabaseClient(raw, FIELD_MAP));
+
+      const first = await addMeetKagelinProject({ projectClientId: clientId });
+      const second = await addMeetKagelinProject({ projectClientId: clientId });
+
+      expect(first.id).toBe(clientId);
+      expect(second.id).toBe(clientId);
+      expect(raw.rawRows("projects")).toHaveLength(1);
     });
   });
 });

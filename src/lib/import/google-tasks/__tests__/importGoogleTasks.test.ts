@@ -370,4 +370,33 @@ describe("executeGoogleTasksImport & rollbackGoogleTasksImport", () => {
     expect(projectMutations.delete).toHaveBeenCalledWith("proj-1");
     expect(projectMutations.delete).toHaveBeenCalledWith("proj-2");
   });
+
+  it("reuses the planned project _clientId when retrying the same preview after a failure", async () => {
+    const dataset: GoogleTasksDataset = {
+      lists: [{ id: "list-retry", title: "Retry Project" }],
+      tasksByListId: {
+        "list-retry": [{ id: "t1", title: "Task 1", status: "needsAction" }],
+      },
+    };
+
+    const preview = planGoogleTasksImport(dataset);
+    expect(preview.projects[0].clientId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+
+    vi.mocked(taskMutations.createMany).mockRejectedValueOnce(
+      new Error("Transient task insert error"),
+    );
+
+    await expect(
+      executeGoogleTasksImport(preview, { isGuest: false }),
+    ).rejects.toThrow(GoogleTasksImportFailure);
+
+    await executeGoogleTasksImport(preview, { isGuest: false });
+
+    const createCalls = vi.mocked(projectMutations.create).mock.calls;
+    expect(createCalls).toHaveLength(2);
+    expect(createCalls[0][0]._clientId).toBe(preview.projects[0].clientId);
+    expect(createCalls[1][0]._clientId).toBe(preview.projects[0].clientId);
+  });
 });

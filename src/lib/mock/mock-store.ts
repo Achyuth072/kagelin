@@ -846,6 +846,11 @@ class MockStore {
       id?: string;
     },
   ): Project {
+    if (project.id) {
+      const existing = this.data.projects.find((p) => p.id === project.id);
+      if (existing) return existing;
+    }
+
     const now = new Date().toISOString();
     const newProject: Project = {
       ...project,

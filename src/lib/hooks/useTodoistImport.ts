@@ -147,6 +147,7 @@ export function useTodoistImport() {
           { id: loadingToastId },
         );
         trigger("success");
+        cancelImport();
         return true;
       }
 
@@ -165,6 +166,7 @@ export function useTodoistImport() {
         },
       );
       trigger("success");
+      cancelImport();
       return true;
     } catch (err) {
       console.error("Failed to import Todoist tasks:", err);
@@ -179,7 +181,6 @@ export function useTodoistImport() {
       return false;
     } finally {
       setIsImporting(false);
-      cancelImport();
     }
   };
 

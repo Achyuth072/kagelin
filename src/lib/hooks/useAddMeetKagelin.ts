@@ -13,30 +13,59 @@ import { handleMutationError } from "@/lib/utils/mutation-error";
 import { runAfterModalBack } from "@/lib/hooks/useBackNavigation";
 import type { Project } from "@/lib/types/task";
 
-// Normal rows through the normal save path, so sync and encryption apply.
-export async function addMeetKagelinProject(): Promise<Project> {
-  const project = await projectMutations.create({ ...MEET_KAGELIN_PROJECT });
+export async function addMeetKagelinProject(options?: {
+  projectClientId?: string;
+}): Promise<Project> {
+  const project = await projectMutations.create({
+    ...MEET_KAGELIN_PROJECT,
+    _clientId: options?.projectClientId ?? crypto.randomUUID(),
+  });
   const today = new Date();
-  // One at a time: each insert reads the last day_order to append after it.
-  for (const step of meetKagelinSteps()) {
-    const { due_date, do_date } = stepDates(step, today);
-    const task = await taskMutations.create({
-      content: step.content,
-      description: step.description,
-      project_id: project.id,
-      due_date: due_date ?? undefined,
-      do_date: do_date ?? undefined,
-      recurrence: step.recurrence,
-    });
-    for (const subtask of step.subtasks ?? []) {
-      await taskMutations.create({
-        content: subtask,
+  const createdTaskIds: string[] = [];
+  try {
+    for (const step of meetKagelinSteps()) {
+      const { due_date, do_date } = stepDates(step, today);
+      const task = await taskMutations.create({
+        content: step.content,
+        description: step.description,
         project_id: project.id,
-        parent_id: task.id,
+        due_date: due_date ?? undefined,
+        do_date: do_date ?? undefined,
+        recurrence: step.recurrence,
       });
+      createdTaskIds.push(task.id);
+      for (const subtask of step.subtasks ?? []) {
+        const created = await taskMutations.create({
+          content: subtask,
+          project_id: project.id,
+          parent_id: task.id,
+        });
+        createdTaskIds.push(created.id);
+      }
     }
+  } catch (error) {
+    await taskMutations.deleteMany(createdTaskIds).catch(() => {});
+    await projectMutations.delete(project.id).catch(() => {});
+    throw error;
   }
   return project;
+}
+
+let pendingProjectClientId: string | null = null;
+
+function getOrCreatePendingProjectClientId(): string {
+  pendingProjectClientId ??= crypto.randomUUID();
+  return pendingProjectClientId;
+}
+
+function clearPendingProjectClientId(projectClientId: string): void {
+  if (pendingProjectClientId === projectClientId) {
+    pendingProjectClientId = null;
+  }
+}
+
+export function resetPendingMeetKagelinClientIdForTesting(): void {
+  pendingProjectClientId = null;
 }
 
 export function useAddMeetKagelin() {
@@ -45,7 +74,11 @@ export function useAddMeetKagelin() {
 
   const mutation = useMutation({
     mutationKey: ["addMeetKagelin"],
-    mutationFn: addMeetKagelinProject,
+    mutationFn: (projectClientId: string) =>
+      addMeetKagelinProject({ projectClientId }),
+    onSuccess: (_data, projectClientId) => {
+      clearPendingProjectClientId(projectClientId);
+    },
     onError: handleMutationError,
     onSettled: () => {
       void Promise.all([
@@ -56,13 +89,14 @@ export function useAddMeetKagelin() {
     },
   });
 
-  // Awaited rather than onSuccess: the sheet or menu that started it may
-  // unmount before the save finishes.
   const addAndOpen = async (closeSheet?: () => void) => {
     if (mutation.isPending) return null;
-    // onError already reports a failure.
-    const project = await mutation.mutateAsync().catch(() => null);
+    const projectClientId = getOrCreatePendingProjectClientId();
+    const project = await mutation
+      .mutateAsync(projectClientId)
+      .catch(() => null);
     if (!project) return null;
+    clearPendingProjectClientId(projectClientId);
 
     closeSheet?.();
     runAfterModalBack(() => router.push(`/?project=${project.id}`));
