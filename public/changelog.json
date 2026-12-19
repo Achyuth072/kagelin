@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.60.0-preview.8",
+    "date": "2026-12-19",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add habit NLP parser, inline chips, and >h quick capture",
+        "Add event NLP duration/recurrence, inline chips, and >e quick capture",
+        "Add multi-token task NLP, inline chips, and command-menu capture parity",
+        "Add shared NLP helpers, label plumbing, and weekday recurrence fixes"
+      ],
+      "Fixed": [
+        "Show quick-capture chips on 2 rows and clear dialog close buttons",
+        "Defer NLP label attach to onSuccess, surface locked-key errors, and honor >e duration",
+        "Gate connected calendar providers fetch by oauthCalendarEnabled"
+      ]
+    }
+  },
+  {
     "version": "1.60.0-preview.7",
     "date": "2026-12-19",
     "channel": "preview",
@@ -810,26 +828,6 @@
         "Align google tasks import ui and enforce universal modal scroll containment",
         "Update google tasks icon to 2026 design and normalize migration icon sizes",
         "Standards compliance, completion mapping, and cancellation for google tasks import"
-      ]
-    }
-  },
-  {
-    "version": "1.52.0-preview.0",
-    "date": "2026-11-20",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Allow configuring allowed notification days for tasks",
-        "Verify day-planner segregation and remove deprecated task-streak",
-        "Disambiguate lapsed schedule from overdue deadline on task cards",
-        "Purge habit encroachment from task insights UI",
-        "Add task metrics and date classifier utility with orthogonality rules"
-      ],
-      "Fixed": [
-        "Resolve task orthogonality review findings and align date-time wizard",
-        "Allow clearing task dates on chip variant and in date picker wizard",
-        "Update screenshot assets for various views",
-        "Add --remote and --yes flags to supabase db push command"
       ]
     }
   }
