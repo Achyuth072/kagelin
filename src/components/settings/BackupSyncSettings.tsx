@@ -158,7 +158,7 @@ function CloudSyncCard({
                 className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div className="space-y-1.5">
                 <Label
                   htmlFor="webdav-user"
@@ -696,11 +696,7 @@ export function BackupSyncSettings() {
         </TabsList>
 
         <TabsContent value="local" className="mt-0 outline-none">
-          <div
-            className={cn(
-              isGuestMode && "flex flex-col gap-4 md:grid md:grid-cols-2",
-            )}
-          >
+          <div className={cn(isGuestMode && "flex flex-col gap-4")}>
             <Card className={SETTINGS_CARD_CLASS}>
               <CardHeader className="pb-3 px-4 pt-5">
                 <CardTitle className="flex items-center gap-2 text-base font-medium tracking-tight">

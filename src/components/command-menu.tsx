@@ -1312,11 +1312,152 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
                 <CommandGroup heading="Account">
                   <CommandItem
+                    keywords={[
+                      "theme",
+                      "density",
+                      "compact",
+                      "comfortable",
+                      "appearance",
+                    ]}
                     onSelect={() => runCommand(() => router.push("/settings"))}
                   >
                     <SettingsIcon strokeWidth={2.25} />
                     <span>Settings</span>
                     <CommandShortcut>6</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "interface",
+                      "display",
+                      "today limit",
+                      "daily brief",
+                      "time format",
+                      "12h",
+                      "24h",
+                      "haptics",
+                      "swipe",
+                      "shortcut tips",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          "/settings?tab=preferences&section=interface",
+                        ),
+                      )
+                    }
+                  >
+                    <SlidersHorizontal strokeWidth={2.25} />
+                    <span>Settings: Interface &amp; Display</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "notifications",
+                      "alerts",
+                      "push",
+                      "digest",
+                      "quiet hours",
+                      "reminders",
+                      "nudge",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          "/settings?tab=preferences&section=notifications",
+                        ),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: Notifications &amp; Alerts</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "goals",
+                      "target",
+                      "rings",
+                      "focus hours",
+                      "daily tasks",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push("/settings?tab=preferences&section=goals"),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: Goals &amp; Target Rings</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "system",
+                      "privacy",
+                      "pwa",
+                      "install",
+                      "telemetry",
+                      "diagnostics",
+                      "logs",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push("/settings?tab=preferences&section=system"),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: System, Privacy &amp; PWA</span>
+                  </CommandItem>
+                  {!isGuestMode && (
+                    <CommandItem
+                      keywords={[
+                        "security",
+                        "encryption",
+                        "password",
+                        "recovery",
+                        "keys",
+                        "rotate",
+                        "passphrase",
+                        "e2e",
+                      ]}
+                      onSelect={() =>
+                        runCommand(() =>
+                          router.push("/settings?tab=account&section=security"),
+                        )
+                      }
+                    >
+                      <SettingsIcon strokeWidth={2.25} />
+                      <span>Settings: Security &amp; Encryption</span>
+                    </CommandItem>
+                  )}
+                  <CommandItem
+                    keywords={[
+                      "backup",
+                      "webdav",
+                      "export",
+                      "import",
+                      "migration",
+                      "snapshot",
+                      "zip",
+                      "restore",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push("/settings?tab=account&section=backup"),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: Backup &amp; Data</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["danger", "delete", "clear", "reset demo"]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push("/settings?tab=account&section=danger"),
+                      )
+                    }
+                  >
+                    <Trash2 strokeWidth={2.25} />
+                    <span>Settings: Danger Zone</span>
                   </CommandItem>
                   <CommandItem
                     onSelect={() =>

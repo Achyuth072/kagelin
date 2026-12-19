@@ -66,7 +66,9 @@ export function DemoBar() {
       <DeleteUserDataDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        onConfirm={clearGuestData}
+        onConfirm={() => {
+          clearGuestData();
+        }}
       />
     </>
   );
