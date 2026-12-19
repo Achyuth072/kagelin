@@ -828,6 +828,11 @@ class MockStore {
     if (index === -1) return false;
 
     this.data.tasks = this.data.tasks.filter((t) => t.id !== id);
+    if (this.data.task_labels?.length) {
+      this.data.task_labels = this.data.task_labels.filter(
+        (tl) => tl.task_id !== id,
+      );
+    }
     this.unmarkSeedId(id);
     this.saveToStorage();
     return true;
@@ -1187,8 +1192,63 @@ class MockStore {
     return this.data.labels ?? [];
   }
 
+  addLabel(input: {
+    id?: string;
+    name: string | null;
+    color?: string | null;
+  }): Label {
+    const labels = this.data.labels ?? [];
+    if (input.id) {
+      const existing = labels.find((l) => l.id === input.id);
+      if (existing) return existing;
+    }
+
+    const newLabel: Label = {
+      id:
+        input.id ??
+        `guest-label-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+      user_id: "guest",
+      name: input.name,
+      color: input.color ?? "#D0BCFF",
+      created_at: new Date().toISOString(),
+    };
+
+    this.data.labels = [...labels, newLabel];
+    this.saveToStorage();
+    return newLabel;
+  }
+
   getTaskLabels(): TaskLabel[] {
     return this.data.task_labels ?? [];
+  }
+
+  upsertTaskLabels(
+    rows: ReadonlyArray<{
+      task_id: string;
+      label_id: string;
+      created_at?: string;
+    }>,
+  ): void {
+    if (rows.length === 0) return;
+    const existing = this.data.task_labels ?? [];
+    const seen = new Set(existing.map((r) => `${r.task_id}:${r.label_id}`));
+    const additions: TaskLabel[] = [];
+    const now = new Date().toISOString();
+
+    for (const row of rows) {
+      const key = `${row.task_id}:${row.label_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      additions.push({
+        task_id: row.task_id,
+        label_id: row.label_id,
+        created_at: row.created_at ?? now,
+      });
+    }
+
+    if (additions.length === 0) return;
+    this.data.task_labels = [...existing, ...additions];
+    this.saveToStorage();
   }
 
   getProfiles(): BackupProfile[] {

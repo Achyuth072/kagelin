@@ -270,7 +270,7 @@ function buildOptimisticTask(
     is_completed: newTask.is_completed ?? false,
     completed_at: newTask.completed_at ?? null,
     day_order: newTask.day_order ?? defaultDayOrder,
-    recurrence: null,
+    recurrence: newTask.recurrence ?? null,
     recurring_series_id: null,
     reminder_days: newTask.reminder_days ?? 127,
     google_event_id: null,

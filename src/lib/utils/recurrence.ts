@@ -9,21 +9,22 @@ export interface RecurrenceRule {
   mode?: "strict" | "flexible";
 }
 
-/**
- * Calculate the next due date for a recurring task
- * @param completedDate - The date the task was completed
- * @param rule - The recurrence rule
- * @param originalDueDate - The original due date (required for 'strict' mode)
- * @returns The next due date
- */
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+function normalizeDays(days?: number[]): number[] {
+  if (!days || days.length === 0) return [];
+  return Array.from(new Set(days.filter((d) => d >= 0 && d <= 6))).sort(
+    (a, b) => a - b,
+  );
+}
+
 export function calculateNextDueDate(
   completedDate: Date,
   rule: RecurrenceRule,
   originalDueDate?: Date | string | null,
 ): Date {
-  const { freq, interval, mode = "flexible" } = rule;
+  const { freq, interval, days, mode = "flexible" } = rule;
 
-  // Use originalDueDate as base if mode is strict, otherwise use completedDate
   let baseDate = completedDate;
   if (mode === "strict" && originalDueDate) {
     baseDate =
@@ -36,8 +37,18 @@ export function calculateNextDueDate(
     case "DAILY":
       return addDays(baseDate, interval);
 
-    case "WEEKLY":
+    case "WEEKLY": {
+      const sortedDays = normalizeDays(days);
+      if (sortedDays.length > 0) {
+        const currentDay = baseDate.getDay();
+        const nextInWeek = sortedDays.find((d) => d > currentDay);
+        if (nextInWeek !== undefined) {
+          return addDays(baseDate, nextInWeek - currentDay);
+        }
+        return addDays(baseDate, interval * 7 - currentDay + sortedDays[0]);
+      }
       return addWeeks(baseDate, interval);
+    }
 
     case "MONTHLY":
       return addMonths(baseDate, interval);
@@ -50,15 +61,23 @@ export function calculateNextDueDate(
   }
 }
 
-/**
- * Format a recurrence rule into a human-readable string
- * @param rule - The recurrence rule
- * @returns Human-readable string (e.g., "Every 2 weeks", "Daily")
- */
 export function formatRecurrenceRule(rule: RecurrenceRule | null): string {
   if (!rule) return "Does not repeat";
 
-  const { freq, interval } = rule;
+  const { freq, interval, days } = rule;
+
+  if (freq === "WEEKLY") {
+    const sortedDays = normalizeDays(days);
+    if (sortedDays.length > 0) {
+      const isWeekdays =
+        sortedDays.length === 5 && sortedDays.every((d, i) => d === i + 1);
+      const dayList = sortedDays.map((d) => DAY_NAMES[d]).join(", ");
+      if (interval === 1) {
+        return isWeekdays ? "Weekdays" : `Every ${dayList}`;
+      }
+      return `Every ${interval} weeks on ${dayList}`;
+    }
+  }
 
   if (interval === 1) {
     switch (freq) {

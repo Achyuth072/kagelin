@@ -1,3 +1,4 @@
+import type { MaybeUnreadable } from "@/lib/crypto/unreadable";
 import type {
   CalDavPendingDelete,
   Project,
@@ -22,10 +23,10 @@ export interface SendPushParams {
   data?: Record<string, unknown>;
 }
 
-export interface LabelRecord {
+export interface LabelRecord extends MaybeUnreadable {
   id: string;
   user_id?: string;
-  name: string;
+  name: string | null;
   color?: string | null;
   created_at?: string;
   updated_at?: string;

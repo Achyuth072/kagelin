@@ -708,3 +708,67 @@ describe("MockStore lazy initialization", () => {
     expect(setItem).toHaveBeenCalledWith(key, expect.any(String));
   });
 });
+
+describe("MockStore label plumbing", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockStore.clearData();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it("addLabel defaults color to #D0BCFF and is idempotent on id", () => {
+    const first = mockStore.addLabel({ id: "lbl-1", name: "urgent" });
+    expect(first.id).toBe("lbl-1");
+    expect(first.user_id).toBe("guest");
+    expect(first.name).toBe("urgent");
+    expect(first.color).toBe("#D0BCFF");
+
+    const second = mockStore.addLabel({
+      id: "lbl-1",
+      name: "duplicate",
+      color: "#FFFFFF",
+    });
+    expect(second).toEqual(first);
+    expect(mockStore.getLabels()).toHaveLength(1);
+  });
+
+  it("upsertTaskLabels deduplicates on (task_id, label_id)", () => {
+    mockStore.upsertTaskLabels([
+      { task_id: "t-1", label_id: "lbl-1" },
+      { task_id: "t-1", label_id: "lbl-1" },
+      { task_id: "t-1", label_id: "lbl-2" },
+    ]);
+    mockStore.upsertTaskLabels([{ task_id: "t-1", label_id: "lbl-2" }]);
+
+    const links = mockStore.getTaskLabels();
+    expect(links).toHaveLength(2);
+    expect(links.map((l) => `${l.task_id}:${l.label_id}`)).toEqual([
+      "t-1:lbl-1",
+      "t-1:lbl-2",
+    ]);
+  });
+
+  it("deleteTask prunes orphaned task_labels rows", () => {
+    const task = mockStore.addTask({
+      content: "Labeled task",
+      is_completed: false,
+    });
+    const otherTask = mockStore.addTask({
+      content: "Other task",
+      is_completed: false,
+    });
+
+    mockStore.upsertTaskLabels([
+      { task_id: task.id, label_id: "lbl-1" },
+      { task_id: otherTask.id, label_id: "lbl-1" },
+    ]);
+
+    expect(mockStore.deleteTask(task.id)).toBe(true);
+    expect(mockStore.getTaskLabels()).toEqual([
+      expect.objectContaining({ task_id: otherTask.id, label_id: "lbl-1" }),
+    ]);
+  });
+});
