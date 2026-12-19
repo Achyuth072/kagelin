@@ -32,8 +32,10 @@ vi.mock("@/lib/utils/mutation-error", () => ({
 }));
 
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
+import { handleMutationError } from "@/lib/utils/mutation-error";
 
 const mockMutations = vi.mocked(calendarEventMutations);
+const mockHandleMutationError = vi.mocked(handleMutationError);
 
 const makeEvent = (
   id: string,
@@ -157,6 +159,7 @@ describe("useCalendarEventMutations", () => {
         expect(cached![0].id).toBe("existing");
         expect(useCalendarStore.getState().events).toHaveLength(1);
         expect(useCalendarStore.getState().events[0].id).toBe("existing");
+        expect(mockHandleMutationError).toHaveBeenCalledWith(expect.any(Error));
       });
     });
   });
@@ -216,6 +219,7 @@ describe("useCalendarEventMutations", () => {
           false,
         ]);
         expect(cached![0].title).toBe("Old");
+        expect(mockHandleMutationError).toHaveBeenCalledWith(expect.any(Error));
       });
     });
   });
@@ -291,6 +295,7 @@ describe("useCalendarEventMutations", () => {
           queryClient.getQueryData<CalendarEvent[]>(["calendar-events", false]),
         ).toHaveLength(1);
         expect(useCalendarStore.getState().events).toHaveLength(1);
+        expect(mockHandleMutationError).toHaveBeenCalledWith(expect.any(Error));
       });
     });
   });

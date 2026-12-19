@@ -19,6 +19,7 @@ import {
   X,
   SlidersHorizontal,
   ChevronDown,
+  Repeat,
 } from "lucide-react";
 import {
   Command,
@@ -59,6 +60,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { DEFAULT_EVENT_REMINDER_MINUTES } from "@/lib/types/profile";
 import { reminderOptions, snapAllDayReminder } from "@/lib/utils/eventReminder";
 import { parseEventInput } from "@/lib/utils/nlp-event";
+import { getBackspaceDismissKey, stripEscapes } from "@/lib/utils/nlp-shared";
 import { cn } from "@/lib/utils";
 import { IconCell } from "@/components/ui/IconCell";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
@@ -75,6 +77,7 @@ export const CreateEventSchema = z.object({
   location: z.string().max(200).optional(),
   all_day: z.boolean(),
   reminder_minutes: z.number().nullable(),
+  recurrence_rule: z.string().nullable().optional(),
 });
 
 export type CreateEventFormData = z.infer<typeof CreateEventSchema>;
@@ -182,6 +185,10 @@ export function EventView({
   const locationListRef = useRef<HTMLDivElement>(null);
   const scrollRef = useHorizontalScroll();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [hasManualStart, setHasManualStart] = useState(false);
+  const [hasManualEnd, setHasManualEnd] = useState(false);
+  const [hasManualAllDay, setHasManualAllDay] = useState(false);
+  const [dismissedTokenKeys, setDismissedTokenKeys] = useState<string[]>([]);
   const events = useCalendarStore((state) => state.events);
   const locationHistory = useLocationHistoryStore((state) => state.locations);
   const addLocation = useLocationHistoryStore((state) => state.addLocation);
@@ -207,6 +214,7 @@ export function EventView({
         location: "",
         all_day: false,
         reminder_minutes: null,
+        recurrence_rule: null,
       },
     });
 
@@ -231,21 +239,54 @@ export function EventView({
 
   const isRecurring = !!event?.metadata?.recurring_series_id;
 
+  const nlpDraft = useMemo(() => {
+    if (event || !title || title.length < 2) return null;
+    return parseEventInput(title, new Date(), {
+      dismissedKeys: dismissedTokenKeys,
+    });
+  }, [dismissedTokenKeys, event, title]);
+
+  const activeTokens = nlpDraft?.tokens ?? [];
+
+  const dismissToken = (key: string) => {
+    setDismissedTokenKeys((prev) =>
+      prev.includes(key) ? prev : [...prev, key],
+    );
+  };
+
   useEffect(() => {
-    if (event || !title || title.length < 3) return;
-    const parsed = parseEventInput(title);
-    const start = parsed.start;
-    const end = parsed.end;
-    const isAllDay = parsed.allDay;
-    if (start) {
-      const timer = setTimeout(() => {
-        setStartDate(start);
-        setEndDate(coerceValidDate(end) ?? getDefaultEndDate(start));
-        if (isAllDay) setValue("all_day", true);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [title, setValue, event]);
+    if (event || !nlpDraft) return;
+    const start = nlpDraft.start;
+    const end = nlpDraft.end;
+    const isAllDay = nlpDraft.allDay;
+    const timer = setTimeout(() => {
+      if (start) {
+        if (!hasManualStart) {
+          setStartDate(start);
+        }
+        if (!hasManualEnd) {
+          setEndDate(coerceValidDate(end) ?? getDefaultEndDate(start));
+        }
+        if (!hasManualAllDay) {
+          setValue("all_day", isAllDay);
+        }
+      } else if (nlpDraft.durationMinutes && !hasManualEnd && safeStartDate) {
+        setEndDate(
+          new Date(safeStartDate.getTime() + nlpDraft.durationMinutes * 60_000),
+        );
+      }
+      setValue("recurrence_rule", nlpDraft.recurrenceRule ?? null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    event,
+    hasManualAllDay,
+    hasManualEnd,
+    hasManualStart,
+    nlpDraft,
+    safeStartDate,
+    setValue,
+  ]);
 
   useScrollIsolation(locationListRef, locationOpen);
 
@@ -270,8 +311,13 @@ export function EventView({
             location: event.location || "",
             all_day: event.allDay || false,
             reminder_minutes: event.reminderMinutes ?? null,
+            recurrence_rule: null,
           });
           setDraftLocation(event.location || "");
+          setHasManualStart(false);
+          setHasManualEnd(false);
+          setHasManualAllDay(false);
+          setDismissedTokenKeys([]);
         } else {
           const now = normalizedDefaultDate ?? new Date();
           setStartDate(now);
@@ -282,8 +328,13 @@ export function EventView({
             location: "",
             all_day: false,
             reminder_minutes: getDefaultReminder(),
+            recurrence_rule: null,
           });
           setDraftLocation("");
+          setHasManualStart(false);
+          setHasManualEnd(false);
+          setHasManualAllDay(false);
+          setDismissedTokenKeys([]);
         }
       }, 0);
       return () => clearTimeout(timer);
@@ -299,6 +350,7 @@ export function EventView({
   ]);
 
   const handleStartDateChange = (nextStart: Date | undefined) => {
+    setHasManualStart(true);
     if (!nextStart) {
       setStartDate(undefined);
       return;
@@ -313,6 +365,7 @@ export function EventView({
   };
 
   const handleEndDateChange = (nextEnd: Date | undefined) => {
+    setHasManualEnd(true);
     if (!nextEnd) {
       setEndDate(undefined);
       return;
@@ -352,13 +405,16 @@ export function EventView({
         ...reminderPayload,
       });
     } else {
+      const cleanTitle = nlpDraft?.title || stripEscapes(data.title);
       createEvent.mutate({
-        title: data.title,
+        title: cleanTitle,
         description: data.description || undefined,
         location: data.location || undefined,
         start_time: safeStartDate.toISOString(),
         end_time: clampedEndDate.toISOString(),
         all_day: data.all_day,
+        recurrence_rule:
+          data.recurrence_rule ?? nlpDraft?.recurrenceRule ?? undefined,
         ...reminderPayload,
       });
     }
@@ -489,6 +545,23 @@ export function EventView({
                 placeholder="Add title"
                 autoFocus={layout === "sheet" && isFinePointer && !isRecurring}
                 disabled={isRecurring}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Backspace" &&
+                    !event &&
+                    activeTokens.length > 0
+                  ) {
+                    const key = getBackspaceDismissKey(
+                      activeTokens,
+                      e.currentTarget.selectionStart,
+                      e.currentTarget.selectionEnd,
+                    );
+                    if (key) {
+                      e.preventDefault();
+                      dismissToken(key);
+                    }
+                  }
+                }}
                 className={cn(
                   "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
                   errors.title && "placeholder:text-destructive/60",
@@ -496,6 +569,49 @@ export function EventView({
               />
             )}
           />
+          {!event && activeTokens.length > 0 && (
+            <div
+              data-testid="event-nlp-chips"
+              className="flex flex-wrap items-center gap-1.5 pt-2"
+            >
+              {activeTokens.map((token) => (
+                <span
+                  key={token.key}
+                  data-testid={`event-nlp-chip-${token.kind}`}
+                  className="bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none"
+                >
+                  {token.kind === "date" && (
+                    <Calendar
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "duration" && (
+                    <Clock
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "recurrence" && (
+                    <Repeat
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  <span>{token.label}</span>
+                  <button
+                    type="button"
+                    aria-label={`Ignore detected ${token.kind} ${token.label}`}
+                    data-testid={`event-nlp-chip-dismiss-${token.kind}`}
+                    onClick={() => dismissToken(token.key)}
+                    className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.25} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           {errors.title && (
             <p className="text-xs text-destructive mt-1">
               {errors.title.message}
@@ -528,6 +644,7 @@ export function EventView({
                   disabled={isRecurring}
                   onCheckedChange={(checked) => {
                     trigger("toggle");
+                    setHasManualAllDay(true);
                     setValue("all_day", checked);
                   }}
                 />

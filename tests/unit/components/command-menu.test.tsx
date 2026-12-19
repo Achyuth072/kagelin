@@ -52,8 +52,13 @@ vi.mock("@/lib/hooks/useHabits", () => ({
   useHabits: () => ({ data: [] }),
 }));
 
+const mockCreateEventMutate = vi.fn();
 vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
   useCalendarEventsList: () => [],
+}));
+
+vi.mock("@/lib/hooks/useCalendarEventMutations", () => ({
+  useCreateCalendarEvent: () => ({ mutate: mockCreateEventMutate }),
 }));
 
 vi.mock("@/lib/hooks/useAddMeetKagelin", () => ({
@@ -329,5 +334,61 @@ describe("CommandMenu multi-line quick-capture paste", () => {
       taskId: payloads[1]._clientId,
       names: ["ops"],
     });
+  });
+
+  it("routes >e and >event with trailing space to event quick-capture with live chips", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: ">e Sync weekly 2-4pm" } });
+
+    expect(screen.getByText("Create event:")).toBeInTheDocument();
+    expect(
+      screen.getByText("Repeats: Weekly · rule saved"),
+    ).toBeInTheDocument();
+
+    const item = screen.getByText("Create event:").closest("[cmdk-item]");
+    fireEvent.click(item!);
+
+    expect(mockCreateEventMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Sync",
+        recurrence_rule: "RRULE:FREQ=WEEKLY",
+        all_day: false,
+      }),
+    );
+  });
+
+  it("keeps >email client, >evaluate options, and >homework as task quick-capture", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+    const input = screen.getByPlaceholderText(/Type a command/i);
+
+    for (const value of [">email client", ">evaluate options", ">homework"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByText("Create task:")).toBeInTheDocument();
+      expect(screen.queryByText("Create event:")).not.toBeInTheDocument();
+    }
+  });
+
+  it("skips checklist bulk paste when in >e event capture mode", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: ">e " } });
+
+    pasteText(input, "- Event one\n- Event two");
+
+    expect(screen.queryByText("Create 2 tasks")).not.toBeInTheDocument();
+    expect(mockCreateTasksMutate).not.toHaveBeenCalled();
+  });
+
+  it("keeps e: strictly as a search filter without fallback create", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "e:standup" } });
+
+    expect(screen.queryByText(/Create task:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Create event:/i)).not.toBeInTheDocument();
   });
 });

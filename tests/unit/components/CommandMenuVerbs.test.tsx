@@ -55,6 +55,10 @@ vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
   useCalendarEventsList: () => [],
 }));
 
+vi.mock("@/lib/hooks/useCalendarEventMutations", () => ({
+  useCreateCalendarEvent: () => ({ mutate: vi.fn() }),
+}));
+
 vi.mock("@/lib/hooks/useAddMeetKagelin", () => ({
   useAddMeetKagelin: () => ({ addAndOpen: vi.fn() }),
 }));

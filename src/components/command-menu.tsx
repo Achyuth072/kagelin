@@ -86,6 +86,8 @@ import {
   parseTaskDraft,
   type ParsedTaskDraft,
 } from "@/lib/utils/nlp-task";
+import { parseEventInput } from "@/lib/utils/nlp-event";
+import { useCreateCalendarEvent } from "@/lib/hooks/useCalendarEventMutations";
 import {
   CHECKLIST_PASTE_MAX_ITEMS,
   parseChecklistPaste,
@@ -135,6 +137,24 @@ function buildQuickTaskCreateInput(draft: ParsedTaskDraft, clientId: string) {
       : {}),
     _clientId: clientId,
   };
+}
+
+type CaptureMode = "task" | "event" | "habit";
+
+function parseCaptureMode(trimmedStart: string): {
+  mode: CaptureMode;
+  raw: string;
+} | null {
+  if (!trimmedStart.startsWith(">")) return null;
+  const eventMatch = /^>e(?:vent)?\s+([\s\S]*)$/i.exec(trimmedStart);
+  if (eventMatch) {
+    return { mode: "event", raw: eventMatch[1] };
+  }
+  const habitMatch = /^>h(?:abit)?\s+([\s\S]*)$/i.exec(trimmedStart);
+  if (habitMatch) {
+    return { mode: "habit", raw: habitMatch[1] };
+  }
+  return { mode: "task", raw: trimmedStart.slice(1).trimStart() };
 }
 
 interface StagedBulkPaste {
@@ -325,6 +345,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const createTask = useCreateTask();
   const createTasks = useCreateTasks();
+  const createCalendarEvent = useCreateCalendarEvent();
   const attachTaskLabels = useAttachTaskLabels();
   const toggleTask = useToggleTask();
   const updateTask = useUpdateTask();
@@ -342,21 +363,26 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   }, [open]);
 
   const trimmedStart = search.trimStart();
-  const isQuickCapture =
-    !actionTargetTask && !isLogWinMode && trimmedStart.startsWith(">");
-  const rawQuickCapture = isQuickCapture
-    ? trimmedStart.slice(1).trimStart()
-    : "";
-  const parsedQuickCapture = isQuickCapture
-    ? parseTaskDraft(rawQuickCapture, new Date(), { projects })
-    : null;
+  const capture =
+    !actionTargetTask && !isLogWinMode ? parseCaptureMode(trimmedStart) : null;
+  const captureMode = capture?.mode ?? null;
+  const isQuickCapture = capture !== null;
+  const rawQuickCapture = capture?.raw ?? "";
+  const parsedQuickCapture =
+    captureMode === "task"
+      ? parseTaskDraft(rawQuickCapture, new Date(), { projects })
+      : null;
+  const parsedQuickEvent =
+    captureMode === "event"
+      ? parseEventInput(rawQuickCapture, new Date())
+      : null;
 
   const trimmedSearch = search.trim();
   const lowerSearch = trimmedSearch.toLowerCase();
   const showFallbackCreate =
     !actionTargetTask &&
     !isLogWinMode &&
-    !isQuickCapture &&
+    captureMode === null &&
     trimmedSearch.length > 0 &&
     !lowerSearch.startsWith("h:") &&
     !lowerSearch.startsWith("e:");
@@ -373,13 +399,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
-    if (stagedBulkPaste && !value.trimStart().startsWith(">")) {
+    if (
+      stagedBulkPaste &&
+      parseCaptureMode(value.trimStart())?.mode !== "task"
+    ) {
       setStagedBulkPaste(null);
     }
   };
 
   const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    if (!isQuickCapture) return;
+    if (captureMode !== "task") return;
     const text = e.clipboardData.getData("text/plain");
     const parsed = parseChecklistPaste(text);
     if (parsed.items.length < 2) return;
@@ -447,6 +476,28 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     }
   };
 
+  const handleCreateQuickEvent = (inputText: string, keepOpen: boolean) => {
+    const cleanRaw = inputText.trim();
+    if (!cleanRaw) return;
+    const parsed = parseEventInput(cleanRaw, new Date());
+    const start = parsed.start ?? new Date();
+    const end = parsed.end ?? new Date(start.getTime() + 3_600_000);
+    createCalendarEvent.mutate({
+      title: parsed.title,
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      all_day: parsed.allDay,
+      recurrence_rule: parsed.recurrenceRule ?? undefined,
+    });
+    notify.success("Event created");
+    if (keepOpen) {
+      setSearch(">e ");
+    } else {
+      setSearch("");
+      onOpenChange(false);
+    }
+  };
+
   useBackNavigation(open, () => onOpenChange(false));
 
   const runCommand = (command: () => void) => {
@@ -492,7 +543,11 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
     if (isQuickCapture && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
-      handleCreateQuickTask(rawQuickCapture, true);
+      if (captureMode === "event") {
+        handleCreateQuickEvent(rawQuickCapture, true);
+      } else if (captureMode === "task") {
+        handleCreateQuickTask(rawQuickCapture, true);
+      }
       return;
     }
 
@@ -587,9 +642,13 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                 ? "Filter task actions..."
                 : isLogWinMode
                   ? "What did you finish today?"
-                  : isMobile
-                    ? "Type a command or search..."
-                    : "Type a command or search, > to add task, or t:, h:, e:..."
+                  : captureMode === "event"
+                    ? "Lunch tomorrow 1-2pm weekly..."
+                    : captureMode === "habit"
+                      ? "Habit quick capture coming soon..."
+                      : isMobile
+                        ? "Type a command or search..."
+                        : "Type a command or search, > task, >e event, or t:, h:, e:..."
             }
             value={search}
             onValueChange={handleSearchChange}
@@ -698,8 +757,56 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             ) : (
               <>
                 {isQuickCapture && (
-                  <CommandGroup heading="Quick Capture">
-                    {stagedBulkPaste ? (
+                  <CommandGroup
+                    heading={
+                      captureMode === "event"
+                        ? "Quick Event"
+                        : captureMode === "habit"
+                          ? "Quick Habit"
+                          : "Quick Capture"
+                    }
+                  >
+                    {captureMode === "event" ? (
+                      <CommandItem
+                        forceMount
+                        value="quick-capture-event-create"
+                        onSelect={() =>
+                          handleCreateQuickEvent(rawQuickCapture, false)
+                        }
+                      >
+                        <CalendarPlus strokeWidth={2.25} />
+                        <span className="font-medium">Create event:</span>
+                        <span className="truncate">
+                          {parsedQuickEvent?.title ||
+                            rawQuickCapture.trim() ||
+                            "Type an event title…"}
+                        </span>
+                        {parsedQuickEvent &&
+                          parsedQuickEvent.tokens.length > 0 && (
+                            <span className="ml-auto flex items-center gap-1 flex-wrap justify-end">
+                              {parsedQuickEvent.tokens.map((token) => (
+                                <span
+                                  key={token.key}
+                                  className="font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+                                >
+                                  {token.label}
+                                </span>
+                              ))}
+                            </span>
+                          )}
+                      </CommandItem>
+                    ) : captureMode === "habit" ? (
+                      <CommandItem
+                        forceMount
+                        value="quick-capture-habit-stub"
+                        disabled
+                      >
+                        <PlusIcon strokeWidth={2.25} />
+                        <span className="text-muted-foreground">
+                          Habit quick capture is coming next
+                        </span>
+                      </CommandItem>
+                    ) : stagedBulkPaste ? (
                       <>
                         <CommandItem
                           forceMount
@@ -1170,13 +1277,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             <span>
               {actionTargetTask
                 ? "↑↓ Select · ↵ Run action · Esc Back"
-                : isQuickCapture
-                  ? stagedBulkPaste
-                    ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
-                    : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
-                  : selectedValue.startsWith("task-")
-                    ? "↑↓ Navigate · ↵ Open · Tab Actions · > Quick add"
-                    : "↑↓ Navigate · ↵ Open · > Quick add"}
+                : captureMode === "event"
+                  ? "↵ Create event · ⌘/Ctrl+↵ Add another · Esc Close"
+                  : captureMode === "habit"
+                    ? "Habit quick capture coming next · Esc Close"
+                    : captureMode === "task"
+                      ? stagedBulkPaste
+                        ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
+                        : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
+                      : selectedValue.startsWith("task-")
+                        ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event"
+                        : "↑↓ Navigate · ↵ Open · > Task · >e Event"}
             </span>
           </div>
         </div>
