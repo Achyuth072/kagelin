@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.kagelin.twa",
+      "sha256_cert_fingerprints": [
+        "4E:5D:58:DB:AD:F3:81:23:1C:0D:D0:A6:7A:52:64:38:5E:EB:64:DF:91:0B:A7:67:A0:A2:7C:8A:2D:59:B2:C9"
+      ]
+    }
+  }
+]
