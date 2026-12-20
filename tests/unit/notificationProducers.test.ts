@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import path from "path";
 
 const repoRoot = path.resolve(__dirname, "../..");
@@ -523,4 +523,42 @@ describe("reminder triggers ignore updates that change nothing a reminder shows"
       );
     },
   );
+});
+
+describe("edge function npm imports", () => {
+  function collectTsFiles(dir: string): string[] {
+    const entries = readdirSync(dir, { withFileTypes: true });
+    const files: string[] = [];
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        files.push(...collectTsFiles(fullPath));
+      } else if (entry.isFile() && entry.name.endsWith(".ts")) {
+        files.push(fullPath);
+      }
+    }
+    return files;
+  }
+
+  it("pins an explicit version on every npm: import so upstream major releases cannot break boot", () => {
+    const functionsDir = path.join(repoRoot, "supabase/functions");
+    const files = collectTsFiles(functionsDir);
+    expect(files.length).toBeGreaterThan(0);
+
+    const unpinned: string[] = [];
+    const npmSpecifierPattern =
+      /["']npm:((?:@[^/"']+\/)?[^/"'@]+)(@[^/"']+)?(?:\/[^"']*)?["']/g;
+
+    for (const file of files) {
+      const source = readFileSync(file, "utf-8");
+      for (const match of source.matchAll(npmSpecifierPattern)) {
+        const [, pkg, version] = match;
+        if (!version) {
+          unpinned.push(`${path.relative(repoRoot, file)}: npm:${pkg}`);
+        }
+      }
+    }
+
+    expect(unpinned).toEqual([]);
+  });
 });
