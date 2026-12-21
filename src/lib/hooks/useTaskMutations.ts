@@ -25,6 +25,12 @@ import {
 } from "@/lib/utils/postpone";
 import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
 import {
+  getActiveTodayTaskCount,
+  getTodayLimitWarningMessage,
+  isTaskPlannedOrDueToday,
+} from "@/lib/utils/dayContext";
+import { startOfDay } from "date-fns";
+import {
   capturePreviousFields,
   type RollbackDescriptor,
 } from "@/lib/sync/mutation-rollback";
@@ -238,6 +244,17 @@ function writeServerTaskToCache(
   );
 }
 
+function collectUniqueTasks(snapshot: TasksSnapshot): Task[] {
+  const byId = new Map<string, Task>();
+  for (const [, list] of snapshot.tasks) {
+    if (!list) continue;
+    for (const task of list) {
+      byId.set(task.id, task);
+    }
+  }
+  return Array.from(byId.values());
+}
+
 function buildOptimisticTask(
   newTask: CreateTaskInput,
   clientId: string,
@@ -300,6 +317,11 @@ export function useCreateTask() {
         clientId;
 
       const now = new Date().toISOString();
+      const nowDate = new Date(now);
+      const beforeTodayCount = getActiveTodayTaskCount(
+        collectUniqueTasks(snapshot),
+        nowDate,
+      );
       const optimisticTask = buildOptimisticTask(
         newTask,
         clientId,
@@ -308,6 +330,23 @@ export function useCreateTask() {
       );
 
       applyOptimisticTaskInsert(queryClient, snapshot, optimisticTask);
+
+      const todayLimit = useUiStore.getState().todayLimit;
+      if (
+        todayLimit > 0 &&
+        !optimisticTask.is_completed &&
+        !optimisticTask.parent_id &&
+        isTaskPlannedOrDueToday(optimisticTask, startOfDay(nowDate))
+      ) {
+        const warning = getTodayLimitWarningMessage({
+          beforeCount: beforeTodayCount,
+          afterCount: beforeTodayCount + 1,
+          todayLimit,
+        });
+        if (warning) {
+          notify.warning(warning, { id: "today-limit-warning" });
+        }
+      }
 
       return {
         rollback: {
@@ -527,6 +566,27 @@ export function useUpdateTask() {
         ...(postponePatch ?? {}),
       };
       const previousFields = capturePreviousFields(existing, optimisticRest);
+      const nowDate = new Date();
+      const todayStart = startOfDay(nowDate);
+      const beforeTodayCount = getActiveTodayTaskCount(
+        collectUniqueTasks(snapshot),
+        nowDate,
+      );
+      const wasActiveToday = Boolean(
+        existing &&
+        !existing.is_completed &&
+        !existing.parent_id &&
+        isTaskPlannedOrDueToday(existing, todayStart),
+      );
+      const updatedCandidate = existing
+        ? applyReadableUpdate(existing, optimisticRest)
+        : null;
+      const isActiveToday = Boolean(
+        updatedCandidate &&
+        !updatedCandidate.is_completed &&
+        !updatedCandidate.parent_id &&
+        isTaskPlannedOrDueToday(updatedCandidate, todayStart),
+      );
 
       snapshot.tasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
@@ -566,6 +626,17 @@ export function useUpdateTask() {
           old && old.id === id ? applyReadableUpdate(old, optimisticRest) : old,
         );
       });
+
+      if (!wasActiveToday && isActiveToday) {
+        const warning = getTodayLimitWarningMessage({
+          beforeCount: beforeTodayCount,
+          afterCount: beforeTodayCount + 1,
+          todayLimit: useUiStore.getState().todayLimit,
+        });
+        if (warning) {
+          notify.warning(warning, { id: "today-limit-warning" });
+        }
+      }
 
       if (
         postponePatch &&

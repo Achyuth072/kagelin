@@ -413,6 +413,10 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const todayLimit = useUiStore((state) => state.todayLimit);
   const setTodayLimit = useUiStore((state) => state.setTodayLimit);
+  const dailyCapacityHours = useUiStore((state) => state.dailyCapacityHours);
+  const setDailyCapacityHours = useUiStore(
+    (state) => state.setDailyCapacityHours,
+  );
   const goals = useUiStore((state) => state.goals);
   const setGoals = useUiStore((state) => state.setGoals);
   const { user, signOut, signOutAllDevices, isGuestMode } = useAuth();
@@ -1024,6 +1028,41 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   onValueChange={(val) => setTodayLimit(val ?? 0)}
                   decrementAriaLabel="Decrease today limit"
                   incrementAriaLabel="Increase today limit"
+                  inputClassName="w-10 font-mono tabular-nums"
+                  className="shrink-0"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-1">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Clock
+                    className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="daily-capacity-input"
+                      className="text-sm font-medium text-foreground block"
+                    >
+                      Daily capacity (hours)
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Target working hours for meeting-aware Today readout (0
+                      disables)
+                    </p>
+                  </div>
+                </div>
+                <NumberField
+                  id="daily-capacity-input"
+                  aria-label="Daily capacity (hours)"
+                  min={0}
+                  max={24}
+                  step={1}
+                  value={dailyCapacityHours}
+                  onValueChange={(val) => setDailyCapacityHours(val ?? 0)}
+                  decrementAriaLabel="Decrease daily capacity"
+                  incrementAriaLabel="Increase daily capacity"
                   inputClassName="w-10 font-mono tabular-nums"
                   className="shrink-0"
                 />

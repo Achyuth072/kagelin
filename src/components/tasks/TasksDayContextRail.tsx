@@ -8,7 +8,9 @@ import { Calendar, Clock, Play, ArrowUpRight, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
 import {
+  deriveDayCapacitySummary,
   deriveDayContextSummary,
+  formatDayCapacityLabel,
   formatFocusMinutes,
   formatTodayLimitLabel,
 } from "@/lib/utils/dayContext";
@@ -51,10 +53,17 @@ export function TasksDayContextRail({
   const { data: events = [] } = useDedicatedCalendarEventsQuery(true);
   const { data: todayFocusSeconds = 0 } = useTodayFocusTotalSeconds();
   const todayLimit = useUiStore((state) => state.todayLimit);
+  const dailyCapacityHours = useUiStore((state) => state.dailyCapacityHours);
 
   const { overdueCount, todayCount, upcomingTodayEvents } =
     deriveDayContextSummary(tasks, events, currentTime);
   const todayLimitLabel = formatTodayLimitLabel(todayCount, todayLimit);
+  const dayCapacity = deriveDayCapacitySummary(
+    events,
+    currentTime,
+    dailyCapacityHours,
+  );
+  const dayCapacityLabel = formatDayCapacityLabel(dayCapacity);
 
   const handleStartFocus = () => {
     startFocus();
@@ -168,6 +177,20 @@ export function TasksDayContextRail({
             <ArrowUpRight className="h-3 w-3" strokeWidth={2.25} />
           </Link>
         </div>
+
+        {dayCapacityLabel && (
+          <p
+            data-testid="context-rail-capacity"
+            className={cn(
+              "type-micro font-mono tabular-nums",
+              dayCapacity.openMinutes === 0
+                ? "text-destructive-surface-foreground"
+                : "text-muted-foreground",
+            )}
+          >
+            {dayCapacityLabel}
+          </p>
+        )}
 
         {upcomingTodayEvents.length === 0 ? (
           <p className="type-micro text-muted-foreground py-1">

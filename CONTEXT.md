@@ -742,9 +742,23 @@ the active list.
 ### Today Bar
 
 The compact, deterministic one-line summary strip at the top of Home showing
-today's Tasks, pending **Habits**, next Calendar Event, and Focus status at a
-glance. _Avoid_: calling this strip a **Briefing**, which names the server-sent
-push notification.
+today's Tasks, pending **Habits**, next Calendar Event, **Meeting load** against
+**Daily capacity**, and Focus status at a glance. _Avoid_: calling this strip a
+**Briefing**, which names the server-sent push notification.
+
+### Daily capacity
+
+A user's local workday hour budget (default `0`, disabled until set, capped at
+`24h`) used to measure how much open time remains today after timed calendar
+commitments. Independent of **Today Limit** (default `0`, disabled until set,
+which caps active Task count) and **Goal** (which tracks `/stats` focus targets).
+
+### Meeting load
+
+The total duration of non-archived, timed (`!all_day`) Calendar Events
+overlapping the current local day, clipped to `00:00–24:00` and merged across
+overlapping intervals so concurrent meetings are never double-counted. Excludes
+all-day events, virtual habit blocks, and scheduled Task **Timeblocks**.
 
 ### Close the Day
 

@@ -33,7 +33,11 @@ import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
 import { getLingeringTasks } from "@/lib/utils/day-cut";
-import { formatTodayLimitLabel } from "@/lib/utils/dayContext";
+import {
+  deriveDayCapacitySummary,
+  formatDayCapacityLabel,
+  formatTodayLimitLabel,
+} from "@/lib/utils/dayContext";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 import { useTodayFocusSessions } from "@/lib/hooks/useTodayFocusSessions";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
@@ -122,6 +126,7 @@ function DailyBriefStripView({
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
   const todayLimit = useUiStore((state) => state.todayLimit);
+  const dailyCapacityHours = useUiStore((state) => state.dailyCapacityHours);
   const now = useCurrentTime(60_000);
   const { formatTime } = useTimeFormat();
 
@@ -143,6 +148,8 @@ function DailyBriefStripView({
     }
   }
   const todayLimitLabel = formatTodayLimitLabel(todayCount, todayLimit);
+  const dayCapacity = deriveDayCapacitySummary(events, now, dailyCapacityHours);
+  const dayCapacityLabel = formatDayCapacityLabel(dayCapacity);
 
   const nextEvent = events
     .filter((e) => !e.is_archived && e.start_time)
@@ -294,6 +301,18 @@ function DailyBriefStripView({
             </span>
           ) : (
             <span>No more events</span>
+          )}
+          {dayCapacityLabel && (
+            <span
+              data-testid="daily-capacity-indicator"
+              className={
+                dayCapacity.openMinutes === 0
+                  ? "text-destructive-surface-foreground"
+                  : "text-muted-foreground"
+              }
+            >
+              · {dayCapacityLabel}
+            </span>
           )}
         </Link>
 

@@ -72,6 +72,10 @@ interface UiState {
   todayLimit: number;
   setTodayLimit: (limit: number) => void;
 
+  // Target daily working capacity in hours for meeting-aware Today readout (0 disables).
+  dailyCapacityHours: number;
+  setDailyCapacityHours: (hours: number) => void;
+
   statsPeriod: StatsPeriod;
   setStatsPeriod: (period: StatsPeriod) => void;
   timeFormat: "12h" | "24h" | "system";
@@ -206,12 +210,20 @@ export const useUiStore = create<UiState>()(
       showDailyBrief: true,
       setShowDailyBrief: (show) => set({ showDailyBrief: show }),
 
-      todayLimit: 5,
+      todayLimit: 0,
       setTodayLimit: (limit) =>
         set({
           todayLimit: Number.isFinite(limit)
             ? Math.max(0, Math.floor(limit))
-            : 5,
+            : 0,
+        }),
+
+      dailyCapacityHours: 0,
+      setDailyCapacityHours: (hours) =>
+        set({
+          dailyCapacityHours: Number.isFinite(hours)
+            ? Math.min(24, Math.max(0, Math.floor(hours)))
+            : 0,
         }),
 
       statsPeriod: "30d",

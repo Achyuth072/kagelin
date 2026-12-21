@@ -397,4 +397,98 @@ describe("DailyBriefStrip", () => {
     expect(scroller).toHaveClass("overflow-x-auto", "touch-pan-x");
     expect(scroller).not.toHaveClass("px-4", "md:px-6");
   });
+
+  it("shows meeting capacity when enabled with timed meetings and hides when disabled or empty", () => {
+    const today = new Date();
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      9,
+      0,
+      0,
+    );
+    const end = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      10,
+      30,
+      0,
+    );
+
+    mockEvents = [];
+    useUiStore.setState({ dailyCapacityHours: 8 });
+    const { rerender } = renderWithQuery(<DailyBriefStrip />);
+    expect(
+      screen.queryByTestId("daily-capacity-indicator"),
+    ).not.toBeInTheDocument();
+
+    mockEvents = [
+      {
+        id: "m1",
+        user_id: "u1",
+        title: "Standup",
+        description: null,
+        location: null,
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        all_day: false,
+        color: "#3b82f6",
+        category: null,
+        recurrence_rule: null,
+        remote_id: null,
+        remote_calendar_id: null,
+        etag: null,
+        ics_uid: null,
+        sync_state: null,
+        is_archived: false,
+        metadata: null,
+        created_at: start.toISOString(),
+        updated_at: start.toISOString(),
+      },
+    ];
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    const indicator = screen.getByTestId("daily-capacity-indicator");
+    expect(indicator).toHaveTextContent("1h 30m meetings · 6h 30m open");
+    expect(indicator).toHaveClass("text-muted-foreground");
+
+    // Overbooked uses subtle terracotta text
+    useUiStore.setState({ dailyCapacityHours: 1 });
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    const overbooked = screen.getByTestId("daily-capacity-indicator");
+    expect(overbooked).toHaveTextContent("1h 30m meetings · 0m open");
+    expect(overbooked).toHaveClass("text-destructive-surface-foreground");
+
+    // Disabled hides indicator completely
+    useUiStore.setState({ dailyCapacityHours: 0 });
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.queryByTestId("daily-capacity-indicator"),
+    ).not.toBeInTheDocument();
+  });
 });

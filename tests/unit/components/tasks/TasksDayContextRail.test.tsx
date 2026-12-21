@@ -313,4 +313,72 @@ describe("TasksDayContextRail", () => {
     expect(payload.do_date).toBe(todayStr);
     expect(payload.completed_at).toBeTruthy();
   });
+
+  it("shows meeting capacity in Schedule card when enabled with timed meetings", () => {
+    const today = new Date();
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      10,
+      0,
+      0,
+    );
+    const end = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      12,
+      0,
+      0,
+    );
+
+    mockEvents.length = 0;
+    useUiStore.setState({ dailyCapacityHours: 8 });
+    const { rerender } = render(
+      <TasksDayContextRail tasks={[]} completedCount={0} />,
+    );
+    expect(
+      screen.queryByTestId("context-rail-capacity"),
+    ).not.toBeInTheDocument();
+
+    mockEvents.push({
+      id: "cap-1",
+      user_id: "user-1",
+      title: "Team Sync",
+      description: null,
+      location: null,
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      all_day: false,
+      color: "#3b82f6",
+      category: null,
+      recurrence_rule: null,
+      remote_id: null,
+      remote_calendar_id: null,
+      etag: null,
+      ics_uid: null,
+      sync_state: null,
+      is_archived: false,
+      metadata: null,
+      created_at: start.toISOString(),
+      updated_at: start.toISOString(),
+    });
+    rerender(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    const indicator = screen.getByTestId("context-rail-capacity");
+    expect(indicator).toHaveTextContent("2h meetings · 6h open");
+    expect(indicator).toHaveClass("text-muted-foreground");
+
+    useUiStore.setState({ dailyCapacityHours: 2 });
+    rerender(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    const full = screen.getByTestId("context-rail-capacity");
+    expect(full).toHaveTextContent("2h meetings · 0m open");
+    expect(full).toHaveClass("text-destructive-surface-foreground");
+
+    useUiStore.setState({ dailyCapacityHours: 0 });
+    rerender(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    expect(
+      screen.queryByTestId("context-rail-capacity"),
+    ).not.toBeInTheDocument();
+  });
 });
