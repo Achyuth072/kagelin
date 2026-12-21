@@ -2,6 +2,7 @@ import * as chrono from "chrono-node";
 import { isToday, isTomorrow, format } from "date-fns";
 import type { Project } from "@/lib/types/task";
 import type { RecurrenceRule } from "@/lib/utils/recurrence";
+import { extractLinks } from "@/lib/utils/link-utils";
 import {
   findEscapedRanges,
   formatDurationCompact,
@@ -14,7 +15,13 @@ import {
 } from "@/lib/utils/nlp-shared";
 
 export type TaskNlpTokenKind =
-  "project" | "label" | "priority" | "recurrence" | "duration" | "date";
+  | "link"
+  | "project"
+  | "label"
+  | "priority"
+  | "recurrence"
+  | "duration"
+  | "date";
 
 export interface TaskNlpToken {
   key: string;
@@ -25,6 +32,7 @@ export interface TaskNlpToken {
   end: number;
   cleanPreposition?: boolean;
   rawName?: string;
+  url?: string;
   projectId?: string | null;
   priority?: 1 | 2 | 3 | 4;
   recurrence?: RecurrenceRule;
@@ -51,6 +59,7 @@ export interface ParseTaskDraftOptions {
 export interface ParsedTaskDraft {
   cleanedTitle: string;
   tokens: TaskNlpToken[];
+  links: string[];
   projectId: string | null;
   unmatchedProjectName: string | null;
   labels: string[];
@@ -86,6 +95,7 @@ function emptyDraft(cleanedTitle: string): ParsedTaskDraft {
   return {
     cleanedTitle,
     tokens: [],
+    links: [],
     projectId: null,
     unmatchedProjectName: null,
     labels: [],
@@ -125,6 +135,32 @@ export function parseTaskDraft(
   let masked = maskRanges(trimmed, escaped);
 
   const rawTokens: TaskNlpToken[] = [];
+
+  // Extract and mask URLs first so #fragments, @handles, p1-p4, and dates inside URLs never match.
+  const seenLinks = new Set<string>();
+  const linkSpansToMask: TextSpan[] = [];
+  const linkExtraSpans = new Map<string, TextSpan[]>();
+  for (const link of extractLinks(masked)) {
+    linkSpansToMask.push({ start: link.start, end: link.end });
+    const key = `link:${link.url}`;
+    if (seenLinks.has(link.url)) {
+      const extras = linkExtraSpans.get(key) ?? [];
+      extras.push({ start: link.start, end: link.end });
+      linkExtraSpans.set(key, extras);
+      continue;
+    }
+    seenLinks.add(link.url);
+    rawTokens.push({
+      key,
+      kind: "link",
+      label: link.label,
+      matchedText: link.matchedText,
+      start: link.start,
+      end: link.end,
+      url: link.url,
+    });
+  }
+  masked = maskRanges(masked, linkSpansToMask);
 
   const eligibleProjects = (options.projects ?? []).filter(
     (p): p is { id: string; name: string; is_archived: boolean } =>
@@ -282,16 +318,22 @@ export function parseTaskDraft(
       end: t.end,
       cleanPreposition: t.cleanPreposition,
     });
-    const extras = labelExtraSpans.get(t.key);
+    const extras = labelExtraSpans.get(t.key) ?? linkExtraSpans.get(t.key);
     if (extras) spansToStrip.push(...extras);
   }
 
-  const cleanedTitle = stripEscapes(stripSpans(trimmed, spansToStrip));
+  let cleanedTitle = stripEscapes(stripSpans(trimmed, spansToStrip));
 
   if (!cleanedTitle) {
-    return emptyDraft(stripEscapes(trimmed));
+    const firstActiveLink = activeTokens.find((t) => t.kind === "link");
+    if (firstActiveLink) {
+      cleanedTitle = firstActiveLink.label;
+    } else {
+      return emptyDraft(stripEscapes(trimmed));
+    }
   }
 
+  const links: string[] = [];
   let projectId: string | null = null;
   let unmatchedProjectName: string | null = null;
   const labels: string[] = [];
@@ -304,6 +346,9 @@ export function parseTaskDraft(
 
   for (const token of activeTokens) {
     switch (token.kind) {
+      case "link":
+        if (token.url) links.push(token.url);
+        break;
       case "project":
         if (token.projectId) {
           projectId = token.projectId;
@@ -334,6 +379,7 @@ export function parseTaskDraft(
   return {
     cleanedTitle,
     tokens: activeTokens,
+    links,
     projectId,
     unmatchedProjectName,
     labels,

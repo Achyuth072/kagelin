@@ -20,6 +20,7 @@ import { taskToFormValues, defaultTaskFormValues } from "./task-utils";
 import { useTaskEditorDrafts } from "@/lib/store/taskEditorDrafts";
 import { useAttachTaskLabels } from "@/lib/hooks/useLabels";
 import { stripEscapes } from "@/lib/utils/nlp-shared";
+import { appendLinksToDescription } from "@/lib/utils/link-utils";
 import {
   appendDurationToDescription,
   parseTaskDraft,
@@ -271,13 +272,17 @@ export function useTaskEditor({
         const finalContent = nlpDraft
           ? nlpDraft.cleanedTitle
           : stripEscapes(data.content.trim());
-        const finalDescription =
+        const descriptionWithDuration =
           nlpDraft?.durationMinutes != null
             ? appendDurationToDescription(
                 data.description || "",
                 nlpDraft.durationMinutes,
               )
-            : data.description;
+            : data.description || "";
+        const finalDescription =
+          nlpDraft && nlpDraft.links.length > 0
+            ? appendLinksToDescription(descriptionWithDuration, nlpDraft.links)
+            : descriptionWithDuration || undefined;
         const finalPriority = nlpDraft?.priority ?? data.priority;
         const finalProjectId =
           nlpDraft?.projectId ?? data.project_id ?? undefined;

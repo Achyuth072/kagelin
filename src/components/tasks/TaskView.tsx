@@ -34,6 +34,7 @@ import {
   Clock,
   Folder,
   Inbox,
+  Link2,
   ListTodo,
   Play,
   Plus,
@@ -449,6 +450,12 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                     isUnmatchedProject && "border-dashed text-muted-foreground",
                   )}
                 >
+                  {token.kind === "link" && (
+                    <Link2
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
                   {token.kind === "date" && (
                     <Calendar
                       className="h-3.5 w-3.5 text-brand-text shrink-0"
@@ -482,7 +489,15 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                   {token.kind === "priority" && token.priority && (
                     <PriorityGlyph level={token.priority} />
                   )}
-                  <span>{token.label}</span>
+                  <span
+                    className={
+                      token.kind === "link"
+                        ? "max-w-[220px] truncate"
+                        : undefined
+                    }
+                  >
+                    {token.label}
+                  </span>
                   {isUnmatchedProject && token.rawName && (
                     <button
                       type="button"

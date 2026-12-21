@@ -138,7 +138,7 @@ describe("parseTaskDraft", () => {
     expect(archived.cleanedTitle).toBe("Cleanup #archive-me");
   });
 
-  it("deduplicates @label case-insensitively and preserves URLs and emails", () => {
+  it("deduplicates @label case-insensitively, preserves emails, and extracts URLs first", () => {
     const draft = parseTaskDraft(
       "Email foo@bar.com check https://x.com#sec @urgent @Work @URGENT",
       refDate,
@@ -146,9 +146,48 @@ describe("parseTaskDraft", () => {
     );
     expect(draft.projectId).toBeNull();
     expect(draft.labels).toEqual(["urgent", "Work"]);
-    expect(draft.cleanedTitle).toBe(
-      "Email foo@bar.com check https://x.com#sec",
+    expect(draft.links).toEqual(["https://x.com#sec"]);
+    expect(draft.cleanedTitle).toBe("Email foo@bar.com check");
+  });
+
+  it("masks URLs before project, label, priority, recurrence, duration, and date parsing", () => {
+    const draft = parseTaskDraft(
+      "Review https://example.com/2026-12-01/p1/daily/30m/@alice#work tomorrow",
+      refDate,
+      { projects },
     );
+    expect(draft.links).toEqual([
+      "https://example.com/2026-12-01/p1/daily/30m/@alice#work",
+    ]);
+    expect(draft.projectId).toBeNull();
+    expect(draft.labels).toEqual([]);
+    expect(draft.priority).toBeNull();
+    expect(draft.recurrence).toBeNull();
+    expect(draft.durationMinutes).toBeNull();
+    expect(draft.dateField).toBe("do_date");
+    expect(draft.cleanedTitle).toBe("Review");
+  });
+
+  it("falls back to the first link label when input consists solely of URLs", () => {
+    const draft = parseTaskDraft(
+      "https://www.github.com/org/repo https://linear.app/issue/KAG-1",
+      refDate,
+    );
+    expect(draft.links).toEqual([
+      "https://www.github.com/org/repo",
+      "https://linear.app/issue/KAG-1",
+    ]);
+    expect(draft.cleanedTitle).toBe("github.com/org/repo");
+  });
+
+  it("restores a dismissed link URL in cleanedTitle and omits it from links", () => {
+    const url = "https://example.com/spec";
+    const draft = parseTaskDraft(`Read ${url} p2`, refDate, {
+      dismissedKeys: [`link:${url}`],
+    });
+    expect(draft.links).toEqual([]);
+    expect(draft.priority).toBe(2);
+    expect(draft.cleanedTitle).toBe(`Read ${url}`);
   });
 
   it("extracts priority, duration, recurrence, and date in one pass", () => {

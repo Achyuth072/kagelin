@@ -37,6 +37,8 @@ import {
   Scissors,
   SlidersHorizontal,
   Award,
+  Link2,
+  X,
 } from "lucide-react";
 import { buildLogWinInput } from "@/components/tasks/LogWinPopover";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -82,6 +84,7 @@ import { formatModChord } from "@/lib/utils/platform";
 import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { appendLinksToDescription } from "@/lib/utils/link-utils";
 import {
   appendDurationToDescription,
   parseTaskDraft,
@@ -124,14 +127,21 @@ interface StagedBulkTask {
   raw: string;
   content: string;
   parsed: ParsedTaskDraft;
+  dismissedKeys?: string[];
 }
 
 function buildQuickTaskCreateInput(draft: ParsedTaskDraft, clientId: string) {
+  const withDuration =
+    draft.durationMinutes != null
+      ? appendDurationToDescription("", draft.durationMinutes)
+      : "";
+  const description =
+    draft.links.length > 0
+      ? appendLinksToDescription(withDuration, draft.links)
+      : withDuration;
   return {
     content: draft.cleanedTitle,
-    ...(draft.durationMinutes != null
-      ? { description: appendDurationToDescription("", draft.durationMinutes) }
-      : {}),
+    ...(description ? { description } : {}),
     ...(draft.priority != null ? { priority: draft.priority } : {}),
     ...(draft.projectId ? { project_id: draft.projectId } : {}),
     ...(draft.recurrence ? { recurrence: draft.recurrence } : {}),
@@ -344,6 +354,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const [isLogWinMode, setIsLogWinMode] = React.useState(false);
   const [stagedBulkPaste, setStagedBulkPaste] =
     React.useState<StagedBulkPaste | null>(null);
+  const [dismissedQuickCaptureKeys, setDismissedQuickCaptureKeys] =
+    React.useState<string[]>([]);
 
   const createTask = useCreateTask();
   const createTasks = useCreateTasks();
@@ -360,6 +372,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       setActionTargetTask(null);
       setIsLogWinMode(false);
       setStagedBulkPaste(null);
+      setDismissedQuickCaptureKeys([]);
       setSearch("");
       setSelectedValue("");
     }
@@ -373,7 +386,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const rawQuickCapture = capture?.raw ?? "";
   const parsedQuickCapture =
     captureMode === "task"
-      ? parseTaskDraft(rawQuickCapture, new Date(), { projects })
+      ? parseTaskDraft(rawQuickCapture, new Date(), {
+          projects,
+          dismissedKeys: dismissedQuickCaptureKeys,
+        })
       : null;
   const parsedQuickEvent =
     captureMode === "event"
@@ -406,12 +422,48 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
-    if (
-      stagedBulkPaste &&
-      parseCaptureMode(value.trimStart())?.mode !== "task"
-    ) {
+    const nextCapture = parseCaptureMode(value.trimStart());
+    if (nextCapture?.mode !== "task" || !nextCapture.raw.trim()) {
+      if (dismissedQuickCaptureKeys.length > 0) {
+        setDismissedQuickCaptureKeys([]);
+      }
+    }
+    if (stagedBulkPaste && nextCapture?.mode !== "task") {
       setStagedBulkPaste(null);
     }
+  };
+
+  const dismissQuickCaptureToken = (key: string) => {
+    setDismissedQuickCaptureKeys((prev) =>
+      prev.includes(key) ? prev : [...prev, key],
+    );
+  };
+
+  const dismissBulkToken = (itemIndex: number, key: string) => {
+    setStagedBulkPaste((prev) => {
+      if (!prev) return prev;
+      const now = new Date();
+      return {
+        ...prev,
+        items: prev.items.map((item, idx) => {
+          if (idx !== itemIndex) return item;
+          const prevKeys = item.dismissedKeys ?? [];
+          const nextKeys = prevKeys.includes(key)
+            ? prevKeys
+            : [...prevKeys, key];
+          const nlp = parseTaskDraft(item.raw, now, {
+            projects,
+            dismissedKeys: nextKeys,
+          });
+          return {
+            ...item,
+            content: nlp.cleanedTitle,
+            parsed: nlp,
+            dismissedKeys: nextKeys,
+          };
+        }),
+      };
+    });
   };
 
   const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
@@ -475,7 +527,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const handleCreateQuickTask = (inputText: string, keepOpen: boolean) => {
     const cleanRaw = inputText.trim();
     if (!cleanRaw) return;
-    const parsed = parseTaskDraft(cleanRaw, new Date(), { projects });
+    const parsed = parseTaskDraft(cleanRaw, new Date(), {
+      projects,
+      dismissedKeys: dismissedQuickCaptureKeys,
+    });
     const clientId = crypto.randomUUID();
     if (parsed.labels.length > 0) {
       createTask.mutate(buildQuickTaskCreateInput(parsed, clientId), {
@@ -490,6 +545,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       createTask.mutate(buildQuickTaskCreateInput(parsed, clientId));
     }
     notify.success("Task created");
+    setDismissedQuickCaptureKeys([]);
     if (keepOpen) {
       setSearch("> ");
     } else {
@@ -937,18 +993,59 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                       const isUnmatchedProject =
                                         token.kind === "project" &&
                                         token.projectId === null;
+                                      const isLink = token.kind === "link";
                                       return (
                                         <span
                                           key={token.key}
+                                          data-testid={
+                                            isLink
+                                              ? "command-bulk-chip-link"
+                                              : undefined
+                                          }
                                           className={
                                             isUnmatchedProject
                                               ? "shrink-0 font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
-                                              : "shrink-0 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground"
+                                              : "shrink-0 inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground"
                                           }
                                         >
-                                          {isUnmatchedProject
-                                            ? `${token.label} — stays in title`
-                                            : token.label}
+                                          {isLink && (
+                                            <Link2
+                                              className="h-3 w-3 shrink-0 text-brand-text"
+                                              strokeWidth={2.25}
+                                            />
+                                          )}
+                                          <span
+                                            className={
+                                              isLink
+                                                ? "max-w-[160px] truncate"
+                                                : undefined
+                                            }
+                                          >
+                                            {isUnmatchedProject
+                                              ? `${token.label} — stays in title`
+                                              : token.label}
+                                          </span>
+                                          {isLink && (
+                                            <button
+                                              type="button"
+                                              aria-label={`Ignore detected link ${token.label}`}
+                                              data-testid="command-bulk-chip-dismiss-link"
+                                              onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                dismissBulkToken(
+                                                  idx,
+                                                  token.key,
+                                                );
+                                              }}
+                                              className="hover:text-muted-foreground transition-colors rounded cursor-pointer"
+                                            >
+                                              <X
+                                                className="h-3 w-3"
+                                                strokeWidth={2.25}
+                                              />
+                                            </button>
+                                          )}
                                         </span>
                                       );
                                     })}
@@ -994,18 +1091,59 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                 const isUnmatchedProject =
                                   token.kind === "project" &&
                                   token.projectId === null;
+                                const isLink = token.kind === "link";
                                 return (
                                   <span
                                     key={token.key}
+                                    data-testid={
+                                      isLink
+                                        ? "command-quick-chip-link"
+                                        : undefined
+                                    }
                                     className={
                                       isUnmatchedProject
                                         ? "font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
-                                        : "font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+                                        : "inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
                                     }
                                   >
-                                    {isUnmatchedProject
-                                      ? `${token.label} — stays in title`
-                                      : token.label}
+                                    {isLink && (
+                                      <Link2
+                                        className="h-3 w-3 shrink-0 text-brand-text"
+                                        strokeWidth={2.25}
+                                      />
+                                    )}
+                                    <span
+                                      className={
+                                        isLink
+                                          ? "max-w-[200px] truncate"
+                                          : undefined
+                                      }
+                                    >
+                                      {isUnmatchedProject
+                                        ? `${token.label} — stays in title`
+                                        : token.label}
+                                    </span>
+                                    {isLink && (
+                                      <button
+                                        type="button"
+                                        aria-label={`Ignore detected link ${token.label}`}
+                                        data-testid="command-quick-chip-dismiss-link"
+                                        onPointerDown={(e) => {
+                                          e.stopPropagation();
+                                        }}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          dismissQuickCaptureToken(token.key);
+                                        }}
+                                        className="hover:text-muted-foreground transition-colors rounded cursor-pointer"
+                                      >
+                                        <X
+                                          className="h-3 w-3"
+                                          strokeWidth={2.25}
+                                        />
+                                      </button>
+                                    )}
                                   </span>
                                 );
                               })}

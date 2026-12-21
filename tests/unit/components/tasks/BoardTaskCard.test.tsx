@@ -251,4 +251,32 @@ describe("BoardTaskCard", () => {
     expect(card?.className).toContain("ring-brand-text");
     expect(card?.className).toContain("bg-accent");
   });
+
+  it("falls back to legacy task content URL for the one-click link chip and stops propagation", () => {
+    const onCardClick = vi.fn();
+    const task: Task = {
+      ...baseTask,
+      description: null,
+      content: "Review https://linear.app/issue/KAG-42",
+    };
+
+    render(
+      <BoardTaskCard
+        task={task}
+        project={undefined}
+        handleComplete={vi.fn()}
+        handlePlayFocus={vi.fn()}
+        onClick={onCardClick}
+      />,
+    );
+
+    const link = screen.getByTestId("task-link-chip");
+    expect(link).toHaveAttribute("href", "https://linear.app/issue/KAG-42");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveTextContent("linear.app");
+
+    fireEvent.click(link);
+    expect(onCardClick).not.toHaveBeenCalled();
+  });
 });

@@ -398,4 +398,38 @@ describe("ListTaskCard", () => {
 
     expect(screen.queryByTestId("postpone-tally")).not.toBeInTheDocument();
   });
+
+  it("renders a one-click hostname link chip from description with +N count and stops propagation", () => {
+    const onRowClick = vi.fn();
+    const task: Task = {
+      ...baseTask,
+      description:
+        "Spec: https://www.notion.so/spec-1\nPR: https://github.com/org/repo",
+    };
+
+    render(
+      <div onClick={onRowClick}>
+        <ListTaskCard
+          task={task}
+          isDesktop={true}
+          isExpanded={false}
+          toggleExpand={vi.fn()}
+          handleComplete={vi.fn()}
+          handlePlayFocus={vi.fn()}
+          onDeleteRequest={vi.fn()}
+          project={undefined}
+        />
+      </div>,
+    );
+
+    const link = screen.getByTestId("task-link-chip");
+    expect(link).toHaveAttribute("href", "https://www.notion.so/spec-1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveTextContent("notion.so");
+    expect(link).toHaveTextContent("+1");
+
+    fireEvent.click(link);
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
 });
