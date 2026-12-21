@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.60.0-preview.9",
+    "date": "2026-12-21",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Clarify stats add action, affordances, and changelog links",
+        "Add settings advanced tiering, deep-link highlights, and stacked backup layout",
+        "Add progress indicators to remaining importers",
+        "Add stepped phase and itemized progress indicators"
+      ],
+      "Fixed": [
+        "Yield before Argon2id, add WebDAV progress, and refine settings deep-links",
+        "Pin web-push@3.6.7 in process-queue to prevent ESM 4.0.0 boot error"
+      ]
+    }
+  },
+  {
     "version": "1.60.0-preview.8",
     "date": "2026-12-19",
     "channel": "preview",
@@ -806,28 +823,6 @@
       ],
       "Fixed": [
         "Update microsoft to do icon and align file upload card styling"
-      ]
-    }
-  },
-  {
-    "version": "1.52.0-preview.1",
-    "date": "2026-11-21",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Google tasks import dialog, state machine, and observability (IMPORT-02)",
-        "Google tasks ephemeral oauth and throttled api transport",
-        "Google tasks deduplication, parent redirects, and chunked execution",
-        "Google tasks schemas, takeout parser, and timezone mapper"
-      ],
-      "Improved": [
-        "Add hover-reveal parity and dropdown format selection for migration exports"
-      ],
-      "Fixed": [
-        "Enhance google tasks import interactions and test coverage",
-        "Align google tasks import ui and enforce universal modal scroll containment",
-        "Update google tasks icon to 2026 design and normalize migration icon sizes",
-        "Standards compliance, completion mapping, and cancellation for google tasks import"
       ]
     }
   }
