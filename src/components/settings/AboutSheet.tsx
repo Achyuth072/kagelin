@@ -19,6 +19,7 @@ import {
   FileText,
   Package,
   ExternalLink,
+  ChevronRight,
   GraduationCap,
 } from "lucide-react";
 import { GitHubIcon } from "@/components/auth/ProviderIcons";
@@ -34,7 +35,10 @@ interface AboutSheetProps {
   onOpenChangelog: () => void;
 }
 
-const ROW_CLASS = cn(ICON_LED_ROW_CLASS, "w-full text-left");
+const ROW_CLASS = cn(
+  ICON_LED_ROW_CLASS,
+  "w-full text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-accent/60",
+);
 
 function AboutRow({
   icon: Icon,
@@ -58,10 +62,17 @@ function AboutRow({
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground truncate">{detail}</p>
       </div>
-      {href && (
+      {href ? (
         <ExternalLink
           className="h-3.5 w-3.5 text-muted-foreground shrink-0"
           strokeWidth={2.25}
+          aria-hidden="true"
+        />
+      ) : (
+        <ChevronRight
+          className="h-4 w-4 text-muted-foreground shrink-0"
+          strokeWidth={2.25}
+          aria-hidden="true"
         />
       )}
     </>

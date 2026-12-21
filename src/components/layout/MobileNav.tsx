@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CheckSquare, Layers, Calendar, BarChart3, Plus } from "lucide-react";
@@ -8,6 +9,11 @@ import { useHabitActions } from "@/components/habits/HabitActionsProvider";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { isSelfHostedMode } from "@/lib/data";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 const LINK_PREFETCH =
@@ -32,14 +38,28 @@ export function MobileNav() {
   const { openAddHabit } = useHabitActions();
   const { openCreateEvent } = useCalendarStore();
 
+  const [pickerOpen, setPickerOpen] = useState(false);
+
   const isHabitsPage = pathname === "/habits";
   const isCalendarPage = pathname === "/calendar";
+  const isStatsPage = pathname === "/stats";
 
   const addAction = isHabitsPage
     ? { label: "New habit", onTrigger: () => openAddHabit() }
     : isCalendarPage
       ? { label: "New event", onTrigger: () => openCreateEvent() }
       : { label: "New task", onTrigger: () => openAddTask() };
+
+  const quickPickerItems = [
+    { label: "New task", icon: CheckSquare, onTrigger: () => openAddTask() },
+    { label: "New habit", icon: Layers, onTrigger: () => openAddHabit() },
+    { label: "New event", icon: Calendar, onTrigger: () => openCreateEvent() },
+  ];
+
+  const addButtonClass = cn(
+    "flex items-center justify-center h-11 w-11 rounded-lg bg-brand text-brand-foreground shadow-xs transition-transform duration-150 cursor-pointer outline-none touch-manipulation select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+    isPhone && "active:scale-95",
+  );
 
   const renderNavLink = (item: (typeof leftNavItems)[number]) => {
     const Icon = item.icon;
@@ -82,19 +102,69 @@ export function MobileNav() {
         {leftNavItems.map(renderNavLink)}
 
         <div className="flex items-center justify-center flex-1">
-          <button
-            type="button"
-            data-testid="mobile-add-action"
-            aria-label={addAction.label}
-            onPointerDown={() => trigger("thud")}
-            onClick={addAction.onTrigger}
-            className={cn(
-              "flex items-center justify-center h-11 w-11 rounded-lg bg-brand text-brand-foreground shadow-xs transition-transform duration-150 cursor-pointer outline-none touch-manipulation select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-              isPhone && "active:scale-95",
-            )}
-          >
-            <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-          </button>
+          {isStatsPage ? (
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="mobile-add-action"
+                  aria-label="Quick add"
+                  aria-expanded={pickerOpen}
+                  onPointerDown={() => trigger("thud")}
+                  className={addButtonClass}
+                >
+                  <Plus
+                    className="h-5 w-5"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="center"
+                sideOffset={12}
+                aria-label="Create new item"
+                className="w-44 p-1.5 rounded-lg border border-border-strong bg-popover shadow-sm"
+              >
+                <div className="flex flex-col gap-0.5">
+                  {quickPickerItems.map((item) => {
+                    const ItemIcon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onPointerDown={() => trigger("thud")}
+                        onClick={() => {
+                          setPickerOpen(false);
+                          item.onTrigger();
+                        }}
+                        className="flex items-center gap-2.5 w-full min-h-11 px-3 rounded-md text-sm font-medium text-foreground text-left transition-seijaku-fast hover:bg-accent active:bg-accent cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      >
+                        <ItemIcon
+                          className="h-4 w-4 text-muted-foreground shrink-0"
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : (
+            <button
+              type="button"
+              data-testid="mobile-add-action"
+              aria-label={addAction.label}
+              onPointerDown={() => trigger("thud")}
+              onClick={addAction.onTrigger}
+              className={addButtonClass}
+            >
+              <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {rightNavItems.map(renderNavLink)}

@@ -475,7 +475,6 @@ export function EventView({
         return `EVENT-${raw.slice(0, 4)}`;
       })();
 
-  const hoverCls = isRecurring ? "" : "hover:bg-muted/40";
   const activeDrawerPicker = isDrawer
     ? showStartPicker
       ? "start"
@@ -965,9 +964,10 @@ export function EventView({
                       aria-controls="location-combobox-list"
                       disabled={isRecurring}
                       className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-md transition-seijaku-fast",
-                        hoverCls,
-                        "w-full text-left",
+                        "flex items-center gap-3 px-3 py-2.5 rounded-md border transition-seijaku-fast w-full text-left",
+                        !isRecurring
+                          ? "border-border/80 bg-secondary/40 hover:bg-accent/60 hover:border-border-strong active:bg-accent cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                          : "border-transparent bg-transparent",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
                       )}
                     >
@@ -1000,6 +1000,17 @@ export function EventView({
                         >
                           <X className="h-3.5 w-3.5" strokeWidth={2.25} />
                         </span>
+                      )}
+                      {!isRecurring && (
+                        <ChevronDown
+                          className={cn(
+                            "h-4 w-4 text-muted-foreground shrink-0 transition-seijaku-fast",
+                            !field.value && "ml-auto",
+                            locationOpen && "rotate-180",
+                          )}
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
                       )}
                     </button>
                   </PopoverTrigger>

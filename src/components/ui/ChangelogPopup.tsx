@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -7,7 +8,7 @@ import {
   ResponsiveDialogTitle,
   ResponsiveDialogDescription,
 } from "@/components/ui/responsive-dialog";
-import { MessageSquare, Sparkles, Loader2 } from "lucide-react";
+import { ArrowUpRight, MessageSquare, Sparkles, Loader2 } from "lucide-react";
 import { DISCUSSIONS_URL, FEEDBACK_DISCUSSION_URL } from "@/lib/links";
 import {
   useChangelogEntries,
@@ -16,12 +17,85 @@ import {
   type ChangelogEntry,
 } from "@/lib/changelog-cache";
 
+export interface ChangelogItemAction {
+  label: string;
+  href: string;
+  destination: string;
+}
+
+const CHANGELOG_ACTION_RULES: {
+  keywords: readonly string[];
+  href: string;
+  destination: string;
+}[] = [
+  {
+    keywords: ["focus timer", "pomodoro"],
+    href: "/focus",
+    destination: "Focus",
+  },
+  {
+    keywords: ["calendar", "scheduleview", ">e", "event nlp"],
+    href: "/calendar",
+    destination: "Calendar",
+  },
+  {
+    keywords: ["habit", ">h"],
+    href: "/habits",
+    destination: "Habits",
+  },
+  {
+    keywords: ["stats", "insights"],
+    href: "/stats",
+    destination: "Stats",
+  },
+  {
+    keywords: ["conflict", "sync queue", "parked", "offline", "settings"],
+    href: "/settings",
+    destination: "Settings",
+  },
+  {
+    keywords: [
+      "task nlp",
+      "daycutdialog",
+      "close the day",
+      "day parts",
+      "today limit",
+      "log a win",
+      "postponement",
+    ],
+    href: "/",
+    destination: "Tasks",
+  },
+];
+
+export function resolveChangelogAction(
+  item: string,
+): ChangelogItemAction | null {
+  const normalized = item.toLowerCase();
+  for (const rule of CHANGELOG_ACTION_RULES) {
+    if (rule.keywords.some((kw) => normalized.includes(kw))) {
+      return {
+        label: rule.destination,
+        href: rule.href,
+        destination: rule.destination,
+      };
+    }
+  }
+  return null;
+}
+
 interface ChangelogPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-function EntryView({ entry }: { entry: ChangelogEntry }) {
+function EntryView({
+  entry,
+  onTryAction,
+}: {
+  entry: ChangelogEntry;
+  onTryAction: (href: string) => void;
+}) {
   const visibleSections = SECTION_ORDER.filter(
     (k) => (entry.sections[k]?.length ?? 0) > 0,
   );
@@ -44,14 +118,35 @@ function EntryView({ entry }: { entry: ChangelogEntry }) {
                 {key}
               </p>
               <ul className="space-y-1">
-                {entry.sections[key]!.map((item, i) => (
-                  <li
-                    key={i}
-                    className="text-[13px] leading-relaxed text-foreground/90 font-medium pl-3 relative before:content-[''] before:absolute before:left-0 before:top-2 before:h-0.5 before:w-0.5 before:rounded-full before:bg-muted-foreground"
-                  >
-                    {item}
-                  </li>
-                ))}
+                {entry.sections[key]!.map((item, i) => {
+                  const action =
+                    key === "Added" || key === "Improved"
+                      ? resolveChangelogAction(item)
+                      : null;
+                  return (
+                    <li
+                      key={i}
+                      className="text-[13px] leading-relaxed text-foreground/90 font-medium pl-3 relative before:content-[''] before:absolute before:left-0 before:top-2 before:h-0.5 before:w-0.5 before:rounded-full before:bg-muted-foreground"
+                    >
+                      <span>{item}</span>
+                      {action && (
+                        <button
+                          type="button"
+                          onClick={() => onTryAction(action.href)}
+                          aria-label={`Open ${action.destination}`}
+                          className="flex sm:inline-flex w-fit items-center gap-0.5 min-h-[44px] sm:min-h-0 pr-2 sm:pr-0 sm:ml-1.5 -mt-1 sm:mt-0 -mb-1 sm:mb-0 text-[12px] font-medium text-brand-text underline-offset-2 hover:underline hover:decoration-brand-text active:opacity-70 transition-colors cursor-pointer touch-manipulation select-none whitespace-nowrap align-baseline outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                        >
+                          <span>{action.label}</span>
+                          <ArrowUpRight
+                            className="h-3 w-3 shrink-0"
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -66,9 +161,15 @@ function EntryView({ entry }: { entry: ChangelogEntry }) {
 }
 
 export function ChangelogPopup({ open, onOpenChange }: ChangelogPopupProps) {
+  const router = useRouter();
   const { entries: displayEntries, loading } = useChangelogEntries(open);
   const releaseDiscussionUrl =
     displayEntries[0]?.discussionUrl || DISCUSSIONS_URL;
+
+  const handleTryAction = (href: string) => {
+    onOpenChange(false);
+    router.push(href);
+  };
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -99,7 +200,11 @@ export function ChangelogPopup({ open, onOpenChange }: ChangelogPopupProps) {
           )}
           {!loading &&
             displayEntries.map((entry) => (
-              <EntryView key={entry.version} entry={entry} />
+              <EntryView
+                key={entry.version}
+                entry={entry}
+                onTryAction={handleTryAction}
+              />
             ))}
           {!loading && displayEntries.length === 0 && (
             <p className="text-[13px] text-muted-foreground text-center py-8 font-medium">

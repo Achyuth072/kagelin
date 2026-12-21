@@ -99,11 +99,32 @@ describe("MobileNav", () => {
 
     mockUsePathname.mockReturnValue("/stats");
     rerender(<MobileNav />);
-    expect(screen.getByTestId("mobile-add-action")).toHaveAttribute(
-      "aria-label",
-      "New task",
-    );
-    fireEvent.click(screen.getByTestId("mobile-add-action"));
+    const statsAddButton = screen.getByTestId("mobile-add-action");
+    expect(statsAddButton).toHaveAttribute("aria-label", "Quick add");
+    expect(statsAddButton).toHaveAttribute("aria-expanded", "false");
+
+    // Clicking on /stats opens the quick-picker instead of silently creating a task
+    fireEvent.click(statsAddButton);
+    expect(mockOpenAddTask).toHaveBeenCalledTimes(1);
+    expect(statsAddButton).toHaveAttribute("aria-expanded", "true");
+
+    const taskOption = screen.getByRole("button", { name: "New task" });
+    const habitOption = screen.getByRole("button", { name: "New habit" });
+    const eventOption = screen.getByRole("button", { name: "New event" });
+    expect(taskOption.className).toContain("min-h-11");
+    expect(habitOption.className).toContain("min-h-11");
+    expect(eventOption.className).toContain("min-h-11");
+
+    fireEvent.click(habitOption);
+    expect(mockOpenAddHabit).toHaveBeenCalledTimes(2);
+    expect(statsAddButton).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(statsAddButton);
+    fireEvent.click(screen.getByRole("button", { name: "New event" }));
+    expect(mockOpenCreateEvent).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(statsAddButton);
+    fireEvent.click(screen.getByRole("button", { name: "New task" }));
     expect(mockOpenAddTask).toHaveBeenCalledTimes(2);
   });
 
