@@ -113,7 +113,7 @@ export async function executeTickTickImport(
     }
 
     if (preview.rawSource) {
-      options.onProgress?.({ phase: "Saving backup source" });
+      options.onProgress?.({ phase: "Saving import source" });
       try {
         // ADR 0006 captures before the import, and a capture failure never blocks it
         await persistImportSource(

@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 vi.mock("@/lib/notify", () => ({
-  notify: { success: vi.fn(), error: vi.fn() },
+  notify: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock("next/link", () => ({

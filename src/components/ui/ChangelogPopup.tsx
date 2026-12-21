@@ -44,7 +44,7 @@ const CHANGELOG_ACTION_RULES: {
     destination: "Habits",
   },
   {
-    keywords: ["stats", "insights"],
+    keywords: ["stats"],
     href: "/stats",
     destination: "Stats",
   },

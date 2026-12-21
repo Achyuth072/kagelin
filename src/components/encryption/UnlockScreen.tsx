@@ -25,9 +25,9 @@ import {
 const UNLOCK_PHASE_LABELS: Record<UnlockPhase | "reissuing-recovery", string> =
   {
     "loading-crypto": "Loading encryption...",
-    "fetching-key": "Fetching vault key...",
+    "fetching-key": "Fetching content key...",
     "deriving-key": "Deriving key...",
-    "unwrapping-key": "Unwrapping vault...",
+    "unwrapping-key": "Unwrapping content key...",
     "flagging-reset": "Updating recovery status...",
     "caching-key": "Opening workspace...",
     "reissuing-recovery": "Creating new recovery code...",

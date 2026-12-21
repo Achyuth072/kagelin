@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -65,6 +66,15 @@ const WEBDAV_PHASE_LABELS: Record<WebDavSyncPhase, string> = {
   parsing: "Parsing backup...",
   restoring: "Restoring data...",
   done: "Done",
+};
+
+const WEBDAV_PHASE_PROGRESS: Record<WebDavSyncPhase, number> = {
+  packing: 25,
+  uploading: 65,
+  downloading: 35,
+  parsing: 70,
+  restoring: 85,
+  done: 100,
 };
 import { mockStore } from "@/lib/mock/mock-store";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
@@ -276,13 +286,15 @@ function CloudSyncCard({
           </div>
 
           {isSyncing && syncPhase && (
-            <p
-              role="status"
-              aria-live="polite"
-              className="text-xs text-muted-foreground text-center"
-            >
-              {WEBDAV_PHASE_LABELS[syncPhase]}
-            </p>
+            <div role="status" aria-live="polite" className="space-y-1.5">
+              <p className="text-xs text-muted-foreground text-center">
+                {WEBDAV_PHASE_LABELS[syncPhase]}
+              </p>
+              <Progress
+                value={WEBDAV_PHASE_PROGRESS[syncPhase]}
+                className="h-1.5"
+              />
+            </div>
           )}
 
           <p className="text-[11px] text-muted-foreground text-center leading-relaxed">

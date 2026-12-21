@@ -235,7 +235,7 @@ describe("useUhabitsImport hook", () => {
     });
 
     expect(progressEvents).toEqual([
-      { phase: "Parsing backup" },
+      { phase: "Parsing import file" },
       { phase: "Importing habits", done: 0, total: 1 },
       { phase: "Importing habits", done: 1, total: 1 },
       { phase: "Importing history entries", done: 0, total: 1 },

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { buildSettingsSectionHref } from "@/lib/settings/sections";
 import { useTheme } from "next-themes";
 import { parseISO } from "date-fns";
 import {
@@ -1341,7 +1342,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     onSelect={() =>
                       runCommand(() =>
                         router.push(
-                          "/settings?tab=preferences&section=interface",
+                          buildSettingsSectionHref("interface", Date.now()),
                         ),
                       )
                     }
@@ -1362,7 +1363,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     onSelect={() =>
                       runCommand(() =>
                         router.push(
-                          "/settings?tab=preferences&section=notifications",
+                          buildSettingsSectionHref("notifications", Date.now()),
                         ),
                       )
                     }
@@ -1380,7 +1381,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     ]}
                     onSelect={() =>
                       runCommand(() =>
-                        router.push("/settings?tab=preferences&section=goals"),
+                        router.push(
+                          buildSettingsSectionHref("goals", Date.now()),
+                        ),
                       )
                     }
                   >
@@ -1399,13 +1402,37 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     ]}
                     onSelect={() =>
                       runCommand(() =>
-                        router.push("/settings?tab=preferences&section=system"),
+                        router.push(
+                          buildSettingsSectionHref("system", Date.now()),
+                        ),
                       )
                     }
                   >
                     <SettingsIcon strokeWidth={2.25} />
                     <span>Settings: System, Privacy &amp; PWA</span>
                   </CommandItem>
+                  {!isGuestMode && (
+                    <CommandItem
+                      keywords={[
+                        "profile",
+                        "identity",
+                        "name",
+                        "email",
+                        "avatar",
+                        "account",
+                      ]}
+                      onSelect={() =>
+                        runCommand(() =>
+                          router.push(
+                            buildSettingsSectionHref("profile", Date.now()),
+                          ),
+                        )
+                      }
+                    >
+                      <SettingsIcon strokeWidth={2.25} />
+                      <span>Settings: Profile &amp; Identity</span>
+                    </CommandItem>
+                  )}
                   {!isGuestMode && (
                     <CommandItem
                       keywords={[
@@ -1420,7 +1447,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                       ]}
                       onSelect={() =>
                         runCommand(() =>
-                          router.push("/settings?tab=account&section=security"),
+                          router.push(
+                            buildSettingsSectionHref("security", Date.now()),
+                          ),
                         )
                       }
                     >
@@ -1441,7 +1470,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     ]}
                     onSelect={() =>
                       runCommand(() =>
-                        router.push("/settings?tab=account&section=backup"),
+                        router.push(
+                          buildSettingsSectionHref("backup", Date.now()),
+                        ),
                       )
                     }
                   >
@@ -1452,7 +1483,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     keywords={["danger", "delete", "clear", "reset demo"]}
                     onSelect={() =>
                       runCommand(() =>
-                        router.push("/settings?tab=account&section=danger"),
+                        router.push(
+                          buildSettingsSectionHref("danger", Date.now()),
+                        ),
                       )
                     }
                   >

@@ -276,6 +276,10 @@ export interface SetupEncryptionResult {
   recoveryCode: string;
 }
 
+function yieldToPaint(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 export async function setupEncryption(
   userId: string,
   passphrase: string,
@@ -299,6 +303,7 @@ export async function setupEncryption(
   ]);
 
   onPhase?.("deriving-key");
+  if (onPhase) await yieldToPaint();
   const [passphraseKey, recoveryKey] = await Promise.all([
     deriveKeyFromPassphrase(passphrase, passphraseSalt),
     deriveKeyFromPassphrase(recoveryCode.raw, recoverySalt),
@@ -352,6 +357,7 @@ export async function unlockWithPassphrase(
   }
 
   onPhase?.("deriving-key");
+  if (onPhase) await yieldToPaint();
   const salt = await base64ToBytes(row.passphrase_salt);
   const derivedKey = await deriveKeyFromPassphrase(
     passphrase,
@@ -387,6 +393,7 @@ export async function unlockWithRecoveryCode(
   }
 
   onPhase?.("deriving-key");
+  if (onPhase) await yieldToPaint();
   const salt = await base64ToBytes(row.recovery_salt);
   const derivedKey = await deriveKeyFromPassphrase(
     normalizeRecoveryCode(recoveryCode),

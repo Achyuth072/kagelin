@@ -83,7 +83,12 @@ const SignOutConfirmation = dynamic(
   { ssr: false },
 );
 
-type SettingsTab = "appearance" | "preferences" | "account";
+import {
+  SETTINGS_SECTION_TO_TAB,
+  type CollapsibleSettingsSectionId,
+  type SettingsSectionId,
+  type SettingsTab,
+} from "@/lib/settings/sections";
 
 interface NavTabItem {
   value: SettingsTab;
@@ -135,28 +140,6 @@ const ACCOUNT_SECTION_KEYS = [
 
 const TIME_FORMAT_OPTIONS = ["12h", "24h", "system"] as const;
 const DENSITY_OPTIONS = ["comfortable", "compact"] as const;
-
-type SettingsSectionId =
-  | "appearance"
-  | "interface"
-  | "notifications"
-  | "goals"
-  | "system"
-  | "profile"
-  | "security"
-  | "backup"
-  | "danger";
-
-const SECTION_TO_TAB: Partial<Record<SettingsSectionId, SettingsTab>> = {
-  interface: "preferences",
-  notifications: "preferences",
-  goals: "preferences",
-  system: "preferences",
-  profile: "account",
-  security: "account",
-  backup: "account",
-  danger: "account",
-};
 
 function AdvancedTierDivider({ label = "Advanced" }: { label?: string }) {
   return (
@@ -451,16 +434,15 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
-  const rawSectionParam = searchParams.get(
-    "section",
-  ) as SettingsSectionId | null;
-  const targetSection =
-    rawSectionParam && rawSectionParam in SECTION_TO_TAB
-      ? rawSectionParam
+  const rawSectionParam = searchParams.get("section");
+  const targetSection: CollapsibleSettingsSectionId | null =
+    rawSectionParam && rawSectionParam in SETTINGS_SECTION_TO_TAB
+      ? (rawSectionParam as CollapsibleSettingsSectionId)
       : null;
+  const highlightNonce = searchParams.get("hl");
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
-    if (targetSection) return SECTION_TO_TAB[targetSection] ?? "preferences";
+    if (targetSection) return SETTINGS_SECTION_TO_TAB[targetSection];
     const tab = searchParams.get("tab");
     if (tab === "goals" || tab === "preferences") return "preferences";
     if (tab === "account") return "account";
@@ -490,13 +472,12 @@ export function SettingsClient({ version }: SettingsClientProps) {
 
   useEffect(() => {
     if (!targetSection) return;
-    const ownerTab = SECTION_TO_TAB[targetSection];
-    if (ownerTab) setActiveTab(ownerTab);
+    setActiveTab(SETTINGS_SECTION_TO_TAB[targetSection]);
     setOpenSections((prev) =>
       prev[targetSection] ? prev : { ...prev, [targetSection]: true },
     );
     setHighlightedSection(targetSection);
-  }, [targetSection]);
+  }, [targetSection, highlightNonce]);
 
   useEffect(() => {
     if (!highlightedSection) return;
@@ -862,10 +843,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
     </section>
   );
 
-  const renderSectionById = (id: SettingsSectionId) => {
+  const renderSectionById = (id: CollapsibleSettingsSectionId) => {
     switch (id) {
-      case "appearance":
-        return renderAppearanceContent();
       case "interface":
         return (
           <CollapsibleSection

@@ -58,7 +58,7 @@ export function useUhabitsImport() {
       let habits: ImportedHabit[];
       let entries: HabitEntry[];
       let source: UhabitsRawSource;
-      reportProgress({ phase: "Parsing backup" });
+      reportProgress({ phase: "Parsing import file" });
       try {
         ({ habits, entries, source } = await parseUhabitsFile(file));
       } catch (err) {

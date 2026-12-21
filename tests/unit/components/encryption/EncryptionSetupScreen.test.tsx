@@ -161,7 +161,7 @@ describe("EncryptionSetupScreen", () => {
     });
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Saving vault key..." }),
+        screen.getByRole("button", { name: "Saving content key..." }),
       ).toBeDisabled(),
     );
 

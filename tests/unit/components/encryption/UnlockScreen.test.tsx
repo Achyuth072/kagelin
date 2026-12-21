@@ -80,7 +80,7 @@ describe("UnlockScreen", () => {
     });
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Unwrapping vault..." }),
+        screen.getByRole("button", { name: "Unwrapping content key..." }),
       ).toBeDisabled(),
     );
 

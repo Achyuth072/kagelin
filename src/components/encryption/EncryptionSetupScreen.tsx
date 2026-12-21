@@ -11,11 +11,11 @@ import {
 
 const SETUP_PHASE_LABELS: Record<SetupEncryptionPhase, string> = {
   "loading-crypto": "Loading encryption...",
-  "generating-keys": "Generating vault key...",
+  "generating-keys": "Generating content key...",
   "deriving-key": "Deriving key...",
-  "wrapping-key": "Wrapping vault key...",
+  "wrapping-key": "Wrapping content key...",
   "checking-data": "Checking existing data...",
-  "saving-key": "Saving vault key...",
+  "saving-key": "Saving content key...",
   "caching-key": "Opening workspace...",
 };
 import { RecoveryCodeDisplay } from "@/components/encryption/RecoveryCodeDisplay";

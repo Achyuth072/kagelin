@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { mockStore } from "@/lib/mock/mock-store";
-import { notify } from "@/lib/notify";
+import { notify, type NotifyAction } from "@/lib/notify";
 
 const GUEST_QUERY_KEYS = [
   "tasks",
@@ -15,7 +15,11 @@ const GUEST_QUERY_KEYS = [
   "has-focus-log",
 ];
 
-function useGuestStoreAction(action: () => void, message: string) {
+function useGuestStoreAction(
+  action: () => void,
+  message: string,
+  toastAction?: NotifyAction,
+) {
   const queryClient = useQueryClient();
 
   return () => {
@@ -25,12 +29,23 @@ function useGuestStoreAction(action: () => void, message: string) {
       predicate: (query) =>
         GUEST_QUERY_KEYS.includes(query.queryKey[0] as string),
     });
-    notify.success(message);
+    if (toastAction) {
+      notify(message, { action: toastAction });
+    } else {
+      notify.success(message);
+    }
   };
 }
 
-export function useClearGuestData() {
-  return useGuestStoreAction(() => mockStore.clearData(), "All data cleared");
+export function useClearGuestData(options?: {
+  message?: string;
+  action?: NotifyAction;
+}) {
+  return useGuestStoreAction(
+    () => mockStore.clearData(),
+    options?.message ?? "All data cleared",
+    options?.action,
+  );
 }
 
 export function useResetDemoData() {
