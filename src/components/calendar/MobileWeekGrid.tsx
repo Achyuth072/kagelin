@@ -21,6 +21,7 @@ import {
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { TimeGutter } from "./TimeGutter";
 import { DayColumn } from "./DayColumn";
+import { AllDayStrip } from "./AllDayStrip";
 
 interface MobileWeekGridProps {
   events: CalendarEvent[];
@@ -57,6 +58,7 @@ export function MobileWeekGrid({
   const weekStart = useMemo(() => startOfWeek(currentDate), [currentDate]);
   const dates = useMemo(() => getDayRange(weekStart, WEEK_LENGTH), [weekStart]);
   const columns = useMemo(() => layoutDayRange(events, dates), [events, dates]);
+  const allDayEvents = useMemo(() => events.filter((e) => e.allDay), [events]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -197,6 +199,12 @@ export function MobileWeekGrid({
     }
   };
 
+  const activeColumns = bridge?.columns ?? columns;
+  const activeDays = useMemo(
+    () => activeColumns.map((column) => column.date),
+    [activeColumns],
+  );
+
   return (
     <div ref={containerRef} className="h-full flex flex-col">
       <div
@@ -205,25 +213,34 @@ export function MobileWeekGrid({
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchCancel}
         data-testid="mobile-week-grid"
-        className="flex flex-1 min-h-0 overflow-auto bg-background custom-scrollbar no-horizontal-scrollbar touch-auto overscroll-contain"
+        className="flex flex-col flex-1 min-h-0 overflow-auto bg-background custom-scrollbar no-horizontal-scrollbar touch-auto overscroll-contain"
       >
-        <TimeGutter ref={gutterRef} />
-        <div
-          className="flex h-fit divide-x divide-border/40"
-          style={{
-            width: `${(bridge?.columns.length ?? WEEK_LENGTH) * layout.colWidth}px`,
-          }}
-        >
-          {(bridge?.columns ?? columns).map((column) => (
-            <DayColumn
-              key={column.date.toString()}
-              column={column}
-              className="shrink-0"
-              style={{ width: `${layout.colWidth}px` }}
-              onDateNumberClick={onDateNumberClick}
-              onEventClick={onEventClick}
-            />
-          ))}
+        <AllDayStrip
+          days={activeDays}
+          events={allDayEvents}
+          columnWidth={layout.colWidth}
+          onEventClick={onEventClick}
+          className="sticky top-0 z-[55] w-fit min-w-full"
+        />
+        <div className="flex h-fit">
+          <TimeGutter ref={gutterRef} />
+          <div
+            className="flex h-fit divide-x divide-border/40"
+            style={{
+              width: `${activeColumns.length * layout.colWidth}px`,
+            }}
+          >
+            {activeColumns.map((column) => (
+              <DayColumn
+                key={column.date.toString()}
+                column={column}
+                className="shrink-0"
+                style={{ width: `${layout.colWidth}px` }}
+                onDateNumberClick={onDateNumberClick}
+                onEventClick={onEventClick}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>

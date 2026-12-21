@@ -11,6 +11,7 @@ import { scrollTopForNow } from "@/lib/calendar/grid-constants";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { TimeGutter } from "./TimeGutter";
 import { DayColumn } from "./DayColumn";
+import { AllDayStrip } from "./AllDayStrip";
 import type { TimeblockDragPreview } from "./CalendarClient";
 
 interface TimeGridProps {
@@ -49,8 +50,12 @@ export function TimeGrid({
     onSwipeRight: () => prev(overrideDays),
   });
 
-  const dates = getDayRange(startDate, numDays);
+  const dates = useMemo(
+    () => getDayRange(startDate, numDays),
+    [startDate, numDays],
+  );
   const columns = useMemo(() => layoutDayRange(events, dates), [events, dates]);
+  const allDayEvents = useMemo(() => events.filter((e) => e.allDay), [events]);
 
   const gridTemplateColumns = `repeat(${numDays}, 1fr)`;
 
@@ -70,6 +75,11 @@ export function TimeGrid({
       data-testid={testId || "time-grid"}
       className={cn("h-full flex flex-col", className)}
     >
+      <AllDayStrip
+        days={dates}
+        events={allDayEvents}
+        onEventClick={onEventClick}
+      />
       <div
         ref={scrollRef}
         className={cn(

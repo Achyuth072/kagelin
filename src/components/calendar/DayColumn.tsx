@@ -126,11 +126,14 @@ export function DayColumn({
 
       {column.events.map((event) => {
         const topPx = (event.top / 100) * (24 * HOUR_HEIGHT);
-        const heightPx = (event.height / 100) * (24 * HOUR_HEIGHT);
+        const heightPx = Math.max(
+          (event.height / 100) * (24 * HOUR_HEIGHT),
+          24,
+        );
         const isTask = event.category === "task";
         const isHabit = event.category === "habit";
         const isHabitDone = isHabitBlockDone(event);
-        const timeText = formatTime(event.start);
+        const timeRangeText = `${formatTime(event.start)} – ${formatTime(event.end)}`;
         const titleText = event.title ?? "";
 
         return (
@@ -139,7 +142,7 @@ export function DayColumn({
             data-calendar-item="true"
             role="button"
             tabIndex={0}
-            aria-label={`${timeText}: ${titleText}`}
+            aria-label={`${timeRangeText}: ${titleText}`}
             className={cn(
               "absolute rounded-sm px-1 md:px-2 py-1 text-[10px] md:text-xs cursor-pointer overflow-hidden flex flex-col gap-0.5",
               "z-10 hover:z-20 border-t border-r border-b border-border hover:border-border-strong active:scale-[0.98] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand text-foreground",
@@ -157,10 +160,9 @@ export function DayColumn({
             }}
             style={{
               top: `${topPx + HEADER_HEIGHT}px`,
-              height: `${Math.max(heightPx, 24)}px`,
-              left: "1px",
-              right: "1px",
-              width: "calc(100% - 2px)",
+              height: `${heightPx}px`,
+              left: `calc(${event.left}% + 1px)`,
+              width: `calc(${event.width}% - 2px)`,
               ...getCalendarEventChipStyle({
                 color: event.color,
                 isTask,
@@ -183,8 +185,8 @@ export function DayColumn({
               </span>
             </div>
             {heightPx > 40 && (
-              <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80">
-                {formatTime(event.start)}
+              <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80 truncate">
+                {timeRangeText}
               </div>
             )}
           </div>

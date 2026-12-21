@@ -71,12 +71,31 @@ export interface CalendarEventUI extends MaybeUnreadable {
   metadata?: Record<string, unknown>;
 }
 
+function parseEventDate(
+  value: string,
+  allDay: boolean,
+  edge: "start" | "end",
+): Date {
+  if (allDay) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]) - 1;
+      const day = Number(match[3]);
+      return edge === "start"
+        ? new Date(year, month, day, 0, 0, 0, 0)
+        : new Date(year, month, day, 23, 59, 59, 999);
+    }
+  }
+  return new Date(value);
+}
+
 export function toCalendarEventUI(event: CalendarEvent): CalendarEventUI {
   return {
     id: event.id,
     title: event.title,
-    start: new Date(event.start_time),
-    end: new Date(event.end_time),
+    start: parseEventDate(event.start_time, event.all_day, "start"),
+    end: parseEventDate(event.end_time, event.all_day, "end"),
     allDay: event.all_day,
     color: event.color,
     description: event.description,
