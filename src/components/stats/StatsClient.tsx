@@ -1,7 +1,8 @@
 "use client";
 
-import { useDeferredValue, useTransition } from "react";
+import { useDeferredValue, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { format, parseISO } from "date-fns";
 import { NumberFlowGroup } from "@number-flow/react";
 import {
   Target,
@@ -24,6 +25,8 @@ import { FocusTrendChart } from "@/components/stats/FocusTrendChart";
 import { ActivityHeatmap } from "@/components/stats/ActivityHeatmap";
 import { GoalsCard } from "@/components/stats/GoalsCard";
 import { ProjectionsCard } from "@/components/stats/ProjectionsCard";
+import { StatsDrilldownDialog } from "@/components/stats/StatsDrilldownDialog";
+import TaskSheet from "@/components/tasks/TaskSheet";
 import { useStats } from "@/lib/hooks/useStats";
 import { useProjects } from "@/lib/hooks/useProjects";
 import { useTasks } from "@/lib/hooks/useTasks";
@@ -32,7 +35,12 @@ import { useHeatmapData } from "@/lib/hooks/useHeatmapData";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/lib/store/uiStore";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getTrendBucketRange,
+  type StatsDrilldownTarget,
+} from "@/lib/utils/stats-drilldown";
 import type { StatsPeriod } from "@/lib/types/stats";
+import type { Task } from "@/lib/types/task";
 
 const PERIOD_LABELS: Record<StatsPeriod, string> = {
   "7d": "Last 7 days",
@@ -42,10 +50,21 @@ const PERIOD_LABELS: Record<StatsPeriod, string> = {
   all: "All time",
 };
 
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function formatHourLabel(hour: number): string {
+  if (hour === 0) return "12:00 AM";
+  if (hour === 12) return "12:00 PM";
+  return hour > 12 ? `${hour - 12}:00 PM` : `${hour}:00 AM`;
+}
+
 export function StatsClient() {
   const statsPeriod = useUiStore((s) => s.statsPeriod);
   const setStatsPeriod = useUiStore((s) => s.setStatsPeriod);
   const [, startTransition] = useTransition();
+  const [drilldownTarget, setDrilldownTarget] =
+    useState<StatsDrilldownTarget | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
   const handlePeriodChange = (period: StatsPeriod) => {
     startTransition(() => {
@@ -146,12 +165,28 @@ export function StatsClient() {
               icon={Clock}
               trend={hasComparison ? stats?.trends?.focus : undefined}
               isolate={false}
+              ariaLabel="Inspect focus sessions for this period"
+              onClick={() =>
+                setDrilldownTarget({
+                  kind: "focus-sessions",
+                  title: "Focus sessions",
+                  period: deferredPeriod,
+                })
+              }
             />
             <MetricCard
               title="Sessions"
               value={stats?.totalSessions?.toString() || "0"}
               icon={Zap}
               isolate={false}
+              ariaLabel="Inspect focus sessions for this period"
+              onClick={() =>
+                setDrilldownTarget({
+                  kind: "focus-sessions",
+                  title: "Focus sessions",
+                  period: deferredPeriod,
+                })
+              }
             />
             <MetricCard
               title="Tasks"
@@ -159,6 +194,14 @@ export function StatsClient() {
               icon={CheckCircle2}
               trend={hasComparison ? stats?.trends?.tasks : undefined}
               isolate={false}
+              ariaLabel="Inspect completed tasks for this period"
+              onClick={() =>
+                setDrilldownTarget({
+                  kind: "completed-tasks",
+                  title: "Completed tasks",
+                  period: deferredPeriod,
+                })
+              }
             />
             <MetricCard
               title="Streak"
@@ -192,6 +235,16 @@ export function StatsClient() {
             data={focusTrendData}
             periodLabel={PERIOD_LABELS[deferredPeriod]}
             period={deferredPeriod}
+            onSelectBucket={(point, granularity) => {
+              const range = getTrendBucketRange(point.date, granularity);
+              setDrilldownTarget({
+                kind: "trend-bucket",
+                title: point.tooltipLabel,
+                startDate: range.startDate,
+                endDate: range.endDate,
+                granularity,
+              });
+            }}
           />
         </div>
 
@@ -199,12 +252,50 @@ export function StatsClient() {
           <ProjectBreakdownCard
             data={deferredStats?.byProject || []}
             projects={projects || []}
+            onSelectProject={(selection) => {
+              if (selection.kind === "other") {
+                setDrilldownTarget({
+                  kind: "other-projects-tasks",
+                  title: "Other projects",
+                  period: deferredPeriod,
+                  excludedProjectIds: selection.excludedProjectIds,
+                });
+              } else {
+                setDrilldownTarget({
+                  kind: "project-tasks",
+                  title: selection.label,
+                  period: deferredPeriod,
+                  projectId: selection.projectId,
+                });
+              }
+            }}
           />
-          <PriorityBreakdownCard data={deferredStats?.byPriority || []} />
+          <PriorityBreakdownCard
+            data={deferredStats?.byPriority || []}
+            onSelectPriority={(priority) =>
+              setDrilldownTarget({
+                kind: "priority-tasks",
+                title: `P${priority} tasks`,
+                period: deferredPeriod,
+                priority,
+              })
+            }
+          />
         </div>
 
         <div>
-          <TimeOfDayHeatmap matrix={deferredStats?.timeOfDay || []} />
+          <TimeOfDayHeatmap
+            matrix={deferredStats?.timeOfDay || []}
+            onSelectCell={(weekday, hour) =>
+              setDrilldownTarget({
+                kind: "time-of-day",
+                title: `${WEEKDAY_LABELS[weekday] ?? ""} ${formatHourLabel(hour)}`,
+                period: deferredPeriod,
+                weekday,
+                hour,
+              })
+            }
+          />
         </div>
 
         <div>
@@ -216,9 +307,33 @@ export function StatsClient() {
         </div>
 
         <div>
-          <ActivityHeatmap />
+          <ActivityHeatmap
+            onSelectDay={(date) =>
+              setDrilldownTarget({
+                kind: "activity-day",
+                title: format(parseISO(date), "EEE, MMM d, yyyy"),
+                date,
+              })
+            }
+          />
         </div>
       </div>
+
+      <StatsDrilldownDialog
+        target={drilldownTarget}
+        onOpenChange={(open) => {
+          if (!open) setDrilldownTarget(null);
+        }}
+        projects={projects || []}
+        habits={habits || []}
+        onSelectTask={(task) => setSelectedTask(task)}
+      />
+
+      <TaskSheet
+        open={selectedTask !== null}
+        onClose={() => setSelectedTask(null)}
+        initialTask={selectedTask}
+      />
     </div>
   );
 }

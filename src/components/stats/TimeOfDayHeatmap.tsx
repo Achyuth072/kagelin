@@ -87,9 +87,14 @@ interface TimeOfDayHeatmapProps {
   /** Minutes of focus, indexed [weekday(0=Mon)][hour(0-23)]. */
   matrix: number[][];
   className?: string;
+  onSelectCell?: (weekday: number, hour: number, minutes: number) => void;
 }
 
-export function TimeOfDayHeatmap({ matrix, className }: TimeOfDayHeatmapProps) {
+export function TimeOfDayHeatmap({
+  matrix,
+  className,
+  onSelectCell,
+}: TimeOfDayHeatmapProps) {
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
   const [focusPos, setFocusPos] = useState({ day: 0, hour: 0 });
   const gridRef = useRef<HTMLDivElement>(null);
@@ -314,15 +319,19 @@ export function TimeOfDayHeatmap({ matrix, className }: TimeOfDayHeatmapProps) {
                           e.preventDefault();
                           focusCell(nextDay, nextHour);
                         }}
-                        onClick={() =>
+                        onClick={() => {
                           setSelectedCell({
                             day,
                             hour,
                             minutes,
-                          })
-                        }
+                          });
+                          if (minutes > 0 && onSelectCell) {
+                            onSelectCell(dayIdx, hour, minutes);
+                          }
+                        }}
                         className={cn(
                           "w-full h-4 sm:h-5 md:h-5.5 min-w-[16px] rounded-[3px] transition-transform motion-safe:hover:scale-110 hover:z-10 relative focus-visible:ring-1 focus-visible:ring-brand flex items-center justify-center",
+                          minutes > 0 && onSelectCell && "cursor-pointer",
                           bgClass,
                         )}
                         title={`${day} ${formattedHour}: ${minutes}m`}

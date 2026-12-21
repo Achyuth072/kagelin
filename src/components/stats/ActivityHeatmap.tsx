@@ -57,9 +57,13 @@ const CALENDAR_LABELS = {
 
 interface ActivityHeatmapProps {
   className?: string;
+  onSelectDay?: (date: string) => void;
 }
 
-export function ActivityHeatmap({ className }: ActivityHeatmapProps) {
+export function ActivityHeatmap({
+  className,
+  onSelectDay,
+}: ActivityHeatmapProps) {
   const { data, isLoading, maxValue, activeDays } = useHeatmapData();
   const { resolvedTheme } = useTheme();
 
@@ -192,16 +196,39 @@ export function ActivityHeatmap({ className }: ActivityHeatmapProps) {
                   labels={CALENDAR_LABELS}
                   renderBlock={(block, activity) => {
                     const tooltip = renderTooltip(activity);
-                    const styledBlock =
-                      activity.level === 0
-                        ? cloneElement(block, {
-                            style: {
-                              ...block.props.style,
+                    const interactiveProps = onSelectDay
+                      ? {
+                          role: "button",
+                          tabIndex: 0,
+                          "aria-label": `View activity for ${tooltip}`,
+                          onClick: () => onSelectDay(activity.date),
+                          onKeyDown: (
+                            e: React.KeyboardEvent<SVGRectElement>,
+                          ) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onSelectDay(activity.date);
+                            }
+                          },
+                        }
+                      : {};
+                    const styledBlock = cloneElement(block, {
+                      ...interactiveProps,
+                      className: cn(
+                        block.props.className,
+                        onSelectDay &&
+                          "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+                      ),
+                      style: {
+                        ...block.props.style,
+                        ...(activity.level === 0
+                          ? {
                               stroke: "hsl(var(--border) / 0.7)",
                               strokeWidth: 1,
-                            },
-                          })
-                        : block;
+                            }
+                          : undefined),
+                      },
+                    });
                     return (
                       <Tooltip key={activity.date}>
                         <TooltipTrigger asChild>{styledBlock}</TooltipTrigger>
