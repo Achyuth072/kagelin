@@ -164,6 +164,9 @@ export function useCalendarEvents() {
 
   const { data: tasks, isLoading: tasksLoading } = useQuery({
     queryKey: ["calendar-tasks", isGuestMode],
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     queryFn: async (): Promise<CalendarTaskRow[]> => {
       if (isGuestMode) {
         const allTasks = mockStore.getTasks();

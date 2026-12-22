@@ -69,7 +69,7 @@ export default function QueryProvider({
           staleTime: 1000 * 60 * 5,
           gcTime: 1000 * 60 * 60 * 24 * 7,
           retry: 2,
-          refetchOnWindowFocus: "always",
+          refetchOnWindowFocus: true,
           networkMode: "offlineFirst",
         },
         mutations: {

@@ -20,6 +20,9 @@ export function useTasks(options: UseTasksOptions = {}) {
   return useQuery({
     queryKey: ["tasks", { projectId, showCompleted, filter, isGuestMode }],
     staleTime: 60000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     enabled,
     queryFn: async (): Promise<Task[]> => {
       if (isGuestMode) {
@@ -132,6 +135,9 @@ export function useTask(taskId: string | null) {
 
   return useQuery({
     queryKey: ["task", taskId, isGuestMode],
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     queryFn: async (): Promise<Task | null> => {
       if (!taskId) return null;
 

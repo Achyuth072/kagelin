@@ -354,7 +354,7 @@ describe("QueryProvider", () => {
     expect(getSession).toHaveBeenCalledTimes(1);
   });
 
-  it("configures refetchOnWindowFocus to 'always' for cross-device freshness", async () => {
+  it("keeps global refetchOnWindowFocus set to true so non-entity queries stay cached", async () => {
     localStorage.removeItem("kanso_guest_mode");
     vi.mocked(createClient).mockReturnValue(
       mockSupabase({ user: { id: "user-1" } }) as unknown as ReturnType<
@@ -388,6 +388,6 @@ describe("QueryProvider", () => {
 
     expect(
       clientRef.current?.getDefaultOptions().queries?.refetchOnWindowFocus,
-    ).toBe("always");
+    ).toBe(true);
   });
 });

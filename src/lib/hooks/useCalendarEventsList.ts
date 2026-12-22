@@ -23,6 +23,9 @@ export function useDedicatedCalendarEventsQuery(enabled = true) {
 
   return useQuery({
     queryKey: ["calendar-events", isGuestMode],
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     queryFn: async (): Promise<CalendarEvent[]> => {
       if (isGuestMode) return mockStore.getEvents();
 
