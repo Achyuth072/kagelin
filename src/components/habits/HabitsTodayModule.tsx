@@ -1,17 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import {
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Minus,
-  Plus,
-  Repeat,
-} from "lucide-react";
+import { ArrowUpRight, Check, Minus, Plus, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   ENTRY_VALUE_REST,
@@ -37,16 +29,13 @@ import { HabitQuantityPopover } from "@/components/habits/HabitQuantityPopover";
 
 interface HabitsTodayModuleProps {
   habits: HabitWithEntries[];
-  variant?: "rail" | "popover" | "drawer";
-  defaultCollapsed?: boolean;
+  variant?: "popover" | "drawer";
 }
 
 export function HabitsTodayModule({
   habits,
-  variant = "rail",
-  defaultCollapsed = false,
+  variant = "popover",
 }: HabitsTodayModuleProps) {
-  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const listId = useId();
   const currentTime = useCurrentTime(60_000);
   const todayKey = format(currentTime, "yyyy-MM-dd");
@@ -84,75 +73,30 @@ export function HabitsTodayModule({
       </ul>
     );
 
-  if (variant === "popover" || variant === "drawer") {
-    return (
-      <div data-testid="habits-today-module" className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Repeat
-              className="h-3.5 w-3.5 text-muted-foreground"
-              strokeWidth={2.25}
-              aria-hidden="true"
-            />
-            <span className="type-ui font-medium text-foreground">
-              Habits Today
-            </span>
-            {countLabel}
-          </div>
-          <Link
-            href="/habits"
-            className="type-micro text-muted-foreground hover:text-foreground min-h-9 sm:min-h-0 px-1.5 -mr-1.5 rounded-md inline-flex items-center gap-0.5 transition-colors"
-          >
-            <span>Habits</span>
-            <ArrowUpRight className="h-3 w-3" strokeWidth={2.25} />
-          </Link>
-        </div>
-        {body}
-      </div>
-    );
-  }
-
   return (
-    <section
-      data-testid="habits-today-module"
-      aria-label="Habits Today"
-      className="p-4 rounded-xl border border-border/80 bg-card space-y-3"
-    >
+    <div data-testid="habits-today-module" className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          aria-controls={listId}
-          onClick={() => setCollapsed((prev) => !prev)}
-          className="flex items-center gap-1.5 type-ui font-medium text-foreground hover:text-foreground/80 transition-colors cursor-pointer"
-        >
-          {collapsed ? (
-            <ChevronRight
-              className="h-3.5 w-3.5 text-muted-foreground"
-              strokeWidth={2.25}
-              aria-hidden="true"
-            />
-          ) : (
-            <ChevronDown
-              className="h-3.5 w-3.5 text-muted-foreground"
-              strokeWidth={2.25}
-              aria-hidden="true"
-            />
-          )}
-          <span>Habits Today</span>
+        <div className="flex items-center gap-2">
+          <Repeat
+            className="h-3.5 w-3.5 text-muted-foreground"
+            strokeWidth={2.25}
+            aria-hidden="true"
+          />
+          <span className="type-ui font-medium text-foreground">
+            Habits Today
+          </span>
           {countLabel}
-        </button>
+        </div>
         <Link
           href="/habits"
-          className="type-micro text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 transition-colors"
+          className="type-micro text-muted-foreground hover:text-foreground min-h-9 sm:min-h-0 px-1.5 -mr-1.5 rounded-md inline-flex items-center gap-0.5 transition-colors"
         >
           <span>Habits</span>
           <ArrowUpRight className="h-3 w-3" strokeWidth={2.25} />
         </Link>
       </div>
-
-      {!collapsed && body}
-    </section>
+      {body}
+    </div>
   );
 }
 

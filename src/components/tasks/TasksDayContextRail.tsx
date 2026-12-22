@@ -1,8 +1,6 @@
 "use client";
 
-import { useContext } from "react";
 import Link from "next/link";
-import { QueryClientContext } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { Calendar, Clock, Play, ArrowUpRight, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,23 +18,8 @@ import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsLi
 import { useTodayFocusTotalSeconds } from "@/lib/hooks/useTodayFocusSessions";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
-import { useHabits } from "@/lib/hooks/useHabits";
-import { HabitsTodayModule } from "@/components/habits/HabitsTodayModule";
 import { LogWinPopover } from "@/components/tasks/LogWinPopover";
 import { ReadableText } from "@/components/encryption/ReadableText";
-
-function HabitsTodayRailSection() {
-  const queryClient = useContext(QueryClientContext);
-  if (!queryClient) {
-    return <HabitsTodayModule habits={[]} variant="rail" />;
-  }
-  return <HabitsTodayRailSectionConnected />;
-}
-
-function HabitsTodayRailSectionConnected() {
-  const { data: habits = [] } = useHabits();
-  return <HabitsTodayModule habits={habits} variant="rail" />;
-}
 
 interface TasksDayContextRailProps {
   tasks: Task[];
@@ -151,9 +134,6 @@ export function TasksDayContextRail({
           }
         />
       </section>
-
-      {/* Habits Today */}
-      <HabitsTodayRailSection />
 
       {/* Today's Schedule */}
       <section

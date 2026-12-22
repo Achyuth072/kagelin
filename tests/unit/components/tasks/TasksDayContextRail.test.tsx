@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TasksDayContextRail } from "@/components/tasks/TasksDayContextRail";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
-import { ENTRY_VALUE_DONE, type HabitWithEntries } from "@/lib/types/habit";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useUiStore } from "@/lib/store/uiStore";
 import { format } from "date-fns";
@@ -26,17 +25,6 @@ vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
 let mockFocusSeconds = 0;
 vi.mock("@/lib/hooks/useTodayFocusSessions", () => ({
   useTodayFocusTotalSeconds: () => ({ data: mockFocusSeconds }),
-}));
-
-let mockHabits: HabitWithEntries[] = [];
-const mockMarkHabitComplete = vi.fn();
-
-vi.mock("@/lib/hooks/useHabits", () => ({
-  useHabits: () => ({ data: mockHabits }),
-}));
-
-vi.mock("@/lib/hooks/useHabitMutations", () => ({
-  useMarkHabitComplete: () => ({ mutate: mockMarkHabitComplete }),
 }));
 
 vi.mock("@/lib/hooks/useTimeFormat", () => ({
@@ -81,7 +69,6 @@ describe("TasksDayContextRail", () => {
     vi.clearAllMocks();
     mockEvents.length = 0;
     mockFocusSeconds = 0;
-    mockHabits = [];
   });
 
   it("displays overdue (do_date || due_date), today, and completed counts with warning emphasis", () => {
@@ -167,93 +154,9 @@ describe("TasksDayContextRail", () => {
     expect(mockPush).toHaveBeenCalledWith("/focus");
   });
 
-  it("renders collapsible Habits Today module with 1-tap boolean toggle and measurable quick increment", () => {
-    const todayKey = format(new Date(), "yyyy-MM-dd");
-    mockHabits = [
-      {
-        id: "h-bool",
-        user_id: "user-1",
-        name: "Journal",
-        description: null,
-        color: "#4B6CB7",
-        icon: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        archived_at: null,
-        start_date: "2026-01-01",
-        sort_order: 0,
-        habit_type: "boolean",
-        frequency_count: 1,
-        frequency_days: 1,
-        frequency_period: "day",
-        entries: [],
-      },
-      {
-        id: "h-meas",
-        user_id: "user-1",
-        name: "Water",
-        description: null,
-        color: "#2E8B57",
-        icon: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        archived_at: null,
-        start_date: "2026-01-01",
-        sort_order: 1,
-        habit_type: "measurable",
-        frequency_count: 1,
-        frequency_days: 1,
-        frequency_period: "day",
-        target_type: "at_least",
-        target_value: 8,
-        unit: "glasses",
-        entries: [
-          {
-            id: "e-w",
-            habit_id: "h-meas",
-            date: todayKey,
-            value: 3,
-            created_at: new Date().toISOString(),
-          },
-        ],
-      },
-    ];
-
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-
-    render(
-      <QueryClientProvider client={client}>
-        <TasksDayContextRail tasks={[]} completedCount={0} />
-      </QueryClientProvider>,
-    );
-
-    expect(screen.getByTestId("habits-today-count")).toHaveTextContent("0/2");
-    expect(screen.getByText("Journal")).toBeInTheDocument();
-    expect(screen.getByText("3/8 glasses")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Complete Journal" }));
-    expect(mockMarkHabitComplete).toHaveBeenCalledWith({
-      habitId: "h-bool",
-      date: todayKey,
-      value: ENTRY_VALUE_DONE,
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Increment Water" }));
-    expect(mockMarkHabitComplete).toHaveBeenCalledWith({
-      habitId: "h-meas",
-      date: todayKey,
-      value: 4,
-    });
-
-    const toggleCollapse = screen.getByRole("button", {
-      name: /Habits Today/i,
-    });
-    expect(toggleCollapse).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(toggleCollapse);
-    expect(toggleCollapse).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByTestId("habits-today-list")).not.toBeInTheDocument();
+  it("does not render the Habits Today module in the rail", () => {
+    render(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    expect(screen.queryByTestId("habits-today-module")).not.toBeInTheDocument();
   });
 
   it("shows Today Limit capacity signal in the summary card when active top-level Today tasks exceed todayLimit", () => {
