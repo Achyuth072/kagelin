@@ -245,6 +245,7 @@ export function MobileWeekGrid({
               <DayColumn
                 key={column.date.toString()}
                 column={column}
+                columnWidth={layout.colWidth}
                 className="shrink-0"
                 style={{ width: `${layout.colWidth}px` }}
                 onDateNumberClick={onDateNumberClick}

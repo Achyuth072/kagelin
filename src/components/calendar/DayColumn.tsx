@@ -10,11 +10,13 @@ import {
   HEADER_HEIGHT,
   hours,
 } from "@/lib/calendar/grid-constants";
+import { partitionOverflowEvents } from "@/lib/calendar/engine";
 import type {
   CalendarEvent,
   DayColumn as DayColumnData,
 } from "@/lib/calendar/types";
 import { CurrentTimeIndicator } from "./CurrentTimeIndicator";
+import { EventOverflowPopover } from "./EventOverflowPopover";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import {
   getCalendarEventChipStyle,
@@ -23,6 +25,7 @@ import {
 
 interface DayColumnProps {
   column: DayColumnData;
+  columnWidth?: number;
   dragPreview?: {
     topPx: number;
     timeLabel: string;
@@ -36,6 +39,7 @@ interface DayColumnProps {
 
 export function DayColumn({
   column,
+  columnWidth,
   dragPreview,
   className,
   style,
@@ -44,6 +48,10 @@ export function DayColumn({
 }: DayColumnProps) {
   const { formatTime } = useTimeFormat();
   const isToday = isSameDay(column.date, new Date());
+  const { visible: visibleEvents, overflowClusters } = partitionOverflowEvents(
+    column.events,
+    columnWidth,
+  );
   const droppableId = `day-column:${format(column.date, "yyyy-MM-dd")}`;
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: droppableId,
@@ -124,7 +132,7 @@ export function DayColumn({
 
       {isToday && <CurrentTimeIndicator />}
 
-      {column.events.map((event) => {
+      {visibleEvents.map((event) => {
         const topPx = (event.top / 100) * (24 * HOUR_HEIGHT);
         const heightPx = Math.max(
           (event.height / 100) * (24 * HOUR_HEIGHT),
@@ -189,6 +197,26 @@ export function DayColumn({
                 {timeRangeText}
               </div>
             )}
+          </div>
+        );
+      })}
+
+      {overflowClusters.map((cluster) => {
+        const topPx = (cluster.top / 100) * (24 * HOUR_HEIGHT);
+        return (
+          <div
+            key={cluster.id}
+            data-testid="day-column-overflow-badge"
+            className="absolute right-0.5 z-20"
+            style={{ top: `${topPx + HEADER_HEIGHT + 2}px` }}
+          >
+            <EventOverflowPopover
+              remainingEvents={cluster.events}
+              day={column.date}
+              onEventClick={onEventClick}
+              compact
+              triggerClassName="px-1.5 py-0.5 rounded-sm bg-background/95 border border-border shadow-xs text-[10px] font-bold leading-none text-foreground hover:bg-secondary"
+            />
           </div>
         );
       })}

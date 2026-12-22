@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { layoutDayRange, layoutAllDayRange } from "@/lib/calendar/engine";
+import {
+  layoutDayRange,
+  layoutAllDayRange,
+  getMaxVisibleColumns,
+  partitionOverflowEvents,
+  MIN_EVENT_WIDTH_PX,
+} from "@/lib/calendar/engine";
 import { toCalendarEventUI } from "@/lib/types/calendar-event";
 import type { CalendarEvent as DbCalendarEvent } from "@/lib/types/calendar-event";
 import { HOUR_HEIGHT } from "@/lib/calendar/grid-constants";
@@ -298,5 +304,67 @@ describe("toCalendarEventUI — all-day local date normalization", () => {
       }),
     );
     expect(ui.start.toISOString()).toBe(new Date(iso).toISOString());
+  });
+});
+
+describe("partitionOverflowEvents — hybrid mobile overlap layout", () => {
+  it("computes max visible columns from MIN_EVENT_WIDTH_PX", () => {
+    expect(getMaxVisibleColumns(undefined)).toBeNull();
+    expect(getMaxVisibleColumns(0)).toBeNull();
+    expect(getMaxVisibleColumns(104)).toBe(1);
+    expect(getMaxVisibleColumns(MIN_EVENT_WIDTH_PX * 2)).toBe(2);
+    expect(getMaxVisibleColumns(312)).toBe(5);
+  });
+
+  it("keeps all events side-by-side when column width allows", () => {
+    const day = local(2026, 6, 10);
+    const events = [
+      makeEvent("a", local(2026, 6, 10, 9, 0), local(2026, 6, 10, 10, 0)),
+      makeEvent("b", local(2026, 6, 10, 9, 0), local(2026, 6, 10, 10, 0)),
+    ];
+    const [col] = layoutDayRange(events, [day]);
+    const result = partitionOverflowEvents(col.events, 180);
+    expect(result.visible).toHaveLength(2);
+    expect(result.overflowClusters).toHaveLength(0);
+    expect(result.visible[0].width).toBeCloseTo(50, 2);
+  });
+
+  it("widens primary events and clusters hidden overlaps on narrow columns", () => {
+    const day = local(2026, 6, 10);
+    const events = [
+      makeEvent("a", local(2026, 6, 10, 9, 0), local(2026, 6, 10, 11, 0)),
+      makeEvent("b", local(2026, 6, 10, 9, 0), local(2026, 6, 10, 10, 0)),
+      makeEvent("c", local(2026, 6, 10, 9, 30), local(2026, 6, 10, 10, 30)),
+    ];
+    const [col] = layoutDayRange(events, [day]);
+    const result = partitionOverflowEvents(col.events, 104);
+
+    expect(result.visible).toHaveLength(1);
+    expect(result.visible[0].id).toBe("a");
+    expect(result.visible[0].left).toBe(0);
+    expect(result.visible[0].width).toBe(100);
+
+    expect(result.overflowClusters).toHaveLength(1);
+    expect(result.overflowClusters[0].events.map((e) => e.id)).toEqual([
+      "b",
+      "c",
+    ]);
+  });
+
+  it("separates non-overlapping overflow windows into distinct +N badges", () => {
+    const day = local(2026, 6, 10);
+    const events = [
+      makeEvent("a", local(2026, 6, 10, 9, 0), local(2026, 6, 10, 12, 0)),
+      makeEvent("b", local(2026, 6, 10, 9, 0), local(2026, 6, 10, 10, 0)),
+      makeEvent("c", local(2026, 6, 10, 11, 0), local(2026, 6, 10, 12, 0)),
+    ];
+    const [col] = layoutDayRange(events, [day]);
+    const result = partitionOverflowEvents(col.events, 104);
+
+    expect(result.visible).toHaveLength(1);
+    expect(result.overflowClusters).toHaveLength(2);
+    expect(result.overflowClusters.map((cl) => cl.events.length)).toEqual([
+      1, 1,
+    ]);
   });
 });

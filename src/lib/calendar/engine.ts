@@ -15,6 +15,85 @@ export interface PositionedAllDayEvent {
   row: number;
 }
 
+export const MIN_EVENT_WIDTH_PX = 56;
+
+export interface OverflowCluster {
+  id: string;
+  top: number; // % of day height (0-100)
+  events: PositionedEvent[];
+}
+
+export function getMaxVisibleColumns(
+  columnWidthPx: number | null | undefined,
+): number | null {
+  if (columnWidthPx == null || columnWidthPx <= 0) return null;
+  return Math.max(1, Math.floor(columnWidthPx / MIN_EVENT_WIDTH_PX));
+}
+
+export function partitionOverflowEvents(
+  events: PositionedEvent[],
+  columnWidthPx: number | null | undefined,
+): { visible: PositionedEvent[]; overflowClusters: OverflowCluster[] } {
+  const maxCols = getMaxVisibleColumns(columnWidthPx);
+  if (maxCols === null) {
+    return { visible: events, overflowClusters: [] };
+  }
+
+  const visible: PositionedEvent[] = [];
+  const hidden: PositionedEvent[] = [];
+
+  for (const event of events) {
+    if (event.columnSpan <= maxCols) {
+      visible.push(event);
+    } else if (event.column < maxCols) {
+      const width = 100 / maxCols;
+      visible.push({
+        ...event,
+        left: event.column * width,
+        width,
+        columnSpan: maxCols,
+      });
+    } else {
+      hidden.push(event);
+    }
+  }
+
+  if (hidden.length === 0) {
+    return { visible, overflowClusters: [] };
+  }
+
+  const sortedHidden = [...hidden].sort((a, b) => {
+    if (a.top !== b.top) return a.top - b.top;
+    return a.id.localeCompare(b.id);
+  });
+
+  const overflowClusters: OverflowCluster[] = [];
+  let current: PositionedEvent[] = [];
+  let clusterEnd = -1;
+
+  const flush = () => {
+    if (current.length === 0) return;
+    overflowClusters.push({
+      id: current.map((e) => e.id).join(":"),
+      top: current[0].top,
+      events: current,
+    });
+    current = [];
+    clusterEnd = -1;
+  };
+
+  for (const event of sortedHidden) {
+    if (current.length > 0 && event.top >= clusterEnd) {
+      flush();
+    }
+    current.push(event);
+    clusterEnd = Math.max(clusterEnd, event.top + event.height);
+  }
+  flush();
+
+  return { visible, overflowClusters };
+}
+
 function eventSpansDay(
   event: CalendarEvent,
   dayStart: Date,

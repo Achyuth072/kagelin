@@ -24,10 +24,18 @@ interface EventOverflowPopoverProps {
   remainingEvents: CalendarEvent[];
   day: Date;
   onEventClick?: (event: CalendarEvent) => void;
+  compact?: boolean;
+  triggerClassName?: string;
 }
 
 export const EventOverflowPopover = memo(
-  ({ remainingEvents, day, onEventClick }: EventOverflowPopoverProps) => {
+  ({
+    remainingEvents,
+    day,
+    onEventClick,
+    compact = false,
+    triggerClassName,
+  }: EventOverflowPopoverProps) => {
     const { trigger } = useHaptic();
     const { formatTime } = useTimeFormat();
     const isMobile = useIsMobile();
@@ -42,10 +50,13 @@ export const EventOverflowPopover = memo(
               e.stopPropagation();
               trigger("toggle"); // Toggle haptic
             }}
-            className="text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap"
+            className={cn(
+              "text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap",
+              triggerClassName,
+            )}
           >
             +{remainingEvents.length}
-            {isMobile ? "" : " more"}
+            {compact || isMobile ? "" : " more"}
           </button>
         </PopoverTrigger>
         <PopoverContent

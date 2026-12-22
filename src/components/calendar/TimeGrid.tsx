@@ -39,9 +39,11 @@ export function TimeGrid({
   const containerRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const isAuto = daysToShow === "auto";
-  const { visibleDays } = useWindowGeometry(containerRef, gutterRef, {
-    enabled: isAuto,
-  });
+  const { visibleDays, colWidth: columnWidth } = useWindowGeometry(
+    containerRef,
+    gutterRef,
+    { fixedDays: isAuto ? undefined : daysToShow },
+  );
   const numDays = isAuto ? visibleDays : daysToShow;
   const overrideDays = isAuto ? numDays : undefined;
 
@@ -102,6 +104,7 @@ export function TimeGrid({
               <DayColumn
                 key={column.date.toString()}
                 column={column}
+                columnWidth={columnWidth}
                 dragPreview={columnDragPreview}
                 className="min-w-0"
                 onDateNumberClick={onDateNumberClick}
