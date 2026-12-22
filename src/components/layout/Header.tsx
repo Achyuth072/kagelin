@@ -133,9 +133,9 @@ export const Header = React.memo(function Header({
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between h-[var(--mobile-header-height)] px-4 pt-[env(safe-area-inset-top,0px)] border-b bg-sidebar md:hidden">
-      {/* Left group: Hamburger + What's New indicator */}
       <div className="flex items-center gap-1.5 shrink-0">
         <SidebarTrigger className="h-9 w-9 active:scale-95 transition-[color,background-color,border-color,transform] duration-150 [&_svg]:stroke-[2.25px]" />
+        <SyncIndicator />
         {hasNewVersion && (
           <button
             type="button"
@@ -149,14 +149,10 @@ export const Header = React.memo(function Header({
         )}
       </div>
 
-      {/* Right: Focus Timer (flexible) + Sync indicator + More Menu */}
       <div className="flex items-center gap-2 flex-1 min-w-0 justify-end">
-        {/* Isolated Timer Component to prevent Header re-renders */}
         <HeaderTimer />
 
         <div className="flex items-center gap-2 shrink-0">
-          <SyncIndicator />
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

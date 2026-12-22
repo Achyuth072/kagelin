@@ -353,4 +353,41 @@ describe("QueryProvider", () => {
     expect(second).toBeNull();
     expect(getSession).toHaveBeenCalledTimes(1);
   });
+
+  it("configures refetchOnWindowFocus to 'always' for cross-device freshness", async () => {
+    localStorage.removeItem("kanso_guest_mode");
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase({ user: { id: "user-1" } }) as unknown as ReturnType<
+        typeof createClient
+      >,
+    );
+
+    const clientRef: { current?: QueryClient } = {};
+
+    function ClientProbe({ onClient }: { onClient: (c: QueryClient) => void }) {
+      const client = useQueryClient();
+      useEffect(() => {
+        onClient(client);
+      }, [client, onClient]);
+      return null;
+    }
+
+    render(
+      <QueryProvider>
+        <ClientProbe
+          onClient={(c) => {
+            clientRef.current = c;
+          }}
+        />
+      </QueryProvider>,
+    );
+
+    await waitFor(() => {
+      expect(clientRef.current).toBeDefined();
+    });
+
+    expect(
+      clientRef.current?.getDefaultOptions().queries?.refetchOnWindowFocus,
+    ).toBe("always");
+  });
 });

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncIndicator } from "@/components/ui/SyncIndicator";
 import { useUiStore } from "@/lib/store/uiStore";
 
@@ -36,6 +36,10 @@ describe("SyncIndicator", () => {
     mockUseIsOnline.mockReturnValue(true);
     mockUsePendingMutationCount.mockReturnValue(0);
     mockUseConflictCopies.mockReturnValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("never renders in Guest mode even when offline with queued mutations and conflicts", () => {
@@ -127,12 +131,23 @@ describe("SyncIndicator", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows Syncing with queued count and opens a status popover on click", () => {
+  it("stays hidden during fast online saves and shows Syncing only after 1500ms", () => {
+    vi.useFakeTimers();
     mockUseIsOnline.mockReturnValue(true);
     mockUsePendingMutationCount.mockReturnValue(2);
 
-    render(<SyncIndicator />);
+    const { container } = render(<SyncIndicator />);
 
+    expect(container).toBeEmptyDOMElement();
+
+    act(() => {
+      vi.advanceTimersByTime(1499);
+    });
+    expect(container).toBeEmptyDOMElement();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     const button = screen.getByRole("button", { name: "Syncing · 2 queued" });
     expect(button).toBeInTheDocument();
 
