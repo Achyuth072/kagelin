@@ -4,9 +4,90 @@ import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+interface DropdownMenuTouchGuard {
+  consumeTouchPointerUp: () => boolean;
+  armTouchPointerUp: () => void;
+}
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+const DropdownMenuTouchContext =
+  React.createContext<DropdownMenuTouchGuard | null>(null);
+
+// Guard opening touch pointerup from clicking the first item (Radix 2.2.4 opens on pointerdown).
+function DropdownMenu({
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
+  const ignorePointerUpRef = React.useRef(false);
+  const cleanupListenersRef = React.useRef<(() => void) | null>(null);
+
+  const clearGuard = React.useCallback(() => {
+    ignorePointerUpRef.current = false;
+    if (cleanupListenersRef.current) {
+      cleanupListenersRef.current();
+      cleanupListenersRef.current = null;
+    }
+  }, []);
+
+  const guard = React.useMemo<DropdownMenuTouchGuard>(
+    () => ({
+      armTouchPointerUp: () => {
+        clearGuard();
+        ignorePointerUpRef.current = true;
+        const onPointerEnd = () => {
+          clearGuard();
+        };
+        window.addEventListener("pointerup", onPointerEnd);
+        window.addEventListener("pointercancel", onPointerEnd);
+        cleanupListenersRef.current = () => {
+          window.removeEventListener("pointerup", onPointerEnd);
+          window.removeEventListener("pointercancel", onPointerEnd);
+        };
+      },
+      consumeTouchPointerUp: () => {
+        if (!ignorePointerUpRef.current) return false;
+        clearGuard();
+        return true;
+      },
+    }),
+    [clearGuard],
+  );
+
+  React.useEffect(() => clearGuard, [clearGuard]);
+
+  return (
+    <DropdownMenuTouchContext.Provider value={guard}>
+      <DropdownMenuPrimitive.Root {...props}>
+        {children}
+      </DropdownMenuPrimitive.Root>
+    </DropdownMenuTouchContext.Provider>
+  );
+}
+
+const DropdownMenuTrigger = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
+>(({ onPointerDown, ...props }, ref) => {
+  const guard = React.useContext(DropdownMenuTouchContext);
+
+  return (
+    <DropdownMenuPrimitive.Trigger
+      ref={ref}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        if (
+          !event.defaultPrevented &&
+          event.pointerType === "touch" &&
+          event.button === 0 &&
+          !event.ctrlKey
+        ) {
+          guard?.armTouchPointerUp();
+        }
+      }}
+      {...props}
+    />
+  );
+});
+DropdownMenuTrigger.displayName = DropdownMenuPrimitive.Trigger.displayName;
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 
@@ -58,21 +139,43 @@ DropdownMenuSubContent.displayName =
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, collisionPadding = 16, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      collisionPadding={collisionPadding}
-      className={cn(
-        "z-60 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border border-border-strong bg-popover p-1 text-popover-foreground shadow-sm",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-dropdown-menu-content-transform-origin] motion-reduce:animate-none",
-        className,
-      )}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-));
+>(
+  (
+    {
+      className,
+      sideOffset = 4,
+      collisionPadding = 16,
+      onPointerUpCapture,
+      ...props
+    },
+    ref,
+  ) => {
+    const guard = React.useContext(DropdownMenuTouchContext);
+
+    return (
+      <DropdownMenuPrimitive.Portal>
+        <DropdownMenuPrimitive.Content
+          ref={ref}
+          sideOffset={sideOffset}
+          collisionPadding={collisionPadding}
+          onPointerUpCapture={(event) => {
+            if (guard?.consumeTouchPointerUp()) {
+              event.stopPropagation();
+              return;
+            }
+            onPointerUpCapture?.(event);
+          }}
+          className={cn(
+            "z-60 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border border-border-strong bg-popover p-1 text-popover-foreground shadow-sm",
+            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-dropdown-menu-content-transform-origin] motion-reduce:animate-none",
+            className,
+          )}
+          {...props}
+        />
+      </DropdownMenuPrimitive.Portal>
+    );
+  },
+);
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName;
 
 const DropdownMenuItem = React.forwardRef<
