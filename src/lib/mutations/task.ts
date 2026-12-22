@@ -781,9 +781,7 @@ export const taskMutations = {
       localStorage.getItem("kanso_guest_mode") === "true";
 
     if (isGuest) {
-      pairs.forEach(({ id, day_order }) => {
-        mockStore.updateTask(id, { day_order });
-      });
+      mockStore.reorderTasks(pairs);
       return;
     }
 

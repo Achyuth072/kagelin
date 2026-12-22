@@ -873,10 +873,6 @@ export function useReorderTasks() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["subtasks"] });
-      queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
-      queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
     },
   });
 }

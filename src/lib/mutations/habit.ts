@@ -234,9 +234,7 @@ export const habitMutations = {
       localStorage.getItem("kanso_guest_mode") === "true";
 
     if (isGuest) {
-      pairs.forEach(({ id, sort_order }) => {
-        mockStore.updateHabit(id, { sort_order });
-      });
+      mockStore.reorderHabits(pairs);
       return;
     }
 

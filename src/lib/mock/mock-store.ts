@@ -823,6 +823,29 @@ class MockStore {
     return updatedTasks;
   }
 
+  reorderTasks(pairs: { id: string; day_order: number }[]): void {
+    if (pairs.length === 0) return;
+    const orderById = new Map(pairs.map((p) => [p.id, p.day_order]));
+    const now = new Date().toISOString();
+    let changed = false;
+
+    this.data.tasks = this.data.tasks.map((task) => {
+      const nextOrder = orderById.get(task.id);
+      if (nextOrder === undefined) return task;
+      changed = true;
+      return {
+        ...task,
+        day_order: nextOrder,
+        version: (task.version ?? 1) + 1,
+        updated_at: now,
+      };
+    });
+
+    if (changed) {
+      this.saveToStorage();
+    }
+  }
+
   deleteTask(id: string): boolean {
     const index = this.data.tasks.findIndex((t) => t.id === id);
     if (index === -1) return false;
@@ -1037,6 +1060,29 @@ class MockStore {
 
     this.saveToStorage();
     return this.data.habits[index];
+  }
+
+  reorderHabits(pairs: { id: string; sort_order: number }[]): void {
+    if (pairs.length === 0) return;
+    const orderById = new Map(pairs.map((p) => [p.id, p.sort_order]));
+    const now = new Date().toISOString();
+    let changed = false;
+
+    this.data.habits = this.data.habits.map((habit) => {
+      const nextOrder = orderById.get(habit.id);
+      if (nextOrder === undefined) return habit;
+      changed = true;
+      return {
+        ...habit,
+        sort_order: nextOrder,
+        version: (habit.version ?? 1) + 1,
+        updated_at: now,
+      };
+    });
+
+    if (changed) {
+      this.saveToStorage();
+    }
   }
 
   deleteHabit(id: string): boolean {
