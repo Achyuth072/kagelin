@@ -179,7 +179,7 @@ export function TaskBoard({
       data-task-list-scroll-container="true"
       data-testid="task-board-container"
       className={cn(
-        "flex items-start h-full overflow-x-auto pb-12 md:pb-6 px-4 md:px-6 gap-6 transition-[padding] duration-200 motion-reduce:transition-none",
+        "flex items-start h-full overflow-x-auto overflow-y-hidden overscroll-x-contain pb-12 md:pb-6 px-4 md:px-6 gap-6 transition-[padding] duration-200 motion-reduce:transition-none",
         isDesktop ? "custom-scrollbar" : "scrollbar-hide",
         !isDndActive && !hasOverlayDrawer && "snap-x snap-mandatory",
         hasOverlayDrawer && "after:content-[''] after:shrink-0 after:w-[416px]",
@@ -242,7 +242,7 @@ const KanbanColumn = memo(function KanbanColumn({
   return (
     <section
       ref={setNodeRef}
-      className="w-[85vw] md:w-[320px] shrink-0 snap-center bg-sidebar border border-border rounded-xl flex flex-col p-0.5 max-h-[calc(100dvh-200px)] md:max-h-full"
+      className="w-[85vw] md:w-[320px] shrink-0 snap-center bg-sidebar border border-border rounded-xl flex flex-col p-0.5 max-h-full"
     >
       <div
         className={cn(
@@ -266,7 +266,7 @@ const KanbanColumn = memo(function KanbanColumn({
           role="row"
           data-task-list-scroll-container="true"
           className={cn(
-            "px-3 pt-1.5 pb-4 scroll-py-1.5 flex-1 overflow-y-auto scrollbar-hide",
+            "px-3 pt-1.5 pb-4 scroll-py-1.5 flex-1 overflow-y-auto overscroll-y-contain scrollbar-hide",
             density === "compact" ? "space-y-2" : "space-y-3",
           )}
         >

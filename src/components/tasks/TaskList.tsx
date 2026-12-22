@@ -1125,7 +1125,10 @@ function TaskListBase({
             aria-activedescendant={
               keyboardSelectedId ? taskDomId(keyboardSelectedId) : undefined
             }
-            className="flex-1 min-w-0 w-full h-full overflow-y-auto scrollbar-hide relative overscroll-contain focus-visible:outline-none"
+            className={cn(
+              "flex-1 min-w-0 w-full h-full scrollbar-hide relative overscroll-contain focus-visible:outline-none",
+              viewMode === "board" ? "overflow-hidden" : "overflow-y-auto",
+            )}
             style={{ contain: "strict" }}
           >
             {viewMode === "board" ? (

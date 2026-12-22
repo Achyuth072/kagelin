@@ -46,7 +46,11 @@ function buildGuestData(taskCount: number) {
   };
 }
 
-async function bootstrap(page: Page, viewMode: "board" | "list") {
+async function bootstrap(
+  page: Page,
+  viewMode: "board" | "list",
+  taskCount = 6,
+) {
   await page.context().addCookies([
     {
       name: "kanso_guest_mode",
@@ -68,7 +72,7 @@ async function bootstrap(page: Page, viewMode: "board" | "list") {
         }),
       );
     },
-    [GUEST_DATA_KEY, UI_KEY, buildGuestData(6), viewMode] as const,
+    [GUEST_DATA_KEY, UI_KEY, buildGuestData(taskCount), viewMode] as const,
   );
 
   await page.goto("/");
@@ -236,5 +240,44 @@ test.describe("Tasks board on mobile", () => {
       .poll(() => board.evaluate((el) => el.scrollLeft), { timeout: 2500 })
       .toBeGreaterThan(startScroll);
     await dispatchTouch(page, "touchend", edgeX, cy);
+  });
+
+  test("locks board to horizontal scroll and contains vertical scroll inside columns", async ({
+    page,
+  }) => {
+    await bootstrap(page, "board", 20);
+    const board = page.locator(BOARD);
+    await expect(board).toBeVisible({ timeout: 15000 });
+
+    const metrics = await board.evaluate((el) => {
+      const grid = el.closest('[role="grid"]') as HTMLElement | null;
+      const firstColumnList = el.querySelector(
+        '[role="row"]',
+      ) as HTMLElement | null;
+      return {
+        boardOverflowY: getComputedStyle(el).overflowY,
+        boardScrollHeight: el.scrollHeight,
+        boardClientHeight: el.clientHeight,
+        gridOverflowY: grid ? getComputedStyle(grid).overflowY : null,
+        gridScrollHeight: grid?.scrollHeight ?? 0,
+        gridClientHeight: grid?.clientHeight ?? 0,
+        colScrollHeight: firstColumnList?.scrollHeight ?? 0,
+        colClientHeight: firstColumnList?.clientHeight ?? 0,
+        colOverscrollY: firstColumnList
+          ? getComputedStyle(firstColumnList).overscrollBehaviorY
+          : null,
+      };
+    });
+
+    expect(metrics.boardOverflowY).toBe("hidden");
+    expect(metrics.boardScrollHeight).toBeLessThanOrEqual(
+      metrics.boardClientHeight,
+    );
+    expect(metrics.gridOverflowY).toBe("hidden");
+    expect(metrics.gridScrollHeight).toBeLessThanOrEqual(
+      metrics.gridClientHeight,
+    );
+    expect(metrics.colScrollHeight).toBeGreaterThan(metrics.colClientHeight);
+    expect(metrics.colOverscrollY).toBe("contain");
   });
 });
