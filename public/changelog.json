@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.60.0-preview.10",
+    "date": "2026-12-22",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add click-through stats drill-down dialog",
+        "Add quick-add link chips and one-click row links",
+        "Add meeting-aware daily capacity readout",
+        "Proportional calendar timeline, overlap columns, and all-day strip"
+      ],
+      "Fixed": [
+        "Use flex spacer for board overlay drawer scroll in WebKit and stabilize mobile E2E",
+        "Pin mobile all-day strip, add quick-add backspace dismiss, and extract focus/link primitives"
+      ]
+    }
+  },
+  {
     "version": "1.60.0-preview.9",
     "date": "2026-12-21",
     "channel": "preview",
@@ -806,23 +823,6 @@
         "Reset idle focus cycle and today session counter on new day",
         "Anchor sonner toast spinner absolutely to prevent icon misalignment",
         "Refine ticktick parent resolution, creation timestamps, and preview view"
-      ]
-    }
-  },
-  {
-    "version": "1.52.0-preview.2",
-    "date": "2026-11-21",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Microsoft tasks migration dialog ui, drill-down subview, and observability",
-        "Ephemeral oauth rails, throttled graph batch crawler, and import hook",
-        "Microsoft tasks deduplication, parent redirects, and chunked execution",
-        "Microsoft tasks schemas, ingress parsers, and timezone mapper",
-        "Adopt drill-down subview for migration dialog and add ics export"
-      ],
-      "Fixed": [
-        "Update microsoft to do icon and align file upload card styling"
       ]
     }
   }
