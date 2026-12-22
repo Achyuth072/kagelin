@@ -62,12 +62,12 @@ Most productivity apps want your email before you've written a single task, and 
 
 ## Features
 
-- **Tasks & projects:** Folio list and Kanban board views, natural-language quick-add, subtasks, strict/flexible recurrence, batch triage, Day Cut, and Vim navigation.
-- **Focus & habits:** Server-anchored Pomodoro timer with PiP, Yes/No and measurable habits, flexible frequencies, **Rest Seasons**, and Loop `.db` parity.
-- **Calendar:** Year, Month, Week, 4-Day, Day, and Schedule views with drag-to-timeblock, Google & Outlook sync, and `.ics` import/export.
-- **Capture & reminders:** `Ctrl/Cmd+K` command menu, OS share-to-task, Web Push notifications, and morning/evening briefings.
-- **Data ownership:** Guest mode, client-side zero-knowledge encryption, WebDAV backup, 6-app migration, and full export.
-- **Stats & insights:** 24-hour activity runway, adaptive trends, projections, per-item insights, and CSV/JSON export.
+- **Tasks & projects:** Folio list and Kanban board views, multi-token natural-language quick-add (with link chips), subtasks, strict/flexible recurrence, optional **Day Parts**, soft **Today Limit**, **Log a Win**, quiet postponement tracking, batch triage, **3-step Close the Day** ritual, and Vim navigation.
+- **Focus & habits:** Server-anchored Pomodoro timer with PiP and habit binding, Yes/No and measurable habits (with opt-in focus tracking), virtual habit calendar blocks, flexible frequencies, **Rest Seasons**, and Loop `.db` parity.
+- **Calendar:** Year, Month, Week, 4-Day, Day, and Schedule views with proportional timeline, overlap columns (`+N` popovers), meeting-aware daily capacity, drag-to-timeblock, Google, Outlook & CalDAV (`VEVENT`/`VTODO`) sync, and `.ics` import/export.
+- **Capture & reminders:** `Ctrl/Cmd+K` command menu with `>e` / `>h` natural-language capture, OS share-to-task, Web Push notifications, self-hosted `ntfy`/Webhook targets, and morning/evening briefings.
+- **Data ownership:** Guest mode, client-side zero-knowledge encryption, versioned conflict review, WebDAV backup, 6-app migration with progress indicators, and full export.
+- **Stats & insights:** 24-hour activity runway, adaptive trends, projections, per-item insights, click-through drill-down, and CSV/JSON export.
 
 See the [full feature list](docs/features.md).
 

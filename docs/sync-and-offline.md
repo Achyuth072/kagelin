@@ -17,17 +17,17 @@ Kagelin is **offline-first** for single-device continuity and **zero-knowledge**
 
 ### Guest Mode (`networkMode: "always"`)
 
-Runs without an account (`?start=guest`) directly against `localStorage` (`mockStore`). Nothing leaves the browser unless you export a backup or configure WebDAV.
+Runs without an account (`?start=guest`) directly against `localStorage` (`mockStore`), with batched reorder writes to keep drag-and-drop responsive. Nothing leaves the browser unless you export a backup or configure WebDAV.
 
 ### Offline Cache & Mutation Queue (`QueryProvider`)
 
-Authenticated sessions use TanStack Query's `PersistQueryClientProvider` backed by IndexedDB (`idb-keyval` under `REACT_QUERY_OFFLINE_CACHE`, 7-day `maxAge` and `gcTime`):
+Authenticated sessions use TanStack Query's `PersistQueryClientProvider` backed by IndexedDB (`idb-keyval` under `REACT_QUERY_OFFLINE_CACHE`, 7-day `maxAge` and `gcTime`) with debounced cache persistence:
 
-- **Queries (`networkMode: "offlineFirst"`):** `staleTime: 5 min`, `retry: 2`, so cached tasks, habits, projects, and calendar events remain readable offline.
+- **Queries (`networkMode: "offlineFirst"`):** `staleTime: 5 min`, `retry: 2`, so cached tasks, habits, projects, and calendar events remain readable offline. Core synced entity queries refetch on window focus and always-refetch checks are scoped to core synced entities to reduce unnecessary background traffic.
 - **Mutations (`networkMode: "online"`):** Pause in `MutationCache` when offline and persist to IndexedDB (`retry: 1`, skipping `CONTENT_KEY_UNAVAILABLE_CODE`, `VersionConflictError`, and `RecordNotFoundError`).
 - **7-day retention:** `PersistQueryClientProvider` uses a single 7-day `maxAge` for `REACT_QUERY_OFFLINE_CACHE`, so a persisted offline queue older than 7 days is dropped at restore.
 - **Idempotent creates:** `createTask`, `createTasks`, `createHabit`, `createProject`, and `createCalendarEvent` stamp a client-generated `_clientId` UUID in `onMutate` and reuse it as the row `id`. Direct `projectMutations.create` callers (the Google Tasks, Microsoft Tasks, TickTick, and Todoist archive importers via each new project plan's `clientId`, plus `useAddMeetKagelin` via a per-attempt ref cleared on success) also pass caller-scoped `_clientId` UUIDs so retries of the same preview or action reuse the same `id`. Postgres (`23505` lookup), SQLite (`ON CONFLICT(id) DO NOTHING`), and Guest mode (`mockStore.addProject`) all treat a same-user primary-key conflict as idempotent success.
-- **Pending counter:** The sidebar displays `Offline · N queued` while offline and `Syncing · N queued` while draining online, derived from pending/paused entries in the hydrated `MutationCache` via `usePendingMutationCount()`. On mobile, `SyncIndicator` in the top header surfaces those same actionable states with a compact status popover; the Ownership Inspector dialog also shows a **Sync Queue** status row when offline or draining.
+- **Pending counter:** The sidebar displays `Offline · N queued` while offline and `Syncing · N queued` while draining online, derived from pending/paused entries in the hydrated `MutationCache` via `usePendingMutationCount()`. On mobile, the quieted `SyncIndicator` in the top header surfaces only actionable sync states with a compact status popover; the Ownership Inspector dialog also shows a **Sync Queue** status row when offline or draining.
 
 ### Replay, Concurrency & Deterministic Rollback
 
