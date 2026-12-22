@@ -62,6 +62,7 @@ export function MobileWeekGrid({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const allDayScrollRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
 
   const layout = useWindowGeometry(containerRef, gutterRef);
@@ -208,20 +209,30 @@ export function MobileWeekGrid({
   return (
     <div ref={containerRef} className="h-full flex flex-col">
       <div
-        ref={scrollRef}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchCancel}
-        data-testid="mobile-week-grid"
-        className="flex flex-col flex-1 min-h-0 overflow-auto bg-background custom-scrollbar no-horizontal-scrollbar touch-auto overscroll-contain"
+        ref={allDayScrollRef}
+        className="overflow-hidden shrink-0 bg-background"
       >
         <AllDayStrip
           days={activeDays}
           events={allDayEvents}
           columnWidth={layout.colWidth}
           onEventClick={onEventClick}
-          className="sticky top-0 z-[55] w-fit min-w-full"
+          className="w-fit min-w-full"
         />
+      </div>
+      <div
+        ref={scrollRef}
+        onScroll={(e) => {
+          if (allDayScrollRef.current) {
+            allDayScrollRef.current.scrollLeft = e.currentTarget.scrollLeft;
+          }
+        }}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
+        data-testid="mobile-week-grid"
+        className="isolate flex flex-col flex-1 min-h-0 overflow-auto bg-background custom-scrollbar no-horizontal-scrollbar touch-auto overscroll-contain"
+      >
         <div className="flex h-fit">
           <TimeGutter ref={gutterRef} />
           <div

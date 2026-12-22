@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { format, isToday, isYesterday, parseISO } from "date-fns";
 import { CheckCircle2, Clock, X } from "lucide-react";
 import {
@@ -17,9 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ReadableText } from "@/components/encryption/ReadableText";
-import { useAuth } from "@/components/AuthProvider";
-import { getDataAdapter } from "@/lib/data";
-import { mockStore } from "@/lib/mock/mock-store";
+import { PriorityGlyph } from "@/components/tasks/PriorityGlyph";
+import { useFocusLogs } from "@/lib/hooks/useFocusLogs";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { formatFocusMinutes } from "@/lib/utils/dayContext";
@@ -80,7 +78,6 @@ function StatsDrilldownBody({
   onSelectTask: (task: Task) => void;
 }) {
   const isMobile = useIsDrawer();
-  const { isGuestMode } = useAuth();
   const { formatTime } = useTimeFormat();
 
   const tabs = getDrilldownTabs(target);
@@ -106,29 +103,11 @@ function StatsDrilldownBody({
 
   const window = getDrilldownQueryWindow(target);
 
-  const { data: rawLogs = [], isLoading: logsLoading } = useQuery({
-    queryKey: [
-      "stats-drilldown-logs",
-      isGuestMode,
-      window.startIso ?? "all",
-      window.endIso ?? "now",
-    ],
+  const { data: rawLogs = [], isLoading: logsLoading } = useFocusLogs({
+    startIso: window.startIso,
+    endIso: window.endIso,
+    ascending: false,
     enabled: showsSessions,
-    staleTime: 60000,
-    queryFn: async (): Promise<FocusLog[]> => {
-      if (isGuestMode) {
-        return mockStore.getFocusLogs().filter((log) => {
-          if (window.startIso && log.start_time < window.startIso) return false;
-          if (window.endIso && log.start_time > window.endIso) return false;
-          return true;
-        });
-      }
-      return getDataAdapter().focus.listFocusLogs({
-        startIso: window.startIso,
-        endIso: window.endIso,
-        ascending: false,
-      });
-    },
   });
 
   const matchedTasks = filterDrilldownTasks(allTasks, target);
@@ -315,8 +294,9 @@ function StatsDrilldownBody({
                         </div>
                       </div>
                       {task.priority && task.priority < 4 && (
-                        <span className="text-[10px] font-mono tabular-nums font-medium px-1.5 py-0.5 rounded border border-border bg-secondary text-muted-foreground shrink-0">
-                          P{task.priority}
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums font-medium px-1.5 py-0.5 rounded border border-border bg-secondary text-muted-foreground shrink-0">
+                          <PriorityGlyph level={task.priority} />
+                          <span>P{task.priority}</span>
                         </span>
                       )}
                     </button>

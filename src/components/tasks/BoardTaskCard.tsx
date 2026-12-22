@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ExternalLink, Moon, Play, Trash2 } from "lucide-react";
+import { Moon, Play, Trash2 } from "lucide-react";
 import { RecurringCalDavBadge } from "./RecurringCalDavBadge";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { StepProgressBadge } from "./StepProgressBadge";
@@ -13,6 +13,7 @@ import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
 import { PostponeTally } from "./shared/PostponeTally";
 import { ProjectChip } from "./shared/ProjectChip";
+import { TaskLinkChip } from "./shared/TaskLinkChip";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { useUiStore } from "@/lib/store/uiStore";
 import { getFirstTaskLink } from "@/lib/utils/link-utils";
@@ -172,28 +173,7 @@ export function BoardTaskCard({
           {/* Project Indicator */}
           <ProjectChip project={project} />
 
-          {taskLink && (
-            <a
-              href={taskLink.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              title={taskLink.url}
-              data-testid="task-link-chip"
-              className="inline-flex items-center gap-1 text-[11px] font-mono font-medium px-1.5 py-0.5 rounded-[4px] border border-border/80 bg-muted text-foreground/80 hover:text-foreground hover:border-border-strong transition-colors min-w-0 max-w-[160px]"
-            >
-              <ExternalLink
-                className="h-3 w-3 shrink-0 text-muted-foreground"
-                strokeWidth={2.25}
-              />
-              <span className="truncate">{taskLink.label}</span>
-              {taskLink.extraCount > 0 && (
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  +{taskLink.extraCount}
-                </span>
-              )}
-            </a>
-          )}
+          <TaskLinkChip link={taskLink} />
 
           {/* Evening */}
           {task.is_evening && (

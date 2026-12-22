@@ -17,7 +17,11 @@ import {
 import { MetricCard } from "@/components/stats/MetricCard";
 import { PeriodSelector } from "@/components/stats/PeriodSelector";
 import { StatsExportMenu } from "@/components/stats/StatsExportMenu";
-import { TimeOfDayHeatmap } from "@/components/stats/TimeOfDayHeatmap";
+import {
+  TimeOfDayHeatmap,
+  WEEKDAYS,
+  formatCellHour,
+} from "@/components/stats/TimeOfDayHeatmap";
 import { HabitScoreComparison } from "@/components/stats/HabitScoreComparison";
 import { ProjectBreakdownCard } from "@/components/stats/breakdowns/ProjectBreakdownCard";
 import { PriorityBreakdownCard } from "@/components/stats/breakdowns/PriorityBreakdownCard";
@@ -49,14 +53,6 @@ const PERIOD_LABELS: Record<StatsPeriod, string> = {
   "1y": "Last year",
   all: "All time",
 };
-
-const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function formatHourLabel(hour: number): string {
-  if (hour === 0) return "12:00 AM";
-  if (hour === 12) return "12:00 PM";
-  return hour > 12 ? `${hour - 12}:00 PM` : `${hour}:00 AM`;
-}
 
 export function StatsClient() {
   const statsPeriod = useUiStore((s) => s.statsPeriod);
@@ -289,7 +285,7 @@ export function StatsClient() {
             onSelectCell={(weekday, hour) =>
               setDrilldownTarget({
                 kind: "time-of-day",
-                title: `${WEEKDAY_LABELS[weekday] ?? ""} ${formatHourLabel(hour)}`,
+                title: `${WEEKDAYS[weekday] ?? ""} ${formatCellHour(hour)}`,
                 period: deferredPeriod,
                 weekday,
                 hour,

@@ -15,7 +15,7 @@ import { useHorizontalScroll } from "@/lib/hooks/useHorizontalScroll";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_START_HOUR = 6;
 const DEFAULT_SCROLL_HOUR = 8;
 const STICKY_LABEL_OFFSET_PX = 36; // 32px sticky label + 4px grid gap
@@ -26,7 +26,7 @@ function formatHeaderHour(hour: number): string {
   return hour > 12 ? `${hour - 12}p` : `${hour}a`;
 }
 
-function formatCellHour(hour: number): string {
+export function formatCellHour(hour: number): string {
   if (hour === 0) return "12:00 AM";
   if (hour === 12) return "12:00 PM";
   return hour > 12 ? `${hour - 12}:00 PM` : `${hour}:00 AM`;

@@ -85,6 +85,7 @@ import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { appendLinksToDescription } from "@/lib/utils/link-utils";
+import { getBackspaceDismissKey } from "@/lib/utils/nlp-shared";
 import {
   appendDurationToDescription,
   parseTaskDraft,
@@ -663,6 +664,34 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       }
     }
 
+    if (
+      e.key === "Backspace" &&
+      captureMode === "task" &&
+      !stagedBulkPaste &&
+      parsedQuickCapture &&
+      e.target instanceof HTMLInputElement
+    ) {
+      const prefixOffset = search.length - rawQuickCapture.length;
+      const selStart =
+        e.target.selectionStart !== null
+          ? e.target.selectionStart - prefixOffset
+          : null;
+      const selEnd =
+        e.target.selectionEnd !== null
+          ? e.target.selectionEnd - prefixOffset
+          : null;
+      const key = getBackspaceDismissKey(
+        parsedQuickCapture.tokens,
+        selStart,
+        selEnd,
+      );
+      if (key) {
+        e.preventDefault();
+        dismissQuickCaptureToken(key);
+        return;
+      }
+    }
+
     if (isQuickCapture && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
       if (captureMode === "event") {
@@ -989,66 +1018,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                 <span className="truncate">{item.content}</span>
                                 {item.parsed.tokens.length > 0 && (
                                   <span className="shrink-0 flex items-center gap-1 flex-wrap justify-end">
-                                    {item.parsed.tokens.map((token) => {
-                                      const isUnmatchedProject =
-                                        token.kind === "project" &&
-                                        token.projectId === null;
-                                      const isLink = token.kind === "link";
-                                      return (
-                                        <span
-                                          key={token.key}
-                                          data-testid={
-                                            isLink
-                                              ? "command-bulk-chip-link"
-                                              : undefined
-                                          }
-                                          className={
-                                            isUnmatchedProject
-                                              ? "shrink-0 font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
-                                              : "shrink-0 inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground"
-                                          }
-                                        >
-                                          {isLink && (
-                                            <Link2
-                                              className="h-3 w-3 shrink-0 text-brand-text"
-                                              strokeWidth={2.25}
-                                            />
-                                          )}
-                                          <span
-                                            className={
-                                              isLink
-                                                ? "max-w-[160px] truncate"
-                                                : undefined
-                                            }
-                                          >
-                                            {isUnmatchedProject
-                                              ? `${token.label} — stays in title`
-                                              : token.label}
-                                          </span>
-                                          {isLink && (
-                                            <button
-                                              type="button"
-                                              aria-label={`Ignore detected link ${token.label}`}
-                                              data-testid="command-bulk-chip-dismiss-link"
-                                              onClick={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                dismissBulkToken(
-                                                  idx,
-                                                  token.key,
-                                                );
-                                              }}
-                                              className="hover:text-muted-foreground transition-colors rounded cursor-pointer"
-                                            >
-                                              <X
-                                                className="h-3 w-3"
-                                                strokeWidth={2.25}
-                                              />
-                                            </button>
-                                          )}
-                                        </span>
-                                      );
-                                    })}
+                                    {item.parsed.tokens.map((token) => (
+                                      <TokenPreviewChip
+                                        key={token.key}
+                                        token={token}
+                                        variant="bulk"
+                                        onDismiss={(key) =>
+                                          dismissBulkToken(idx, key)
+                                        }
+                                      />
+                                    ))}
                                   </span>
                                 )}
                               </div>
@@ -1087,66 +1066,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         {parsedQuickCapture &&
                           parsedQuickCapture.tokens.length > 0 && (
                             <div className="flex items-center gap-1 flex-wrap pl-[30px]">
-                              {parsedQuickCapture.tokens.map((token) => {
-                                const isUnmatchedProject =
-                                  token.kind === "project" &&
-                                  token.projectId === null;
-                                const isLink = token.kind === "link";
-                                return (
-                                  <span
-                                    key={token.key}
-                                    data-testid={
-                                      isLink
-                                        ? "command-quick-chip-link"
-                                        : undefined
-                                    }
-                                    className={
-                                      isUnmatchedProject
-                                        ? "font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
-                                        : "inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
-                                    }
-                                  >
-                                    {isLink && (
-                                      <Link2
-                                        className="h-3 w-3 shrink-0 text-brand-text"
-                                        strokeWidth={2.25}
-                                      />
-                                    )}
-                                    <span
-                                      className={
-                                        isLink
-                                          ? "max-w-[200px] truncate"
-                                          : undefined
-                                      }
-                                    >
-                                      {isUnmatchedProject
-                                        ? `${token.label} — stays in title`
-                                        : token.label}
-                                    </span>
-                                    {isLink && (
-                                      <button
-                                        type="button"
-                                        aria-label={`Ignore detected link ${token.label}`}
-                                        data-testid="command-quick-chip-dismiss-link"
-                                        onPointerDown={(e) => {
-                                          e.stopPropagation();
-                                        }}
-                                        onClick={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          dismissQuickCaptureToken(token.key);
-                                        }}
-                                        className="hover:text-muted-foreground transition-colors rounded cursor-pointer"
-                                      >
-                                        <X
-                                          className="h-3 w-3"
-                                          strokeWidth={2.25}
-                                        />
-                                      </button>
-                                    )}
-                                  </span>
-                                );
-                              })}
+                              {parsedQuickCapture.tokens.map((token) => (
+                                <TokenPreviewChip
+                                  key={token.key}
+                                  token={token}
+                                  variant="quick"
+                                  onDismiss={dismissQuickCaptureToken}
+                                />
+                              ))}
                             </div>
                           )}
                       </CommandItem>
@@ -1719,5 +1646,85 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
       <DayCutDialog open={dayCutOpen} onOpenChange={setDayCutOpen} />
     </>
+  );
+}
+
+function TokenPreviewChip({
+  token,
+  variant,
+  onDismiss,
+}: {
+  token: ParsedTaskDraft["tokens"][number];
+  variant: "bulk" | "quick";
+  onDismiss: (key: string) => void;
+}) {
+  const isUnmatchedProject =
+    token.kind === "project" && token.projectId === null;
+  const isLink = token.kind === "link";
+  const isBulk = variant === "bulk";
+
+  return (
+    <span
+      data-testid={
+        isLink
+          ? isBulk
+            ? "command-bulk-chip-link"
+            : "command-quick-chip-link"
+          : undefined
+      }
+      className={
+        isUnmatchedProject
+          ? isBulk
+            ? "shrink-0 font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
+            : "font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
+          : isBulk
+            ? "shrink-0 inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground"
+            : "inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+      }
+    >
+      {isLink && (
+        <Link2
+          className="h-3 w-3 shrink-0 text-brand-text"
+          strokeWidth={2.25}
+        />
+      )}
+      <span
+        className={
+          isLink
+            ? isBulk
+              ? "max-w-[160px] truncate"
+              : "max-w-[200px] truncate"
+            : undefined
+        }
+      >
+        {isUnmatchedProject ? `${token.label} — stays in title` : token.label}
+      </span>
+      {isLink && (
+        <button
+          type="button"
+          aria-label={`Ignore detected link ${token.label}`}
+          data-testid={
+            isBulk
+              ? "command-bulk-chip-dismiss-link"
+              : "command-quick-chip-dismiss-link"
+          }
+          onPointerDown={
+            isBulk
+              ? undefined
+              : (e) => {
+                  e.stopPropagation();
+                }
+          }
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onDismiss(token.key);
+          }}
+          className="hover:text-muted-foreground transition-colors rounded cursor-pointer"
+        >
+          <X className="h-3 w-3" strokeWidth={2.25} />
+        </button>
+      )}
+    </span>
   );
 }
