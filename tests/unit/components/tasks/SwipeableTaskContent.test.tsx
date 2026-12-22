@@ -188,4 +188,17 @@ describe("SwipeableTaskContent Drag Resistance & Thresholds", () => {
     expect(onMount).toHaveBeenCalledTimes(1);
     expect(onUnmount).not.toHaveBeenCalled();
   });
+
+  it("hides swipe backdrops with CSS instead of unmounting them when suspended", () => {
+    const { container, rerender } = render(
+      <SwipeableTaskContent {...defaultProps} suspended={false} />,
+    );
+    const checkIconBefore = container.querySelector(".lucide-check");
+    expect(checkIconBefore).toBeTruthy();
+
+    rerender(<SwipeableTaskContent {...defaultProps} suspended={true} />);
+    const checkIconDuring = container.querySelector(".lucide-check");
+    expect(checkIconDuring).toBe(checkIconBefore);
+    expect(checkIconDuring?.closest(".hidden")).toBeTruthy();
+  });
 });

@@ -181,38 +181,38 @@ export function SwipeableTaskContent({
       }
       data-swipe-left-action={swipeLeftAction}
     >
-      {!suspended && (
-        <>
-          <m.div
-            key="swipe-right-bg"
-            className="absolute inset-0 bg-brand flex items-center pl-4"
-            style={{ opacity: completeBgOpacity }}
-          >
-            <m.div
-              style={{ opacity: leftIconOpacity, scale: leftIconScale }}
-              className="text-brand-foreground pointer-events-none"
-            >
-              <Check className="h-5 w-5" strokeWidth={2.25} />
-            </m.div>
-          </m.div>
+      <m.div
+        key="swipe-right-bg"
+        className={cn(
+          "absolute inset-0 bg-brand flex items-center pl-4",
+          suspended && "hidden",
+        )}
+        style={{ opacity: completeBgOpacity }}
+      >
+        <m.div
+          style={{ opacity: leftIconOpacity, scale: leftIconScale }}
+          className="text-brand-foreground pointer-events-none"
+        >
+          <Check className="h-5 w-5" strokeWidth={2.25} />
+        </m.div>
+      </m.div>
 
-          <m.div
-            key="swipe-left-bg"
-            className={cn(
-              "absolute inset-0 flex items-center justify-end pr-4",
-              leftActionConfig.bgClass,
-            )}
-            style={{ opacity: deleteBgOpacity }}
-          >
-            <m.div
-              style={{ opacity: rightIconOpacity, scale: rightIconScale }}
-              className={cn("pointer-events-none", leftActionConfig.fgClass)}
-            >
-              {leftActionIcon}
-            </m.div>
-          </m.div>
-        </>
-      )}
+      <m.div
+        key="swipe-left-bg"
+        className={cn(
+          "absolute inset-0 flex items-center justify-end pr-4",
+          leftActionConfig.bgClass,
+          suspended && "hidden",
+        )}
+        style={{ opacity: deleteBgOpacity }}
+      >
+        <m.div
+          style={{ opacity: rightIconOpacity, scale: rightIconScale }}
+          className={cn("pointer-events-none", leftActionConfig.fgClass)}
+        >
+          {leftActionIcon}
+        </m.div>
+      </m.div>
 
       <m.div
         key={`content-${isCompleted}`}
