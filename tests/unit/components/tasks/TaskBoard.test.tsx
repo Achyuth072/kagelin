@@ -211,7 +211,7 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
 
     // Board container gains right clearance for the 440px overlay drawer
     const boardContainer = screen.getByTestId("task-board-container");
-    expect(boardContainer).toHaveClass("pr-[464px]");
+    expect(boardContainer).toHaveClass("after:w-[416px]");
   });
 
   it("TB-02: Clicking another task card in the background immediately switches inspection without closing drawer", async () => {
@@ -260,7 +260,7 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       const drawer = screen.getByTestId("board-overlay-drawer");
       expect(drawer).toHaveClass("translate-x-full");
       const boardContainer = screen.getByTestId("task-board-container");
-      expect(boardContainer).not.toHaveClass("pr-[464px]");
+      expect(boardContainer).not.toHaveClass("after:w-[416px]");
     });
   });
 
@@ -382,7 +382,7 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
     });
   });
 
-  it("TB-07: In Board view with multiple columns (guest mode & multi-task), overlay drawer adds pr-[464px] clearance so tasks are not covered", async () => {
+  it("TB-07: In Board view with multiple columns (guest mode & multi-task), overlay drawer adds after:w-[416px] clearance so tasks are not covered", async () => {
     storeState.tasks = [
       makeTask("task-1", "Inbox Task", 1),
       {
@@ -406,14 +406,14 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
     });
 
     const boardContainer = screen.getByTestId("task-board-container");
-    expect(boardContainer).not.toHaveClass("pr-[464px]");
+    expect(boardContainer).not.toHaveClass("after:w-[416px]");
 
     // Select the task in the rightmost column
     fireEvent.click(screen.getByText("Tomorrow Task"));
 
     await waitFor(() => {
       expect(screen.getByTestId("board-overlay-drawer")).toBeInTheDocument();
-      expect(boardContainer).toHaveClass("pr-[464px]");
+      expect(boardContainer).toHaveClass("after:w-[416px]");
     });
 
     // Close the inspector
@@ -423,7 +423,7 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
     fireEvent.click(closeBtn);
 
     await waitFor(() => {
-      expect(boardContainer).not.toHaveClass("pr-[464px]");
+      expect(boardContainer).not.toHaveClass("after:w-[416px]");
     });
   });
 

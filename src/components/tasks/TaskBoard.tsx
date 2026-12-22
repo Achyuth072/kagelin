@@ -182,7 +182,7 @@ export function TaskBoard({
         "flex items-start h-full overflow-x-auto pb-12 md:pb-6 px-4 md:px-6 gap-6 transition-[padding] duration-200 motion-reduce:transition-none",
         isDesktop ? "custom-scrollbar" : "scrollbar-hide",
         !isDndActive && !hasOverlayDrawer && "snap-x snap-mandatory",
-        hasOverlayDrawer && "pr-[464px] md:pr-[464px]",
+        hasOverlayDrawer && "after:content-[''] after:shrink-0 after:w-[416px]",
       )}
     >
       {boardColumns.map((group) => (

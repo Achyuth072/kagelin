@@ -74,6 +74,82 @@ async function bootstrap(page: Page, viewMode: "board" | "list") {
   await page.goto("/");
 }
 
+async function dispatchTouch(
+  page: Page,
+  type: "touchstart" | "touchmove" | "touchend",
+  x: number,
+  y: number,
+) {
+  await page.evaluate(
+    ({ type, x, y }) => {
+      const win = window as unknown as { __e2eTouchTarget?: Element | null };
+      const target =
+        type === "touchstart"
+          ? (document.elementFromPoint(x, y) ?? document.body)
+          : (win.__e2eTouchTarget ?? document.body);
+      if (type === "touchstart") win.__e2eTouchTarget = target;
+      if (type === "touchend") win.__e2eTouchTarget = null;
+
+      let touch: Touch;
+      if (typeof Touch === "function") {
+        try {
+          touch = new Touch({
+            identifier: 1,
+            target,
+            clientX: x,
+            clientY: y,
+            pageX: x,
+            pageY: y,
+          });
+        } catch {
+          touch = {
+            identifier: 1,
+            target,
+            clientX: x,
+            clientY: y,
+            pageX: x,
+            pageY: y,
+            screenX: x,
+            screenY: y,
+            radiusX: 1,
+            radiusY: 1,
+            rotationAngle: 0,
+            force: 1,
+          } as unknown as Touch;
+        }
+      } else {
+        touch = {
+          identifier: 1,
+          target,
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y,
+        } as unknown as Touch;
+      }
+
+      const touches = type === "touchend" ? [] : [touch];
+      let event: Event;
+      try {
+        event = new TouchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          touches,
+          targetTouches: touches,
+          changedTouches: [touch],
+        });
+      } catch {
+        event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "touches", { value: touches });
+        Object.defineProperty(event, "targetTouches", { value: touches });
+        Object.defineProperty(event, "changedTouches", { value: [touch] });
+      }
+      target.dispatchEvent(event);
+    },
+    { type, x, y },
+  );
+}
+
 test.describe("Tasks board on mobile", () => {
   test.skip(
     ({ viewport }) => (viewport?.width ?? 0) > 500,
@@ -117,14 +193,14 @@ test.describe("Tasks board on mobile", () => {
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
 
-    await page.mouse.move(cx, cy);
-    await page.mouse.down();
-    // Cross the 5px activation distance.
-    await page.mouse.move(cx + 12, cy, { steps: 4 });
+    await dispatchTouch(page, "touchstart", cx, cy);
+    // Satisfy TouchSensor's 300ms hold activation delay on coarse-pointer viewports.
+    await page.waitForTimeout(350);
+    await dispatchTouch(page, "touchmove", cx + 12, cy);
 
     await expect(board).not.toHaveClass(/snap-mandatory/);
 
-    await page.mouse.up();
+    await dispatchTouch(page, "touchend", cx + 12, cy);
     await expect(board).toHaveClass(/snap-mandatory/);
   });
 
@@ -142,18 +218,23 @@ test.describe("Tasks board on mobile", () => {
     if (!box) throw new Error("no bounding box for Task 0");
     const cy = box.y + box.height / 2;
 
-    await page.mouse.move(box.x + box.width / 2, cy);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 12, cy, { steps: 4 });
+    const cx = box.x + box.width / 2;
+    await dispatchTouch(page, "touchstart", cx, cy);
+    await page.waitForTimeout(350);
+    await dispatchTouch(page, "touchmove", cx + 12, cy);
 
-    // Hold at the edge to engage auto-scroll.
+    // Move in steps toward the edge so @dnd-kit's auto-scroller engages.
     const width = page.viewportSize()?.width ?? 360;
-    await page.mouse.move(width - 6, cy, { steps: 10 });
-    await page.waitForTimeout(800);
+    const edgeX = width - 6;
+    for (let step = 1; step <= 6; step++) {
+      const nextX = cx + 12 + ((edgeX - (cx + 12)) * step) / 6;
+      await dispatchTouch(page, "touchmove", nextX, cy);
+      await page.waitForTimeout(40);
+    }
 
-    const draggingScroll = await board.evaluate((el) => el.scrollLeft);
-    await page.mouse.up();
-
-    expect(draggingScroll).toBeGreaterThan(startScroll);
+    await expect
+      .poll(() => board.evaluate((el) => el.scrollLeft), { timeout: 2500 })
+      .toBeGreaterThan(startScroll);
+    await dispatchTouch(page, "touchend", edgeX, cy);
   });
 });

@@ -19,7 +19,7 @@ test.describe("Self-hosted plain-HTTP verification", () => {
     expect(await healthRes.json()).toEqual({ ok: true });
     expect(healthRes.headers()["strict-transport-security"]).toBeUndefined();
 
-    const statusRes = await request.get(`${baseUrl}/api/v1/auth/status`);
+    const statusRes = await request.get(`${baseUrl}/api/v1/capabilities`);
     expect(statusRes.status()).toBe(200);
 
     const pageErrors: string[] = [];
