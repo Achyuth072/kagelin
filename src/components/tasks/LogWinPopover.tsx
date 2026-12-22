@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useCreateTask } from "@/lib/hooks/useTaskMutations";
+import { useCoarsePointer } from "@/lib/hooks/useCoarsePointer";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import type { CreateTaskInput } from "@/lib/types/task";
 
@@ -67,6 +68,7 @@ function LogWinPopoverView({
 }: LogWinPopoverViewProps) {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
+  const isFinePointer = !useCoarsePointer();
   const { trigger: triggerHaptic } = useHaptic();
 
   const trimmed = content.trim();
@@ -102,6 +104,9 @@ function LogWinPopoverView({
       <PopoverContent
         align={align}
         className="w-72 max-w-[calc(100vw-2rem)] p-3"
+        onOpenAutoFocus={(e) => {
+          if (!isFinePointer) e.preventDefault();
+        }}
       >
         <form onSubmit={handleSubmit} className="space-y-2.5">
           <div>
@@ -116,7 +121,7 @@ function LogWinPopoverView({
               onChange={(e) => setContent(e.target.value)}
               placeholder="What did you finish?"
               aria-label="Win description"
-              autoFocus
+              autoFocus={isFinePointer}
               className="h-9 sm:h-8 text-base sm:text-xs"
             />
             <Button
