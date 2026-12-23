@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export const MICROSOFT_TASKS_PREVIEW_KIND = "microsoft-tasks" as const;
 
@@ -116,6 +117,7 @@ export interface MicrosoftTasksProjectPlan {
   action: "create" | "merge";
   status: "inbox" | "new" | "merged";
   existingProjectId: string | null;
+  clientId?: string;
   color: string;
   tasks: MappedMicrosoftTask[];
   duplicatesSkipped: number;
@@ -144,6 +146,7 @@ export interface MicrosoftTasksImportPreview {
 export interface ExecuteMicrosoftTasksImportOptions {
   signal?: AbortSignal;
   includeCompleted?: boolean;
+  onProgress?: (progress: ImportProgress) => void;
 }
 
 export interface WorkspaceProject {

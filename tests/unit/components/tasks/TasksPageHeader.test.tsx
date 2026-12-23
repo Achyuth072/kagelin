@@ -20,10 +20,6 @@ vi.mock("@/components/CompletedTasksProvider", () => ({
   useCompletedTasks: vi.fn(() => ({ openSheet: vi.fn() })),
 }));
 
-vi.mock("@/components/ui/SyncIndicator", () => ({
-  SyncIndicator: () => null,
-}));
-
 describe("TasksPageHeader", () => {
   it("offers the Board tab", () => {
     render(
@@ -92,5 +88,24 @@ describe("TasksPageHeader", () => {
 
     expect(mockRecordMouseAction).toHaveBeenCalledWith("logbook");
     expect(mockOpenSheet).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders Log a Win as icon-only below lg in a single scrollable row on mobile", () => {
+    const { container } = render(
+      <TasksPageHeader
+        currentSort="priority"
+        currentGroup="priority"
+        viewMode="list"
+        onSortChange={vi.fn()}
+        onGroupChange={vi.fn()}
+        onViewModeChange={vi.fn()}
+      />,
+    );
+
+    const logWinBtn = screen.getByRole("button", { name: /log a win/i });
+    const label = logWinBtn.querySelector("span");
+    expect(label).toHaveClass("hidden", "lg:inline");
+    expect(container.firstChild).toHaveClass("overflow-x-auto");
+    expect(container.firstChild).not.toHaveClass("flex-wrap");
   });
 });

@@ -14,11 +14,16 @@ import {
   Archive,
   AlignLeft,
   SlidersHorizontal,
+  Settings2,
   Target,
   Repeat,
   ChevronDown,
+  Bell,
+  X,
 } from "lucide-react";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { getBackspaceDismissKey } from "@/lib/utils/nlp-shared";
+import type { HabitNlpToken } from "@/lib/utils/nlp-habit";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import { HabitDisclosureRow } from "./shared/HabitDisclosureRow";
 import { HabitFrequencyField } from "./shared/HabitFrequencyField";
@@ -26,7 +31,13 @@ import { HabitIconPicker, getHabitIcon } from "./shared/HabitIconPicker";
 import { ColorPicker } from "@/components/shared/ColorPicker";
 import { HabitQuestionField } from "./shared/HabitQuestionField";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { FrequencyPeriod, HabitType, TargetType } from "@/lib/types/habit";
+import { HabitDurationField, HabitFocusField } from "./shared/HabitFocusField";
 import { HabitReminderField } from "./shared/HabitReminderField";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useOptionalAuth } from "@/components/AuthProvider";
@@ -60,6 +71,12 @@ interface HabitViewBaseProps {
   setReminderTime: (value: string | null) => void;
   reminderDays: number;
   setReminderDays: (value: number) => void;
+  showOnCalendar?: boolean;
+  setShowOnCalendar?: (value: boolean) => void;
+  allowFocusTimer?: boolean;
+  setAllowFocusTimer?: (value: boolean) => void;
+  defaultDurationMinutes?: number | null;
+  setDefaultDurationMinutes?: (value: number | null) => void;
   hasContent: boolean;
   isPending: boolean;
   onSubmit: () => void;
@@ -68,6 +85,8 @@ interface HabitViewBaseProps {
   habitId?: string;
   autoFocusTitle?: boolean;
   layout?: "sheet" | "panel";
+  nlpTokens?: HabitNlpToken[];
+  onDismissNlpToken?: (key: string) => void;
 }
 
 export type HabitViewProps =
@@ -109,6 +128,12 @@ export function HabitView(props: HabitViewProps) {
     setReminderTime,
     reminderDays,
     setReminderDays,
+    showOnCalendar,
+    setShowOnCalendar,
+    allowFocusTimer = false,
+    setAllowFocusTimer,
+    defaultDurationMinutes,
+    setDefaultDurationMinutes,
     hasContent,
     isPending,
     onSubmit,
@@ -117,6 +142,8 @@ export function HabitView(props: HabitViewProps) {
     habitId,
     autoFocusTitle,
     layout = "sheet",
+    nlpTokens,
+    onDismissNlpToken,
   } = props;
 
   const { trigger } = useHaptic();
@@ -150,6 +177,25 @@ export function HabitView(props: HabitViewProps) {
         : "HABIT-101";
 
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (
+      e.key === "Backspace" &&
+      mode === "create" &&
+      nlpTokens &&
+      nlpTokens.length > 0 &&
+      onDismissNlpToken
+    ) {
+      const key = getBackspaceDismissKey(
+        nlpTokens,
+        e.currentTarget.selectionStart,
+        e.currentTarget.selectionEnd,
+      );
+      if (key) {
+        e.preventDefault();
+        onDismissNlpToken(key);
+        return;
+      }
+    }
+
     if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
@@ -169,16 +215,18 @@ export function HabitView(props: HabitViewProps) {
   };
 
   const frequencyLabel = (() => {
+    if (frequencyDays) return `${frequencyCount}x / ${frequencyDays}d`;
     if (frequencyPeriod === "day" && frequencyCount === 1) return "Daily";
     if (frequencyPeriod === "week") return `${frequencyCount}x / week`;
     if (frequencyPeriod === "month") return `${frequencyCount}x / month`;
-    if (frequencyDays) return `${frequencyCount}x / ${frequencyDays}d`;
     return `${frequencyCount}x`;
   })();
 
   const moreSummary = [
     question.trim() && "Question",
+    allowFocusTimer && "Focus timer",
     reminderTime && (isGuestMode ? "Reminder (needs account)" : "Reminder"),
+    reminderTime && showOnCalendar && "Calendar",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -209,30 +257,49 @@ export function HabitView(props: HabitViewProps) {
 
         <div className="flex items-center gap-3">
           {/* Interactive Icon Avatar Button in Header */}
-          <button
-            type="button"
-            onClick={() => {
-              trigger("toggle");
-              setAppearanceOpen((prev) => !prev);
-            }}
-            title="Customize habit icon and color"
-            aria-label="Customize habit icon and color"
-            className={cn(
-              "h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-transform active:scale-95 border shadow-xs cursor-pointer",
-              appearanceOpen
-                ? "ring-2 ring-brand border-brand"
-                : "border-border hover:bg-accent",
-            )}
-            style={{
-              backgroundColor: `${color}15`,
-            }}
-          >
-            {createElement(getHabitIcon(icon), {
-              className: "h-5 w-5",
-              strokeWidth: 2.25,
-              style: { color },
-            })}
-          </button>
+          <Popover open={appearanceOpen} onOpenChange={setAppearanceOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                onClick={() => {
+                  trigger("toggle");
+                }}
+                title="Customize habit icon and color"
+                aria-label="Customize habit icon and color"
+                className={cn(
+                  "h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-transform active:scale-95 border shadow-xs cursor-pointer",
+                  appearanceOpen
+                    ? "ring-2 ring-brand border-brand"
+                    : "border-border hover:bg-accent",
+                )}
+                style={{
+                  backgroundColor: `${color}15`,
+                }}
+              >
+                {createElement(getHabitIcon(icon), {
+                  className: "h-5 w-5",
+                  strokeWidth: 2.25,
+                  style: { color },
+                })}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-[min(22rem,calc(100vw-2rem))] p-3 space-y-3"
+            >
+              <HabitIconPicker
+                value={icon}
+                onChange={setIcon}
+                variant="compact"
+              />
+              <ColorPicker
+                value={color}
+                onChange={setColor}
+                variant="compact"
+                ariaLabel="Habit color"
+              />
+            </PopoverContent>
+          </Popover>
 
           <input
             type="text"
@@ -252,12 +319,60 @@ export function HabitView(props: HabitViewProps) {
             }
             className={cn(
               "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
+              !isPanel && "sm:pr-12",
               errors?.name && "placeholder:text-destructive/60",
             )}
             aria-invalid={!!errors?.name}
             aria-describedby={errors?.name ? nameErrorId : undefined}
           />
         </div>
+
+        {mode === "create" && nlpTokens && nlpTokens.length > 0 && (
+          <div
+            data-testid="habit-nlp-chips"
+            className="flex flex-wrap items-center gap-1.5 pt-2"
+          >
+            {nlpTokens.map((token) => (
+              <span
+                key={token.key}
+                data-testid={`habit-nlp-chip-${token.kind}`}
+                className="bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none"
+              >
+                {token.kind === "frequency" && (
+                  <Repeat
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                )}
+                {token.kind === "target" && (
+                  <Target
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                )}
+                {(token.kind === "reminder" ||
+                  token.kind === "reminder_days") && (
+                  <Bell
+                    className="h-3.5 w-3.5 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                )}
+                <span>{token.label}</span>
+                {onDismissNlpToken && (
+                  <button
+                    type="button"
+                    aria-label={`Ignore detected ${token.kind} ${token.label}`}
+                    data-testid={`habit-nlp-chip-dismiss-${token.kind}`}
+                    onClick={() => onDismissNlpToken(token.key)}
+                    className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.25} />
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
 
         {errors?.name && (
           <p id={nameErrorId} className="text-xs text-destructive mt-1">
@@ -266,27 +381,14 @@ export function HabitView(props: HabitViewProps) {
         )}
       </div>
 
-      {/* Inline Appearance Accordion (directly underneath the header) */}
-      <CollapsibleReveal open={appearanceOpen}>
-        <div className="px-4 pb-3 pt-1 border-b border-border/80 space-y-3">
-          <HabitIconPicker value={icon} onChange={setIcon} variant="compact" />
-          <ColorPicker
-            value={color}
-            onChange={setColor}
-            variant="compact"
-            ariaLabel="Habit color"
-          />
-        </div>
-      </CollapsibleReveal>
-
       {/* Minimalist Property Strip — Ultra clean: Type + Frequency */}
-      <div className="px-4 py-2 flex items-center gap-3 shrink-0">
+      <div className="px-3 sm:px-4 py-2 flex items-center gap-2 sm:gap-3 shrink-0">
         <div className="w-5 shrink-0 flex items-center justify-center text-muted-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.25} />
         </div>
         <div
           data-testid="property-strip"
-          className="py-1 px-0.5 flex items-center gap-2 flex-wrap min-w-0 flex-1"
+          className="py-1 px-0.5 flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 flex-nowrap min-w-0 flex-1"
         >
           {/* Habit Type Segmented Tabs */}
           <Tabs
@@ -300,8 +402,12 @@ export function HabitView(props: HabitViewProps) {
             className="shrink-0"
           >
             <TabsList size="xs" pillLayoutId="habit-view-type-pill">
-              <TabsTrigger value="boolean">Yes or No</TabsTrigger>
-              <TabsTrigger value="measurable">Measurable</TabsTrigger>
+              <TabsTrigger value="boolean" className="px-2 sm:px-2.5">
+                Yes or No
+              </TabsTrigger>
+              <TabsTrigger value="measurable" className="px-2 sm:px-2.5">
+                Measurable
+              </TabsTrigger>
             </TabsList>
           </Tabs>
 
@@ -315,20 +421,20 @@ export function HabitView(props: HabitViewProps) {
               setFrequencyOpen((prev) => !prev);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
+              "inline-flex items-center gap-1 sm:gap-1.5 text-xs sm:text-[13px] font-medium px-2 sm:px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none min-w-0",
               frequencyOpen
                 ? "bg-accent border-border-strong text-foreground font-semibold"
                 : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
             )}
           >
             <Repeat
-              className="h-3.5 w-3.5 text-muted-foreground"
+              className="h-3.5 w-3.5 text-muted-foreground shrink-0"
               strokeWidth={2.25}
             />
-            <span>{frequencyLabel}</span>
+            <span className="truncate">{frequencyLabel}</span>
             <ChevronDown
               className={cn(
-                "h-3 w-3 text-muted-foreground transition-transform",
+                "h-3 w-3 text-muted-foreground transition-transform shrink-0",
                 frequencyOpen && "rotate-180",
               )}
               strokeWidth={2.25}
@@ -341,12 +447,12 @@ export function HabitView(props: HabitViewProps) {
       <div className="flex-1 overflow-y-auto min-h-0 px-4 py-2.5 space-y-2">
         {/* Row 1: Target row when Measurable */}
         <CollapsibleReveal open={habitType === "measurable"}>
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted/40 transition-seijaku-fast">
+          <div className="flex items-center gap-2.5 sm:gap-3 px-1.5 sm:px-3 py-2.5 rounded-md hover:bg-muted/40 transition-seijaku-fast">
             <IconCell className="items-center pt-0 text-muted-foreground">
               <Target className="h-4 w-4" strokeWidth={2.25} />
             </IconCell>
-            <div className="flex items-center gap-2 flex-1 flex-wrap">
-              <span className="text-xs sm:text-sm font-medium text-muted-foreground">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0 flex-nowrap">
+              <span className="hidden sm:inline text-sm font-medium text-muted-foreground shrink-0">
                 Target:
               </span>
               <NumberField
@@ -357,8 +463,8 @@ export function HabitView(props: HabitViewProps) {
                 showSteppers={false}
                 placeholder="0"
                 aria-label="Target value"
-                className="w-16"
-                inputClassName="w-16 text-center text-xs sm:text-[13px] px-1.5"
+                className="w-14 sm:w-16 shrink-0"
+                inputClassName="w-14 sm:w-16 text-center text-xs sm:text-[13px] px-1.5"
               />
               <input
                 type="text"
@@ -366,48 +472,55 @@ export function HabitView(props: HabitViewProps) {
                 aria-label="Target unit"
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className="h-8 px-2.5 text-xs sm:text-[13px] rounded-lg border border-border/80 bg-background w-28 outline-none placeholder:text-muted-foreground/60 text-foreground focus:ring-1 focus:ring-brand"
+                className="h-8 px-2 sm:px-2.5 text-xs sm:text-[13px] rounded-lg border border-border/80 bg-background flex-1 min-w-0 sm:flex-none sm:w-28 outline-none placeholder:text-muted-foreground/60 text-foreground focus:ring-1 focus:ring-brand"
               />
-              <Tabs
-                value={targetType}
-                onValueChange={(val) => {
-                  if (val) {
-                    trigger("toggle");
-                    setTargetType(val as TargetType);
-                  }
-                }}
-                className="shrink-0"
+              <div
+                role="radiogroup"
+                aria-label="Target type"
+                className="flex items-center gap-1 shrink-0"
               >
-                <TabsList size="xs" pillLayoutId="habit-view-target-type-pill">
-                  <TabsTrigger
-                    value="at_least"
-                    aria-label="At least"
-                    className="flex items-center gap-1"
-                  >
-                    <span>≥</span>
-                    <span className="hidden sm:inline text-[11px]">
-                      At least
-                    </span>
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="at_most"
-                    aria-label="At most"
-                    className="flex items-center gap-1"
-                  >
-                    <span>≤</span>
-                    <span className="hidden sm:inline text-[11px]">
-                      At most
-                    </span>
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+                {(
+                  [
+                    { value: "at_least", symbol: "≥", label: "At least" },
+                    { value: "at_most", symbol: "≤", label: "At most" },
+                  ] as const
+                ).map((option) => {
+                  const active = targetType === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={option.label}
+                      onClick={() => {
+                        if (!active) {
+                          trigger("toggle");
+                          setTargetType(option.value);
+                        }
+                      }}
+                      className={cn(
+                        "relative h-7 sm:h-8 px-3 sm:px-2.5 rounded-md text-xs sm:text-[13px] font-medium border transition-seijaku-fast cursor-pointer inline-flex items-center gap-1 before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']",
+                        active
+                          ? "bg-accent border-border-strong text-brand-text font-semibold"
+                          : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
+                      )}
+                    >
+                      <span>{option.symbol}</span>
+                      <span className="hidden sm:inline text-[11px]">
+                        {option.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </CollapsibleReveal>
 
         {/* Inline Frequency Expansion */}
         <CollapsibleReveal open={frequencyOpen}>
-          <div className="space-y-2 pt-1.5 pb-2 my-1 pl-2.5 ml-2 border-l-2 border-brand/40 rounded-r-md">
+          <div className="space-y-2 pt-1.5 pb-2 my-1 pl-2.5 ml-1.5 sm:ml-2 border-l-2 border-brand/40 rounded-r-md">
             <HabitFrequencyField
               count={frequencyCount}
               period={frequencyPeriod}
@@ -423,7 +536,7 @@ export function HabitView(props: HabitViewProps) {
         <div>
           <HabitDisclosureRow
             icon={
-              <SlidersHorizontal
+              <Settings2
                 className="h-4 w-4 text-muted-foreground"
                 strokeWidth={2.25}
               />
@@ -434,7 +547,7 @@ export function HabitView(props: HabitViewProps) {
             onOpenChange={setMoreOpen}
           />
           <CollapsibleReveal open={moreOpen}>
-            <div className="space-y-1.5 pt-1.5 pb-1 my-1 pl-2.5 ml-2 border-l-2 border-brand/40 rounded-r-md">
+            <div className="space-y-1.5 pt-1.5 pb-1 my-1 pl-2 sm:pl-2.5 ml-1 sm:ml-2 border-l-2 border-brand/40 rounded-r-md">
               <HabitQuestionField
                 question={question}
                 onQuestionChange={setQuestion}
@@ -445,13 +558,28 @@ export function HabitView(props: HabitViewProps) {
                 onReminderTimeChange={setReminderTime}
                 reminderDays={reminderDays}
                 onReminderDaysChange={setReminderDays}
+                showOnCalendar={showOnCalendar}
+                onShowOnCalendarChange={setShowOnCalendar}
               />
+              {setAllowFocusTimer && (
+                <HabitFocusField
+                  allowFocusTimer={allowFocusTimer}
+                  onAllowFocusTimerChange={setAllowFocusTimer}
+                />
+              )}
+              {(allowFocusTimer || (!!reminderTime && !!showOnCalendar)) &&
+                setDefaultDurationMinutes && (
+                  <HabitDurationField
+                    defaultDurationMinutes={defaultDurationMinutes ?? null}
+                    onDefaultDurationMinutesChange={setDefaultDurationMinutes}
+                  />
+                )}
             </div>
           </CollapsibleReveal>
         </div>
 
         {/* Notes Textarea */}
-        <div className="flex items-start gap-3 px-3 py-2.5 rounded-md hover:bg-muted/40 transition-colors">
+        <div className="flex items-start gap-3 px-3 py-3 mt-1 border-t border-border/50 rounded-md hover:bg-muted/40 transition-colors">
           <IconCell className="pt-[5px]">
             <AlignLeft
               className="h-4 w-4 text-muted-foreground"
@@ -465,7 +593,7 @@ export function HabitView(props: HabitViewProps) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={1}
-            className="flex-1 bg-transparent border-0 outline-none resize-none text-xs sm:text-[14px] text-foreground placeholder:text-muted-foreground/60 leading-relaxed p-0 min-h-6 field-sizing-content max-h-32"
+            className="flex-1 bg-transparent border-0 outline-none resize-none text-base sm:text-[14px] text-foreground placeholder:text-muted-foreground/60 leading-relaxed p-0 min-h-7 field-sizing-content max-h-32"
           />
         </div>
       </div>

@@ -9,7 +9,10 @@ import {
   useCallback,
 } from "react";
 import { useIsRestoring, useQueryClient } from "@tanstack/react-query";
-import { setMutationNetworkMode } from "@/components/QueryProvider";
+import {
+  getStartupSession,
+  setMutationNetworkMode,
+} from "@/components/QueryProvider";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
@@ -193,16 +196,26 @@ export function AuthProvider({
     const auth = getDataAdapter().auth;
 
     const checkSession = async ({ isStartup = true } = {}) => {
+      const startedAsGuest = isStartup && (initialIsGuest || hasGuestFlag());
+      if (startedAsGuest) {
+        setGuestFlag();
+        setUser(makeGuestUser());
+        setIsGuestMode(true);
+        setLoading(false);
+      }
       try {
-        const currentSession = await auth.getSession();
+        const currentSession = isStartup
+          ? await getStartupSession(queryClient)
+          : await auth.getSession();
         if (cancelled) return;
         if (currentSession) {
           await applyRealSession(currentSession as unknown as Session);
-        } else {
+        } else if (!startedAsGuest) {
           applyNoRealSession({ allowInitialGuest: true, isStartup });
         }
       } catch (err) {
         if (cancelled) return;
+        if (startedAsGuest) return;
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           setOfflineSessionUnverified(true);
         } else {

@@ -1,13 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { format } from "date-fns";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { HabitInsightsPanel } from "@/components/habits/HabitInsightsPanel";
 import type { Habit } from "@/lib/types/habit";
 import * as useHabitsModule from "@/lib/hooks/useHabits";
 
+const mockMarkHabitMutate = vi.fn();
+
 vi.mock("@/lib/hooks/useHabits");
 vi.mock("@/lib/hooks/useHabitMutations", () => ({
-  useMarkHabitComplete: () => ({ mutate: vi.fn() }),
+  useMarkHabitComplete: () => ({ mutate: mockMarkHabitMutate }),
 }));
 vi.mock("@/components/habits/HabitHeatmap", () => ({
   HabitHeatmap: () => <div data-testid="habit-heatmap" />,
@@ -154,5 +156,91 @@ describe("HabitInsightsPanel", () => {
     render(<HabitInsightsPanel habit={weeklyHabit} />);
 
     expect(screen.getByText("3× / week")).toBeInTheDocument();
+  });
+
+  it("renders quick entry logging in empty state and logs for the given entryDate", () => {
+    vi.mocked(useHabitsModule.useHabit).mockReturnValue({
+      data: { ...mockHabit, entries: [] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useHabitsModule.useHabit>);
+
+    render(<HabitInsightsPanel habit={mockHabit} entryDate="2026-06-10" />);
+
+    expect(screen.getByTestId("habit-quick-log-bar")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("habit-quick-log-toggle"));
+
+    expect(mockMarkHabitMutate).toHaveBeenCalledWith({
+      habitId: "h1",
+      date: "2026-06-10",
+      value: 1,
+    });
+  });
+
+  it("renders measurable quick entry controls and increments for today", () => {
+    const todayKey = format(new Date(), "yyyy-MM-dd");
+    const measurableHabit: Habit = {
+      ...mockHabit,
+      id: "h-meas",
+      name: "Drink Water",
+      habit_type: "measurable",
+      target_value: 8,
+      unit: "cups",
+    };
+
+    vi.mocked(useHabitsModule.useHabit).mockReturnValue({
+      data: {
+        ...measurableHabit,
+        entries: [
+          {
+            id: "e-today",
+            habit_id: "h-meas",
+            date: todayKey,
+            value: 3,
+            created_at: `${todayKey}T08:00:00.000Z`,
+          },
+        ],
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useHabitsModule.useHabit>);
+
+    render(<HabitInsightsPanel habit={measurableHabit} />);
+
+    expect(screen.getByTestId("habit-quick-log-quantity")).toHaveTextContent(
+      "3/8 cups",
+    );
+    fireEvent.click(screen.getByTestId("habit-quick-log-increment"));
+
+    expect(mockMarkHabitMutate).toHaveBeenCalledWith({
+      habitId: "h-meas",
+      date: todayKey,
+      value: 4,
+    });
+    expect(
+      screen.queryByRole("link", { name: /Start focus/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("habit-focus-summary")).not.toBeInTheDocument();
+  });
+
+  it("renders Start focus and Focus time summary only for focus-enabled habits", () => {
+    const focusHabit: Habit = {
+      ...mockHabit,
+      id: "h-focus",
+      name: "Read",
+      allow_focus_timer: true,
+      default_duration_minutes: 30,
+    };
+
+    vi.mocked(useHabitsModule.useHabit).mockReturnValue({
+      data: { ...focusHabit, entries: [] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useHabitsModule.useHabit>);
+
+    render(<HabitInsightsPanel habit={focusHabit} />);
+
+    expect(screen.getByRole("link", { name: /Start focus/i })).toHaveAttribute(
+      "href",
+      "/focus",
+    );
+    expect(screen.getByTestId("habit-focus-summary")).toBeInTheDocument();
   });
 });

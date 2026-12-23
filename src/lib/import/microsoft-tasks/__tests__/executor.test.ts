@@ -129,6 +129,7 @@ describe("executeMicrosoftTasksImport & rollbackMicrosoftTasksImport", () => {
     expect(projectMutations.create).toHaveBeenCalledWith({
       name: "Work",
       color: expect.any(String),
+      _clientId: preview.projects[0].clientId,
     });
 
     // 2 calls to taskMutations.createMany: roots first, then steps
@@ -450,5 +451,52 @@ describe("executeMicrosoftTasksImport & rollbackMicrosoftTasksImport", () => {
         expect(item.parent_id).not.toBe("ms-graph-completed-root");
       }
     }
+  });
+
+  it("reuses the planned project _clientId when retrying the same preview after a failure", async () => {
+    const dataset: MicrosoftTasksDataset = {
+      lists: [
+        {
+          id: "list-retry",
+          displayName: "Retry Work",
+          isOwner: true,
+          isShared: false,
+          wellknownListName: "none",
+          tasks: [],
+        },
+      ],
+      tasksByListId: {
+        "list-retry": [
+          {
+            id: "t1",
+            title: "Task 1",
+            importance: "normal",
+            status: "notStarted",
+            checklistItems: [],
+            isReminderOn: false,
+          },
+        ],
+      },
+    };
+
+    const preview = planMicrosoftTasksImport(dataset);
+    expect(preview.projects[0].clientId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+
+    vi.mocked(taskMutations.createMany).mockRejectedValueOnce(
+      new Error("Transient task insert error"),
+    );
+
+    await expect(executeMicrosoftTasksImport(preview)).rejects.toThrow(
+      MicrosoftTasksImportFailure,
+    );
+
+    await executeMicrosoftTasksImport(preview);
+
+    const createCalls = vi.mocked(projectMutations.create).mock.calls;
+    expect(createCalls).toHaveLength(2);
+    expect(createCalls[0][0]._clientId).toBe(preview.projects[0].clientId);
+    expect(createCalls[1][0]._clientId).toBe(preview.projects[0].clientId);
   });
 });

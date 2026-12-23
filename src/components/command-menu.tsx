@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { buildSettingsSectionHref } from "@/lib/settings/sections";
 import { useTheme } from "next-themes";
 import { parseISO } from "date-fns";
 import {
@@ -35,7 +36,11 @@ import {
   ArrowRight,
   Scissors,
   SlidersHorizontal,
+  Award,
+  Link2,
+  X,
 } from "lucide-react";
+import { buildLogWinInput } from "@/components/tasks/LogWinPopover";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 import {
@@ -66,6 +71,8 @@ import {
 import { useAddMeetKagelin } from "@/lib/hooks/useAddMeetKagelin";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useTasks } from "@/lib/hooks/useTasks";
+import { useProjects } from "@/lib/hooks/useProjects";
+import { useAttachTaskLabels } from "@/lib/hooks/useLabels";
 import { useHabits } from "@/lib/hooks/useHabits";
 import { useCalendarEventsList } from "@/lib/hooks/useCalendarEventsList";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
@@ -77,7 +84,17 @@ import { formatModChord } from "@/lib/utils/platform";
 import { copyTodayAsMarkdown } from "@/lib/utils/today-markdown";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { ReadableText } from "@/components/encryption/ReadableText";
-import { parseTaskInput, formatTaskNlpChip } from "@/lib/utils/nlp-task";
+import { appendLinksToDescription } from "@/lib/utils/link-utils";
+import { getBackspaceDismissKey } from "@/lib/utils/nlp-shared";
+import {
+  appendDurationToDescription,
+  parseTaskDraft,
+  type ParsedTaskDraft,
+} from "@/lib/utils/nlp-task";
+import { parseEventInput } from "@/lib/utils/nlp-event";
+import { parseHabitInput } from "@/lib/utils/nlp-habit";
+import { useCreateCalendarEvent } from "@/lib/hooks/useCalendarEventMutations";
+import { useCreateHabit } from "@/lib/hooks/useHabitMutations";
 import {
   CHECKLIST_PASTE_MAX_ITEMS,
   parseChecklistPaste,
@@ -110,7 +127,48 @@ const MAX_BULK_PREVIEW_ITEMS = 5;
 interface StagedBulkTask {
   raw: string;
   content: string;
-  parsed: ReturnType<typeof parseTaskInput>;
+  parsed: ParsedTaskDraft;
+  dismissedKeys?: string[];
+}
+
+function buildQuickTaskCreateInput(draft: ParsedTaskDraft, clientId: string) {
+  const withDuration =
+    draft.durationMinutes != null
+      ? appendDurationToDescription("", draft.durationMinutes)
+      : "";
+  const description =
+    draft.links.length > 0
+      ? appendLinksToDescription(withDuration, draft.links)
+      : withDuration;
+  return {
+    content: draft.cleanedTitle,
+    ...(description ? { description } : {}),
+    ...(draft.priority != null ? { priority: draft.priority } : {}),
+    ...(draft.projectId ? { project_id: draft.projectId } : {}),
+    ...(draft.recurrence ? { recurrence: draft.recurrence } : {}),
+    ...(draft.date && draft.dateField
+      ? { [draft.dateField]: draft.date.toISOString() }
+      : {}),
+    _clientId: clientId,
+  };
+}
+
+type CaptureMode = "task" | "event" | "habit";
+
+function parseCaptureMode(trimmedStart: string): {
+  mode: CaptureMode;
+  raw: string;
+} | null {
+  if (!trimmedStart.startsWith(">")) return null;
+  const eventMatch = /^>e(?:vent)?\s+([\s\S]*)$/i.exec(trimmedStart);
+  if (eventMatch) {
+    return { mode: "event", raw: eventMatch[1] };
+  }
+  const habitMatch = /^>h(?:abit)?\s+([\s\S]*)$/i.exec(trimmedStart);
+  if (habitMatch) {
+    return { mode: "habit", raw: habitMatch[1] };
+  }
+  return { mode: "task", raw: trimmedStart.slice(1).trimStart() };
 }
 
 interface StagedBulkPaste {
@@ -263,6 +321,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: tasks = [] } = useTasks();
+  const { data: projects = [] } = useProjects();
   const [showSignOutConfirm, setShowSignOutConfirm] = React.useState(false);
   const { setTheme, resolvedTheme } = useTheme();
   const { openAddTask } = useTaskActions();
@@ -293,11 +352,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const [actionTargetTask, setActionTargetTask] = React.useState<Task | null>(
     null,
   );
+  const [isLogWinMode, setIsLogWinMode] = React.useState(false);
   const [stagedBulkPaste, setStagedBulkPaste] =
     React.useState<StagedBulkPaste | null>(null);
+  const [dismissedQuickCaptureKeys, setDismissedQuickCaptureKeys] =
+    React.useState<string[]>([]);
 
   const createTask = useCreateTask();
   const createTasks = useCreateTasks();
+  const createCalendarEvent = useCreateCalendarEvent();
+  const createHabit = useCreateHabit();
+  const attachTaskLabels = useAttachTaskLabels();
   const toggleTask = useToggleTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
@@ -306,39 +371,104 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   React.useEffect(() => {
     if (!open) {
       setActionTargetTask(null);
+      setIsLogWinMode(false);
       setStagedBulkPaste(null);
+      setDismissedQuickCaptureKeys([]);
       setSearch("");
       setSelectedValue("");
     }
   }, [open]);
 
   const trimmedStart = search.trimStart();
-  const isQuickCapture = !actionTargetTask && trimmedStart.startsWith(">");
-  const rawQuickCapture = isQuickCapture
-    ? trimmedStart.slice(1).trimStart()
-    : "";
-  const parsedQuickCapture = isQuickCapture
-    ? parseTaskInput(rawQuickCapture, new Date())
-    : null;
+  const capture =
+    !actionTargetTask && !isLogWinMode ? parseCaptureMode(trimmedStart) : null;
+  const captureMode = capture?.mode ?? null;
+  const isQuickCapture = capture !== null;
+  const rawQuickCapture = capture?.raw ?? "";
+  const parsedQuickCapture =
+    captureMode === "task"
+      ? parseTaskDraft(rawQuickCapture, new Date(), {
+          projects,
+          dismissedKeys: dismissedQuickCaptureKeys,
+        })
+      : null;
+  const parsedQuickEvent =
+    captureMode === "event"
+      ? parseEventInput(rawQuickCapture, new Date())
+      : null;
+  const parsedQuickHabit =
+    captureMode === "habit"
+      ? parseHabitInput(rawQuickCapture, { isGuestMode })
+      : null;
 
   const trimmedSearch = search.trim();
   const lowerSearch = trimmedSearch.toLowerCase();
   const showFallbackCreate =
     !actionTargetTask &&
-    !isQuickCapture &&
+    !isLogWinMode &&
+    captureMode === null &&
     trimmedSearch.length > 0 &&
     !lowerSearch.startsWith("h:") &&
     !lowerSearch.startsWith("e:");
 
+  const handleLogWin = (content: string) => {
+    const trimmed = content.trim();
+    if (!trimmed) return;
+    createTask.mutate(buildLogWinInput(trimmed));
+    notify.success("Win logged");
+    setIsLogWinMode(false);
+    setSearch("");
+    onOpenChange(false);
+  };
+
   const handleSearchChange = (value: string) => {
     setSearch(value);
-    if (stagedBulkPaste && !value.trimStart().startsWith(">")) {
+    const nextCapture = parseCaptureMode(value.trimStart());
+    if (nextCapture?.mode !== "task" || !nextCapture.raw.trim()) {
+      if (dismissedQuickCaptureKeys.length > 0) {
+        setDismissedQuickCaptureKeys([]);
+      }
+    }
+    if (stagedBulkPaste && nextCapture?.mode !== "task") {
       setStagedBulkPaste(null);
     }
   };
 
+  const dismissQuickCaptureToken = (key: string) => {
+    setDismissedQuickCaptureKeys((prev) =>
+      prev.includes(key) ? prev : [...prev, key],
+    );
+  };
+
+  const dismissBulkToken = (itemIndex: number, key: string) => {
+    setStagedBulkPaste((prev) => {
+      if (!prev) return prev;
+      const now = new Date();
+      return {
+        ...prev,
+        items: prev.items.map((item, idx) => {
+          if (idx !== itemIndex) return item;
+          const prevKeys = item.dismissedKeys ?? [];
+          const nextKeys = prevKeys.includes(key)
+            ? prevKeys
+            : [...prevKeys, key];
+          const nlp = parseTaskDraft(item.raw, now, {
+            projects,
+            dismissedKeys: nextKeys,
+          });
+          return {
+            ...item,
+            content: nlp.cleanedTitle,
+            parsed: nlp,
+            dismissedKeys: nextKeys,
+          };
+        }),
+      };
+    });
+  };
+
   const handleInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    if (!isQuickCapture) return;
+    if (captureMode !== "task") return;
     const text = e.clipboardData.getData("text/plain");
     const parsed = parseChecklistPaste(text);
     if (parsed.items.length < 2) return;
@@ -346,10 +476,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     e.preventDefault();
     const now = new Date();
     const items: StagedBulkTask[] = parsed.items.map((raw) => {
-      const nlp = parseTaskInput(raw, now);
+      const nlp = parseTaskDraft(raw, now, { projects });
       return {
         raw,
-        content: nlp ? nlp.cleanedTitle : raw,
+        content: nlp.cleanedTitle,
         parsed: nlp,
       };
     });
@@ -361,16 +491,25 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const handleCreateBulkTasks = (keepOpen: boolean) => {
     if (!stagedBulkPaste || stagedBulkPaste.items.length === 0) return;
+    const labelAttachments: Array<{ taskId: string; names: string[] }> = [];
     const payloads = stagedBulkPaste.items.map((item) => {
-      const datePayload = item.parsed
-        ? { [item.parsed.field]: item.parsed.date.toISOString() }
-        : {};
-      return {
-        content: item.content,
-        ...datePayload,
-      };
+      const clientId = crypto.randomUUID();
+      if (item.parsed.labels.length > 0) {
+        labelAttachments.push({ taskId: clientId, names: item.parsed.labels });
+      }
+      return buildQuickTaskCreateInput(item.parsed, clientId);
     });
-    createTasks.mutate(payloads);
+    if (labelAttachments.length > 0) {
+      createTasks.mutate(payloads, {
+        onSuccess: () => {
+          for (const attachment of labelAttachments) {
+            attachTaskLabels.mutate(attachment);
+          }
+        },
+      });
+    } else {
+      createTasks.mutate(payloads);
+    }
     const count = payloads.length;
     notify.success(
       stagedBulkPaste.truncated
@@ -389,18 +528,93 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const handleCreateQuickTask = (inputText: string, keepOpen: boolean) => {
     const cleanRaw = inputText.trim();
     if (!cleanRaw) return;
-    const parsed = parseTaskInput(cleanRaw, new Date());
-    const content = parsed ? parsed.cleanedTitle : cleanRaw;
-    const datePayload = parsed
-      ? { [parsed.field]: parsed.date.toISOString() }
-      : {};
-    createTask.mutate({
-      content,
-      ...datePayload,
+    const parsed = parseTaskDraft(cleanRaw, new Date(), {
+      projects,
+      dismissedKeys: dismissedQuickCaptureKeys,
     });
+    const clientId = crypto.randomUUID();
+    if (parsed.labels.length > 0) {
+      createTask.mutate(buildQuickTaskCreateInput(parsed, clientId), {
+        onSuccess: () => {
+          attachTaskLabels.mutate({
+            taskId: clientId,
+            names: parsed.labels,
+          });
+        },
+      });
+    } else {
+      createTask.mutate(buildQuickTaskCreateInput(parsed, clientId));
+    }
     notify.success("Task created");
+    setDismissedQuickCaptureKeys([]);
     if (keepOpen) {
       setSearch("> ");
+    } else {
+      setSearch("");
+      onOpenChange(false);
+    }
+  };
+
+  const handleCreateQuickEvent = (inputText: string, keepOpen: boolean) => {
+    const cleanRaw = inputText.trim();
+    if (!cleanRaw) return;
+    const parsed = parseEventInput(cleanRaw, new Date());
+    const start = parsed.start ?? new Date();
+    const durationMs =
+      !parsed.allDay && parsed.durationMinutes !== undefined
+        ? parsed.durationMinutes * 60_000
+        : 3_600_000;
+    const end = parsed.end ?? new Date(start.getTime() + durationMs);
+    createCalendarEvent.mutate({
+      title: parsed.title,
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      all_day: parsed.allDay,
+      recurrence_rule: parsed.recurrenceRule ?? undefined,
+    });
+    notify.success("Event created");
+    if (keepOpen) {
+      setSearch(">e ");
+    } else {
+      setSearch("");
+      onOpenChange(false);
+    }
+  };
+
+  const handleCreateQuickHabit = (inputText: string, keepOpen: boolean) => {
+    const cleanRaw = inputText.trim();
+    if (!cleanRaw) return;
+    const parsed = parseHabitInput(cleanRaw, { isGuestMode });
+    createHabit.mutate({
+      name: parsed.name,
+      habit_type: parsed.habit_type,
+      ...(parsed.frequency_count !== undefined
+        ? { frequency_count: parsed.frequency_count }
+        : {}),
+      ...(parsed.frequency_period !== undefined
+        ? { frequency_period: parsed.frequency_period }
+        : {}),
+      ...(parsed.frequency_days !== undefined
+        ? { frequency_days: parsed.frequency_days }
+        : {}),
+      ...(parsed.target_type !== undefined
+        ? { target_type: parsed.target_type }
+        : {}),
+      ...(parsed.target_value !== undefined
+        ? { target_value: parsed.target_value }
+        : {}),
+      ...(parsed.unit !== undefined ? { unit: parsed.unit } : {}),
+      ...(parsed.reminder_time !== undefined
+        ? { reminder_time: parsed.reminder_time }
+        : {}),
+      ...(parsed.reminder_days !== undefined
+        ? { reminder_days: parsed.reminder_days }
+        : {}),
+      ...(parsed.allow_focus_timer ? { allow_focus_timer: true } : {}),
+    });
+    notify.success("Habit created");
+    if (keepOpen) {
+      setSearch(">h ");
     } else {
       setSearch("");
       onOpenChange(false);
@@ -450,9 +664,43 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       }
     }
 
+    if (
+      e.key === "Backspace" &&
+      captureMode === "task" &&
+      !stagedBulkPaste &&
+      parsedQuickCapture &&
+      e.target instanceof HTMLInputElement
+    ) {
+      const prefixOffset = search.length - rawQuickCapture.length;
+      const selStart =
+        e.target.selectionStart !== null
+          ? e.target.selectionStart - prefixOffset
+          : null;
+      const selEnd =
+        e.target.selectionEnd !== null
+          ? e.target.selectionEnd - prefixOffset
+          : null;
+      const key = getBackspaceDismissKey(
+        parsedQuickCapture.tokens,
+        selStart,
+        selEnd,
+      );
+      if (key) {
+        e.preventDefault();
+        dismissQuickCaptureToken(key);
+        return;
+      }
+    }
+
     if (isQuickCapture && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
-      handleCreateQuickTask(rawQuickCapture, true);
+      if (captureMode === "event") {
+        handleCreateQuickEvent(rawQuickCapture, true);
+      } else if (captureMode === "habit") {
+        handleCreateQuickHabit(rawQuickCapture, true);
+      } else if (captureMode === "task") {
+        handleCreateQuickTask(rawQuickCapture, true);
+      }
       return;
     }
 
@@ -485,6 +733,12 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
           if (actionTargetTask) {
             e.preventDefault();
             setActionTargetTask(null);
+            return;
+          }
+          if (isLogWinMode) {
+            e.preventDefault();
+            setIsLogWinMode(false);
+            setSearch("");
           }
         }}
       >
@@ -514,27 +768,56 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               </button>
             </div>
           )}
+          {isLogWinMode && (
+            <div className="flex items-center justify-between border-b border-border bg-secondary px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Award
+                  className="h-3.5 w-3.5 shrink-0 text-brand-text"
+                  strokeWidth={2.25}
+                />
+                <span className="truncate font-medium">Log a Win</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogWinMode(false);
+                  setSearch("");
+                }}
+                className="shrink-0 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                Esc back
+              </button>
+            </div>
+          )}
           <CommandInput
             placeholder={
               actionTargetTask
                 ? "Filter task actions..."
-                : isMobile
-                  ? "Type a command or search..."
-                  : "Type a command or search, > to add task, or t:, h:, e:..."
+                : isLogWinMode
+                  ? "What did you finish today?"
+                  : captureMode === "event"
+                    ? "Lunch tomorrow 1-2pm weekly..."
+                    : captureMode === "habit"
+                      ? "Read 20m daily at 8am..."
+                      : isMobile
+                        ? "Type a command or search..."
+                        : "Type a command or search, > task, >e event, >h habit, or t:, h:, e:..."
             }
             value={search}
             onValueChange={handleSearchChange}
             onPaste={handleInputPaste}
           />
           <CommandList className="pb-2">
-            <CommandEmpty>
-              <EmptyState
-                icon={SearchX}
-                title="No results found"
-                description="Try a different search term or prefix (t:, h:, e:)."
-                className="py-8 gap-3"
-              />
-            </CommandEmpty>
+            {!isQuickCapture && (
+              <CommandEmpty>
+                <EmptyState
+                  icon={SearchX}
+                  title="No results found"
+                  description="Try a different search term or prefix (t:, h:, e:)."
+                  className="py-8 gap-3"
+                />
+              </CommandEmpty>
+            )}
 
             {actionTargetTask ? (
               <CommandGroup heading="Task Actions">
@@ -613,11 +896,101 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   <span>Delete task</span>
                 </CommandItem>
               </CommandGroup>
+            ) : isLogWinMode ? (
+              trimmedSearch ? (
+                <CommandGroup heading="Log a Win">
+                  <CommandItem
+                    forceMount
+                    value={`log-win-${trimmedSearch}`}
+                    onSelect={() => handleLogWin(trimmedSearch)}
+                  >
+                    <Award className="text-brand-text" strokeWidth={2.25} />
+                    <span>Log win: &ldquo;{trimmedSearch}&rdquo;</span>
+                  </CommandItem>
+                </CommandGroup>
+              ) : null
             ) : (
               <>
                 {isQuickCapture && (
-                  <CommandGroup heading="Quick Capture">
-                    {stagedBulkPaste ? (
+                  <CommandGroup
+                    forceMount
+                    heading={
+                      captureMode === "event"
+                        ? "Quick Event"
+                        : captureMode === "habit"
+                          ? "Quick Habit"
+                          : "Quick Capture"
+                    }
+                  >
+                    {captureMode === "event" ? (
+                      <CommandItem
+                        forceMount
+                        value="quick-capture-event-create"
+                        className="flex-col items-stretch gap-1.5"
+                        onSelect={() =>
+                          handleCreateQuickEvent(rawQuickCapture, false)
+                        }
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <CalendarPlus strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create event:
+                          </span>
+                          <span className="truncate min-w-0 flex-1">
+                            {parsedQuickEvent?.title ||
+                              rawQuickCapture.trim() ||
+                              "Type an event title…"}
+                          </span>
+                        </div>
+                        {parsedQuickEvent &&
+                          parsedQuickEvent.tokens.length > 0 && (
+                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                              {parsedQuickEvent.tokens.map((token) => (
+                                <span
+                                  key={token.key}
+                                  className="font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+                                >
+                                  {token.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                      </CommandItem>
+                    ) : captureMode === "habit" ? (
+                      <CommandItem
+                        forceMount
+                        value="quick-capture-habit-create"
+                        className="flex-col items-stretch gap-1.5"
+                        onSelect={() =>
+                          handleCreateQuickHabit(rawQuickCapture, false)
+                        }
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <PlusIcon strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create habit:
+                          </span>
+                          <span className="truncate min-w-0 flex-1">
+                            {parsedQuickHabit?.name ||
+                              rawQuickCapture.trim() ||
+                              "Type a habit name…"}
+                          </span>
+                        </div>
+                        {parsedQuickHabit &&
+                          parsedQuickHabit.tokens.length > 0 && (
+                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                              {parsedQuickHabit.tokens.map((token) => (
+                                <span
+                                  key={token.key}
+                                  className="font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+                                >
+                                  {token.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                      </CommandItem>
+                    ) : stagedBulkPaste ? (
                       <>
                         <CommandItem
                           forceMount
@@ -643,13 +1016,18 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                                 className="flex items-center justify-between gap-2 rounded px-2 py-0.5 text-xs text-muted-foreground"
                               >
                                 <span className="truncate">{item.content}</span>
-                                {item.parsed?.date && (
-                                  <span className="shrink-0 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground">
-                                    {formatTaskNlpChip(
-                                      item.parsed.field,
-                                      item.parsed.date,
-                                      item.parsed.hasTime,
-                                    )}
+                                {item.parsed.tokens.length > 0 && (
+                                  <span className="shrink-0 flex items-center gap-1 flex-wrap justify-end">
+                                    {item.parsed.tokens.map((token) => (
+                                      <TokenPreviewChip
+                                        key={token.key}
+                                        token={token}
+                                        variant="bulk"
+                                        onDismiss={(key) =>
+                                          dismissBulkToken(idx, key)
+                                        }
+                                      />
+                                    ))}
                                   </span>
                                 )}
                               </div>
@@ -669,26 +1047,35 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                       <CommandItem
                         forceMount
                         value="quick-capture-create"
+                        className="flex-col items-stretch gap-1.5"
                         onSelect={() =>
                           handleCreateQuickTask(rawQuickCapture, false)
                         }
                       >
-                        <PlusIcon strokeWidth={2.25} />
-                        <span className="font-medium">Create task:</span>
-                        <span className="truncate">
-                          {parsedQuickCapture
-                            ? parsedQuickCapture.cleanedTitle
-                            : rawQuickCapture.trim() || "Type a task title…"}
-                        </span>
-                        {parsedQuickCapture?.date && (
-                          <span className="ml-auto font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5">
-                            {formatTaskNlpChip(
-                              parsedQuickCapture.field,
-                              parsedQuickCapture.date,
-                              parsedQuickCapture.hasTime,
-                            )}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <PlusIcon strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create task:
                           </span>
-                        )}
+                          <span className="truncate min-w-0 flex-1">
+                            {parsedQuickCapture
+                              ? parsedQuickCapture.cleanedTitle
+                              : rawQuickCapture.trim() || "Type a task title…"}
+                          </span>
+                        </div>
+                        {parsedQuickCapture &&
+                          parsedQuickCapture.tokens.length > 0 && (
+                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                              {parsedQuickCapture.tokens.map((token) => (
+                                <TokenPreviewChip
+                                  key={token.key}
+                                  token={token}
+                                  variant="quick"
+                                  onDismiss={dismissQuickCaptureToken}
+                                />
+                              ))}
+                            </div>
+                          )}
                       </CommandItem>
                     )}
                   </CommandGroup>
@@ -724,6 +1111,16 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <CommandShortcut>N</CommandShortcut>
                   </CommandItem>
                   <CommandItem
+                    keywords={["win", "accomplishment", "done", "completed"]}
+                    onSelect={() => {
+                      setIsLogWinMode(true);
+                      setSearch("");
+                    }}
+                  >
+                    <Award strokeWidth={2.25} />
+                    <span>Log a Win</span>
+                  </CommandItem>
+                  <CommandItem
                     onSelect={() => runCommand(() => openAddHabit())}
                   >
                     <PlusIcon strokeWidth={2.25} />
@@ -753,16 +1150,18 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   </CommandItem>
                   <CommandItem
                     keywords={[
+                      "close the day",
                       "day cut",
                       "kire",
                       "rollover",
                       "overdue",
                       "triage",
+                      "shutdown",
                     ]}
                     onSelect={() => runCommand(() => setDayCutOpen(true))}
                   >
                     <Scissors strokeWidth={2.25} />
-                    <span>Day Cut — Close lingering tasks</span>
+                    <span>Close the Day</span>
                   </CommandItem>
                   <CommandItem
                     onSelect={() =>
@@ -979,11 +1378,184 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
                 <CommandGroup heading="Account">
                   <CommandItem
+                    keywords={[
+                      "theme",
+                      "density",
+                      "compact",
+                      "comfortable",
+                      "appearance",
+                    ]}
                     onSelect={() => runCommand(() => router.push("/settings"))}
                   >
                     <SettingsIcon strokeWidth={2.25} />
                     <span>Settings</span>
                     <CommandShortcut>6</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "interface",
+                      "display",
+                      "today limit",
+                      "daily brief",
+                      "time format",
+                      "12h",
+                      "24h",
+                      "haptics",
+                      "swipe",
+                      "shortcut tips",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          buildSettingsSectionHref("interface", Date.now()),
+                        ),
+                      )
+                    }
+                  >
+                    <SlidersHorizontal strokeWidth={2.25} />
+                    <span>Settings: Interface &amp; Display</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "notifications",
+                      "alerts",
+                      "push",
+                      "digest",
+                      "quiet hours",
+                      "reminders",
+                      "nudge",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          buildSettingsSectionHref("notifications", Date.now()),
+                        ),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: Notifications &amp; Alerts</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "goals",
+                      "target",
+                      "rings",
+                      "focus hours",
+                      "daily tasks",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          buildSettingsSectionHref("goals", Date.now()),
+                        ),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: Goals &amp; Target Rings</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "system",
+                      "privacy",
+                      "pwa",
+                      "install",
+                      "telemetry",
+                      "diagnostics",
+                      "logs",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          buildSettingsSectionHref("system", Date.now()),
+                        ),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: System, Privacy &amp; PWA</span>
+                  </CommandItem>
+                  {!isGuestMode && (
+                    <CommandItem
+                      keywords={[
+                        "profile",
+                        "identity",
+                        "name",
+                        "email",
+                        "avatar",
+                        "account",
+                      ]}
+                      onSelect={() =>
+                        runCommand(() =>
+                          router.push(
+                            buildSettingsSectionHref("profile", Date.now()),
+                          ),
+                        )
+                      }
+                    >
+                      <SettingsIcon strokeWidth={2.25} />
+                      <span>Settings: Profile &amp; Identity</span>
+                    </CommandItem>
+                  )}
+                  {!isGuestMode && (
+                    <CommandItem
+                      keywords={[
+                        "security",
+                        "encryption",
+                        "password",
+                        "recovery",
+                        "keys",
+                        "rotate",
+                        "passphrase",
+                        "e2e",
+                      ]}
+                      onSelect={() =>
+                        runCommand(() =>
+                          router.push(
+                            buildSettingsSectionHref("security", Date.now()),
+                          ),
+                        )
+                      }
+                    >
+                      <SettingsIcon strokeWidth={2.25} />
+                      <span>Settings: Security &amp; Encryption</span>
+                    </CommandItem>
+                  )}
+                  <CommandItem
+                    keywords={[
+                      "backup",
+                      "webdav",
+                      "export",
+                      "import",
+                      "migration",
+                      "snapshot",
+                      "zip",
+                      "restore",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          buildSettingsSectionHref("backup", Date.now()),
+                        ),
+                      )
+                    }
+                  >
+                    <SettingsIcon strokeWidth={2.25} />
+                    <span>Settings: Backup &amp; Data</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["danger", "delete", "clear", "reset demo"]}
+                    onSelect={() =>
+                      runCommand(() =>
+                        router.push(
+                          buildSettingsSectionHref("danger", Date.now()),
+                        ),
+                      )
+                    }
+                  >
+                    <Trash2 strokeWidth={2.25} />
+                    <span>Settings: Danger Zone</span>
                   </CommandItem>
                   <CommandItem
                     onSelect={() =>
@@ -1047,13 +1619,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             <span>
               {actionTargetTask
                 ? "↑↓ Select · ↵ Run action · Esc Back"
-                : isQuickCapture
-                  ? stagedBulkPaste
-                    ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
-                    : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
-                  : selectedValue.startsWith("task-")
-                    ? "↑↓ Navigate · ↵ Open · Tab Actions · > Quick add"
-                    : "↑↓ Navigate · ↵ Open · > Quick add"}
+                : captureMode === "event"
+                  ? "↵ Create event · ⌘/Ctrl+↵ Add another · Esc Close"
+                  : captureMode === "habit"
+                    ? "↵ Create habit · ⌘/Ctrl+↵ Add another · Esc Close"
+                    : captureMode === "task"
+                      ? stagedBulkPaste
+                        ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
+                        : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
+                      : selectedValue.startsWith("task-")
+                        ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event · >h Habit"
+                        : "↑↓ Navigate · ↵ Open · > Task · >e Event · >h Habit"}
             </span>
           </div>
         </div>
@@ -1068,9 +1644,87 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         }}
       />
 
-      {dayCutOpen && (
-        <DayCutDialog open={dayCutOpen} onOpenChange={setDayCutOpen} />
-      )}
+      <DayCutDialog open={dayCutOpen} onOpenChange={setDayCutOpen} />
     </>
+  );
+}
+
+function TokenPreviewChip({
+  token,
+  variant,
+  onDismiss,
+}: {
+  token: ParsedTaskDraft["tokens"][number];
+  variant: "bulk" | "quick";
+  onDismiss: (key: string) => void;
+}) {
+  const isUnmatchedProject =
+    token.kind === "project" && token.projectId === null;
+  const isLink = token.kind === "link";
+  const isBulk = variant === "bulk";
+
+  return (
+    <span
+      data-testid={
+        isLink
+          ? isBulk
+            ? "command-bulk-chip-link"
+            : "command-quick-chip-link"
+          : undefined
+      }
+      className={
+        isUnmatchedProject
+          ? isBulk
+            ? "shrink-0 font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
+            : "font-mono text-[11px] bg-muted border border-dashed border-border rounded px-1.5 py-0.5 text-muted-foreground"
+          : isBulk
+            ? "shrink-0 inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5 text-foreground"
+            : "inline-flex items-center gap-1 font-mono text-[11px] bg-secondary border border-border rounded px-1.5 py-0.5"
+      }
+    >
+      {isLink && (
+        <Link2
+          className="h-3 w-3 shrink-0 text-brand-text"
+          strokeWidth={2.25}
+        />
+      )}
+      <span
+        className={
+          isLink
+            ? isBulk
+              ? "max-w-[160px] truncate"
+              : "max-w-[200px] truncate"
+            : undefined
+        }
+      >
+        {isUnmatchedProject ? `${token.label} — stays in title` : token.label}
+      </span>
+      {isLink && (
+        <button
+          type="button"
+          aria-label={`Ignore detected link ${token.label}`}
+          data-testid={
+            isBulk
+              ? "command-bulk-chip-dismiss-link"
+              : "command-quick-chip-dismiss-link"
+          }
+          onPointerDown={
+            isBulk
+              ? undefined
+              : (e) => {
+                  e.stopPropagation();
+                }
+          }
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onDismiss(token.key);
+          }}
+          className="hover:text-muted-foreground transition-colors rounded cursor-pointer"
+        >
+          <X className="h-3 w-3" strokeWidth={2.25} />
+        </button>
+      )}
+    </span>
   );
 }

@@ -12,6 +12,7 @@ import {
 import type { CreateHabitInput } from "../mutations/habit";
 import { PROJECT_COLORS } from "../constants/colors";
 import { periodForFrequencyDays } from "../utils/habit-frequency";
+import { shouldDefaultAllowFocusTimer } from "../utils/habit-focus";
 
 export interface UhabitsRawSource {
   habits: Record<string, unknown>[];
@@ -222,6 +223,7 @@ export function toCreateHabitInput(habit: ImportedHabit): CreateHabitInput {
     question: habit.question ?? undefined,
     reminder_time: habit.reminder_time ?? undefined,
     reminder_days: habit.reminder_days ?? undefined,
+    allow_focus_timer: habit.allow_focus_timer,
     source_uuid: habit.source_uuid ?? undefined,
   };
 }
@@ -311,6 +313,19 @@ export function mapUhabitsToKanso(
       ? `${String(rawHabit.reminder_hour).padStart(2, "0")}:${String(rawHabit.reminder_min).padStart(2, "0")}`
       : null;
 
+    const habitType: HabitType = isMeasurable ? "measurable" : "boolean";
+    const targetType = isMeasurable
+      ? (rawHabit.target_type as number) === 1
+        ? "at_most"
+        : "at_least"
+      : null;
+    const targetValue = isMeasurable
+      ? typeof rawHabit.target_value === "number"
+        ? rawHabit.target_value
+        : Number(rawHabit.target_value) || null
+      : null;
+    const unit = isMeasurable ? (rawHabit.unit as string) || null : null;
+
     habits.push({
       id,
       user_id: "",
@@ -330,21 +345,19 @@ export function mapUhabitsToKanso(
           ? (rawHabit.position as number)
           : habits.length,
       source_uuid: (rawHabit.uuid as string | undefined) ?? null,
-      habit_type: isMeasurable ? "measurable" : "boolean",
-      target_type: isMeasurable
-        ? (rawHabit.target_type as number) === 1
-          ? "at_most"
-          : "at_least"
-        : null,
-      target_value: isMeasurable
-        ? typeof rawHabit.target_value === "number"
-          ? rawHabit.target_value
-          : Number(rawHabit.target_value) || null
-        : null,
-      unit: isMeasurable ? (rawHabit.unit as string) || null : null,
+      habit_type: habitType,
+      target_type: targetType,
+      target_value: targetValue,
+      unit,
       question: (rawHabit.question as string) || null,
       reminder_time,
       reminder_days,
+      allow_focus_timer: shouldDefaultAllowFocusTimer({
+        habit_type: habitType,
+        target_type: targetType,
+        unit,
+        show_on_calendar: false,
+      }),
       ...(frequency && {
         frequency_count: frequency.count,
         frequency_days: frequency.days,

@@ -16,8 +16,10 @@ import { cn } from "@/lib/utils";
 import { computeTickInterval } from "@/lib/utils/chart-ticks";
 import {
   aggregateTrendData,
+  getTrendGranularity,
   type AggregatedTrendPoint,
   type TrendDataPoint,
+  type TrendGranularity,
 } from "@/lib/utils/chart-aggregation";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { useHaptic } from "@/lib/hooks/useHaptic";
@@ -86,6 +88,10 @@ interface FocusTrendChartProps {
   periodLabel?: string;
   period?: StatsPeriod;
   className?: string;
+  onSelectBucket?: (
+    point: AggregatedTrendPoint,
+    granularity: TrendGranularity,
+  ) => void;
 }
 
 export function FocusTrendChart({
@@ -93,6 +99,7 @@ export function FocusTrendChart({
   periodLabel = "Last 7 days (ends today)",
   period = "7d",
   className,
+  onSelectBucket,
 }: FocusTrendChartProps) {
   const hasData = data.some((d) => d.hours > 0 || d.tasksCompleted > 0);
   const isMobile = useIsMobile();
@@ -130,6 +137,18 @@ export function FocusTrendChart({
         if (isMobile) {
           trigger("tick");
         }
+      }
+    }
+  };
+
+  const granularity = getTrendGranularity(period);
+
+  const handleChartClick = (state: { activeTooltipIndex?: unknown }) => {
+    if (!onSelectBucket) return;
+    if (typeof state?.activeTooltipIndex === "number") {
+      const point = chartData[state.activeTooltipIndex];
+      if (point) {
+        onSelectBucket(point, granularity);
       }
     }
   };
@@ -219,7 +238,19 @@ export function FocusTrendChart({
                 <tbody>
                   {chartData.map((d) => (
                     <tr key={d.date}>
-                      <td>{d.label}</td>
+                      <td>
+                        {onSelectBucket ? (
+                          <button
+                            type="button"
+                            onClick={() => onSelectBucket(d, granularity)}
+                            aria-label={`View activity for ${d.tooltipLabel}: ${d.hours} hours focus, ${d.tasksCompleted} tasks completed`}
+                          >
+                            {d.label}
+                          </button>
+                        ) : (
+                          d.label
+                        )}
+                      </td>
                       <td>{d.hours} hours</td>
                       <td>{d.tasksCompleted} tasks</td>
                     </tr>
@@ -231,12 +262,14 @@ export function FocusTrendChart({
             <ResponsiveContainer width="100%" height={isMobile ? 230 : 200}>
               <ComposedChart
                 data={chartData}
+                style={onSelectBucket ? { cursor: "pointer" } : undefined}
                 margin={{
                   top: 12,
                   right: 0,
                   bottom: 0,
                   left: isMobile ? -6 : 0,
                 }}
+                onClick={handleChartClick}
                 onMouseMove={handleChartMove}
                 onTouchMove={handleChartMove}
                 onMouseLeave={handleChartLeave}

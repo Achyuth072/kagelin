@@ -3,13 +3,17 @@
 import { X } from "lucide-react";
 import { EventView } from "./EventView";
 import { TaskDetailPanel } from "@/components/tasks/TaskDetailPanel";
+import { HabitDetailPanel } from "@/components/habits/HabitDetailPanel";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
+import type { Habit } from "@/lib/types/habit";
 import type { Task } from "@/lib/types/task";
 
 export type CalendarInspectorItem =
-  { kind: "event"; event: CalendarEventUI } | { kind: "task"; task: Task };
+  | { kind: "event"; event: CalendarEventUI }
+  | { kind: "task"; task: Task }
+  | { kind: "habit"; habit: Habit; date?: string };
 
 export interface CalendarInspectorPanelProps {
   item: CalendarInspectorItem | null;
@@ -27,6 +31,12 @@ export function CalendarInspectorPanel({
     <div className="h-full w-full rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm">
       {item?.kind === "task" ? (
         <TaskDetailPanel task={item.task} onClose={onClose} />
+      ) : item?.kind === "habit" ? (
+        <HabitDetailPanel
+          habit={item.habit}
+          entryDate={item.date}
+          onClose={onClose}
+        />
       ) : item?.kind === "event" ? (
         <div className="flex flex-col h-full bg-card">
           <div className="shrink-0 flex items-center justify-end gap-2 px-4 pt-3">

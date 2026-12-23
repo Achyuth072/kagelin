@@ -28,7 +28,6 @@ import type { HabitWithEntries } from "@/lib/hooks/useHabits";
 import { useReorderHabits } from "@/lib/hooks/useHabitMutations";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
-import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { computeReorderPairs } from "@/lib/utils/habit-dnd";
 import { getHabitIcon } from "@/components/habits/shared/HabitIconPicker";
 import {
@@ -57,7 +56,7 @@ interface HabitCompactListProps {
 }
 
 const FILTER_BUTTON_BASE_CLASS =
-  "relative px-2.5 py-1.5 min-h-[32px] rounded-md text-[11px] font-medium transition-colors motion-reduce:transition-none";
+  "relative px-2.5 py-1.5 min-h-[32px] rounded-md border text-[11px] font-medium transition-colors motion-reduce:transition-none";
 
 function horizonForWidth(width: number): RollingHorizon {
   if (width >= 1160) return 21;
@@ -77,7 +76,7 @@ function CompactHeaderDayCells({ days }: { days: RollingDay[] }) {
             className={cn(
               "flex flex-col items-center justify-center leading-none py-1 rounded-md transition-colors",
               d.isToday
-                ? "bg-foreground text-background font-semibold px-1 py-0.5"
+                ? "bg-brand text-brand-foreground font-semibold px-1 py-0.5"
                 : "text-muted-foreground",
             )}
           >
@@ -102,7 +101,6 @@ export function HabitCompactList({
   rowAction = "edit",
 }: HabitCompactListProps) {
   const isDesktop = useUiStore((s) => s.isDesktop);
-  const isSmUp = useMediaQuery("(min-width: 640px)");
   const { trigger: triggerHaptic } = useHaptic();
   const reorderMutation = useReorderHabits();
 
@@ -141,7 +139,7 @@ export function HabitCompactList({
   const now = new Date();
   const summary = deriveHabitsContextSummary(habits, now);
   const pendingCount = summary.pendingHabits.length;
-  const isFiltered = !isSmUp && filter === "pending";
+  const isFiltered = filter === "pending";
 
   const handleFilterChange = (next: "all" | "pending") => {
     if (next === filter) return;
@@ -245,24 +243,23 @@ export function HabitCompactList({
         className="w-full max-w-7xl flex flex-col rounded-xl border border-border bg-card overflow-x-clip"
       >
         <div className="flex items-center justify-between gap-x-3 px-4 py-2.5 bg-secondary border-b border-border rounded-t-xl select-none">
-          <div
-            data-testid="mobile-summary-strip"
-            className="flex sm:hidden items-center justify-between gap-2 w-full min-w-0"
-          >
-            <div className="flex items-center gap-2 min-w-0 text-[11px] font-mono tabular-nums text-muted-foreground">
+          <div className="flex items-center gap-2.5 min-w-0 max-sm:w-full max-sm:justify-between">
+            <div
+              data-testid="mobile-summary-strip"
+              className="flex items-center gap-2 min-w-0 text-[11px] font-mono tabular-nums text-muted-foreground"
+            >
               <span className="font-medium text-foreground">
                 {summary.doneTodayCount}/{habits.length} done
               </span>
-              <span aria-hidden="true" className="text-border">
-                ·
+              <span className="text-[11px] font-mono font-medium bg-card border border-border text-muted-foreground px-2 py-0.5 rounded-full tabular-nums">
+                Avg {summary.averageScore}%
               </span>
-              <span>Avg {summary.averageScore}%</span>
             </div>
 
             <div
               role="group"
               aria-label="Filter habits"
-              className="inline-flex items-center gap-0.5 rounded-lg bg-card border border-border p-0.5 shrink-0"
+              className="inline-flex items-center gap-0.5 rounded-lg bg-secondary border border-border p-0.5 shrink-0"
             >
               <button
                 type="button"
@@ -271,8 +268,8 @@ export function HabitCompactList({
                 className={cn(
                   FILTER_BUTTON_BASE_CLASS,
                   filter === "all"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-card border-border text-foreground shadow-xs"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 All
@@ -285,8 +282,8 @@ export function HabitCompactList({
                   FILTER_BUTTON_BASE_CLASS,
                   "inline-flex items-center gap-1",
                   filter === "pending"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-card border-border text-foreground shadow-xs"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <span>Pending</span>
@@ -297,15 +294,6 @@ export function HabitCompactList({
                 )}
               </button>
             </div>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-2.5 min-w-0">
-            <span className="text-xs font-semibold tracking-tight uppercase text-foreground">
-              Habits
-            </span>
-            <span className="text-[11px] font-mono font-medium bg-card border border-border text-muted-foreground px-2 py-0.5 rounded-full tabular-nums">
-              {summary.doneTodayCount} of {habits.length} done today
-            </span>
           </div>
 
           <div className="hidden sm:flex items-center gap-x-3 shrink-0">

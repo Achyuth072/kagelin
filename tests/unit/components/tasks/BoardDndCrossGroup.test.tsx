@@ -245,6 +245,10 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         setHabitViewMode: vi.fn(),
         showDailyBrief: true,
         setShowDailyBrief: vi.fn(),
+        todayLimit: 5,
+        setTodayLimit: vi.fn(),
+        dailyCapacityHours: 8,
+        setDailyCapacityHours: vi.fn(),
         statsPeriod: "30d",
         setStatsPeriod: vi.fn(),
         isProjectsOpen: true,
@@ -325,6 +329,9 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         calendarTaskRailOpen: false,
         setCalendarTaskRailOpen: vi.fn(),
         toggleCalendarTaskRail: vi.fn(),
+        threeStrikePrompt: null,
+        openThreeStrikePrompt: vi.fn(),
+        closeThreeStrikePrompt: vi.fn(),
       }),
     );
   });
@@ -345,7 +352,7 @@ describe("TaskBoard — cross-group snap-back regression", () => {
     );
   }
 
-  it("holds the display lock until mutations settle on onSettled without polling", () => {
+  it("holds the display lock across the optimistic tick and releases without waiting on onSettled", async () => {
     const { rerender } = render(
       <BoardTestHarness presentation={staleProcessedTasks} />,
     );
@@ -377,21 +384,15 @@ describe("TaskBoard — cross-group snap-back regression", () => {
     expect(updateMutateMock).toHaveBeenCalledOnce();
     expect(reorderMutateMock).not.toHaveBeenCalled();
 
-    const updateOnSettled: (() => void) | undefined =
-      updateMutateMock.mock.calls[0]?.[1]?.onSettled;
-
-    expect(updateOnSettled).toBeDefined();
-
-    // Stale refetch: the parent re-renders with old server data (t1 back in
-    // High) while the mutation is still in flight. The display lock must win.
+    // Synchronously right after drop, the local lock holds the dropped column.
     act(() => {
       rerender(<BoardTestHarness presentation={staleProcessedTasks} />);
     });
-
     expect(getTaskColumn("t1")).toBe("Critical");
 
-    act(() => {
-      updateOnSettled?.();
+    // Lock releases immediately on the optimistic tick without waiting for network onSettled.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
     });
 
     act(() => {
@@ -402,7 +403,7 @@ describe("TaskBoard — cross-group snap-back regression", () => {
     expect(getTaskColumn("t1")).not.toBe("High");
   });
 
-  it("releases lock immediately for same-column reorder (no updateMutation)", () => {
+  it("releases lock immediately for same-column reorder (no updateMutation)", async () => {
     render(<BoardTestHarness presentation={staleProcessedTasks} />);
 
     act(() => {
@@ -425,12 +426,8 @@ describe("TaskBoard — cross-group snap-back regression", () => {
     expect(updateMutateMock).not.toHaveBeenCalled();
     expect(reorderMutateMock).toHaveBeenCalledOnce();
 
-    const reorderOnSettled: (() => void) | undefined =
-      reorderMutateMock.mock.calls[0]?.[1]?.onSettled;
-    expect(reorderOnSettled).toBeDefined();
-
-    act(() => {
-      reorderOnSettled?.();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
     });
 
     expect(getTaskColumn("t1")).toBe("High");

@@ -29,6 +29,7 @@ import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
 import type { Task } from "@/lib/types/task";
 import { useTask } from "@/lib/hooks/useTasks";
+import { useHabits } from "@/lib/hooks/useHabits";
 import { useUpdateTask } from "@/lib/hooks/useTaskMutations";
 import { HOUR_HEIGHT } from "@/lib/calendar/grid-constants";
 import {
@@ -36,6 +37,7 @@ import {
   scheduleTaskTimeblock,
 } from "@/lib/calendar/timeblock-dnd";
 import TaskSheet from "@/components/tasks/TaskSheet";
+import { HabitSheet } from "@/components/habits/HabitSheet";
 import {
   CalendarInspectorPanel,
   type CalendarInspectorItem,
@@ -82,7 +84,9 @@ const CALENDAR_DISMISS_IGNORE_SELECTOR = [
 ].join(", ");
 
 type InspectorSelection =
-  { kind: "event"; event: CalendarEventUI } | { kind: "task"; taskId: string };
+  | { kind: "event"; event: CalendarEventUI }
+  | { kind: "task"; taskId: string }
+  | { kind: "habit"; habitId: string; date?: string };
 
 export interface TimeblockDragPreview {
   dateKey: string;
@@ -113,7 +117,16 @@ export function CalendarClient() {
     null,
   );
   const selectedTaskId = selection?.kind === "task" ? selection.taskId : null;
+  const selectedHabitId =
+    selection?.kind === "habit" ? selection.habitId : null;
+  const selectedHabitDate =
+    selection?.kind === "habit" ? selection.date : undefined;
   const { data: fullTask } = useTask(selectedTaskId);
+  const { data: habits } = useHabits({ includeArchived: false });
+  const fullHabit =
+    selectedHabitId && habits
+      ? (habits.find((h) => h.id === selectedHabitId) ?? null)
+      : null;
   const updateTaskMutation = useUpdateTask();
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -215,7 +228,9 @@ export function CalendarClient() {
         ? { kind: "event", event: resolvedEvent }
         : selection.kind === "task" && fullTask
           ? { kind: "task", task: fullTask }
-          : null;
+          : selection.kind === "habit" && fullHabit
+            ? { kind: "habit", habit: fullHabit, date: selection.date }
+            : null;
 
   const isInspectorOpen = Boolean(isDockedWide && selection);
   const [preservedItem, setPreservedItem] =
@@ -227,8 +242,14 @@ export function CalendarClient() {
       setPreservedItem({ kind: "event", event: resolvedEvent });
     } else if (selection.kind === "task" && fullTask) {
       setPreservedItem({ kind: "task", task: fullTask });
+    } else if (selection.kind === "habit" && fullHabit) {
+      setPreservedItem({
+        kind: "habit",
+        habit: fullHabit,
+        date: selection.date,
+      });
     }
-  }, [isDockedWide, selection, resolvedEvent, fullTask]);
+  }, [isDockedWide, selection, resolvedEvent, fullTask, fullHabit]);
 
   const activeInspectorItem = currentInspectorItem ?? preservedItem;
 
@@ -309,6 +330,19 @@ export function CalendarClient() {
     (event: CalendarEventUI) => {
       if (event.category === "task") {
         setSelection({ kind: "task", taskId: event.id });
+      } else if (
+        event.category === "habit" &&
+        typeof event.metadata?.habitId === "string"
+      ) {
+        const blockDate =
+          typeof event.metadata.date === "string"
+            ? event.metadata.date
+            : undefined;
+        setSelection({
+          kind: "habit",
+          habitId: event.metadata.habitId,
+          date: blockDate,
+        });
       } else if (isDockedWide) {
         setSelection({ kind: "event", event });
       } else {
@@ -388,6 +422,7 @@ export function CalendarClient() {
             events={events}
             startDate={new Date()}
             daysToShow={30}
+            onEventClick={handleEventClick}
           />
         );
 
@@ -484,6 +519,13 @@ export function CalendarClient() {
         open={!isDockedWide && !!selectedTaskId && !!fullTask}
         onClose={() => setSelection(null)}
         initialTask={fullTask || null}
+      />
+      <HabitSheet
+        open={!isDockedWide && !!selectedHabitId && !!fullHabit}
+        onClose={() => setSelection(null)}
+        initialHabit={fullHabit}
+        initialTab="insights"
+        entryDate={selectedHabitDate}
       />
     </div>
   );

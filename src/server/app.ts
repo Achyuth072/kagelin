@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { Hono } from "hono";
 import type { DatabaseSync } from "node:sqlite";
 import { contentSecurityPolicyHeader } from "@/lib/security/csp";
@@ -67,10 +68,31 @@ const MIME_TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
 };
 
+const COMPRESSIBLE_EXTS = new Set([
+  ".html",
+  ".js",
+  ".mjs",
+  ".css",
+  ".json",
+  ".txt",
+  ".svg",
+  ".wasm",
+  ".webmanifest",
+]);
+const MIN_GZIP_BYTES = 1024;
+const MAX_GZIP_CACHE_ENTRIES = 128;
+
+function acceptsGzip(acceptEncoding: string | null): boolean {
+  if (!acceptEncoding) return false;
+  return /\bgzip\b(?!\s*;\s*q=0(?:\.0+)?\b)/i.test(acceptEncoding);
+}
+
 function serveStaticFile(
   staticDir: string,
   reqPath: string,
   isRsc = false,
+  acceptEncoding: string | null = null,
+  gzipCache?: Map<string, Buffer>,
 ): Response | null {
   const safePath = path.posix
     .normalize(reqPath)
@@ -116,11 +138,43 @@ function serveStaticFile(
         "Content-Type": contentType,
         "Cache-Control": cacheControl,
       };
+      const varyParts: string[] = [];
       if (isRscPayload || ext === ".html") {
-        headers.Vary = "RSC";
+        varyParts.push("RSC");
       }
-      const body = fs.readFileSync(fullPath);
-      return new Response(body, {
+      const compressible = COMPRESSIBLE_EXTS.has(ext);
+      if (compressible) {
+        varyParts.push("Accept-Encoding");
+      }
+      if (varyParts.length > 0) {
+        headers.Vary = varyParts.join(", ");
+      }
+      let body: Buffer;
+      if (compressible && acceptsGzip(acceptEncoding)) {
+        const cached = isImmutable ? gzipCache?.get(fullPath) : undefined;
+        if (cached) {
+          body = cached;
+          headers["Content-Encoding"] = "gzip";
+        } else {
+          const raw = fs.readFileSync(fullPath);
+          if (raw.length >= MIN_GZIP_BYTES) {
+            body = zlib.gzipSync(raw);
+            headers["Content-Encoding"] = "gzip";
+            if (isImmutable && gzipCache) {
+              if (gzipCache.size >= MAX_GZIP_CACHE_ENTRIES) {
+                const oldestKey = gzipCache.keys().next().value;
+                if (oldestKey !== undefined) gzipCache.delete(oldestKey);
+              }
+              gzipCache.set(fullPath, body);
+            }
+          } else {
+            body = raw;
+          }
+        }
+      } else {
+        body = fs.readFileSync(fullPath);
+      }
+      return new Response(new Uint8Array(body), {
         status: 200,
         headers,
       });
@@ -266,10 +320,18 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
 
   // Static UI fallback (when staticDir is provided, e.g. out/ in Docker)
   if (staticDir) {
+    const gzipCache = new Map<string, Buffer>();
     app.get("*", (c) => {
       const reqUrl = new URL(c.req.raw.url);
       const isRsc = c.req.header("rsc") === "1";
-      const res = serveStaticFile(staticDir, reqUrl.pathname, isRsc);
+      const acceptEncoding = c.req.header("accept-encoding") ?? null;
+      const res = serveStaticFile(
+        staticDir,
+        reqUrl.pathname,
+        isRsc,
+        acceptEncoding,
+        gzipCache,
+      );
       return res ?? c.text("Not found", 404);
     });
   }

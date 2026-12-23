@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useTimerStore } from "@/lib/store/timerStore";
+import { primeHabitFocus } from "@/lib/hooks/useStartTaskFocus";
 import { DEFAULT_TIMER_SETTINGS } from "@/lib/types/timer";
 import type { TimerSettings } from "@/lib/types/timer";
 import { setServerOffset } from "@/lib/store/serverClock";
@@ -558,6 +559,53 @@ describe("useTimerStore", () => {
       );
       expect(progress).toBeGreaterThanOrEqual(0);
       expect(progress).toBeLessThanOrEqual(100);
+    });
+  });
+
+  describe("Habit session duration binding", () => {
+    it("applies habit duration when idle and restores global focusDuration when switching to a task", () => {
+      useTimerStore.getState().stop();
+      useTimerStore.getState().setActiveHabitId("habit-1", 45);
+      expect(useTimerStore.getState().state.activeHabitId).toBe("habit-1");
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(45 * 60);
+      expect(useTimerStore.getState().state.sessionDurationSeconds).toBe(
+        45 * 60,
+      );
+
+      useTimerStore.getState().setActiveTaskId("task-1");
+      expect(useTimerStore.getState().state.activeTaskId).toBe("task-1");
+      expect(useTimerStore.getState().state.activeHabitId).toBeNull();
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(25 * 60);
+      expect(useTimerStore.getState().state.sessionDurationSeconds).toBeNull();
+    });
+
+    it("preserves remainingSeconds when switching to a habit mid-session while paused", () => {
+      useTimerStore.getState().stop();
+      useTimerStore.getState().start("task-1");
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      useTimerStore.getState().tick();
+      useTimerStore.getState().pause();
+
+      useTimerStore.getState().setActiveHabitId("habit-1", 45);
+      expect(useTimerStore.getState().state.activeHabitId).toBe("habit-1");
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(20 * 60);
+    });
+
+    it("primeHabitFocus cancels a paused other session so the habit starts with its own duration", () => {
+      useTimerStore.getState().stop();
+      useTimerStore.getState().start("task-1");
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      useTimerStore.getState().tick();
+      useTimerStore.getState().pause();
+
+      primeHabitFocus({ id: "habit-1", default_duration_minutes: 45 });
+      expect(useTimerStore.getState().state.activeHabitId).toBe("habit-1");
+      expect(useTimerStore.getState().state.activeTaskId).toBeNull();
+      expect(useTimerStore.getState().state.remainingSeconds).toBe(45 * 60);
+      expect(useTimerStore.getState().state.sessionDurationSeconds).toBe(
+        45 * 60,
+      );
+      expect(useTimerStore.getState().pendingFocusStart).toBe(true);
     });
   });
 });

@@ -120,10 +120,10 @@ export function TaskReminderField({
                   aria-pressed={active}
                   aria-label={ariaLabel}
                   className={cn(
-                    "relative h-7 w-7 sm:h-8 sm:w-8 rounded-lg text-xs font-semibold flex items-center justify-center border transition-seijaku-fast",
+                    "relative h-7 w-7 sm:h-8 sm:w-8 rounded-md text-xs font-semibold flex items-center justify-center border transition-seijaku-fast cursor-pointer",
                     active
-                      ? "bg-brand text-brand-foreground border-transparent"
-                      : "text-muted-foreground bg-secondary border-border hover:text-foreground hover:bg-accent",
+                      ? "bg-accent border-border-strong text-brand-text"
+                      : "text-muted-foreground bg-secondary/40 border-border hover:text-foreground hover:bg-accent/60",
                   )}
                 >
                   {label}

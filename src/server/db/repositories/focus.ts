@@ -19,6 +19,7 @@ function mapFocusLog(row: Record<string, unknown>): FocusLog {
     id: String(row.id),
     user_id: String(row.user_id),
     task_id: (row.task_id as string | null) ?? null,
+    habit_id: (row.habit_id as string | null) ?? null,
     start_time: String(row.start_time),
     end_time: (row.end_time as string | null) ?? null,
     duration_seconds: Number(row.duration_seconds ?? 0),
@@ -34,6 +35,7 @@ function mapTimerState(row: Record<string, unknown>): UserTimerStateRow {
     remaining_seconds: Number(row.remaining_seconds ?? 1500),
     is_running: toBool(row.is_running),
     active_task_id: (row.active_task_id as string | null) ?? null,
+    active_habit_id: (row.active_habit_id as string | null) ?? null,
     ends_at: (row.ends_at as string | null) ?? null,
     source_device_id: (row.source_device_id as string | null) ?? null,
     completed_sessions: Number(row.completed_sessions ?? 0),
@@ -196,12 +198,13 @@ export function createFocusRepo(db: DatabaseSync) {
       const id = (input.id as string | undefined) ?? newId();
       const createdAt = (input.created_at as string | undefined) ?? nowIso();
       db.prepare(
-        `INSERT INTO focus_logs (id, user_id, task_id, start_time, end_time, duration_seconds, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO focus_logs (id, user_id, task_id, habit_id, start_time, end_time, duration_seconds, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         userId,
         (input.task_id as string | null | undefined) ?? null,
+        (input.habit_id as string | null | undefined) ?? null,
         String(input.start_time),
         (input.end_time as string | null | undefined) ?? null,
         input.duration_seconds !== undefined
@@ -281,14 +284,15 @@ export function createFocusRepo(db: DatabaseSync) {
 
         db.prepare(
           `INSERT INTO user_timer_state (
-             id, user_id, mode, remaining_seconds, is_running, active_task_id,
+             id, user_id, mode, remaining_seconds, is_running, active_task_id, active_habit_id,
              ends_at, source_device_id, completed_sessions, settings, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(user_id) DO UPDATE SET
              mode = excluded.mode,
              remaining_seconds = excluded.remaining_seconds,
              is_running = excluded.is_running,
              active_task_id = excluded.active_task_id,
+             active_habit_id = excluded.active_habit_id,
              ends_at = excluded.ends_at,
              source_device_id = excluded.source_device_id,
              completed_sessions = excluded.completed_sessions,
@@ -301,6 +305,7 @@ export function createFocusRepo(db: DatabaseSync) {
           Number(row.remaining_seconds ?? 1500),
           fromBool(isRunning),
           (row.active_task_id as string | null | undefined) ?? null,
+          (row.active_habit_id as string | null | undefined) ?? null,
           endsAt,
           (row.source_device_id as string | null | undefined) ?? null,
           Number(row.completed_sessions ?? 0),
@@ -332,6 +337,7 @@ export function createFocusRepo(db: DatabaseSync) {
           "mode",
           "remaining_seconds",
           "active_task_id",
+          "active_habit_id",
           "ends_at",
           "source_device_id",
           "completed_sessions",
@@ -417,6 +423,12 @@ export function createFocusRepo(db: DatabaseSync) {
           fields.push("active_task_id = ?");
           values.push(
             (next.active_task_id as string | null | undefined) ?? null,
+          );
+        }
+        if ("active_habit_id" in next) {
+          fields.push("active_habit_id = ?");
+          values.push(
+            (next.active_habit_id as string | null | undefined) ?? null,
           );
         }
 

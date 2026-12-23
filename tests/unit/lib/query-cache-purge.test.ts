@@ -12,7 +12,11 @@ vi.mock("idb-keyval", () => ({
   }),
 }));
 
-import { purgePersistedQueryCache } from "@/lib/query-cache-purge";
+import {
+  asyncStoragePersister,
+  purgePersistedQueryCache,
+} from "@/lib/query-cache-purge";
+import { set as idbSet, del as idbDel } from "idb-keyval";
 
 describe("purgePersistedQueryCache", () => {
   beforeEach(() => {
@@ -46,5 +50,44 @@ describe("purgePersistedQueryCache", () => {
     expect(idbStore.has("REACT_QUERY_OFFLINE_CACHE")).toBe(false);
 
     expect(JSON.stringify([...idbStore.values()])).not.toContain("content");
+  });
+
+  it("coalesces rapid persistClient calls into a single trailing IndexedDB write", async () => {
+    vi.useFakeTimers();
+    vi.mocked(idbSet).mockClear();
+    try {
+      await asyncStoragePersister.persistClient({ v: 1 });
+      await asyncStoragePersister.persistClient({ v: 2 });
+      await asyncStoragePersister.persistClient({ v: 3 });
+
+      expect(idbSet).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1000);
+
+      expect(idbSet).toHaveBeenCalledTimes(1);
+      expect(idbSet).toHaveBeenCalledWith("REACT_QUERY_OFFLINE_CACHE", {
+        v: 3,
+      });
+    } finally {
+      await asyncStoragePersister.removeClient();
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels pending debounced writes when removeClient is called", async () => {
+    vi.useFakeTimers();
+    vi.mocked(idbSet).mockClear();
+    vi.mocked(idbDel).mockClear();
+    try {
+      await asyncStoragePersister.persistClient({ v: 1 });
+      await asyncStoragePersister.removeClient();
+
+      vi.advanceTimersByTime(2000);
+
+      expect(idbSet).not.toHaveBeenCalled();
+      expect(idbDel).toHaveBeenCalledWith("REACT_QUERY_OFFLINE_CACHE");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

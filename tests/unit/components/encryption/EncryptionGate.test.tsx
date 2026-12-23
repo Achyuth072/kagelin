@@ -107,47 +107,47 @@ describe("EncryptionGate", () => {
     expect(screen.getByText("app-content")).toBeInTheDocument();
   });
 
-  it("renders the setup screen and withholds children when a key hasn't been set up", () => {
+  it("renders the setup screen and withholds children when a key hasn't been set up", async () => {
     mockGate("needs-setup");
     render(
       <EncryptionGate>
         <div>app-content</div>
       </EncryptionGate>,
     );
-    expect(screen.getByText("setup-screen")).toBeInTheDocument();
+    expect(await screen.findByText("setup-screen")).toBeInTheDocument();
     expect(screen.queryByText("app-content")).not.toBeInTheDocument();
   });
 
-  it("renders the unlock screen and withholds children when the device has no cached key", () => {
+  it("renders the unlock screen and withholds children when the device has no cached key", async () => {
     mockGate("needs-unlock");
     render(
       <EncryptionGate>
         <div>app-content</div>
       </EncryptionGate>,
     );
-    expect(screen.getByText("unlock-screen")).toBeInTheDocument();
+    expect(await screen.findByText("unlock-screen")).toBeInTheDocument();
     expect(screen.queryByText("app-content")).not.toBeInTheDocument();
   });
 
-  it("renders the migration screen and withholds children when unlocked but not yet backfilled", () => {
+  it("renders the migration screen and withholds children when unlocked but not yet backfilled", async () => {
     mockGate("needs-migration");
     render(
       <EncryptionGate>
         <div>app-content</div>
       </EncryptionGate>,
     );
-    expect(screen.getByText("migration-screen")).toBeInTheDocument();
+    expect(await screen.findByText("migration-screen")).toBeInTheDocument();
     expect(screen.queryByText("app-content")).not.toBeInTheDocument();
   });
 
-  it("renders the new-passphrase step and withholds children when a recovery unlock requires resetting the passphrase — even though the device is otherwise unlocked, so a reload can't skip it", () => {
+  it("renders the new-passphrase step and withholds children when a recovery unlock requires resetting the passphrase — even though the device is otherwise unlocked, so a reload can't skip it", async () => {
     mockGate("needs-passphrase-reset");
     render(
       <EncryptionGate>
         <div>app-content</div>
       </EncryptionGate>,
     );
-    expect(screen.getByText("new-passphrase-step")).toBeInTheDocument();
+    expect(await screen.findByText("new-passphrase-step")).toBeInTheDocument();
     expect(screen.queryByText("app-content")).not.toBeInTheDocument();
   });
 
@@ -161,13 +161,14 @@ describe("EncryptionGate", () => {
     expect(screen.queryByText("app-content")).not.toBeInTheDocument();
   });
 
-  it("restarts the Re-seal indicator when a new run begins", () => {
+  it("restarts the Re-seal indicator when a new run begins", async () => {
     mockGate("unlocked", vi.fn(), true, 1);
     const { rerender } = render(
       <EncryptionGate>
         <div>app-content</div>
       </EncryptionGate>,
     );
+    await waitFor(() => expect(resealIndicatorMounts).toHaveBeenCalledTimes(1));
     mockGate("unlocked", vi.fn(), true, 2);
     rerender(
       <EncryptionGate>
@@ -175,7 +176,7 @@ describe("EncryptionGate", () => {
       </EncryptionGate>,
     );
 
-    expect(resealIndicatorMounts).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(resealIndicatorMounts).toHaveBeenCalledTimes(2));
   });
 
   it("offers a retry instead of an endless spinner when the status check fails", () => {
@@ -251,7 +252,7 @@ describe("EncryptionGate", () => {
       </EncryptionGate>,
     );
 
-    expect(screen.getByText("unlock-screen")).toBeInTheDocument();
+    expect(await screen.findByText("unlock-screen")).toBeInTheDocument();
     expect(screen.queryByText("lock-from-descendant")).not.toBeInTheDocument();
   });
 

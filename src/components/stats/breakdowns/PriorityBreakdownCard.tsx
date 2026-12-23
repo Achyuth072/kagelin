@@ -28,11 +28,13 @@ const PRIORITY_OPACITY: Record<1 | 2 | 3 | 4, number> = {
 interface PriorityBreakdownCardProps {
   data: PriorityBreakdownCount[];
   className?: string;
+  onSelectPriority?: (priority: 1 | 2 | 3 | 4) => void;
 }
 
 export function PriorityBreakdownCard({
   data,
   className,
+  onSelectPriority,
 }: PriorityBreakdownCardProps) {
   const total = data.reduce((sum, d) => sum + d.count, 0);
   const max = data.reduce((m, d) => Math.max(m, d.count), 0);
@@ -44,6 +46,15 @@ export function PriorityBreakdownCard({
     color: `hsl(var(--brand) / ${PRIORITY_OPACITY[d.priority]})`,
     ratio: max > 0 ? d.count / max : 0,
   }));
+
+  const handleItemClick = onSelectPriority
+    ? (item: StatsBarListItem) => {
+        const priority = Number(item.key) as 1 | 2 | 3 | 4;
+        if (priority >= 1 && priority <= 4) {
+          onSelectPriority(priority);
+        }
+      }
+    : undefined;
 
   return (
     <Card className={cn("p-4 sm:p-6 border-border", className)}>
@@ -59,7 +70,7 @@ export function PriorityBreakdownCard({
             className="py-8 gap-3"
           />
         ) : (
-          <StatsBarList items={items} />
+          <StatsBarList items={items} onItemClick={handleItemClick} />
         )}
       </div>
     </Card>

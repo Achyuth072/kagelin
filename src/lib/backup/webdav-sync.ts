@@ -55,12 +55,17 @@ export async function testWebDavConnection(
   }
 }
 
+export type WebDavUploadPhase = "uploading" | "done";
+export type WebDavDownloadPhase = "downloading" | "parsing" | "done";
+
 export async function uploadWebDavBackup(
   credentials: WebDAVCredentials,
   backupZip: Blob,
   filename: string = BACKUP_FILENAME,
+  onPhase?: (phase: WebDavUploadPhase) => void,
 ): Promise<WebDAVResult> {
   try {
+    onPhase?.("uploading");
     const response = await fetch(
       buildProxyUrl(credentials.serverUrl, filename),
       {
@@ -75,6 +80,7 @@ export async function uploadWebDavBackup(
     );
 
     if (response.ok || response.status === 201 || response.status === 204) {
+      onPhase?.("done");
       return { success: true };
     }
     if (response.status === 401) {
@@ -89,6 +95,7 @@ export async function uploadWebDavBackup(
 export async function downloadWebDavBackup(
   credentials: WebDAVCredentials,
   filename: string = BACKUP_FILENAME,
+  onPhase?: (phase: WebDavDownloadPhase) => void,
 ): Promise<{
   success: boolean;
   data?: BackupData;
@@ -96,6 +103,7 @@ export async function downloadWebDavBackup(
   isCorsError?: boolean;
 }> {
   try {
+    onPhase?.("downloading");
     const response = await fetch(
       buildProxyUrl(credentials.serverUrl, filename),
       {
@@ -115,7 +123,9 @@ export async function downloadWebDavBackup(
       return { success: false, error: `Server returned ${response.status}` };
     }
 
+    onPhase?.("parsing");
     const data = await parseBackupZip(await response.blob());
+    onPhase?.("done");
 
     return { success: true, data };
   } catch (error: unknown) {

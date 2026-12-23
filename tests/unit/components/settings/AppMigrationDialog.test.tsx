@@ -9,6 +9,7 @@ import type { IcsImportPreview } from "@/lib/hooks/useIcsImport";
 import type { TodoistPreview } from "@/lib/hooks/useTodoistImport";
 import type { GoogleTasksImportPreview } from "@/lib/import/google-tasks/types";
 import type { MicrosoftTasksImportPreview } from "@/lib/import/microsoft-tasks/types";
+import type { ImportProgress } from "@/lib/import/progress";
 
 const {
   triggerMock,
@@ -81,14 +82,31 @@ vi.mock("@/lib/hooks/useTodoistExport", () => ({
   }),
 }));
 
+let mockUhabitsState: {
+  isImporting: boolean;
+  progress: ImportProgress | null;
+} = { isImporting: false, progress: null };
+
 vi.mock("@/lib/hooks/useUhabitsImport", () => ({
-  useUhabitsImport: () => ({ importUhabits: vi.fn(), isImporting: false }),
+  useUhabitsImport: () => ({
+    importUhabits: vi.fn(),
+    isImporting: mockUhabitsState.isImporting,
+    progress: mockUhabitsState.progress,
+  }),
 }));
+
+let mockTodoistState: {
+  isImporting: boolean;
+  progress: ImportProgress | null;
+  preview: TodoistPreview | null;
+} = { isImporting: false, progress: null, preview: null };
 
 vi.mock("@/lib/hooks/useTodoistImport", () => {
   return {
     useTodoistImport: () => {
-      const [preview, setPreview] = useState<TodoistPreview | null>(null);
+      const [preview, setPreview] = useState<TodoistPreview | null>(
+        mockTodoistState.preview,
+      );
       return {
         prepareImport: async (file: File) => {
           const result = await prepareTodoistImportMock(file);
@@ -105,12 +123,18 @@ vi.mock("@/lib/hooks/useTodoistImport", () => {
           setPreview(null);
         },
         preview,
-        isImporting: false,
+        progress: mockTodoistState.progress,
+        isImporting: mockTodoistState.isImporting,
         fileName: "test.csv",
       };
     },
   };
 });
+
+let mockIcsState: {
+  isImporting: boolean;
+  progress: ImportProgress | null;
+} = { isImporting: false, progress: null };
 
 vi.mock("@/lib/hooks/useIcsImport", async (importOriginal) => {
   const actual =
@@ -135,13 +159,16 @@ vi.mock("@/lib/hooks/useIcsImport", async (importOriginal) => {
           setPreview(null);
         },
         preview,
-        isImporting: false,
+        progress: mockIcsState.progress,
+        isImporting: mockIcsState.isImporting,
       };
     },
   };
 });
 
 let mockGoogleTasksPreview: GoogleTasksImportPreview | null = null;
+let mockGoogleTasksImporting = false;
+let mockGoogleTasksProgress: ImportProgress | null = null;
 let mockIsGuestMode = false;
 
 vi.mock("@/components/AuthProvider", () => ({
@@ -167,8 +194,9 @@ vi.mock("@/lib/hooks/useGoogleTasksImport", () => ({
         cancelGoogleTasksImportMock();
       },
       preview: mockGoogleTasksPreview,
-      state: "idle",
-      isImporting: false,
+      progress: mockGoogleTasksProgress,
+      state: mockGoogleTasksImporting ? "importing" : "idle",
+      isImporting: mockGoogleTasksImporting,
     };
   },
 }));
@@ -938,5 +966,74 @@ describe("AppMigrationDialog", () => {
     fireEvent.click(cancelBtn);
     expect(cancelMicrosoftTasksImportMock).toHaveBeenCalled();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("renders itemized progress for Google Tasks, Todoist, and main-tab imports", () => {
+    mockUhabitsState = {
+      isImporting: true,
+      progress: { phase: "Importing habits", done: 2, total: 5 },
+    };
+    const { unmount } = render(
+      <AppMigrationDialog open onOpenChange={vi.fn()} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Importing habits — 2 of 5",
+    );
+    expect(
+      screen.getByRole("progressbar", {
+        name: "Loop Habit Tracker import progress",
+      }),
+    ).toBeInTheDocument();
+    unmount();
+    mockUhabitsState = { isImporting: false, progress: null };
+
+    mockGoogleTasksPreview = {
+      kind: "google-tasks",
+      projects: [],
+      totalTasks: 4,
+      rootTasksCount: 4,
+      subtasksCount: 0,
+      newProjectCount: 0,
+      mergedProjectCount: 0,
+      duplicateTasksSkipped: 0,
+      subtasksReassigned: 0,
+      earliestDate: null,
+      latestDate: null,
+      rawSource: { lists: [], tasksByListId: {} },
+    };
+    mockGoogleTasksImporting = true;
+    mockGoogleTasksProgress = { phase: "Importing tasks", done: 1, total: 4 };
+    const { unmount: unmountGoogle } = render(
+      <AppMigrationDialog open onOpenChange={vi.fn()} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Importing tasks — 1 of 4",
+    );
+    unmountGoogle();
+    mockGoogleTasksPreview = null;
+    mockGoogleTasksImporting = false;
+    mockGoogleTasksProgress = null;
+
+    mockTodoistState = {
+      isImporting: true,
+      progress: { phase: "Importing steps", done: 3, total: 6 },
+      preview: {
+        kind: "todoist-csv",
+        tasks: [],
+        totalTasks: 6,
+        rootTasksCount: 4,
+        subtasksCount: 2,
+        recurringCount: 0,
+        earliestDate: null,
+        latestDate: null,
+        rawSource: { meta: { viewStyle: "list" }, rows: [] },
+      },
+    };
+    render(<AppMigrationDialog open onOpenChange={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Importing steps — 3 of 6",
+    );
+    mockTodoistState = { isImporting: false, progress: null, preview: null };
+    mockIcsState = { isImporting: false, progress: null };
   });
 });

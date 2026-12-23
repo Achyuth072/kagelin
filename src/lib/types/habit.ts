@@ -22,6 +22,9 @@ export interface Habit extends MaybeUnreadable {
   question?: string | null;
   reminder_time?: string | null;
   reminder_days?: number;
+  show_on_calendar?: boolean;
+  allow_focus_timer?: boolean;
+  default_duration_minutes?: number | null;
   // Preserves raw source id (e.g. uhabits uuid) for round-trip export (ADR 0006).
   source_uuid?: string | null;
 }
@@ -56,3 +59,5 @@ export const ENTRY_VALUE_REST = -3;
 
 // Bitmask of reminder weekdays, bit 0 = Sunday; all seven set = every day.
 export const REMINDER_EVERY_DAY = 127;
+
+export const DEFAULT_HABIT_DURATION_MINUTES = 30;

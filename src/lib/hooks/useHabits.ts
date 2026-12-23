@@ -29,6 +29,9 @@ export function useHabits(options: UseHabitsOptions = {}) {
   return useQuery({
     queryKey: ["habits", { includeArchived, isGuestMode }],
     staleTime: 60000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     queryFn: async (): Promise<HabitWithEntries[]> => {
       if (isGuestMode) {
         const habits = [...mockStore.getHabits()].sort(

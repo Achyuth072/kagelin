@@ -20,15 +20,20 @@ interface TimerStore {
   setLoaded: (loaded: boolean) => void;
   requestFocusStart: () => void;
   consumeFocusStart: () => boolean;
-  start: (taskId?: string) => void;
+  start: (taskId?: string, habitId?: string) => void;
   pause: () => void;
   stop: () => void;
   cancel: () => void;
   setActiveTaskId: (taskId: string | null) => void;
+  setActiveHabitId: (
+    habitId: string | null,
+    durationMinutes?: number | null,
+  ) => void;
   prepareSession: (
     mode: TimerMode,
     durationSeconds: number,
     taskId?: string | null,
+    habitId?: string | null,
   ) => void;
   skip: () => void;
   tick: () => void;
@@ -46,6 +51,7 @@ const getInitialState = (settings: TimerSettings): TimerState => ({
   remainingSeconds: settings.focusDuration * 60,
   completedSessions: 0,
   activeTaskId: null,
+  activeHabitId: null,
   sessionDurationSeconds: null,
   endsAt: null,
   sourceDeviceId: null,
@@ -67,6 +73,54 @@ function isForeground(): boolean {
   );
 }
 
+function isIdleFocusSession(
+  state: TimerState,
+  settings: TimerSettings,
+): boolean {
+  if (state.isRunning || state.mode !== "focus") return false;
+  const expectedSeconds =
+    state.sessionDurationSeconds ?? settings.focusDuration * 60;
+  return state.remainingSeconds === expectedSeconds;
+}
+
+function switchFocusTarget(
+  state: TimerState,
+  settings: TimerSettings,
+  target:
+    | { kind: "task"; id: string | null }
+    | { kind: "habit"; id: string | null; durationMinutes?: number | null },
+): TimerState {
+  const applyDuration = isIdleFocusSession(state, settings);
+  const hasCustomHabitDuration =
+    target.kind === "habit" &&
+    target.id !== null &&
+    target.durationMinutes != null &&
+    target.durationMinutes > 0;
+  const nextMinutes = hasCustomHabitDuration
+    ? target.durationMinutes!
+    : settings.focusDuration;
+  const nextSeconds = nextMinutes * 60;
+
+  return {
+    ...state,
+    ...(target.kind === "task"
+      ? {
+          activeTaskId: target.id,
+          ...(target.id !== null ? { activeHabitId: null } : {}),
+        }
+      : {
+          activeHabitId: target.id,
+          ...(target.id !== null ? { activeTaskId: null } : {}),
+        }),
+    ...(applyDuration
+      ? {
+          remainingSeconds: nextSeconds,
+          sessionDurationSeconds: hasCustomHabitDuration ? nextSeconds : null,
+        }
+      : {}),
+  };
+}
+
 export const useTimerStore = create<TimerStore>()(
   persist(
     (set, get) => ({
@@ -85,15 +139,27 @@ export const useTimerStore = create<TimerStore>()(
         return had;
       },
 
-      start: (taskId) => {
+      start: (taskId, habitId) => {
         const { state } = get();
-        const targetTaskId = taskId ?? state.activeTaskId;
+        const targetHabitId =
+          habitId !== undefined
+            ? habitId
+            : taskId !== undefined
+              ? null
+              : state.activeHabitId;
+        const targetTaskId =
+          taskId !== undefined
+            ? taskId
+            : targetHabitId !== null
+              ? null
+              : state.activeTaskId;
 
         set((s) => ({
           state: {
             ...s.state,
             isRunning: true,
             activeTaskId: targetTaskId,
+            activeHabitId: targetHabitId,
             sessionDurationSeconds:
               s.state.sessionDurationSeconds ??
               getDurationForMode(s.state.mode, s.settings),
@@ -105,14 +171,25 @@ export const useTimerStore = create<TimerStore>()(
         }));
       },
 
-      prepareSession: (mode, durationSeconds, taskId) => {
+      prepareSession: (mode, durationSeconds, taskId, habitId) => {
         set((s) => ({
           state: {
             ...s.state,
             mode,
             remainingSeconds: durationSeconds,
             sessionDurationSeconds: durationSeconds,
-            ...(taskId !== undefined ? { activeTaskId: taskId } : {}),
+            ...(taskId !== undefined
+              ? {
+                  activeTaskId: taskId,
+                  ...(taskId !== null ? { activeHabitId: null } : {}),
+                }
+              : {}),
+            ...(habitId !== undefined
+              ? {
+                  activeHabitId: habitId,
+                  ...(habitId !== null ? { activeTaskId: null } : {}),
+                }
+              : {}),
           },
         }));
       },
@@ -159,10 +236,23 @@ export const useTimerStore = create<TimerStore>()(
 
       setActiveTaskId: (taskId: string | null) => {
         set((s) => ({
-          state: {
-            ...s.state,
-            activeTaskId: taskId,
-          },
+          state: switchFocusTarget(s.state, s.settings, {
+            kind: "task",
+            id: taskId,
+          }),
+        }));
+      },
+
+      setActiveHabitId: (
+        habitId: string | null,
+        durationMinutes?: number | null,
+      ) => {
+        set((s) => ({
+          state: switchFocusTarget(s.state, s.settings, {
+            kind: "habit",
+            id: habitId,
+            durationMinutes,
+          }),
         }));
       },
 
@@ -332,6 +422,9 @@ export const useTimerStore = create<TimerStore>()(
             s.isRunning && typeof s.remainingSeconds === "number"
               ? serverNow() + s.remainingSeconds * 1000
               : null;
+        }
+        if (next?.state && next.state.activeHabitId === undefined) {
+          next.state.activeHabitId = null;
         }
         return next as { state: TimerState; settings: TimerSettings };
       },

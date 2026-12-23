@@ -100,6 +100,10 @@ vi.mock("@/lib/hooks/useProjects", () => ({
   useProjects: vi.fn(),
 }));
 
+vi.mock("@/lib/hooks/useLabels", () => ({
+  useAttachTaskLabels: () => ({ mutate: vi.fn() }),
+}));
+
 const mockHapticTrigger = vi.fn();
 vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({

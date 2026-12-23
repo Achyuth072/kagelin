@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { notify } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -51,7 +52,30 @@ import {
   uploadWebDavBackup,
   downloadWebDavBackup,
   type WebDAVCredentials,
+  type WebDavDownloadPhase,
+  type WebDavUploadPhase,
 } from "@/lib/backup/webdav-sync";
+
+type WebDavSyncPhase =
+  "packing" | WebDavUploadPhase | WebDavDownloadPhase | "restoring";
+
+const WEBDAV_PHASE_LABELS: Record<WebDavSyncPhase, string> = {
+  packing: "Packing backup...",
+  uploading: "Uploading...",
+  downloading: "Downloading...",
+  parsing: "Parsing backup...",
+  restoring: "Restoring data...",
+  done: "Done",
+};
+
+const WEBDAV_PHASE_PROGRESS: Record<WebDavSyncPhase, number> = {
+  packing: 25,
+  uploading: 65,
+  downloading: 35,
+  parsing: 70,
+  restoring: 85,
+  done: 100,
+};
 import { mockStore } from "@/lib/mock/mock-store";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type { BackupData } from "@/lib/backup/types";
@@ -89,6 +113,7 @@ interface CloudSyncCardProps {
   isTestingConnection: boolean;
   connectionStatus: "idle" | "success" | "error";
   isSyncing: boolean;
+  syncPhase: WebDavSyncPhase | null;
   onTestConnection: () => void;
   onResetCredentials: () => void;
   onSyncUpload: () => void;
@@ -102,6 +127,7 @@ function CloudSyncCard({
   isTestingConnection,
   connectionStatus,
   isSyncing,
+  syncPhase,
   onTestConnection,
   onResetCredentials,
   onSyncUpload,
@@ -142,7 +168,7 @@ function CloudSyncCard({
                 className="h-10 bg-background border-border focus:border-brand focus:ring-0 transition-all"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div className="space-y-1.5">
                 <Label
                   htmlFor="webdav-user"
@@ -258,6 +284,18 @@ function CloudSyncCard({
               Restore
             </Button>
           </div>
+
+          {isSyncing && syncPhase && (
+            <div role="status" aria-live="polite" className="space-y-1.5">
+              <p className="text-xs text-muted-foreground text-center">
+                {WEBDAV_PHASE_LABELS[syncPhase]}
+              </p>
+              <Progress
+                value={WEBDAV_PHASE_PROGRESS[syncPhase]}
+                className="h-1.5"
+              />
+            </div>
+          )}
 
           <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
             Your credentials are used only for this session — they aren&apos;t
@@ -387,6 +425,7 @@ export function BackupSyncSettings() {
     "idle" | "success" | "error"
   >("idle");
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncPhase, setSyncPhase] = useState<WebDavSyncPhase | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupData | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
@@ -531,6 +570,7 @@ export function BackupSyncSettings() {
     }
 
     setIsSyncing(true);
+    setSyncPhase("packing");
     trigger("toggle");
 
     try {
@@ -539,7 +579,12 @@ export function BackupSyncSettings() {
         : await getDataAdapter().profile.collectBackup();
 
       const blob = await createBackupZip(backupData);
-      const result = await uploadWebDavBackup(webdavCredentials, blob);
+      const result = await uploadWebDavBackup(
+        webdavCredentials,
+        blob,
+        undefined,
+        setSyncPhase,
+      );
 
       if (result.success) {
         localStorage.setItem(
@@ -557,6 +602,7 @@ export function BackupSyncSettings() {
       trigger("thud");
     } finally {
       setIsSyncing(false);
+      setSyncPhase(null);
     }
   };
 
@@ -568,9 +614,14 @@ export function BackupSyncSettings() {
 
     trigger("toggle");
     setIsSyncing(true);
+    setSyncPhase("downloading");
 
     try {
-      const result = await downloadWebDavBackup(webdavCredentials);
+      const result = await downloadWebDavBackup(
+        webdavCredentials,
+        undefined,
+        setSyncPhase,
+      );
 
       if (result.success && result.data) {
         setPendingRestore(result.data);
@@ -583,6 +634,7 @@ export function BackupSyncSettings() {
       trigger("thud");
     } finally {
       setIsSyncing(false);
+      setSyncPhase(null);
     }
   };
 
@@ -592,6 +644,7 @@ export function BackupSyncSettings() {
     setPendingRestore(null);
 
     setIsSyncing(true);
+    setSyncPhase("restoring");
 
     try {
       let skipped = 0;
@@ -606,6 +659,7 @@ export function BackupSyncSettings() {
       });
 
       await invalidateDataQueries();
+      setSyncPhase("done");
 
       notify.success(
         skipped === 0
@@ -618,6 +672,7 @@ export function BackupSyncSettings() {
       trigger("thud");
     } finally {
       setIsSyncing(false);
+      setSyncPhase(null);
     }
   };
 
@@ -653,11 +708,7 @@ export function BackupSyncSettings() {
         </TabsList>
 
         <TabsContent value="local" className="mt-0 outline-none">
-          <div
-            className={cn(
-              isGuestMode && "flex flex-col gap-4 md:grid md:grid-cols-2",
-            )}
-          >
+          <div className={cn(isGuestMode && "flex flex-col gap-4")}>
             <Card className={SETTINGS_CARD_CLASS}>
               <CardHeader className="pb-3 px-4 pt-5">
                 <CardTitle className="flex items-center gap-2 text-base font-medium tracking-tight">
@@ -755,6 +806,7 @@ export function BackupSyncSettings() {
           isTestingConnection={isTestingConnection}
           connectionStatus={connectionStatus}
           isSyncing={isSyncing}
+          syncPhase={syncPhase}
           onTestConnection={handleTestConnection}
           onResetCredentials={() => setShowResetConfirm(true)}
           onSyncUpload={handleSyncUpload}

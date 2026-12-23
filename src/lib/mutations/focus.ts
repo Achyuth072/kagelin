@@ -1,9 +1,13 @@
 import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
-import type { TimerSettings } from "@/lib/types/timer";
+import {
+  normalizeExclusiveFocusTarget,
+  type TimerSettings,
+} from "@/lib/types/timer";
 
 interface LogFocusSessionInput {
-  task_id: string;
+  task_id?: string | null;
+  habit_id?: string | null;
   durationSeconds: number;
 }
 
@@ -13,6 +17,7 @@ export interface UpsertTimerStateInput {
   remaining_seconds: number;
   is_running: boolean;
   active_task_id: string | null;
+  active_habit_id?: string | null;
   ends_at: string | null;
   source_device_id: string;
   completed_sessions: number;
@@ -32,11 +37,14 @@ export const focusMutations = {
     const isGuest =
       typeof window !== "undefined" &&
       localStorage.getItem("kanso_guest_mode") === "true";
-    const { task_id, durationSeconds } = input;
+    const { task_id, habit_id, durationSeconds } = input;
+    const { taskId: resolvedTaskId, habitId: resolvedHabitId } =
+      normalizeExclusiveFocusTarget(task_id, habit_id);
 
     if (isGuest) {
       mockStore.addFocusLog({
-        task_id,
+        task_id: resolvedTaskId,
+        habit_id: resolvedHabitId,
         user_id: "guest",
         start_time: new Date(Date.now() - durationSeconds * 1000).toISOString(),
         end_time: new Date().toISOString(),
@@ -50,7 +58,8 @@ export const focusMutations = {
     if (!userId) throw new Error("Not authenticated");
 
     await adapter.focus.createFocusLog({
-      task_id,
+      task_id: resolvedTaskId,
+      habit_id: resolvedHabitId,
       user_id: userId,
       start_time: new Date(Date.now() - durationSeconds * 1000).toISOString(),
       end_time: new Date().toISOString(),
@@ -68,6 +77,7 @@ export const focusMutations = {
       remaining_seconds,
       is_running,
       active_task_id,
+      active_habit_id,
       ends_at,
       source_device_id,
       completed_sessions,
@@ -82,12 +92,18 @@ export const focusMutations = {
     const userId = await adapter.auth.getUserId();
     if (!userId) throw new Error("Not authenticated");
 
+    const target = normalizeExclusiveFocusTarget(
+      active_task_id,
+      active_habit_id,
+    );
+
     await adapter.focus.upsertTimerState({
       user_id,
       mode,
       remaining_seconds,
       is_running,
-      active_task_id,
+      active_task_id: target.taskId,
+      active_habit_id: target.habitId,
       ends_at,
       source_device_id,
       completed_sessions,
@@ -119,6 +135,7 @@ export const focusMutations = {
       remaining_seconds,
       is_running,
       active_task_id,
+      active_habit_id,
       ends_at,
       source_device_id,
       completed_sessions,
@@ -130,11 +147,17 @@ export const focusMutations = {
     const userId = await adapter.auth.getUserId();
     if (!userId) throw new Error("Not authenticated");
 
+    const target = normalizeExclusiveFocusTarget(
+      active_task_id,
+      active_habit_id,
+    );
+
     return adapter.focus.claimTimerCompletion(user_id, claim_ends_at, {
       mode,
       remaining_seconds,
       is_running,
-      active_task_id,
+      active_task_id: target.taskId,
+      active_habit_id: target.habitId,
       ends_at,
       source_device_id,
       completed_sessions,

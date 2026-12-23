@@ -71,12 +71,24 @@ task,Recurring sync,,2,1,,,every week,en,,,,,
       })),
     );
 
+    const progressEvents: Array<{
+      phase: string;
+      done?: number;
+      total?: number;
+    }> = [];
     const result = await executeTodoistImport(preview, {
       projectId: "project-123",
       fileName: "Work.csv",
+      onProgress: (p) => progressEvents.push(p),
     });
 
     expect(result.importedCount).toBe(4);
+    expect(progressEvents).toEqual([
+      { phase: "Importing tasks", done: 0, total: 4 },
+      { phase: "Importing tasks", done: 3, total: 4 },
+      { phase: "Importing steps", done: 3, total: 4 },
+      { phase: "Importing steps", done: 4, total: 4 },
+    ]);
     expect(persistImportSource).toHaveBeenCalledWith(
       expect.objectContaining({
         source_app: "todoist",

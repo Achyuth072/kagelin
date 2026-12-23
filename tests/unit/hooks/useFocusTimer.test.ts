@@ -350,6 +350,32 @@ describe("useFocusTimer - Reconciliation", () => {
       });
     });
 
+    it("logs habit sessionDurationSeconds instead of global focusDuration on completion", async () => {
+      renderHook(() => useFocusTimer());
+
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent("timer-complete", {
+            detail: {
+              prevState: {
+                mode: "focus",
+                endsAt: null,
+                activeTaskId: null,
+                activeHabitId: "habit-45",
+                sessionDurationSeconds: 45 * 60,
+              },
+              nextState: { isRunning: false, mode: "shortBreak" },
+            },
+          }),
+        );
+      });
+
+      expect(trackTelemetry).toHaveBeenCalledWith("focus_session", {
+        status: "completed",
+        duration_minutes: 45,
+      });
+    });
+
     it("fires focus_session abandoned telemetry on timer cancel", async () => {
       const { result } = renderHook(() => useFocusTimer());
 

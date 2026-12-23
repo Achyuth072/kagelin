@@ -318,16 +318,31 @@ describe("MicrosoftTasksMigrationView", () => {
         />,
       );
 
-      const progress = screen.getByRole("progressbar", {
-        name: "Importing tasks",
-      });
-      expect(progress).toBeInTheDocument();
-      expect(
-        screen.getByText("Importing records in chunks of 100..."),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Preparing import...",
+      );
 
       const commitButton = screen.getByRole("button", { name: "" }); // spinner only
       expect(commitButton).toBeDisabled();
+    });
+
+    it("renders itemized progress counts when provided", () => {
+      render(
+        <MicrosoftTasksMigrationView
+          preview={samplePreview}
+          isImporting={true}
+          progress={{ phase: "Importing tasks", done: 1, total: 2 }}
+        />,
+      );
+
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Importing tasks — 1 of 2",
+      );
+      expect(
+        screen.getByRole("progressbar", {
+          name: "Microsoft To Do import progress",
+        }),
+      ).toBeInTheDocument();
     });
   });
 });

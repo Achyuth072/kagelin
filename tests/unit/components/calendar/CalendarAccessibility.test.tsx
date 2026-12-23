@@ -124,6 +124,60 @@ describe("Calendar Views Keyboard Navigation & Accessibility", () => {
         expect.objectContaining({ id: "evt-1" }),
       );
     });
+
+    it("collapses narrow overlapping events into a +N badge that opens the overflow popover", () => {
+      const onEventClick = vi.fn();
+      const secondEvent: CalendarEvent = {
+        ...mockEvent,
+        id: "evt-2",
+        title: "Design Sync",
+      };
+      const colData = {
+        date: new Date(2026, 10, 4),
+        events: [
+          {
+            ...mockEvent,
+            top: 20,
+            height: 10,
+            left: 0,
+            width: 50,
+            column: 0,
+            columnSpan: 2,
+          },
+          {
+            ...secondEvent,
+            top: 20,
+            height: 10,
+            left: 50,
+            width: 50,
+            column: 1,
+            columnSpan: 2,
+          },
+        ],
+      };
+
+      render(
+        <DayColumn
+          column={colData}
+          columnWidth={104}
+          onEventClick={onEventClick}
+        />,
+      );
+
+      expect(
+        screen.getByRole("button", { name: /10:00 AM: Sprint Planning/i }),
+      ).toBeInTheDocument();
+      const badge = screen.getByRole("button", { name: "+1" });
+      fireEvent.click(badge);
+
+      const overflowItem = screen.getByRole("button", {
+        name: /10:00 AM: Design Sync/i,
+      });
+      fireEvent.click(overflowItem);
+      expect(onEventClick).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "evt-2" }),
+      );
+    });
   });
 
   describe("EventOverflowPopover Events", () => {

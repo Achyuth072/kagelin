@@ -23,6 +23,7 @@ interface HabitSheetProps {
   onClose: () => void;
   initialHabit?: Habit | null;
   initialTab?: SheetTab;
+  entryDate?: string;
 }
 
 export function HabitSheet({
@@ -30,6 +31,7 @@ export function HabitSheet({
   onClose,
   initialHabit,
   initialTab,
+  entryDate,
 }: HabitSheetProps) {
   // Prevent flicker between create/edit modes during dialog close animation.
   const [preservedHabit, setPreservedHabit] = useState<
@@ -111,7 +113,10 @@ export function HabitSheet({
 
           <div className="flex flex-col flex-1 overflow-y-auto min-h-0 scrollbar-hide">
             {tab === "insights" && !isCreationMode ? (
-              <HabitInsightsPanel habit={effectiveHabit!} />
+              <HabitInsightsPanel
+                habit={effectiveHabit!}
+                entryDate={entryDate}
+              />
             ) : isCreationMode ? (
               <HabitView mode="create" {...habitViewProps} />
             ) : (

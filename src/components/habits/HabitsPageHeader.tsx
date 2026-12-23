@@ -30,7 +30,7 @@ export function HabitsPageHeader({
   const { trigger } = useHaptic();
 
   return (
-    <div className="flex items-center gap-2 shrink-0 max-md:justify-between">
+    <div className="flex items-center gap-2 shrink-0">
       <Tabs
         value={activeView}
         onValueChange={(v) => {
@@ -90,19 +90,19 @@ export function HabitsPageHeader({
             }}
             aria-label="Rest season"
             title="Rest season"
-            className="h-9 inline-flex items-center gap-1.5 sm:gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2.5 sm:px-3 text-[13px] font-medium text-foreground whitespace-nowrap"
+            className="h-9 w-9 sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 sm:px-3 text-[13px] font-medium text-foreground whitespace-nowrap"
           >
             <Pause
               className="h-4 w-4 text-foreground/70 shrink-0"
               strokeWidth={2.25}
               aria-hidden="true"
             />
-            <span>Rest season</span>
+            <span className="hidden sm:inline">Rest season</span>
           </Button>
         )}
         <Button
           onClick={onNewHabit}
-          className="hidden md:flex h-9 items-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku text-[13px] font-semibold"
+          className="hidden md:flex h-9 items-center justify-center gap-2 px-4 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 text-[13px] font-semibold"
         >
           <Plus className="h-4 w-4" strokeWidth={2.25} />
           <span>New Habit</span>

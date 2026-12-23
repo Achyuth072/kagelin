@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { Calendar, Clock, Play, ArrowUpRight } from "lucide-react";
+import { Calendar, Clock, Play, ArrowUpRight, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
 import {
+  deriveDayCapacitySummary,
   deriveDayContextSummary,
+  formatDayCapacityLabel,
   formatFocusMinutes,
+  formatTodayLimitLabel,
 } from "@/lib/utils/dayContext";
+import { useUiStore } from "@/lib/store/uiStore";
 import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
 import { useDedicatedCalendarEventsQuery } from "@/lib/hooks/useCalendarEventsList";
 import { useTodayFocusTotalSeconds } from "@/lib/hooks/useTodayFocusSessions";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
+import { LogWinPopover } from "@/components/tasks/LogWinPopover";
 import { ReadableText } from "@/components/encryption/ReadableText";
 
 interface TasksDayContextRailProps {
@@ -30,9 +35,18 @@ export function TasksDayContextRail({
   const { formatTime } = useTimeFormat();
   const { data: events = [] } = useDedicatedCalendarEventsQuery(true);
   const { data: todayFocusSeconds = 0 } = useTodayFocusTotalSeconds();
+  const todayLimit = useUiStore((state) => state.todayLimit);
+  const dailyCapacityHours = useUiStore((state) => state.dailyCapacityHours);
 
   const { overdueCount, todayCount, upcomingTodayEvents } =
     deriveDayContextSummary(tasks, events, currentTime);
+  const todayLimitLabel = formatTodayLimitLabel(todayCount, todayLimit);
+  const dayCapacity = deriveDayCapacitySummary(
+    events,
+    currentTime,
+    dailyCapacityHours,
+  );
+  const dayCapacityLabel = formatDayCapacityLabel(dayCapacity);
 
   const handleStartFocus = () => {
     startFocus();
@@ -53,9 +67,18 @@ export function TasksDayContextRail({
           <h2 className="type-ui font-medium text-foreground">
             {format(currentTime, "EEEE, MMM d")}
           </h2>
-          <span className="type-micro font-mono uppercase tracking-wider text-muted-foreground">
-            TODAY
-          </span>
+          {todayLimitLabel ? (
+            <span
+              data-testid="context-rail-today-limit"
+              className="type-micro font-mono tabular-nums text-warning-surface-foreground"
+            >
+              {todayLimitLabel}
+            </span>
+          ) : (
+            <span className="type-micro font-mono uppercase tracking-wider text-muted-foreground">
+              TODAY
+            </span>
+          )}
         </div>
 
         <dl className="grid grid-cols-3 rounded-lg bg-secondary/30 border border-border/50 divide-x divide-border/40 text-center">
@@ -92,6 +115,24 @@ export function TasksDayContextRail({
             <dt className="type-micro text-muted-foreground mt-1">Done</dt>
           </div>
         </dl>
+
+        <LogWinPopover
+          align="end"
+          trigger={
+            <button
+              type="button"
+              aria-label="Log a Win"
+              className="w-full h-8 rounded-lg border border-border/80 bg-secondary/70 hover:bg-accent text-foreground text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Award
+                className="h-3.5 w-3.5 text-brand-text"
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+              <span>Log a Win</span>
+            </button>
+          }
+        />
       </section>
 
       {/* Today's Schedule */}
@@ -116,6 +157,20 @@ export function TasksDayContextRail({
             <ArrowUpRight className="h-3 w-3" strokeWidth={2.25} />
           </Link>
         </div>
+
+        {dayCapacityLabel && (
+          <p
+            data-testid="context-rail-capacity"
+            className={cn(
+              "type-micro font-mono tabular-nums",
+              dayCapacity.openMinutes === 0
+                ? "text-destructive-surface-foreground"
+                : "text-muted-foreground",
+            )}
+          >
+            {dayCapacityLabel}
+          </p>
+        )}
 
         {upcomingTodayEvents.length === 0 ? (
           <p className="type-micro text-muted-foreground py-1">
@@ -186,7 +241,7 @@ export function TasksDayContextRail({
           className="w-full h-9 rounded-lg border border-border/80 bg-secondary hover:bg-accent text-foreground text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <Play
-            className="h-3.5 w-3.5 fill-current text-brand"
+            className="h-3.5 w-3.5 fill-current text-brand-text"
             strokeWidth={2.25}
             aria-hidden="true"
           />

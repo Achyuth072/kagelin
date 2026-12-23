@@ -68,6 +68,14 @@ interface UiState {
   showDailyBrief: boolean;
   setShowDailyBrief: (show: boolean) => void;
 
+  // Soft active-task ceiling on Today (0 disables the indicator).
+  todayLimit: number;
+  setTodayLimit: (limit: number) => void;
+
+  // Target daily working capacity in hours for meeting-aware Today readout (0 disables).
+  dailyCapacityHours: number;
+  setDailyCapacityHours: (hours: number) => void;
+
   statsPeriod: StatsPeriod;
   setStatsPeriod: (period: StatsPeriod) => void;
   timeFormat: "12h" | "24h" | "system";
@@ -131,6 +139,18 @@ interface UiState {
   dayCutOpen: boolean;
   setDayCutOpen: (open: boolean) => void;
 
+  threeStrikePrompt: {
+    taskId: string;
+    postponeCount: number;
+    originalDoDate: string | null;
+  } | null;
+  openThreeStrikePrompt: (prompt: {
+    taskId: string;
+    postponeCount: number;
+    originalDoDate: string | null;
+  }) => void;
+  closeThreeStrikePrompt: () => void;
+
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
   editingTaskId: string | null;
@@ -189,6 +209,22 @@ export const useUiStore = create<UiState>()(
 
       showDailyBrief: true,
       setShowDailyBrief: (show) => set({ showDailyBrief: show }),
+
+      todayLimit: 0,
+      setTodayLimit: (limit) =>
+        set({
+          todayLimit: Number.isFinite(limit)
+            ? Math.max(0, Math.floor(limit))
+            : 0,
+        }),
+
+      dailyCapacityHours: 0,
+      setDailyCapacityHours: (hours) =>
+        set({
+          dailyCapacityHours: Number.isFinite(hours)
+            ? Math.min(24, Math.max(0, Math.floor(hours)))
+            : 0,
+        }),
 
       statsPeriod: "30d",
       setStatsPeriod: (period) => set({ statsPeriod: period }),
@@ -311,6 +347,10 @@ export const useUiStore = create<UiState>()(
       dayCutOpen: false,
       setDayCutOpen: (open) => set({ dayCutOpen: open }),
 
+      threeStrikePrompt: null,
+      openThreeStrikePrompt: (prompt) => set({ threeStrikePrompt: prompt }),
+      closeThreeStrikePrompt: () => set({ threeStrikePrompt: null }),
+
       selectedTaskId: null,
       setSelectedTaskId: (id) => set({ selectedTaskId: id }),
       editingTaskId: null,
@@ -426,6 +466,9 @@ export const useUiStore = create<UiState>()(
           setConflictReviewOpen: _setConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
           setDayCutOpen: _setDayCutOpen,
+          threeStrikePrompt: _threeStrikePrompt,
+          openThreeStrikePrompt: _openThreeStrikePrompt,
+          closeThreeStrikePrompt: _closeThreeStrikePrompt,
           isChangelogOpen: _isChangelogOpen,
           setChangelogOpen: _setChangelogOpen,
           shortcutMouseCounts: _shortcutMouseCounts,
@@ -459,6 +502,7 @@ export const useUiStore = create<UiState>()(
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           isConflictReviewOpen: _isConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
+          threeStrikePrompt: _threeStrikePrompt,
           isChangelogOpen: _isChangelogOpen,
           quietChrome: _quietChrome,
           ...rest

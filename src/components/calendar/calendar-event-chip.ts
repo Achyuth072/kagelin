@@ -3,7 +3,15 @@ import type { CSSProperties } from "react";
 export interface CalendarEventChipOptions {
   color?: string | null;
   isTask?: boolean;
+  isHabit?: boolean;
   borderLeftWidth?: 3 | 4;
+}
+
+export function isHabitBlockDone(event: {
+  category?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): boolean {
+  return event.category === "habit" && Boolean(event.metadata?.isDone);
 }
 
 /**
@@ -13,13 +21,15 @@ export interface CalendarEventChipOptions {
 export function getCalendarEventChipStyle({
   color,
   isTask = false,
+  isHabit = false,
   borderLeftWidth = 3,
 }: CalendarEventChipOptions): CSSProperties {
   const accent = color || "var(--color-brand)";
-  const mixPercentage = isTask ? "7%" : "16%";
+  const mixPercentage = isHabit ? "10%" : isTask ? "7%" : "16%";
   return {
     backgroundColor: `color-mix(in srgb, ${accent} ${mixPercentage}, var(--color-card))`,
     borderLeftColor: accent,
     borderLeftWidth: `${borderLeftWidth}px`,
+    ...(isHabit && { borderLeftStyle: "dashed" }),
   };
 }

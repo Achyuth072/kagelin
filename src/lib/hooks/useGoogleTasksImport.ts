@@ -20,6 +20,7 @@ import type {
   GoogleTasksDataset,
   GoogleTasksImportPreview,
 } from "@/lib/import/google-tasks/types";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export type GoogleTasksImportState =
   "idle" | "fetching" | "previewing" | "importing" | "error";
@@ -37,6 +38,7 @@ function redirectToGoogleTasksOAuth(returnTo: string): void {
 export function useGoogleTasksImport() {
   const [state, setState] = useState<GoogleTasksImportState>("idle");
   const [preview, setPreview] = useState<GoogleTasksImportPreview | null>(null);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [currentFileName, setCurrentFileName] =
     useState<string>("GoogleTasks.json");
@@ -56,6 +58,7 @@ export function useGoogleTasksImport() {
     }
     setState("idle");
     setPreview(null);
+    setProgress(null);
     setError(null);
     setCurrentFileName("GoogleTasks.json");
   };
@@ -261,6 +264,7 @@ export function useGoogleTasksImport() {
     if (!targetPreview) return false;
 
     setState("importing");
+    setProgress(null);
     trigger("toggle");
     const loadingToastId = notify.loading(
       `Importing ${targetPreview.totalTasks} tasks...`,
@@ -283,6 +287,7 @@ export function useGoogleTasksImport() {
           fileName: currentFileName,
           signal: controller.signal,
           includeCompleted: options?.includeCompleted ?? true,
+          onProgress: setProgress,
         });
 
       await Promise.all([
@@ -313,6 +318,7 @@ export function useGoogleTasksImport() {
 
       setState("idle");
       setPreview(null);
+      setProgress(null);
       return true;
     } catch (err) {
       console.error("Failed to import Google Tasks:", err);
@@ -340,6 +346,7 @@ export function useGoogleTasksImport() {
       trigger("thud");
       setError(msg);
       setState(isAborted ? "idle" : "error");
+      setProgress(null);
 
       trackTelemetry("migration_event", {
         source: "google_tasks",
@@ -378,6 +385,7 @@ export function useGoogleTasksImport() {
     cancelImport,
     preview,
     state,
+    progress,
     isImporting: state === "fetching" || state === "importing",
     error,
     fileName: currentFileName,

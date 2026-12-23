@@ -3,22 +3,29 @@
 import { format, isSameDay } from "date-fns";
 import { useDroppable } from "@dnd-kit/core";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   HOUR_HEIGHT,
   HEADER_HEIGHT,
   hours,
 } from "@/lib/calendar/grid-constants";
+import { partitionOverflowEvents } from "@/lib/calendar/engine";
 import type {
   CalendarEvent,
   DayColumn as DayColumnData,
 } from "@/lib/calendar/types";
 import { CurrentTimeIndicator } from "./CurrentTimeIndicator";
+import { EventOverflowPopover } from "./EventOverflowPopover";
 import { ReadableText } from "@/components/encryption/ReadableText";
-import { getCalendarEventChipStyle } from "./calendar-event-chip";
+import {
+  getCalendarEventChipStyle,
+  isHabitBlockDone,
+} from "./calendar-event-chip";
 
 interface DayColumnProps {
   column: DayColumnData;
+  columnWidth?: number;
   dragPreview?: {
     topPx: number;
     timeLabel: string;
@@ -32,6 +39,7 @@ interface DayColumnProps {
 
 export function DayColumn({
   column,
+  columnWidth,
   dragPreview,
   className,
   style,
@@ -40,6 +48,10 @@ export function DayColumn({
 }: DayColumnProps) {
   const { formatTime } = useTimeFormat();
   const isToday = isSameDay(column.date, new Date());
+  const { visible: visibleEvents, overflowClusters } = partitionOverflowEvents(
+    column.events,
+    columnWidth,
+  );
   const droppableId = `day-column:${format(column.date, "yyyy-MM-dd")}`;
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: droppableId,
@@ -120,11 +132,16 @@ export function DayColumn({
 
       {isToday && <CurrentTimeIndicator />}
 
-      {column.events.map((event) => {
+      {visibleEvents.map((event) => {
         const topPx = (event.top / 100) * (24 * HOUR_HEIGHT);
-        const heightPx = (event.height / 100) * (24 * HOUR_HEIGHT);
+        const heightPx = Math.max(
+          (event.height / 100) * (24 * HOUR_HEIGHT),
+          24,
+        );
         const isTask = event.category === "task";
-        const timeText = formatTime(event.start);
+        const isHabit = event.category === "habit";
+        const isHabitDone = isHabitBlockDone(event);
+        const timeRangeText = `${formatTime(event.start)} – ${formatTime(event.end)}`;
         const titleText = event.title ?? "";
 
         return (
@@ -133,7 +150,7 @@ export function DayColumn({
             data-calendar-item="true"
             role="button"
             tabIndex={0}
-            aria-label={`${timeText}: ${titleText}`}
+            aria-label={`${timeRangeText}: ${titleText}`}
             className={cn(
               "absolute rounded-sm px-1 md:px-2 py-1 text-[10px] md:text-xs cursor-pointer overflow-hidden flex flex-col gap-0.5",
               "z-10 hover:z-20 border-t border-r border-b border-border hover:border-border-strong active:scale-[0.98] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand text-foreground",
@@ -151,25 +168,55 @@ export function DayColumn({
             }}
             style={{
               top: `${topPx + HEADER_HEIGHT}px`,
-              height: `${Math.max(heightPx, 24)}px`,
-              left: "1px",
-              right: "1px",
-              width: "calc(100% - 2px)",
+              height: `${heightPx}px`,
+              left: `calc(${event.left}% + 1px)`,
+              width: `calc(${event.width}% - 2px)`,
               ...getCalendarEventChipStyle({
                 color: event.color,
                 isTask,
+                isHabit,
                 borderLeftWidth: 4,
               }),
             }}
           >
-            <div className="font-bold truncate text-[10px] md:text-[11px] leading-tight text-foreground">
-              <ReadableText text={event.title} />
+            <div
+              className={cn(
+                "font-bold truncate text-[10px] md:text-[11px] leading-tight text-foreground flex items-center gap-1",
+                isHabitDone && "line-through opacity-75",
+              )}
+            >
+              {isHabitDone && (
+                <Check className="h-3 w-3 shrink-0" strokeWidth={2.25} />
+              )}
+              <span className="truncate">
+                <ReadableText text={event.title} />
+              </span>
             </div>
             {heightPx > 40 && (
-              <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80">
-                {formatTime(event.start)}
+              <div className="text-[9px] md:text-[10px] font-mono tabular-nums leading-tight font-medium text-foreground/80 truncate">
+                {timeRangeText}
               </div>
             )}
+          </div>
+        );
+      })}
+
+      {overflowClusters.map((cluster) => {
+        const topPx = (cluster.top / 100) * (24 * HOUR_HEIGHT);
+        return (
+          <div
+            key={cluster.id}
+            data-testid="day-column-overflow-badge"
+            className="absolute right-0.5 z-20"
+            style={{ top: `${topPx + HEADER_HEIGHT + 2}px` }}
+          >
+            <EventOverflowPopover
+              remainingEvents={cluster.events}
+              day={column.date}
+              onEventClick={onEventClick}
+              compact
+              triggerClassName="px-1.5 py-0.5 rounded-sm bg-background/95 border border-border shadow-xs text-[10px] font-bold leading-none text-foreground hover:bg-secondary"
+            />
           </div>
         );
       })}

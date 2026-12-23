@@ -41,6 +41,13 @@ vi.mock("@/lib/mock/mock-store", () => ({
       );
       return storeState.tasks.find((t) => t.id === id) ?? null;
     },
+    reorderTasks: (pairs: { id: string; day_order: number }[]) => {
+      const orderById = new Map(pairs.map((p) => [p.id, p.day_order]));
+      storeState.tasks = storeState.tasks.map((t) => {
+        const nextOrder = orderById.get(t.id);
+        return nextOrder === undefined ? t : { ...t, day_order: nextOrder };
+      });
+    },
   },
 }));
 

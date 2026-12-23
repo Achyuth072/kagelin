@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useId } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import { useTheme } from "next-themes";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useAuth } from "@/components/AuthProvider";
@@ -47,6 +47,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useAnchoredBack } from "@/lib/hooks/useBackAnchor";
 import { useQueryClient } from "@tanstack/react-query";
@@ -82,7 +83,12 @@ const SignOutConfirmation = dynamic(
   { ssr: false },
 );
 
-type SettingsTab = "appearance" | "preferences" | "account";
+import {
+  SETTINGS_SECTION_TO_TAB,
+  type CollapsibleSettingsSectionId,
+  type SettingsSectionId,
+  type SettingsTab,
+} from "@/lib/settings/sections";
 
 interface NavTabItem {
   value: SettingsTab;
@@ -135,6 +141,21 @@ const ACCOUNT_SECTION_KEYS = [
 const TIME_FORMAT_OPTIONS = ["12h", "24h", "system"] as const;
 const DENSITY_OPTIONS = ["comfortable", "compact"] as const;
 
+function AdvancedTierDivider({ label = "Advanced" }: { label?: string }) {
+  return (
+    <div
+      className="flex items-center gap-3 pt-2"
+      role="separator"
+      aria-label={label}
+    >
+      <span className="type-micro font-mono uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
+      <div className="h-px flex-1 bg-border/80" />
+    </div>
+  );
+}
+
 const SECTION_MAX_WIDTH = "max-w-4xl";
 
 function getNextRovingIndex(
@@ -159,6 +180,7 @@ function getNextRovingIndex(
 }
 
 function CollapsibleSection({
+  id,
   title,
   icon: Icon,
   summary,
@@ -166,7 +188,9 @@ function CollapsibleSection({
   onToggle,
   children,
   isDanger = false,
+  highlighted = false,
 }: {
+  id?: SettingsSectionId;
   title: string;
   icon: LucideIcon;
   summary: string;
@@ -174,6 +198,7 @@ function CollapsibleSection({
   onToggle: () => void;
   children: React.ReactNode;
   isDanger?: boolean;
+  highlighted?: boolean;
 }) {
   const sectionId = useId();
   const headerId = `accordion-header-${sectionId}`;
@@ -182,8 +207,10 @@ function CollapsibleSection({
 
   return (
     <div
+      id={id ? `settings-section-${id}` : undefined}
+      data-highlighted={highlighted ? "true" : undefined}
       className={cn(
-        "rounded-lg border transition-all duration-150 overflow-hidden",
+        "rounded-lg border transition-[border-color,box-shadow] duration-300 motion-reduce:transition-none overflow-hidden scroll-mt-4",
         isOpen
           ? "bg-card border-border shadow-xs"
           : "bg-card border-border/70 hover:border-border",
@@ -191,6 +218,10 @@ function CollapsibleSection({
           (isOpen
             ? "border-destructive/50"
             : "border-destructive/40 hover:border-destructive/60"),
+        highlighted &&
+          (isDanger
+            ? "ring-1 ring-inset ring-destructive border-destructive"
+            : "ring-1 ring-inset ring-brand-text border-brand-text"),
       )}
     >
       <h3 className="m-0 p-0 text-sm font-medium">
@@ -380,6 +411,12 @@ export function SettingsClient({ version }: SettingsClientProps) {
   );
   const showDailyBrief = useUiStore((state) => state.showDailyBrief);
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
+  const todayLimit = useUiStore((state) => state.todayLimit);
+  const setTodayLimit = useUiStore((state) => state.setTodayLimit);
+  const dailyCapacityHours = useUiStore((state) => state.dailyCapacityHours);
+  const setDailyCapacityHours = useUiStore(
+    (state) => state.setDailyCapacityHours,
+  );
   const goals = useUiStore((state) => state.goals);
   const setGoals = useUiStore((state) => state.setGoals);
   const { user, signOut, signOutAllDevices, isGuestMode } = useAuth();
@@ -401,27 +438,76 @@ export function SettingsClient({ version }: SettingsClientProps) {
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
 
+  const rawSectionParam = searchParams.get("section");
+  const targetSection: CollapsibleSettingsSectionId | null =
+    rawSectionParam && rawSectionParam in SETTINGS_SECTION_TO_TAB
+      ? (rawSectionParam as CollapsibleSettingsSectionId)
+      : null;
+  const highlightNonce = searchParams.get("hl");
+
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
+    if (targetSection) return SETTINGS_SECTION_TO_TAB[targetSection];
     const tab = searchParams.get("tab");
     if (tab === "goals" || tab === "preferences") return "preferences";
     if (tab === "account") return "account";
     return "appearance";
   });
 
+  const [highlightedSection, setHighlightedSection] =
+    useState<SettingsSectionId | null>(targetSection);
+
   const { clearCloudData } = useAccountData();
   const { profile } = useProfile({ enabled: activeTab === "account" });
 
   // Accordion state
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    interface: true,
-    notifications: false,
-    goals: false,
-    system: false,
-    profile: true,
-    security: false,
-    backup: false,
-    danger: false,
-  });
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
+    () => ({
+      interface: true,
+      notifications: false,
+      goals: false,
+      system: false,
+      profile: true,
+      security: false,
+      backup: false,
+      danger: false,
+      ...(targetSection ? { [targetSection]: true } : {}),
+    }),
+  );
+
+  useEffect(() => {
+    if (!targetSection) return;
+    setActiveTab(SETTINGS_SECTION_TO_TAB[targetSection]);
+    setOpenSections((prev) =>
+      prev[targetSection] ? prev : { ...prev, [targetSection]: true },
+    );
+    setHighlightedSection(targetSection);
+  }, [targetSection, highlightNonce]);
+
+  useEffect(() => {
+    if (!highlightedSection) return;
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(
+        `settings-section-${highlightedSection}`,
+      );
+      if (!el) return;
+      const reducedMotion = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      el.scrollIntoView?.({
+        block: "nearest",
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
+    }, 60);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedSection((prev) =>
+        prev === highlightedSection ? null : prev,
+      );
+    }, 1800);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [highlightedSection]);
 
   if (!user) {
     return <LoaderOverlay message="Signing out..." />;
@@ -651,156 +737,122 @@ export function SettingsClient({ version }: SettingsClientProps) {
     </nav>
   );
 
-  const renderTabContent = () => (
-    <>
-      {/* TAB 1: APPEARANCE */}
-      {activeTab === "appearance" && (
-        <section
-          className={cn(
-            "animate-in fade-in-50 duration-150 space-y-4",
-            SECTION_MAX_WIDTH,
-          )}
-        >
+  const sectionOpen = (id: SettingsSectionId) => !!openSections[id];
+
+  const renderAppearanceContent = () => (
+    <section
+      className={cn(
+        "animate-in fade-in-50 duration-150 space-y-4",
+        SECTION_MAX_WIDTH,
+      )}
+    >
+      <div>
+        <h2 className="type-h3">Appearance</h2>
+        <p className="type-ui text-muted-foreground mt-0.5">
+          Customize interface theme and layout density
+        </p>
+      </div>
+      <div
+        className="grid grid-cols-3 gap-3 pt-1"
+        role="radiogroup"
+        aria-label="Theme mode"
+      >
+        {themeOptions.map((option, idx) => {
+          const Icon = option.icon;
+          const isActive = theme === option.value;
+          return (
+            <button
+              key={option.value}
+              id={`theme-option-${option.value}`}
+              type="button"
+              role="radio"
+              aria-checked={isActive}
+              tabIndex={isActive ? 0 : -1}
+              onKeyDown={(e) => handleThemeKeyDown(e, idx)}
+              onClick={() => {
+                trigger("toggle");
+                setTheme(option.value);
+              }}
+              className={cn(
+                "flex flex-col items-center gap-2 p-3 md:py-2.5 md:px-3 rounded-lg border-2 transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[44px] md:min-h-0",
+                isActive
+                  ? "border-brand bg-secondary/40"
+                  : "border-border hover:border-border-strong bg-card",
+              )}
+            >
+              <Icon
+                className="h-4 w-4 md:h-4.5 md:w-4.5 text-muted-foreground"
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+              <span
+                className={cn(
+                  "text-xs md:text-sm font-medium",
+                  isActive ? "text-foreground" : "text-foreground/80",
+                )}
+              >
+                {option.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-card">
+        <div className="flex items-center gap-3">
+          <Sliders
+            className="h-4 w-4 text-muted-foreground"
+            strokeWidth={2.25}
+          />
           <div>
-            <h2 className="type-h3">Appearance</h2>
-            <p className="type-ui text-muted-foreground mt-0.5">
-              Customize interface theme and layout density
+            <p className="text-sm font-medium">Interface Density</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Adjust spacing across task lists, boards, and habit views
             </p>
           </div>
-          <div
-            className="grid grid-cols-3 gap-3 pt-1"
-            role="radiogroup"
-            aria-label="Theme mode"
-          >
-            {themeOptions.map((option, idx) => {
-              const Icon = option.icon;
-              const isActive = theme === option.value;
-              return (
-                <button
-                  key={option.value}
-                  id={`theme-option-${option.value}`}
-                  type="button"
-                  role="radio"
-                  aria-checked={isActive}
-                  tabIndex={isActive ? 0 : -1}
-                  onKeyDown={(e) => handleThemeKeyDown(e, idx)}
-                  onClick={() => {
-                    trigger("toggle");
-                    setTheme(option.value);
-                  }}
-                  className={cn(
-                    "flex flex-col items-center gap-2 p-3 md:py-2.5 md:px-3 rounded-lg border-2 transition-seijaku-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[44px] md:min-h-0",
-                    isActive
-                      ? "border-brand bg-secondary/40"
-                      : "border-border hover:border-border-strong bg-card",
-                  )}
-                >
-                  <Icon
-                    className="h-4 w-4 md:h-4.5 md:w-4.5 text-muted-foreground"
-                    strokeWidth={2.25}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={cn(
-                      "text-xs md:text-sm font-medium",
-                      isActive ? "text-foreground" : "text-foreground/80",
-                    )}
-                  >
-                    {option.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-2.5 p-3 md:py-2.5 md:px-3 rounded-lg border border-border bg-card">
-            <div className="flex items-center gap-3">
-              <Sliders
-                className="h-4 w-4 text-muted-foreground"
-                strokeWidth={2.25}
-              />
-              <div>
-                <p className="text-sm font-medium">Interface Density</p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Adjust spacing across task lists, boards, and habit views
-                </p>
-              </div>
-            </div>
-            <div
-              className="grid grid-cols-2 gap-2 pt-0.5"
-              role="radiogroup"
-              aria-label="Interface Density"
-            >
-              {DENSITY_OPTIONS.map((opt, idx) => {
-                const isActive = density === opt;
-                return (
-                  <button
-                    key={opt}
-                    id={`density-option-${opt}`}
-                    type="button"
-                    role="radio"
-                    aria-checked={isActive}
-                    tabIndex={isActive ? 0 : -1}
-                    onKeyDown={(e) => handleDensityKeyDown(e, idx)}
-                    onClick={() => {
-                      trigger("toggle");
-                      setDensity(opt);
-                    }}
-                    className={cn(
-                      "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[44px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isActive
-                        ? "bg-brand text-brand-foreground border-brand"
-                        : "border-border text-foreground/80 hover:text-foreground bg-background",
-                    )}
-                  >
-                    {opt === "comfortable" ? "Comfortable" : "Compact"}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* TAB 2: PREFERENCES (ACCORDIONS) */}
-      {activeTab === "preferences" && (
-        <div className="animate-in fade-in-50 duration-150 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-1">
-            <div>
-              <h2 className="type-h3">Preferences</h2>
-              <p className="type-ui text-muted-foreground mt-0.5">
-                Customize habits, timers, notifications, and telemetry
-              </p>
-            </div>
-            <div className="flex items-center self-end sm:self-auto shrink-0">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-foreground/80 hover:text-foreground gap-1.5 border border-border bg-secondary/40"
-                onClick={toggleAll}
-              >
-                {isAllExpanded ? (
-                  <>
-                    <ChevronsDownUp
-                      className="h-3.5 w-3.5"
-                      strokeWidth={2.25}
-                    />
-                    <span>Collapse all</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronsUpDown
-                      className="h-3.5 w-3.5"
-                      strokeWidth={2.25}
-                    />
-                    <span>Expand all</span>
-                  </>
+        </div>
+        <div
+          className="grid grid-cols-2 gap-2 pt-0.5"
+          role="radiogroup"
+          aria-label="Interface Density"
+        >
+          {DENSITY_OPTIONS.map((opt, idx) => {
+            const isActive = density === opt;
+            return (
+              <button
+                key={opt}
+                id={`density-option-${opt}`}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                tabIndex={isActive ? 0 : -1}
+                onKeyDown={(e) => handleDensityKeyDown(e, idx)}
+                onClick={() => {
+                  trigger("toggle");
+                  setDensity(opt);
+                }}
+                className={cn(
+                  "py-1.5 px-3 rounded-md text-xs font-medium border transition-seijaku-fast min-h-[44px] md:min-h-[32px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isActive
+                    ? "bg-brand text-brand-foreground border-brand"
+                    : "border-border text-foreground/80 hover:text-foreground bg-background",
                 )}
-              </Button>
-            </div>
-          </div>
+              >
+                {opt === "comfortable" ? "Comfortable" : "Compact"}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
 
+  const renderSectionById = (id: CollapsibleSettingsSectionId) => {
+    switch (id) {
+      case "interface":
+        return (
           <CollapsibleSection
+            id="interface"
             title="Interface & Display"
             icon={Sliders}
             summary={
@@ -808,7 +860,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 ? `${timeFormat.toUpperCase()} clock`
                 : `${timeFormat.toUpperCase()} clock • ${hapticsEnabled ? "Haptics on" : "Haptics off"}`
             }
-            isOpen={!!openSections.interface}
+            isOpen={sectionOpen("interface")}
+            highlighted={highlightedSection === "interface"}
             onToggle={() => toggleSection("interface")}
           >
             <div className="space-y-3 pt-1">
@@ -946,28 +999,102 @@ export function SettingsClient({ version }: SettingsClientProps) {
                   setShowDailyBrief(checked);
                 }}
               />
+
+              <div className="flex items-center justify-between gap-4 py-1">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Sliders
+                    className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="today-limit-input"
+                      className="text-sm font-medium text-foreground block"
+                    >
+                      Today Limit
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Soft ceiling for active tasks on Today (0 turns off)
+                    </p>
+                  </div>
+                </div>
+                <NumberField
+                  id="today-limit-input"
+                  aria-label="Today Limit"
+                  min={0}
+                  step={1}
+                  value={todayLimit}
+                  onValueChange={(val) => setTodayLimit(val ?? 0)}
+                  decrementAriaLabel="Decrease today limit"
+                  incrementAriaLabel="Increase today limit"
+                  inputClassName="w-10 font-mono tabular-nums"
+                  className="shrink-0"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-1">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Clock
+                    className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
+                    strokeWidth={2.25}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="daily-capacity-input"
+                      className="text-sm font-medium text-foreground block"
+                    >
+                      Daily capacity (hours)
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Target working hours for meeting-aware Today readout (0
+                      disables)
+                    </p>
+                  </div>
+                </div>
+                <NumberField
+                  id="daily-capacity-input"
+                  aria-label="Daily capacity (hours)"
+                  min={0}
+                  max={24}
+                  step={1}
+                  value={dailyCapacityHours}
+                  onValueChange={(val) => setDailyCapacityHours(val ?? 0)}
+                  decrementAriaLabel="Decrease daily capacity"
+                  incrementAriaLabel="Increase daily capacity"
+                  inputClassName="w-10 font-mono tabular-nums"
+                  className="shrink-0"
+                />
+              </div>
             </div>
           </CollapsibleSection>
-
-          {/* 2. Notifications & Alerts */}
+        );
+      case "notifications":
+        return (
           <CollapsibleSection
+            id="notifications"
             title="Notifications & Alerts"
             icon={Bell}
             summary="Daily digests, inactivity nudges, lead time & quiet hours"
-            isOpen={!!openSections.notifications}
+            isOpen={sectionOpen("notifications")}
+            highlighted={highlightedSection === "notifications"}
             onToggle={() => toggleSection("notifications")}
           >
             <div className="pt-1">
               <NotificationSettings />
             </div>
           </CollapsibleSection>
-
-          {/* 3. Goals & Target Rings */}
+        );
+      case "goals":
+        return (
           <CollapsibleSection
+            id="goals"
             title="Goals & Target Rings"
             icon={Target}
             summary={`${activeGoalsCount} of 4 target rings active on Stats`}
-            isOpen={!!openSections.goals}
+            isOpen={sectionOpen("goals")}
+            highlighted={highlightedSection === "goals"}
             onToggle={() => toggleSection("goals")}
           >
             <div className="space-y-3 pt-1">
@@ -1003,13 +1130,16 @@ export function SettingsClient({ version }: SettingsClientProps) {
               </div>
             </div>
           </CollapsibleSection>
-
-          {/* 4. System, Privacy & PWA */}
+        );
+      case "system":
+        return (
           <CollapsibleSection
+            id="system"
             title="System, Privacy & PWA"
             icon={Shield}
             summary="Install app, error telemetry & diagnostic logs"
-            isOpen={!!openSections.system}
+            isOpen={sectionOpen("system")}
+            highlighted={highlightedSection === "system"}
             onToggle={() => toggleSection("system")}
           >
             <div className="space-y-3 pt-1">
@@ -1018,78 +1148,11 @@ export function SettingsClient({ version }: SettingsClientProps) {
               <DiagnosticExportSettings />
             </div>
           </CollapsibleSection>
-        </div>
-      )}
-
-      {/* TAB 3: ACCOUNT */}
-      {activeTab === "account" && (
-        <div className="animate-in fade-in-50 duration-150 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-1">
-            <div>
-              <h2 className="type-h3">Account &amp; Security</h2>
-              <p className="type-ui text-muted-foreground mt-0.5">
-                Manage credentials, end-to-end keys, backups, and data
-              </p>
-            </div>
-            <div className="flex items-center self-end sm:self-auto shrink-0">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-foreground/80 hover:text-foreground gap-1.5 border border-border bg-secondary/40"
-                onClick={toggleAll}
-              >
-                {isAllExpanded ? (
-                  <>
-                    <ChevronsDownUp
-                      className="h-3.5 w-3.5"
-                      strokeWidth={2.25}
-                    />
-                    <span>Collapse all</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronsUpDown
-                      className="h-3.5 w-3.5"
-                      strokeWidth={2.25}
-                    />
-                    <span>Expand all</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          {isGuestMode && (
-            <div className="p-4 rounded-xl border border-border border-l-2 border-l-brand bg-card space-y-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="type-ui font-semibold text-foreground">
-                    Guest Mode
-                  </span>
-                  <span className="type-micro px-2 py-0.5 rounded-full bg-brand text-brand-foreground font-semibold uppercase tracking-wider">
-                    Local Only
-                  </span>
-                </div>
-                <p className="type-ui text-foreground/85 leading-relaxed mt-1">
-                  Your habits and tasks are saved directly in your browser. Sign
-                  up or log in to sync seamlessly across devices.
-                </p>
-              </div>
-              <Button
-                className="w-full bg-brand hover:bg-brand/90 text-brand-foreground font-semibold shadow-xs h-10 md:h-9"
-                onClick={() => {
-                  trigger("toggle");
-                  router.push("/signup");
-                }}
-              >
-                <User className="h-4 w-4 mr-2" strokeWidth={2.25} />
-                <span>Sync to Account</span>
-              </Button>
-            </div>
-          )}
-
-          {/* 1. Profile & Identity */}
+        );
+      case "profile":
+        return (
           <CollapsibleSection
+            id="profile"
             title="Profile & Identity"
             icon={User}
             summary={
@@ -1097,7 +1160,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 ? "Guest Session (Local Only)"
                 : user?.email || "Signed In"
             }
-            isOpen={!!openSections.profile}
+            isOpen={sectionOpen("profile")}
+            highlighted={highlightedSection === "profile"}
             onToggle={() => toggleSection("profile")}
           >
             <div className="space-y-3 pt-1">
@@ -1116,38 +1180,45 @@ export function SettingsClient({ version }: SettingsClientProps) {
               />
             </div>
           </CollapsibleSection>
-
-          {/* 2. Security & Encryption (Registered only) */}
-          {!isGuestMode && (
-            <CollapsibleSection
-              title="Security & Encryption"
-              icon={KeyRound}
-              summary="Password, recovery keys & client-side encryption"
-              isOpen={!!openSections.security}
-              onToggle={() => toggleSection("security")}
-            >
-              <div className="space-y-3 pt-1">
-                <AccountSection />
-                <EncryptionSection />
-              </div>
-            </CollapsibleSection>
-          )}
-
-          {/* 3. Backup & Data Portability */}
+        );
+      case "security":
+        if (isGuestMode) return null;
+        return (
           <CollapsibleSection
+            id="security"
+            title="Security & Encryption"
+            icon={KeyRound}
+            summary="Password, recovery keys & client-side encryption"
+            isOpen={sectionOpen("security")}
+            highlighted={highlightedSection === "security"}
+            onToggle={() => toggleSection("security")}
+          >
+            <div className="space-y-3 pt-1">
+              <AccountSection />
+              <EncryptionSection />
+            </div>
+          </CollapsibleSection>
+        );
+      case "backup":
+        return (
+          <CollapsibleSection
+            id="backup"
             title="Backup & Data Portability"
             icon={HardDrive}
             summary="WebDAV backup, database snapshot & third-party app migration"
-            isOpen={!!openSections.backup}
+            isOpen={sectionOpen("backup")}
+            highlighted={highlightedSection === "backup"}
             onToggle={() => toggleSection("backup")}
           >
             <div className="pt-1">
               <BackupSyncSettings />
             </div>
           </CollapsibleSection>
-
-          {/* 4. Danger Zone */}
+        );
+      case "danger":
+        return (
           <CollapsibleSection
+            id="danger"
             title="Danger Zone"
             icon={Trash2}
             summary={
@@ -1155,7 +1226,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
                 ? "Reset demo data, clear local storage & exit"
                 : "Delete cloud data & terminate account sessions"
             }
-            isOpen={!!openSections.danger}
+            isOpen={sectionOpen("danger")}
+            highlighted={highlightedSection === "danger"}
             onToggle={() => toggleSection("danger")}
             isDanger
           >
@@ -1272,6 +1344,102 @@ export function SettingsClient({ version }: SettingsClientProps) {
               </div>
             </div>
           </CollapsibleSection>
+        );
+    }
+  };
+
+  const renderExpandToggle = () => (
+    <div className="flex items-center self-end sm:self-auto shrink-0">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-8 px-2.5 text-xs text-foreground/80 hover:text-foreground gap-1.5 border border-border bg-secondary/40"
+        onClick={toggleAll}
+      >
+        {isAllExpanded ? (
+          <>
+            <ChevronsDownUp className="h-3.5 w-3.5" strokeWidth={2.25} />
+            <span>Collapse all</span>
+          </>
+        ) : (
+          <>
+            <ChevronsUpDown className="h-3.5 w-3.5" strokeWidth={2.25} />
+            <span>Expand all</span>
+          </>
+        )}
+      </Button>
+    </div>
+  );
+
+  const renderTabContent = () => (
+    <>
+      {activeTab === "appearance" && renderAppearanceContent()}
+
+      {activeTab === "preferences" && (
+        <div className="animate-in fade-in-50 duration-150 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-1">
+            <div>
+              <h2 className="type-h3">Preferences</h2>
+              <p className="type-ui text-muted-foreground mt-0.5">
+                Customize habits, timers, notifications, and telemetry
+              </p>
+            </div>
+            {renderExpandToggle()}
+          </div>
+          {renderSectionById("interface")}
+          {renderSectionById("notifications")}
+          {renderSectionById("goals")}
+          <AdvancedTierDivider label="Advanced" />
+          {renderSectionById("system")}
+        </div>
+      )}
+
+      {activeTab === "account" && (
+        <div className="animate-in fade-in-50 duration-150 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-1">
+            <div>
+              <h2 className="type-h3">Account &amp; Security</h2>
+              <p className="type-ui text-muted-foreground mt-0.5">
+                Manage credentials, end-to-end keys, backups, and data
+              </p>
+            </div>
+            {renderExpandToggle()}
+          </div>
+
+          {isGuestMode && (
+            <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="type-ui font-semibold text-foreground">
+                    Guest Mode
+                  </span>
+                  <span className="type-micro px-2 py-0.5 rounded-full bg-brand text-brand-foreground font-semibold uppercase tracking-wider">
+                    Local Only
+                  </span>
+                </div>
+                <p className="type-ui text-foreground/85 leading-relaxed mt-1">
+                  Your habits and tasks are saved directly in your browser. Sign
+                  up or log in to sync seamlessly across devices.
+                </p>
+              </div>
+              <Button
+                className="w-full bg-brand hover:bg-brand/90 text-brand-foreground font-semibold shadow-xs h-10 md:h-9"
+                onClick={() => {
+                  trigger("toggle");
+                  router.push("/signup");
+                }}
+              >
+                <User className="h-4 w-4 mr-2" strokeWidth={2.25} />
+                <span>Sync to Account</span>
+              </Button>
+            </div>
+          )}
+
+          {renderSectionById("profile")}
+          <AdvancedTierDivider label="Advanced" />
+          {renderSectionById("security")}
+          {renderSectionById("backup")}
+          {renderSectionById("danger")}
         </div>
       )}
 

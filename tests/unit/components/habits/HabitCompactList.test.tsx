@@ -93,8 +93,9 @@ describe("HabitCompactList", () => {
       />,
     );
 
-    expect(screen.getByText("Habits")).toBeInTheDocument();
-    expect(screen.getByText(/1 of 2 done today/i)).toBeInTheDocument();
+    expect(screen.queryByText("Habits")).not.toBeInTheDocument();
+    expect(screen.getByText("1/2 done")).toBeInTheDocument();
+    expect(screen.getByText(/Avg \d+%/)).toBeInTheDocument();
     expect(screen.getByTestId("mobile-timeline-header")).toBeInTheDocument();
   });
 
@@ -306,13 +307,37 @@ describe("HabitCompactList", () => {
       expect(mobileSummary).toBeInTheDocument();
       expect(mobileSummary).toHaveTextContent("1/2 done");
       expect(mobileSummary).toHaveTextContent(/Avg \d+%/);
+      const avgPill = screen.getByText(/Avg \d+%/);
+      expect(avgPill).toHaveClass("rounded-full", "bg-card", "border");
 
       const allBtn = screen.getByRole("button", { name: /^All$/i });
       const pendingBtn = screen.getByRole("button", { name: /^Pending\s*1$/i });
       expect(allBtn).toHaveAttribute("aria-pressed", "true");
+      expect(allBtn).toHaveClass("bg-card");
+      expect(allBtn).not.toHaveClass("bg-foreground");
       expect(pendingBtn).toHaveAttribute("aria-pressed", "false");
       expect(allBtn.className).not.toContain("before:-inset-");
       expect(pendingBtn.className).not.toContain("before:-inset-");
+    });
+
+    it("highlights today column header with Kagelin brand blue and supports All | Pending filtering on desktop", () => {
+      const { container } = render(
+        <HabitCompactList
+          habits={mockHabits}
+          onEditHabit={onEditHabit}
+          onViewInsights={onViewInsights}
+        />,
+      );
+
+      const todayHeaderCell = container.querySelector(
+        '[data-testid="desktop-timeline-header"] [data-today="true"]',
+      );
+      expect(todayHeaderCell).toHaveClass("bg-brand", "text-brand-foreground");
+      expect(todayHeaderCell).not.toHaveClass("bg-foreground");
+
+      fireEvent.click(screen.getByRole("button", { name: /^Pending\s*1$/i }));
+      expect(screen.getByText("Read 20 Pages")).toBeInTheDocument();
+      expect(screen.queryByText("Morning Meditation")).not.toBeInTheDocument();
     });
 
     it("filters rows strictly to pendingHabits when Pending is active (excluding Done, Not done, Skipped, Rest, and satisfied Frequency)", () => {

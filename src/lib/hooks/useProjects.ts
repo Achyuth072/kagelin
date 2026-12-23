@@ -12,6 +12,9 @@ export function useProjects() {
 
   return useQuery({
     queryKey: ["projects", isGuestMode],
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     queryFn: async (): Promise<Project[]> => {
       if (isGuestMode) {
         return mockStore

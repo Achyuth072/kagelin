@@ -10,7 +10,7 @@ import type { Task } from "@/lib/types/task";
 import { buildLogbookItems, type LogbookItem } from "./logbookItems";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import {
-  useUpdateTask,
+  useToggleTask,
   useClearCompletedTasks,
 } from "@/lib/hooks/useTaskMutations";
 import {
@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { notify } from "@/lib/notify";
 
 interface CompletedTasksSheetProps {
   open: boolean;
@@ -36,12 +37,16 @@ interface CompletedTasksSheetProps {
 
 // Optimized individual item to prevent re-renders of the whole list
 const CompletedTaskItem = React.memo(({ task }: { task: Task }) => {
-  const updateMutation = useUpdateTask();
+  const toggleMutation = useToggleTask();
   const { trigger } = useHaptic();
 
   const handleUncomplete = () => {
+    if (task.sync_state === "readonly_recurring") {
+      notify.info("Recurring CalDAV tasks are read-only in Kagelin");
+      return;
+    }
     trigger("toggle");
-    updateMutation.mutate({ id: task.id, is_completed: false });
+    toggleMutation.mutate({ id: task.id, is_completed: false });
   };
 
   const { formatTime } = useTimeFormat();
@@ -57,7 +62,11 @@ const CompletedTaskItem = React.memo(({ task }: { task: Task }) => {
 
   return (
     <div className="flex items-start gap-3 py-2 px-4 mx-2 rounded-md hover:bg-muted/40 transition-seijaku-fast group min-h-[44px]">
-      <button onClick={handleUncomplete} aria-label="Mark task incomplete">
+      <button
+        type="button"
+        onClick={handleUncomplete}
+        aria-label="Mark task incomplete"
+      >
         <CheckCircle2
           className="h-5 w-5 text-muted-foreground hover:text-foreground transition-seijaku-fast"
           strokeWidth={2.25}

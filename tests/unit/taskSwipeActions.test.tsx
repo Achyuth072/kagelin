@@ -95,6 +95,8 @@ describe("TaskItem mobile swipe-left actions", () => {
       ...baseTask,
       do_date: "2026-11-29",
       is_evening: true,
+      postpone_count: 1,
+      original_do_date: "2026-11-28",
     };
 
     render(<TaskItem task={eveningTask} isDesktop={false} />);
@@ -129,14 +131,16 @@ describe("TaskItem mobile swipe-left actions", () => {
     expect(mockUpdateMutate).toHaveBeenLastCalledWith({
       id: "task-1",
       do_date: "2026-11-29",
+      day_part: "evening",
       is_evening: true,
+      postpone_count: 1,
+      original_do_date: "2026-11-28",
     });
   });
 
-  it("defers to evening with 12-hour copy and Undo toast restoring prior state", () => {
+  it("defers to evening date-only with day_part and Undo toast restoring prior state", () => {
     useUiStore.setState({
       mobileSwipeLeftAction: "defer_evening",
-      timeFormat: "12h",
     });
 
     render(<TaskItem task={baseTask} isDesktop={false} />);
@@ -152,12 +156,13 @@ describe("TaskItem mobile swipe-left actions", () => {
     expect(mockUpdateMutate).toHaveBeenCalledTimes(1);
     const patch = mockUpdateMutate.mock.calls[0][0] as Record<string, unknown>;
     expect(patch.id).toBe("task-1");
+    expect(patch.day_part).toBe("evening");
     expect(patch.is_evening).toBe(true);
-    expect(typeof patch.do_date).toBe("string");
+    expect(patch.do_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect("due_date" in patch).toBe(false);
 
     expect(mockNotify).toHaveBeenCalledWith(
-      "Deferred to Evening (6:00 PM)",
+      "Deferred to Evening",
       expect.objectContaining({
         action: expect.objectContaining({ label: "Undo" }),
       }),
@@ -171,7 +176,10 @@ describe("TaskItem mobile swipe-left actions", () => {
     expect(mockUpdateMutate).toHaveBeenLastCalledWith({
       id: "task-1",
       do_date: "2026-11-29",
+      day_part: null,
       is_evening: false,
+      postpone_count: 0,
+      original_do_date: null,
     });
   });
 });

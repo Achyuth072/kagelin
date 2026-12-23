@@ -328,7 +328,7 @@ describe("toCreateHabitInput", () => {
     expect(input.source_uuid).toBe("abc-123-uuid");
   });
 
-  it("forwards full-fidelity habit fields (measurable, reminders, prompt, archived_at)", () => {
+  it("forwards full-fidelity habit fields (measurable, reminders, prompt, archived_at, allow_focus_timer)", () => {
     const input = toCreateHabitInput({
       ...baseHabit,
       archived_at: "2026-09-03T12:00:00.000Z",
@@ -339,6 +339,7 @@ describe("toCreateHabitInput", () => {
       question: "How many pages?",
       reminder_time: "08:00",
       reminder_days: 127,
+      allow_focus_timer: false,
     });
 
     expect(input.archived_at).toBe("2026-09-03T12:00:00.000Z");
@@ -349,6 +350,16 @@ describe("toCreateHabitInput", () => {
     expect(input.question).toBe("How many pages?");
     expect(input.reminder_time).toBe("08:00");
     expect(input.reminder_days).toBe(127);
+    expect(input.allow_focus_timer).toBe(false);
+
+    const timed = toCreateHabitInput({
+      ...baseHabit,
+      habit_type: "measurable",
+      target_type: "at_least",
+      unit: "minutes",
+      allow_focus_timer: true,
+    });
+    expect(timed.allow_focus_timer).toBe(true);
   });
 });
 

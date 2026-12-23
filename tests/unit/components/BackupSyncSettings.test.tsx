@@ -1,8 +1,15 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { BackupSyncSettings } from "@/components/settings/BackupSyncSettings";
 import { useUiStore } from "@/lib/store/uiStore";
+import * as webdavSync from "@/lib/backup/webdav-sync";
 
 vi.mock("@/components/ui/switch", () => ({
   Switch: ({
@@ -201,5 +208,48 @@ describe("BackupSyncSettings", () => {
     expect(
       screen.getByRole("button", { name: /third-party app migration/i }),
     ).toBeInTheDocument();
+  });
+
+  it("shows truthful WebDAV upload phase labels while backing up", async () => {
+    let resolveUpload!: (result: webdavSync.WebDAVResult) => void;
+    let emitPhase!: (phase: webdavSync.WebDavUploadPhase) => void;
+    vi.spyOn(webdavSync, "uploadWebDavBackup").mockImplementation(
+      (_creds, _blob, _filename, onPhase) => {
+        emitPhase = (phase) => onPhase?.(phase);
+        return new Promise((resolve) => {
+          resolveUpload = resolve;
+        });
+      },
+    );
+
+    useAuthMock.mockReturnValue({ isGuestMode: true });
+    render(<BackupSyncSettings />);
+
+    const webdavTab = screen.getByRole("tab", { name: /webdav/i });
+    fireEvent.mouseDown(webdavTab, { button: 0, ctrlKey: false });
+    fireEvent.click(webdavTab);
+    fireEvent.change(screen.getByLabelText("Server URL"), {
+      target: { value: "https://dav.example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Back Up" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Packing backup..."),
+    );
+
+    await waitFor(() => expect(emitPhase).toBeDefined());
+    act(() => {
+      emitPhase("uploading");
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Uploading..."),
+    );
+
+    act(() => {
+      resolveUpload({ success: true });
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
   });
 });

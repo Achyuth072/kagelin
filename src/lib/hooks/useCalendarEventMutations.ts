@@ -7,6 +7,12 @@ import { useCalendarStore } from "@/lib/calendar/store";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import { findCachedEntityVersion } from "@/lib/query-mutation-cache";
 import { applyReadableUpdate } from "@/lib/crypto/unreadable";
+import { notify } from "@/lib/notify";
+import { useUiStore } from "@/lib/store/uiStore";
+import {
+  deriveDayCapacitySummary,
+  getDailyCapacityWarningMessage,
+} from "@/lib/utils/dayContext";
 import {
   capturePreviousFields,
   type RollbackDescriptor,
@@ -21,6 +27,19 @@ import type {
   CalendarEvent,
 } from "@/lib/types/calendar-event";
 
+function collectUniqueEvents(
+  snapshots: [readonly unknown[], CalendarEvent[] | undefined][],
+): CalendarEvent[] {
+  const byId = new Map<string, CalendarEvent>();
+  for (const [, list] of snapshots) {
+    if (!list) continue;
+    for (const event of list) {
+      byId.set(event.id, event);
+    }
+  }
+  return Array.from(byId.values());
+}
+
 export function useCreateCalendarEvent() {
   const queryClient = useQueryClient();
   const { isGuestMode } = useAuth();
@@ -34,6 +53,10 @@ export function useCreateCalendarEvent() {
       input: CreateCalendarEventInput & { _clientId?: string },
     ) => {
       await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
+      const beforeSnapshots = queryClient.getQueriesData<CalendarEvent[]>({
+        queryKey: ["calendar-events"],
+      });
+      const beforeEvents = collectUniqueEvents(beforeSnapshots);
       const tempId = input._clientId || crypto.randomUUID();
       input._clientId = tempId;
       const now = new Date().toISOString();
@@ -68,6 +91,29 @@ export function useCreateCalendarEvent() {
         (old) => [...(old ?? []), optimisticEvent],
       );
       useCalendarStore.getState().addEvent(toCalendarEventUI(optimisticEvent));
+
+      const dailyCapacityHours = useUiStore.getState().dailyCapacityHours;
+      if (dailyCapacityHours > 0) {
+        const nowDate = new Date(now);
+        const beforeSummary = deriveDayCapacitySummary(
+          beforeEvents,
+          nowDate,
+          dailyCapacityHours,
+        );
+        const afterSummary = deriveDayCapacitySummary(
+          [...beforeEvents, optimisticEvent],
+          nowDate,
+          dailyCapacityHours,
+        );
+        const warning = getDailyCapacityWarningMessage({
+          beforeMeetingMinutes: beforeSummary.meetingMinutes,
+          afterMeetingMinutes: afterSummary.meetingMinutes,
+          dailyCapacityHours,
+        });
+        if (warning) {
+          notify.warning(warning, { id: "daily-capacity-warning" });
+        }
+      }
 
       return {
         rollback: {
@@ -129,6 +175,33 @@ export function useUpdateCalendarEvent() {
       useCalendarStore
         .getState()
         .updateEvent(id, toPartialCalendarEventUI(updates));
+
+      const dailyCapacityHours = useUiStore.getState().dailyCapacityHours;
+      if (dailyCapacityHours > 0 && existing) {
+        const beforeEvents = collectUniqueEvents(snapshots);
+        const afterEvents = beforeEvents.map((e) =>
+          e.id === id ? applyReadableUpdate(e, updates) : e,
+        );
+        const nowDate = new Date();
+        const beforeSummary = deriveDayCapacitySummary(
+          beforeEvents,
+          nowDate,
+          dailyCapacityHours,
+        );
+        const afterSummary = deriveDayCapacitySummary(
+          afterEvents,
+          nowDate,
+          dailyCapacityHours,
+        );
+        const warning = getDailyCapacityWarningMessage({
+          beforeMeetingMinutes: beforeSummary.meetingMinutes,
+          afterMeetingMinutes: afterSummary.meetingMinutes,
+          dailyCapacityHours,
+        });
+        if (warning) {
+          notify.warning(warning, { id: "daily-capacity-warning" });
+        }
+      }
 
       return {
         rollback: {

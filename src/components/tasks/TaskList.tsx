@@ -324,7 +324,12 @@ function TaskListBase({
     const prevDisplayed = prevDisplayedFlatRef.current;
     prevDisplayedFlatRef.current = processedTasks.groups
       ? processedTasks.groups.flatMap((g) => g.tasks)
-      : [...processedTasks.active, ...processedTasks.evening];
+      : [
+          ...processedTasks.active,
+          ...(processedTasks.morning ?? []),
+          ...(processedTasks.afternoon ?? []),
+          ...processedTasks.evening,
+        ];
 
     if (sortBy !== "custom" || prevSortBy === "custom") return;
     if (customSortEnteredViaDrag) {
@@ -412,12 +417,13 @@ function TaskListBase({
   const navigableTasks = useMemo(() => {
     const activeOrGrouped = processedTasks.groups
       ? processedTasks.groups.flatMap((g) => g.tasks)
-      : processedTasks.active;
-    return [
-      ...activeOrGrouped,
-      ...processedTasks.evening,
-      ...processedTasks.completed,
-    ];
+      : [
+          ...processedTasks.active,
+          ...(processedTasks.morning ?? []),
+          ...(processedTasks.afternoon ?? []),
+          ...processedTasks.evening,
+        ];
+    return [...activeOrGrouped, ...processedTasks.completed];
   }, [processedTasks]);
 
   const handleTaskClick = useCallback(
@@ -1016,13 +1022,7 @@ function TaskListBase({
     const project = projectsMap.get(dnd.activeTask.project_id || "inbox");
     const isBoard = viewMode === "board";
     const widthStyle =
-      dnd.activeWidth != null
-        ? {
-            width: isBoard
-              ? `${dnd.activeWidth}px`
-              : `${Math.round(dnd.activeWidth * 0.96)}px`,
-          }
-        : undefined;
+      dnd.activeWidth != null ? { width: `${dnd.activeWidth}px` } : undefined;
 
     return (
       <div
@@ -1064,6 +1064,9 @@ function TaskListBase({
 
   if (
     processedTasks.active.length === 0 &&
+    (processedTasks.morning?.length ?? 0) === 0 &&
+    (processedTasks.afternoon?.length ?? 0) === 0 &&
+    processedTasks.evening.length === 0 &&
     processedTasks.completed.length === 0
   ) {
     return (
@@ -1122,7 +1125,10 @@ function TaskListBase({
             aria-activedescendant={
               keyboardSelectedId ? taskDomId(keyboardSelectedId) : undefined
             }
-            className="flex-1 min-w-0 w-full h-full overflow-y-auto scrollbar-hide relative overscroll-contain focus-visible:outline-none"
+            className={cn(
+              "flex-1 min-w-0 w-full h-full scrollbar-hide relative overscroll-contain focus-visible:outline-none",
+              viewMode === "board" ? "overflow-hidden" : "overflow-y-auto",
+            )}
             style={{ contain: "strict" }}
           >
             {viewMode === "board" ? (
@@ -1146,6 +1152,8 @@ function TaskListBase({
               <TaskListView
                 processedTasks={processedTasks}
                 activeTasks={dnd.displayPresentation.active}
+                morningTasks={dnd.displayPresentation.morning}
+                afternoonTasks={dnd.displayPresentation.afternoon}
                 eveningTasks={dnd.displayPresentation.evening}
                 groupTasks={dnd.displayPresentation.groups}
                 handleTaskClick={handleTaskClick}
@@ -1179,7 +1187,7 @@ function TaskListBase({
               >
                 <TasksDayContextRail
                   tasks={tasks}
-                  completedCount={processedTasks.completed.length}
+                  completedCount={tasks.filter((t) => t.is_completed).length}
                 />
               </div>
 
@@ -1226,7 +1234,7 @@ function TaskListBase({
           {isBoardOverlay && !quietChrome && groupBy === "none" && (
             <TasksDayContextRail
               tasks={tasks}
-              completedCount={processedTasks.completed.length}
+              completedCount={tasks.filter((t) => t.is_completed).length}
             />
           )}
 

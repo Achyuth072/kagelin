@@ -58,7 +58,10 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority INT DEFAULT 4 CHECK (priority BETWEEN 1 AND 4),
   due_date TIMESTAMPTZ,
   do_date TIMESTAMPTZ,
+  postpone_count INTEGER NOT NULL DEFAULT 0,
+  original_do_date DATE,
   is_evening BOOLEAN DEFAULT false,
+  day_part TEXT CHECK (day_part IN ('morning', 'afternoon', 'evening')),
   is_completed BOOLEAN DEFAULT false,
   completed_at TIMESTAMPTZ,
   day_order INT DEFAULT 0,
@@ -111,15 +114,23 @@ CREATE TABLE IF NOT EXISTS focus_logs (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
+  habit_id UUID REFERENCES habits(id) ON DELETE SET NULL,
   start_time TIMESTAMPTZ NOT NULL,
   end_time TIMESTAMPTZ,
   duration_seconds INT,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  CONSTRAINT focus_logs_task_or_habit_check CHECK (
+    NOT (task_id IS NOT NULL AND habit_id IS NOT NULL)
+  )
 );
 
 -- Leftmost prefix also covers user_id-only lookups.
 CREATE INDEX IF NOT EXISTS focus_logs_user_id_start_time_idx
   ON public.focus_logs (user_id, start_time);
+
+CREATE INDEX IF NOT EXISTS focus_logs_habit_id_idx
+  ON public.focus_logs (habit_id)
+  WHERE habit_id IS NOT NULL;
 
 -- =============================================================================
 -- 7. PUSH_SUBSCRIPTIONS TABLE (Web Push)
@@ -1004,6 +1015,9 @@ CREATE TABLE IF NOT EXISTS public.habits (
   question TEXT,
   reminder_time TEXT,
   reminder_days INT NOT NULL DEFAULT 127,
+  show_on_calendar BOOLEAN NOT NULL DEFAULT false,
+  allow_focus_timer BOOLEAN NOT NULL DEFAULT false,
+  default_duration_minutes INT CHECK (default_duration_minutes IS NULL OR default_duration_minutes > 0),
   -- N-in-D window length; source of truth over frequency_period (ADR 0019).
   frequency_days INT CHECK (frequency_days BETWEEN 1 AND 365)
 );
@@ -1746,6 +1760,7 @@ CREATE TABLE IF NOT EXISTS public.user_timer_state (
   remaining_seconds INT NOT NULL DEFAULT 1500,
   is_running BOOLEAN NOT NULL DEFAULT false,
   active_task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
+  active_habit_id UUID REFERENCES habits(id) ON DELETE SET NULL,
   -- ends_at: server-epoch deadline while running (null when paused/idle).
   -- source_device_id: device that last explicitly wrote the running state
   -- (ownership/echo marker). completed_sessions: synced cycle counter.
@@ -1755,7 +1770,10 @@ CREATE TABLE IF NOT EXISTS public.user_timer_state (
   source_device_id TEXT,
   completed_sessions INT NOT NULL DEFAULT 0,
   settings JSONB,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
+  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  CONSTRAINT user_timer_state_active_target_check CHECK (
+    NOT (active_task_id IS NOT NULL AND active_habit_id IS NOT NULL)
+  )
 );
 
 -- Unique index for one-row-per-user upsert

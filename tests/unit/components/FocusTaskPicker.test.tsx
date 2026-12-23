@@ -18,6 +18,8 @@ const {
   mockUseQuery,
   mockCreateClient,
   mockOpenAddTask,
+  mockSetActiveTaskId,
+  mockSetActiveHabitId,
 } = vi.hoisted(() => ({
   mockPause: vi.fn(),
   mockCancel: vi.fn(),
@@ -25,11 +27,14 @@ const {
   mockUseQuery: vi.fn(),
   mockCreateClient: vi.fn(),
   mockOpenAddTask: vi.fn(),
+  mockSetActiveTaskId: vi.fn(),
+  mockSetActiveHabitId: vi.fn(),
 }));
 
 // ===== Mock state control =====
 
 let mockActiveTaskId: string | null = null;
+let mockActiveHabitId: string | null = null;
 let mockIsRunning = false;
 let mockMode: string = "focus";
 let mockTaskSwitchBehavior: string = "keepRunning";
@@ -37,12 +42,22 @@ let mockIsDesktop = false;
 let mockIsGuestMode = false;
 let mockTasks: Task[] = [];
 let mockStoreTasks: Task[] = [];
+let mockHabits: Array<{
+  id: string;
+  name: string;
+  color: string;
+  habit_type: "boolean" | "measurable";
+  unit: string | null;
+  allow_focus_timer?: boolean;
+  default_duration_minutes?: number | null;
+}> = [];
 
 // ===== Module mocks =====
 
 interface MockTimerStoreState {
   state: {
     activeTaskId: string | null;
+    activeHabitId: string | null;
     isRunning: boolean;
     mode: string;
     remainingSeconds: number;
@@ -55,7 +70,8 @@ interface MockTimerStoreState {
     taskSwitchBehavior: string;
   };
   updateSettings: () => void;
-  setActiveTaskId: () => void;
+  setActiveTaskId: (id: string | null) => void;
+  setActiveHabitId: (id: string | null) => void;
 }
 
 vi.mock("@/lib/store/timerStore", () => ({
@@ -63,6 +79,7 @@ vi.mock("@/lib/store/timerStore", () => ({
     const state: MockTimerStoreState = {
       state: {
         activeTaskId: mockActiveTaskId,
+        activeHabitId: mockActiveHabitId,
         isRunning: mockIsRunning,
         mode: mockMode,
         remainingSeconds: 1500,
@@ -75,10 +92,22 @@ vi.mock("@/lib/store/timerStore", () => ({
         taskSwitchBehavior: mockTaskSwitchBehavior,
       },
       updateSettings: vi.fn(),
-      setActiveTaskId: vi.fn(),
+      setActiveTaskId: mockSetActiveTaskId,
+      setActiveHabitId: mockSetActiveHabitId,
     };
     return selector(state);
   },
+}));
+
+vi.mock("@/lib/hooks/useHabits", () => ({
+  useHabits: () => ({
+    data: mockHabits,
+    isLoading: false,
+  }),
+  useHabit: (habitId: string | null) => ({
+    data: mockHabits.find((h) => h.id === habitId) ?? null,
+    isLoading: false,
+  }),
 }));
 
 // pause/cancel must come from the synced TimerProvider wrapper, not the raw
@@ -878,12 +907,144 @@ describe("FocusTaskPicker", () => {
       const textEl = screen.getByText("Completed item");
       expect(textEl).toHaveClass("line-through");
 
-      // Verify no habit rings, heatmaps, streaks, or habit classes
+      // Verify no habit rings, heatmaps, streaks, or habit classes on task rows
       expect(
         container.querySelector("[data-testid='circular-progress']"),
       ).toBeNull();
       expect(screen.queryByText(/streak/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/habit/i)).not.toBeInTheDocument();
+      expect(completedRow.textContent).not.toMatch(/habit/i);
+    });
+  });
+
+  describe("Habit binding", () => {
+    beforeEach(() => {
+      mockActiveTaskId = null;
+      mockActiveHabitId = null;
+      mockHabits = [
+        {
+          id: "habit-1",
+          name: "Deep Reading",
+          color: "#4B6CB7",
+          habit_type: "measurable",
+          unit: "min",
+          allow_focus_timer: true,
+          default_duration_minutes: null,
+        },
+        {
+          id: "habit-2",
+          name: "Meditation",
+          color: "#22C55E",
+          habit_type: "boolean",
+          unit: null,
+          allow_focus_timer: true,
+          default_duration_minutes: 15,
+        },
+        {
+          id: "habit-3",
+          name: "Drink Water",
+          color: "#5B7C99",
+          habit_type: "measurable",
+          unit: "glasses",
+          allow_focus_timer: false,
+          default_duration_minutes: null,
+        },
+      ];
+    });
+
+    it("presents Tasks and Habits in separate tabs without merging them", () => {
+      mockUseQuery.mockImplementation((options: MockQueryOptions) => {
+        if (options.queryKey?.[0] === "focus-tasks") {
+          return {
+            data: [
+              {
+                id: "task-1",
+                user_id: "user-1",
+                content: "Write spec",
+                is_completed: false,
+                priority: 4,
+                project_id: null,
+                parent_id: null,
+                do_date: new Date().toISOString(),
+                due_date: null,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+              },
+            ],
+            isLoading: false,
+          };
+        }
+        return { data: null, isLoading: false };
+      });
+
+      render(<FocusTaskPicker />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select focus task" }),
+      );
+
+      // Tasks tab is active by default: task visible, habits not merged in
+      expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(screen.getByText("Write spec")).toBeInTheDocument();
+      expect(screen.queryByText("Deep Reading")).not.toBeInTheDocument();
+
+      // Switching to Habits tab shows habits, not tasks
+      fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+      expect(screen.getByRole("tab", { name: "Habits" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(screen.getByText("Deep Reading")).toBeInTheDocument();
+      expect(screen.getByText("Meditation")).toBeInTheDocument();
+      expect(screen.queryByText("Write spec")).not.toBeInTheDocument();
+    });
+
+    it("selects a habit via setActiveHabitId and shows active habit on the chip", () => {
+      mockSetActiveHabitId.mockClear();
+      mockNotify.mockClear();
+
+      const { rerender } = render(<FocusTaskPicker />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select focus task" }),
+      );
+      fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+      fireEvent.click(screen.getByText("Deep Reading"));
+
+      expect(mockSetActiveHabitId).toHaveBeenCalledWith("habit-1", null);
+      expect(mockNotify).toHaveBeenCalledWith("Now focusing on Deep Reading");
+
+      mockActiveHabitId = "habit-1";
+      rerender(<FocusTaskPicker />);
+      expect(
+        screen.getByRole("button", {
+          name: "Change focus habit: Deep Reading",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("hides non-focus habits like Drink Water by default behind Show all habits and passes habit duration", () => {
+      mockSetActiveHabitId.mockClear();
+
+      render(<FocusTaskPicker />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select focus task" }),
+      );
+      fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+
+      expect(screen.getByText("Deep Reading")).toBeInTheDocument();
+      expect(screen.getByText("Meditation")).toBeInTheDocument();
+      expect(screen.queryByText("Drink Water")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByText("Meditation"));
+      expect(mockSetActiveHabitId).toHaveBeenCalledWith("habit-2", 15);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Select focus task" }),
+      );
+      fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+      fireEvent.click(screen.getByRole("button", { name: /Show all habits/i }));
+      expect(screen.getByText("Drink Water")).toBeInTheDocument();
     });
   });
 });

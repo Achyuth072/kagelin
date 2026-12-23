@@ -11,6 +11,7 @@ import { scrollTopForNow } from "@/lib/calendar/grid-constants";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import { TimeGutter } from "./TimeGutter";
 import { DayColumn } from "./DayColumn";
+import { AllDayStrip } from "./AllDayStrip";
 import type { TimeblockDragPreview } from "./CalendarClient";
 
 interface TimeGridProps {
@@ -38,9 +39,11 @@ export function TimeGrid({
   const containerRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const isAuto = daysToShow === "auto";
-  const { visibleDays } = useWindowGeometry(containerRef, gutterRef, {
-    enabled: isAuto,
-  });
+  const { visibleDays, colWidth: columnWidth } = useWindowGeometry(
+    containerRef,
+    gutterRef,
+    { fixedDays: isAuto ? undefined : daysToShow },
+  );
   const numDays = isAuto ? visibleDays : daysToShow;
   const overrideDays = isAuto ? numDays : undefined;
 
@@ -49,8 +52,12 @@ export function TimeGrid({
     onSwipeRight: () => prev(overrideDays),
   });
 
-  const dates = getDayRange(startDate, numDays);
+  const dates = useMemo(
+    () => getDayRange(startDate, numDays),
+    [startDate, numDays],
+  );
   const columns = useMemo(() => layoutDayRange(events, dates), [events, dates]);
+  const allDayEvents = useMemo(() => events.filter((e) => e.allDay), [events]);
 
   const gridTemplateColumns = `repeat(${numDays}, 1fr)`;
 
@@ -70,6 +77,11 @@ export function TimeGrid({
       data-testid={testId || "time-grid"}
       className={cn("h-full flex flex-col", className)}
     >
+      <AllDayStrip
+        days={dates}
+        events={allDayEvents}
+        onEventClick={onEventClick}
+      />
       <div
         ref={scrollRef}
         className={cn(
@@ -92,6 +104,7 @@ export function TimeGrid({
               <DayColumn
                 key={column.date.toString()}
                 column={column}
+                columnWidth={columnWidth}
                 dragPreview={columnDragPreview}
                 className="min-w-0"
                 onDateNumberClick={onDateNumberClick}

@@ -56,6 +56,13 @@ function mapHabit(row: Record<string, unknown>): Habit {
       row.reminder_days !== null && row.reminder_days !== undefined
         ? Number(row.reminder_days)
         : 127,
+    show_on_calendar: Boolean(row.show_on_calendar),
+    allow_focus_timer: Boolean(row.allow_focus_timer),
+    default_duration_minutes:
+      row.default_duration_minutes !== null &&
+      row.default_duration_minutes !== undefined
+        ? Number(row.default_duration_minutes)
+        : null,
     source_uuid: (row.source_uuid as string | null | undefined) ?? null,
     version: Number(row.version ?? 1),
   };
@@ -136,9 +143,10 @@ export function createHabitsRepo(db: DatabaseSync) {
         `INSERT INTO habits (
            id, user_id, name, description, color, icon, start_date, sort_order,
            created_at, updated_at, archived_at, source_uuid, question,
-           reminder_time, reminder_days, habit_type, frequency_count,
+           reminder_time, reminder_days, show_on_calendar, allow_focus_timer, default_duration_minutes,
+           habit_type, frequency_count,
            frequency_days, frequency_period, target_type, target_value, unit
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO NOTHING`,
       ).run(
         id,
@@ -156,6 +164,11 @@ export function createHabitsRepo(db: DatabaseSync) {
         (input.question as string | null | undefined) ?? null,
         (input.reminder_time as string | null | undefined) ?? null,
         Number(input.reminder_days ?? 127),
+        input.show_on_calendar ? 1 : 0,
+        input.allow_focus_timer ? 1 : 0,
+        input.default_duration_minutes !== undefined
+          ? (input.default_duration_minutes as number | null)
+          : null,
         String(input.habit_type ?? "boolean"),
         input.frequency_count !== undefined
           ? (input.frequency_count as number | null)
@@ -222,6 +235,9 @@ export function createHabitsRepo(db: DatabaseSync) {
         "question",
         "reminder_time",
         "reminder_days",
+        "show_on_calendar",
+        "allow_focus_timer",
+        "default_duration_minutes",
         "habit_type",
         "frequency_count",
         "frequency_days",
@@ -234,7 +250,13 @@ export function createHabitsRepo(db: DatabaseSync) {
       for (const key of allowed) {
         if (key in resolvedUpdates && resolvedUpdates[key] !== undefined) {
           fields.push(`${key} = ?`);
-          values.push(resolvedUpdates[key] as SQLInputValue);
+          const val =
+            key === "show_on_calendar" || key === "allow_focus_timer"
+              ? resolvedUpdates[key]
+                ? 1
+                : 0
+              : resolvedUpdates[key];
+          values.push(val as SQLInputValue);
         }
       }
 

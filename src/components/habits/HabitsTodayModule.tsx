@@ -1,0 +1,264 @@
+"use client";
+
+import { useId } from "react";
+import Link from "next/link";
+import { format } from "date-fns";
+import { ArrowUpRight, Check, Minus, Plus, Repeat } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  ENTRY_VALUE_REST,
+  ENTRY_VALUE_SKIPPED,
+  type HabitWithEntries,
+} from "@/lib/types/habit";
+import {
+  selectHabitsToday,
+  type HabitsTodayItem,
+} from "@/lib/utils/habits-today";
+import {
+  frequencyProgressLabel,
+  showsFrequencyRing,
+} from "@/lib/utils/habit-frequency-progress";
+import { getContrastingColor } from "@/lib/utils/color";
+import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
+import { useHabitCellActions } from "@/lib/hooks/useHabitCellActions";
+import { useHaptic } from "@/lib/hooks/useHaptic";
+import { HabitFocusLink } from "@/components/habits/shared/HabitFocusLink";
+import { CircularProgress } from "@/components/ui/circular-progress";
+import { ReadableText } from "@/components/encryption/ReadableText";
+import { HabitQuantityPopover } from "@/components/habits/HabitQuantityPopover";
+
+interface HabitsTodayModuleProps {
+  habits: HabitWithEntries[];
+  variant?: "popover" | "drawer";
+}
+
+export function HabitsTodayModule({
+  habits,
+  variant = "popover",
+}: HabitsTodayModuleProps) {
+  const listId = useId();
+  const currentTime = useCurrentTime(60_000);
+  const todayKey = format(currentTime, "yyyy-MM-dd");
+  const { items, doneCount, totalCount } = selectHabitsToday(
+    habits,
+    currentTime,
+  );
+
+  const countLabel = (
+    <span
+      data-testid="habits-today-count"
+      className="type-micro font-mono tabular-nums text-muted-foreground"
+    >
+      {doneCount}/{totalCount}
+    </span>
+  );
+
+  const body =
+    items.length === 0 ? (
+      <p className="type-micro text-muted-foreground py-1">
+        No habits due today.
+      </p>
+    ) : (
+      <ul
+        id={listId}
+        data-testid="habits-today-list"
+        className={cn(
+          "space-y-1",
+          variant === "popover" && "max-h-96 overflow-y-auto scrollbar-hide",
+        )}
+      >
+        {items.map((item) => (
+          <HabitsTodayRow key={item.habit.id} item={item} todayKey={todayKey} />
+        ))}
+      </ul>
+    );
+
+  return (
+    <div data-testid="habits-today-module" className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Repeat
+            className="h-3.5 w-3.5 text-muted-foreground"
+            strokeWidth={2.25}
+            aria-hidden="true"
+          />
+          <span className="type-ui font-medium text-foreground">
+            Habits Today
+          </span>
+          {countLabel}
+        </div>
+        <Link
+          href="/habits"
+          className="type-micro text-muted-foreground hover:text-foreground min-h-9 sm:min-h-0 px-1.5 -mr-1.5 rounded-md inline-flex items-center gap-0.5 transition-colors"
+        >
+          <span>Habits</span>
+          <ArrowUpRight className="h-3 w-3" strokeWidth={2.25} />
+        </Link>
+      </div>
+      {body}
+    </div>
+  );
+}
+
+interface HabitsTodayRowProps {
+  item: HabitsTodayItem;
+  todayKey: string;
+}
+
+function HabitsTodayRow({ item, todayKey }: HabitsTodayRowProps) {
+  const { habit, completedToday, todayEntry, progress } = item;
+  const { onToggle, onLogValue, onClearValue } = useHabitCellActions(habit);
+  const { trigger } = useHaptic();
+
+  const stored = todayEntry?.value ?? null;
+  const isMeasurable = habit.habit_type === "measurable";
+  const isSkippedOrRest =
+    stored === ENTRY_VALUE_SKIPPED || stored === ENTRY_VALUE_REST;
+  const showRing = showsFrequencyRing(habit);
+  const habitLabel = habit.name ?? "Habit";
+
+  const currentNumericValue = stored !== null && stored >= 0 ? stored : 0;
+  const measurableDisplay =
+    stored === ENTRY_VALUE_SKIPPED
+      ? "Skipped"
+      : stored !== null && stored >= 0
+        ? habit.target_value != null
+          ? `${stored}/${habit.target_value}${habit.unit ? ` ${habit.unit}` : ""}`
+          : `${stored}${habit.unit ? ` ${habit.unit}` : ""}`
+        : habit.target_value != null
+          ? `0/${habit.target_value}${habit.unit ? ` ${habit.unit}` : ""}`
+          : "Log";
+
+  return (
+    <li
+      data-testid={`habits-today-row-${habit.id}`}
+      className="flex items-center justify-between gap-2 min-h-11 sm:min-h-9 py-1.5 px-1.5 rounded-lg hover:bg-secondary/40 transition-colors"
+    >
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        {isMeasurable ? (
+          <span
+            className={cn(
+              "h-5 w-5 rounded-md shrink-0 inline-flex items-center justify-center border",
+              completedToday
+                ? "border-transparent"
+                : "border-border-strong bg-secondary/50",
+            )}
+            style={
+              completedToday
+                ? {
+                    backgroundColor: habit.color,
+                    color: getContrastingColor(habit.color),
+                  }
+                : { borderColor: habit.color }
+            }
+            aria-hidden="true"
+          >
+            {completedToday ? (
+              <Check className="h-3.5 w-3.5" strokeWidth={2.25} />
+            ) : (
+              <span
+                className="h-2 w-2 rounded-[3px]"
+                style={{ backgroundColor: habit.color }}
+              />
+            )}
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-label={
+              completedToday
+                ? `Mark ${habitLabel} incomplete`
+                : `Complete ${habitLabel}`
+            }
+            aria-pressed={completedToday}
+            onClick={() => onToggle(todayKey)}
+            className={cn(
+              "relative h-5 w-5 rounded-md shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer before:content-[''] before:absolute before:-inset-2",
+              completedToday
+                ? "border-transparent"
+                : isSkippedOrRest
+                  ? "border-dashed border-border-strong bg-secondary text-muted-foreground"
+                  : "border-border-strong bg-secondary/50 hover:border-foreground/60",
+            )}
+            style={
+              completedToday
+                ? {
+                    backgroundColor: habit.color,
+                    color: getContrastingColor(habit.color),
+                  }
+                : undefined
+            }
+          >
+            {completedToday ? (
+              <Check className="h-3 w-3" strokeWidth={2.25} />
+            ) : isSkippedOrRest ? (
+              <Minus className="h-3 w-3" strokeWidth={2.25} />
+            ) : null}
+          </button>
+        )}
+
+        <span
+          className={cn(
+            "truncate text-xs font-medium",
+            completedToday ? "text-muted-foreground" : "text-foreground",
+          )}
+        >
+          <ReadableText text={habit.name} />
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        {habit.allow_focus_timer && (
+          <HabitFocusLink habit={habit} label={habitLabel} compact />
+        )}
+
+        {showRing && (
+          <CircularProgress
+            value={progress.completed}
+            max={progress.target}
+            size={16}
+            strokeWidth={2.25}
+            color={habit.color}
+            label={frequencyProgressLabel(progress)}
+          />
+        )}
+
+        {isMeasurable && (
+          <>
+            <HabitQuantityPopover
+              stored={stored}
+              unit={habit.unit}
+              targetValue={habit.target_value}
+              onLog={(val) => onLogValue(todayKey, val)}
+              onClear={() => onClearValue(todayKey)}
+            >
+              <button
+                type="button"
+                aria-label={`Log ${habitLabel}`}
+                className={cn(
+                  "h-9 sm:h-6 px-2.5 sm:px-2 rounded-md border text-[11px] font-mono tabular-nums transition-colors cursor-pointer",
+                  completedToday
+                    ? "border-border/60 bg-secondary/50 text-foreground"
+                    : "border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {measurableDisplay}
+              </button>
+            </HabitQuantityPopover>
+            <button
+              type="button"
+              aria-label={`Increment ${habitLabel}`}
+              onClick={() => {
+                onLogValue(todayKey, currentNumericValue + 1);
+                trigger("success");
+              }}
+              className="h-9 w-9 sm:h-6 sm:w-6 rounded-md border border-border bg-background hover:bg-accent text-muted-foreground hover:text-foreground inline-flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Plus className="h-3 w-3" strokeWidth={2.25} />
+            </button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}

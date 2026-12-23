@@ -86,4 +86,11 @@ describe("HabitsPageHeader", () => {
 
     expect(onNewHabit).toHaveBeenCalledTimes(1);
   });
+
+  it("left-aligns header controls on mobile without justify-between", () => {
+    renderHeader();
+
+    const tabs = screen.getByRole("tablist").closest("div");
+    expect(tabs?.parentElement).not.toHaveClass("max-md:justify-between");
+  });
 });

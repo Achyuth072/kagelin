@@ -7,17 +7,27 @@ interface TaskCheckboxProps {
   checked: boolean;
   label: string;
   onToggle: (nextChecked: boolean) => void;
+  disabled?: boolean;
 }
 
-export function TaskCheckbox({ checked, label, onToggle }: TaskCheckboxProps) {
+export function TaskCheckbox({
+  checked,
+  label,
+  onToggle,
+  disabled = false,
+}: TaskCheckboxProps) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
+      disabled={disabled}
+      tabIndex={disabled ? -1 : undefined}
       onClick={(e) => {
         e.stopPropagation();
-        onToggle(!checked);
+        if (!disabled) {
+          onToggle(!checked);
+        }
       }}
       aria-label={`Toggle complete ${label}`}
       className="group/check h-11 w-11 -m-3.5 flex items-center justify-center rounded-full focus-visible:outline-none"

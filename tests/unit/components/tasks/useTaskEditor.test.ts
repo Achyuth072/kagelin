@@ -11,6 +11,11 @@ import {
 import { useInboxProject } from "@/lib/hooks/useTasks";
 import { useProjects } from "@/lib/hooks/useProjects";
 
+const mockAttachTaskLabelsMutate = vi.fn();
+vi.mock("@/lib/hooks/useLabels", () => ({
+  useAttachTaskLabels: () => ({ mutate: mockAttachTaskLabelsMutate }),
+}));
+
 vi.mock("@/lib/hooks/useTaskMutations", () => ({
   useCreateTask: vi.fn(),
   useUpdateTask: vi.fn(),
@@ -347,9 +352,9 @@ describe("useTaskEditor", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.nlpMatch).not.toBeNull();
-      expect(result.current.nlpMatch?.cleanedTitle).toBe("Submit report");
-      expect(result.current.nlpMatch?.field).toBe("due_date");
+      expect(result.current.nlpDraft).not.toBeNull();
+      expect(result.current.nlpDraft?.cleanedTitle).toBe("Submit report");
+      expect(result.current.nlpDraft?.dateField).toBe("due_date");
     });
 
     await act(async () => {
@@ -374,16 +379,14 @@ describe("useTaskEditor", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.nlpMatch).not.toBeNull();
+      expect(result.current.nlpDraft).not.toBeNull();
     });
 
     act(() => {
-      result.current.setDismissedMatchText(
-        result.current.nlpMatch!.matchedText,
-      );
+      result.current.dismissToken(result.current.nlpDraft!.tokens[0].key);
     });
 
-    expect(result.current.nlpMatch).toBeNull();
+    expect(result.current.nlpDraft).toBeNull();
 
     await act(async () => {
       result.current.onSubmit();
@@ -395,6 +398,55 @@ describe("useTaskEditor", () => {
         do_date: undefined,
       }),
     );
+  });
+
+  it("persists NLP priority, duration estimate, recurrence, and attaches @labels on submit", async () => {
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useTaskEditor({ open: true, onClose }));
+
+    act(() => {
+      result.current.setContent("Ship spec @urgent @Work p1 30m weekly");
+    });
+
+    await waitFor(() => {
+      expect(result.current.nlpDraft).not.toBeNull();
+      expect(result.current.nlpDraft?.cleanedTitle).toBe("Ship spec");
+    });
+
+    await act(async () => {
+      result.current.onSubmit();
+    });
+
+    expect(mockCreateMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Ship spec",
+        priority: 1,
+        description: "⏱ Est: 30m",
+        recurrence: { freq: "WEEKLY", interval: 1, mode: "flexible" },
+        _clientId: expect.any(String),
+      }),
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+    expect(mockAttachTaskLabelsMutate).not.toHaveBeenCalled();
+    const createdId = mockCreateMutate.mock.calls[0][0]._clientId;
+    mockCreateMutate.mock.calls[0][1].onSuccess();
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: createdId,
+      names: ["urgent", "Work"],
+    });
+  });
+
+  it("suppresses NLP priority when user manually sets priority", async () => {
+    const { result } = renderHook(() => useTaskEditor({ open: true }));
+
+    act(() => {
+      result.current.setContent("Ship spec p1");
+      result.current.setPriority(3);
+    });
+
+    await waitFor(() => {
+      expect(result.current.nlpDraft).toBeNull();
+    });
   });
 
   it("rapid entry with keepOpen resets form and does not call onClose", async () => {

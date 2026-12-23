@@ -15,6 +15,7 @@ vi.mock("@/lib/hooks/useHabitMutations", () => ({
   useUpdateHabit: vi.fn(),
   useDeleteHabit: vi.fn(),
   useArchiveHabit: vi.fn(),
+  useMarkHabitComplete: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock("@/components/ui/responsive-dialog", () => ({

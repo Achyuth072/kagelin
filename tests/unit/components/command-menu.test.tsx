@@ -32,6 +32,18 @@ vi.mock("@/lib/notify", () => ({
   },
 }));
 
+const mockAttachTaskLabelsMutate = vi.fn();
+vi.mock("@/lib/hooks/useProjects", () => ({
+  useProjects: () => ({
+    data: [{ id: "proj-work", name: "Work", is_archived: false }],
+  }),
+}));
+
+vi.mock("@/lib/hooks/useLabels", () => ({
+  useLabels: () => ({ data: [] }),
+  useAttachTaskLabels: () => ({ mutate: mockAttachTaskLabelsMutate }),
+}));
+
 vi.mock("@/lib/hooks/useTasks", () => ({
   useTasks: () => ({ data: [] }),
 }));
@@ -40,8 +52,18 @@ vi.mock("@/lib/hooks/useHabits", () => ({
   useHabits: () => ({ data: [] }),
 }));
 
+const mockCreateEventMutate = vi.fn();
+const mockCreateHabitMutate = vi.fn();
 vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
   useCalendarEventsList: () => [],
+}));
+
+vi.mock("@/lib/hooks/useCalendarEventMutations", () => ({
+  useCreateCalendarEvent: () => ({ mutate: mockCreateEventMutate }),
+}));
+
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useCreateHabit: () => ({ mutate: mockCreateHabitMutate }),
 }));
 
 vi.mock("@/lib/hooks/useAddMeetKagelin", () => ({
@@ -145,7 +167,12 @@ describe("CommandMenu multi-line quick-capture paste", () => {
     expect(payloads).toHaveLength(2);
     expect(payloads[0].content).toBe("Draft spec");
     expect(payloads[0].do_date).toBeTruthy();
-    expect(payloads[1]).toEqual({ content: "Review PR" });
+    expect(payloads[1]).toEqual(
+      expect.objectContaining({
+        content: "Review PR",
+        _clientId: expect.any(String),
+      }),
+    );
     expect(notify.success).toHaveBeenCalledWith("Created 2 tasks");
     expect(handleOpenChange).toHaveBeenCalledWith(false);
   });
@@ -223,5 +250,214 @@ describe("CommandMenu multi-line quick-capture paste", () => {
     const singlePasted = pasteText(input, "Single task line");
     expect(singlePasted).toBe(true);
     expect(screen.queryByText("Create 1 tasks")).not.toBeInTheDocument();
+  });
+
+  it("parses full NLP tokens on single > quick capture and attaches labels via _clientId", () => {
+    const handleOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={handleOpenChange} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, {
+      target: { value: "> Ship spec #work @urgent p1 30m weekly" },
+    });
+
+    const createItem = screen.getByText("Create task:").closest("[cmdk-item]");
+    expect(createItem).toBeTruthy();
+    fireEvent.click(createItem!);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Ship spec",
+        project_id: "proj-work",
+        priority: 1,
+        description: "⏱ Est: 30m",
+        recurrence: { freq: "WEEKLY", interval: 1, mode: "flexible" },
+        _clientId: expect.any(String),
+      }),
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+    expect(mockAttachTaskLabelsMutate).not.toHaveBeenCalled();
+    const clientId = mockCreateTaskMutate.mock.calls[0][0]._clientId;
+    mockCreateTaskMutate.mock.calls[0][1].onSuccess();
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: clientId,
+      names: ["urgent"],
+    });
+  });
+
+  it("shows muted hint for unmatched #project in > capture and keeps it literal", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "> Plan launch #newproj" } });
+
+    expect(screen.getByText("#newproj — stays in title")).toBeInTheDocument();
+
+    const createItem = screen.getByText("Create task:").closest("[cmdk-item]");
+    fireEvent.click(createItem!);
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "Plan launch #newproj",
+      }),
+    );
+    expect(mockCreateTaskMutate.mock.calls[0][0].project_id).toBeUndefined();
+  });
+
+  it("pre-generates _clientId per bulk-paste row and attaches @labels cleanly", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "> " } });
+
+    pasteText(input, "- Write tests @qa p2\n- Deploy #work 45m @ops");
+
+    const createBulk = screen
+      .getByText("Create 2 tasks")
+      .closest("[cmdk-item]");
+    fireEvent.click(createBulk!);
+
+    const payloads = mockCreateTasksMutate.mock.calls[0][0];
+    expect(payloads).toHaveLength(2);
+    expect(payloads[0]).toEqual(
+      expect.objectContaining({
+        content: "Write tests",
+        priority: 2,
+        _clientId: expect.any(String),
+      }),
+    );
+    expect(payloads[1]).toEqual(
+      expect.objectContaining({
+        content: "Deploy",
+        project_id: "proj-work",
+        description: "⏱ Est: 45m",
+        _clientId: expect.any(String),
+      }),
+    );
+    expect(mockAttachTaskLabelsMutate).not.toHaveBeenCalled();
+    mockCreateTasksMutate.mock.calls[0][1].onSuccess();
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: payloads[0]._clientId,
+      names: ["qa"],
+    });
+    expect(mockAttachTaskLabelsMutate).toHaveBeenCalledWith({
+      taskId: payloads[1]._clientId,
+      names: ["ops"],
+    });
+  });
+
+  it("routes >e and >event with trailing space to event quick-capture with live chips", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: ">e Sync weekly 2-4pm" } });
+
+    expect(screen.getByText("Create event:")).toBeInTheDocument();
+    expect(
+      screen.getByText("Repeats: Weekly · rule saved"),
+    ).toBeInTheDocument();
+
+    const item = screen.getByText("Create event:").closest("[cmdk-item]");
+    fireEvent.click(item!);
+
+    expect(mockCreateEventMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Sync",
+        recurrence_rule: "RRULE:FREQ=WEEKLY",
+        all_day: false,
+      }),
+    );
+  });
+
+  it("applies standalone duration in >e quick capture when no explicit date/time is given", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: ">e Standup for 45m" } });
+
+    const item = screen.getByText("Create event:").closest("[cmdk-item]");
+    fireEvent.click(item!);
+
+    const payload = mockCreateEventMutate.mock.calls[0][0];
+    expect(payload.title).toBe("Standup");
+    const durationMs =
+      new Date(payload.end_time).getTime() -
+      new Date(payload.start_time).getTime();
+    expect(durationMs).toBe(45 * 60_000);
+  });
+
+  it("keeps >email client, >evaluate options, and >homework as task quick-capture", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+    const input = screen.getByPlaceholderText(/Type a command/i);
+
+    for (const value of [">email client", ">evaluate options", ">homework"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByText("Create task:")).toBeInTheDocument();
+      expect(screen.queryByText("Create event:")).not.toBeInTheDocument();
+    }
+  });
+
+  it("skips checklist bulk paste when in >e event capture mode", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: ">e " } });
+
+    pasteText(input, "- Event one\n- Event two");
+
+    expect(screen.queryByText("Create 2 tasks")).not.toBeInTheDocument();
+    expect(mockCreateTasksMutate).not.toHaveBeenCalled();
+  });
+
+  it("keeps e: strictly as a search filter without fallback create", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "e:standup" } });
+
+    expect(screen.queryByText(/Create task:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Create event:/i)).not.toBeInTheDocument();
+  });
+
+  it("parses and creates habits via >h and >habit quick capture", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, {
+      target: { value: ">h Read 20m daily at 8am" },
+    });
+
+    expect(screen.getByText("Target: 20 min")).toBeInTheDocument();
+    expect(screen.getByText("Freq: Daily")).toBeInTheDocument();
+    expect(screen.getByText("Remind: 8:00 AM")).toBeInTheDocument();
+
+    const item = screen.getByText("Create habit:").closest("[cmdk-item]");
+    fireEvent.click(item!);
+
+    expect(mockCreateHabitMutate).toHaveBeenCalledWith({
+      name: "Read",
+      habit_type: "measurable",
+      frequency_count: 1,
+      frequency_period: "day",
+      target_type: "at_least",
+      target_value: 20,
+      unit: "min",
+      reminder_time: "08:00",
+      allow_focus_timer: true,
+    });
+  });
+
+  it("keeps h: strictly as a search filter and >homework as task quick-capture", () => {
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const input = screen.getByPlaceholderText(/Type a command/i);
+    fireEvent.change(input, { target: { value: "h:meditate" } });
+
+    expect(screen.queryByText(/Create task:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Create habit:/i)).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: ">homework" } });
+    expect(screen.getByText("Create task:")).toBeInTheDocument();
+    expect(screen.queryByText("Create habit:")).not.toBeInTheDocument();
   });
 });

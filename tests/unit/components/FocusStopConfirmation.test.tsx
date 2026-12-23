@@ -44,6 +44,14 @@ vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => ({ isGuestMode: false }),
 }));
 
+vi.mock("@/lib/hooks/useHabits", () => ({
+  useHabit: () => ({ data: null, isLoading: false }),
+}));
+
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useMarkHabitComplete: () => ({ mutate: vi.fn() }),
+}));
+
 vi.mock("@/components/TimerProvider", () => ({
   useTimer: () => ({
     state: mockStateRef.current,

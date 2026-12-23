@@ -159,14 +159,6 @@ export function SwipeableTaskContent({
     }
   };
 
-  if (suspended) {
-    return (
-      <div className={cn("relative", className)} onClick={onClick}>
-        {children}
-      </div>
-    );
-  }
-
   const leftActionConfig = SWIPE_LEFT_ACTION_CONFIG[swipeLeftAction];
   const leftActionIcon =
     leftActionConfig.icon === "play" ? (
@@ -183,14 +175,18 @@ export function SwipeableTaskContent({
     <div
       className="relative overflow-hidden"
       aria-description={
-        !isDesktop && !isCompleted
+        !suspended && !isDesktop && !isCompleted
           ? leftActionConfig.ariaDescription
           : undefined
       }
       data-swipe-left-action={swipeLeftAction}
     >
       <m.div
-        className="absolute inset-0 bg-brand flex items-center pl-4"
+        key="swipe-right-bg"
+        className={cn(
+          "absolute inset-0 bg-brand flex items-center pl-4",
+          suspended && "hidden",
+        )}
         style={{ opacity: completeBgOpacity }}
       >
         <m.div
@@ -202,9 +198,11 @@ export function SwipeableTaskContent({
       </m.div>
 
       <m.div
+        key="swipe-left-bg"
         className={cn(
           "absolute inset-0 flex items-center justify-end pr-4",
           leftActionConfig.bgClass,
+          suspended && "hidden",
         )}
         style={{ opacity: deleteBgOpacity }}
       >
@@ -219,7 +217,7 @@ export function SwipeableTaskContent({
       <m.div
         key={`content-${isCompleted}`}
         style={{ x }}
-        drag={isDesktop ? false : "x"}
+        drag={isDesktop || suspended ? false : "x"}
         dragDirectionLock
         dragConstraints={{
           left: isCompleted ? 0 : -100,

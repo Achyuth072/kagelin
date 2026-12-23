@@ -268,6 +268,10 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         setHabitViewMode: vi.fn(),
         showDailyBrief: true,
         setShowDailyBrief: vi.fn(),
+        todayLimit: 5,
+        setTodayLimit: vi.fn(),
+        dailyCapacityHours: 8,
+        setDailyCapacityHours: vi.fn(),
         statsPeriod: "30d",
         setStatsPeriod: vi.fn(),
         timeFormat: "system",
@@ -346,6 +350,9 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         calendarTaskRailOpen: false,
         setCalendarTaskRailOpen: vi.fn(),
         toggleCalendarTaskRail: vi.fn(),
+        threeStrikePrompt: null,
+        openThreeStrikePrompt: vi.fn(),
+        closeThreeStrikePrompt: vi.fn(),
       }),
     );
   });

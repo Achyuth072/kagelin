@@ -188,6 +188,7 @@ describe("TaskList hotkey gating", () => {
       isShortcutsHelpOpen: false,
       isArchivedProjectsOpen: false,
       isChangelogOpen: false,
+      dayCutOpen: false,
     });
   });
 
@@ -268,6 +269,28 @@ describe("TaskList hotkey gating", () => {
 
     act(() => {
       useUiStore.getState().registerOpenDialog("test-delete-dialog", false);
+    });
+
+    fireEvent.keyDown(document, { key: "j", code: "KeyJ" });
+    await waitFor(() => expect(selected()).toBe("b"));
+  });
+
+  it("blocks j navigation when dayCutOpen is true and restores it when closed", async () => {
+    await renderTaskList();
+    await waitFor(() => expect(selected()).toBe(""));
+
+    fireEvent.keyDown(document, { key: "j", code: "KeyJ" });
+    await waitFor(() => expect(selected()).toBe("a"));
+
+    act(() => {
+      useUiStore.setState({ dayCutOpen: true });
+    });
+
+    fireEvent.keyDown(document, { key: "j", code: "KeyJ" });
+    expect(selected()).toBe("a");
+
+    act(() => {
+      useUiStore.setState({ dayCutOpen: false });
     });
 
     fireEvent.keyDown(document, { key: "j", code: "KeyJ" });

@@ -25,6 +25,7 @@ import {
   resolveImportTargetProjectIds,
   type TodoistArchiveImportPreview,
 } from "@/lib/import/todoist/plan";
+import type { ImportProgress } from "@/lib/import/progress";
 
 export type TodoistPreview = TodoistImportPreview | TodoistArchiveImportPreview;
 
@@ -38,6 +39,7 @@ function isZipFile(file: File): boolean {
 
 export function useTodoistImport() {
   const [isImporting, setIsImporting] = useState(false);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [preview, setPreview] = useState<TodoistPreview | null>(null);
   const [currentFileName, setCurrentFileName] = useState<string>("");
   const { trigger } = useHaptic();
@@ -115,6 +117,7 @@ export function useTodoistImport() {
 
   const cancelImport = () => {
     setPreview(null);
+    setProgress(null);
     setCurrentFileName("");
   };
 
@@ -125,6 +128,7 @@ export function useTodoistImport() {
     if (!targetPreview) return false;
 
     setIsImporting(true);
+    setProgress(null);
     trigger("toggle");
     const loadingToastId = notify.loading(
       `Importing ${targetPreview.totalTasks} tasks...`,
@@ -136,6 +140,7 @@ export function useTodoistImport() {
           await executeTodoistArchiveImport(targetPreview, {
             isGuest: isGuestMode,
             fileName: currentFileName || "Todoist-backup.zip",
+            onProgress: setProgress,
           });
 
         await refreshWorkspace();
@@ -147,6 +152,7 @@ export function useTodoistImport() {
           { id: loadingToastId },
         );
         trigger("success");
+        cancelImport();
         return true;
       }
 
@@ -154,6 +160,7 @@ export function useTodoistImport() {
         projectId: options?.projectId ?? null,
         fileName: currentFileName || "Todoist.csv",
         isGuest: isGuestMode,
+        onProgress: setProgress,
       });
 
       await refreshWorkspace();
@@ -165,6 +172,7 @@ export function useTodoistImport() {
         },
       );
       trigger("success");
+      cancelImport();
       return true;
     } catch (err) {
       console.error("Failed to import Todoist tasks:", err);
@@ -179,7 +187,7 @@ export function useTodoistImport() {
       return false;
     } finally {
       setIsImporting(false);
-      cancelImport();
+      setProgress(null);
     }
   };
 
@@ -188,6 +196,7 @@ export function useTodoistImport() {
     commitImport,
     cancelImport,
     preview,
+    progress,
     isImporting,
     fileName: currentFileName,
   };

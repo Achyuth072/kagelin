@@ -9,8 +9,10 @@ import {
   List,
   ArrowUpDown,
   SquareStack,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LogWinPopover } from "@/components/tasks/LogWinPopover";
 import { useCompletedTasks } from "@/components/CompletedTasksProvider";
 import {
   DropdownMenu,
@@ -31,7 +33,6 @@ import {
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useShortcutTips } from "@/lib/hooks/useShortcutTips";
 import { cn } from "@/lib/utils";
-import { SyncIndicator } from "@/components/ui/SyncIndicator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import * as m from "motion/react-m";
 import { SEIJAKU_SPRING_FAST } from "@/lib/motion";
@@ -74,14 +75,33 @@ function TasksPageHeaderBase({
   };
 
   const isFilterActive = currentSort !== "date" || currentGroup !== "none";
+  const activeFilters = [
+    ...(currentSort !== "date"
+      ? [
+          {
+            key: "sort",
+            Icon: ArrowUpDown,
+            label: SORT_LABELS[currentSort],
+            clearLabel: "Clear sort",
+            onClear: () => handleSortChange("date"),
+          },
+        ]
+      : []),
+    ...(currentGroup !== "none"
+      ? [
+          {
+            key: "group",
+            Icon: SquareStack,
+            label: GROUP_LABELS[currentGroup],
+            clearLabel: "Clear grouping",
+            onClear: () => handleGroupChange("none"),
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <div className="flex items-center gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide">
-      {/* Desktop only — on mobile the spinner lives in the top Header bar */}
-      <span className="hidden md:flex items-center">
-        <SyncIndicator />
-      </span>
-
+    <div className="flex items-center gap-2.5 sm:gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide touch-pan-x">
       <Tabs
         value={activeView}
         onValueChange={(v) => {
@@ -90,12 +110,12 @@ function TasksPageHeaderBase({
           trigger("toggle");
           onViewModeChange(next);
         }}
-        className="h-10"
+        className="h-10 shrink-0"
       >
         <TabsList>
           <TabsTrigger
             value="list"
-            className="relative h-9 sm:h-8 min-w-10 sm:min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+            className="relative min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
             title="List View (Shift+1)"
           >
             {activeView === "list" && (
@@ -113,7 +133,7 @@ function TasksPageHeaderBase({
           </TabsTrigger>
           <TabsTrigger
             value="board"
-            className="relative h-9 sm:h-8 min-w-10 sm:min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+            className="relative min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
             title="Board View (Shift+2)"
           >
             {activeView === "board" && (
@@ -134,10 +154,10 @@ function TasksPageHeaderBase({
 
       <div
         className={cn(
-          "flex items-center h-10 bg-secondary/10 hover:bg-secondary/15 border border-border/40 transition-colors duration-100 shadow-none min-w-0",
+          "flex items-center h-9 bg-secondary border border-border transition-seijaku-fast shadow-none shrink-0 md:shrink md:min-w-0 rounded-lg",
           isFilterActive
-            ? "pl-1 pr-1.5 rounded-lg"
-            : "w-10 justify-center rounded-lg",
+            ? "pl-0.5 pr-1.5"
+            : "w-9 justify-center hover:bg-accent",
         )}
       >
         <DropdownMenu>
@@ -147,15 +167,15 @@ function TasksPageHeaderBase({
               size="sm"
               aria-label="Filter and sort options"
               className={cn(
-                "p-0 hover:bg-accent shrink-0 transition-colors h-9 w-9 sm:h-8 sm:w-8 rounded-md",
-                !isFilterActive && "hover:bg-transparent",
+                "p-0 shrink-0 transition-seijaku-fast h-8 w-8 rounded-md",
+                isFilterActive ? "hover:bg-accent" : "hover:bg-transparent",
               )}
               onPointerDown={() => trigger("toggle")}
             >
               <ListFilter
                 className={cn(
                   "h-4 w-4",
-                  isFilterActive ? "text-brand" : "text-foreground/70",
+                  isFilterActive ? "text-brand-text" : "text-muted-foreground",
                 )}
                 strokeWidth={2.25}
               />
@@ -198,24 +218,22 @@ function TasksPageHeaderBase({
 
         {isFilterActive && (
           <div
-            className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide min-w-0 pl-1.5 pr-1.5 animate-in fade-in duration-150 flex-nowrap"
+            className="flex items-center gap-1.5 md:overflow-x-auto scrollbar-hide md:min-w-0 pl-1.5 pr-1.5 animate-in fade-in duration-150 flex-nowrap"
             style={{
               touchAction: "pan-x",
               overscrollBehaviorX: "contain",
               WebkitOverflowScrolling: "touch",
             }}
           >
-            <div className="w-[1px] h-3.5 bg-border/40 shrink-0" />
+            <div className="w-[1px] h-3.5 bg-border shrink-0" />
 
-            {currentSort !== "date" && (
-              <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-foreground/5 text-[13px] font-medium text-foreground/90 shrink-0">
-                <ArrowUpDown
-                  className="h-3.5 w-3.5 opacity-60 shrink-0"
-                  strokeWidth={2.25}
-                />
-                <span className="whitespace-nowrap">
-                  {SORT_LABELS[currentSort]}
-                </span>
+            {activeFilters.map(({ key, Icon, label, clearLabel, onClear }) => (
+              <div
+                key={key}
+                className="flex items-center gap-1.5 h-7 px-2 rounded-md bg-accent border border-border-strong text-xs font-semibold text-brand-text shrink-0"
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+                <span className="whitespace-nowrap">{label}</span>
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
@@ -223,50 +241,20 @@ function TasksPageHeaderBase({
                     e.stopPropagation();
                     e.preventDefault();
                     trigger("toggle");
-                    handleSortChange("date");
+                    onClear();
                   }}
-                  aria-label="Clear sort"
-                  className="hover:bg-foreground/10 rounded-sm p-0.5 transition-colors shrink-0 ml-0.5"
+                  aria-label={clearLabel}
+                  className="hover:bg-background/50 rounded-sm p-0.5 transition-seijaku-fast shrink-0 ml-0.5 cursor-pointer"
                 >
-                  <Plus
-                    className="h-3.5 w-3.5 rotate-45 opacity-50"
-                    strokeWidth={2.25}
-                  />
+                  <X className="h-3 w-3" strokeWidth={2.25} />
                 </button>
               </div>
-            )}
-
-            {currentGroup !== "none" && (
-              <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-foreground/5 text-[13px] font-medium text-foreground/90 shrink-0">
-                <SquareStack
-                  className="h-3.5 w-3.5 opacity-60 shrink-0"
-                  strokeWidth={2.25}
-                />
-                <span className="whitespace-nowrap">
-                  {GROUP_LABELS[currentGroup]}
-                </span>
-                <button
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    trigger("toggle");
-                    handleGroupChange("none");
-                  }}
-                  aria-label="Clear grouping"
-                  className="hover:bg-foreground/10 rounded-sm p-0.5 transition-colors shrink-0 ml-0.5"
-                >
-                  <Plus
-                    className="h-3.5 w-3.5 rotate-45 opacity-50"
-                    strokeWidth={2.25}
-                  />
-                </button>
-              </div>
-            )}
+            ))}
           </div>
         )}
       </div>
+
+      <LogWinPopover align="end" />
 
       <Button
         variant="ghost"
@@ -275,10 +263,10 @@ function TasksPageHeaderBase({
           recordMouseAction("logbook");
           openSheet();
         }}
-        className="hidden md:flex h-9 items-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-2 lg:px-3 text-[13px] font-medium"
+        className="hidden md:flex h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
       >
         <CheckCircle2
-          className="h-4 w-4 text-foreground/70"
+          className="h-4 w-4 text-muted-foreground"
           strokeWidth={2.25}
         />
         <span className="hidden lg:inline">Completed</span>
@@ -289,7 +277,7 @@ function TasksPageHeaderBase({
         onClick={() => {
           onNewTask?.();
         }}
-        className="hidden md:flex h-9 items-center gap-2 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 px-2.5 lg:px-4 text-[13px] font-semibold"
+        className="hidden md:flex h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-brand text-brand-foreground hover:bg-brand/90 border-none shadow-sm shadow-brand/10 transition-seijaku shrink-0 px-0 lg:px-4 text-[13px] font-semibold"
       >
         <Plus className="h-4 w-4" strokeWidth={2.25} />
         <span className="hidden lg:inline">New Task</span>

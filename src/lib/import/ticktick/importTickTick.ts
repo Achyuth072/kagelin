@@ -93,6 +93,14 @@ export async function executeTickTickImport(
   const includeCompleted = options.includeCompleted ?? true;
   const createdTaskIds: string[] = [];
   const createdProjectIds: string[] = [];
+  const totalTasks = preview.projects.reduce(
+    (sum, project) =>
+      sum +
+      (includeCompleted
+        ? project.tasks.length
+        : project.tasks.filter((task) => !task.is_completed).length),
+    0,
+  );
 
   const isGuest =
     options.isGuest ??
@@ -105,6 +113,7 @@ export async function executeTickTickImport(
     }
 
     if (preview.rawSource) {
+      options.onProgress?.({ phase: "Saving import source" });
       try {
         // ADR 0006 captures before the import, and a capture failure never blocks it
         await persistImportSource(
@@ -137,9 +146,15 @@ export async function executeTickTickImport(
       } else if (project.status === "merged" && project.existingProjectId) {
         projectId = project.existingProjectId;
       } else {
+        options.onProgress?.({
+          phase: "Creating projects",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const createdProject = await projectMutations.create({
           name: project.name,
           color: project.color,
+          _clientId: project.clientId ?? crypto.randomUUID(),
         });
         projectId = createdProject.id;
         createdProjectIds.push(createdProject.id);
@@ -170,8 +185,18 @@ export async function executeTickTickImport(
         if (options.signal?.aborted) {
           throw new Error("Import aborted by user");
         }
+        options.onProgress?.({
+          phase: "Importing tasks",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const createdRoots = await taskMutations.createMany(chunk);
         createdRoots.forEach((task) => createdTaskIds.push(task.id));
+        options.onProgress?.({
+          phase: "Importing tasks",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
       }
 
       const rootIdByTempId = new Map<string, string>();
@@ -213,8 +238,18 @@ export async function executeTickTickImport(
           if (options.signal?.aborted) {
             throw new Error("Import aborted by user");
           }
+          options.onProgress?.({
+            phase: "Importing steps",
+            done: createdTaskIds.length,
+            total: totalTasks,
+          });
           const createdSubtasks = await taskMutations.createMany(chunk);
           createdSubtasks.forEach((task) => createdTaskIds.push(task.id));
+          options.onProgress?.({
+            phase: "Importing steps",
+            done: createdTaskIds.length,
+            total: totalTasks,
+          });
         }
       }
     }

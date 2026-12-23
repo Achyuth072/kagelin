@@ -272,4 +272,59 @@ task,Child,4,2
     );
     expect(projectMutations.deleteMany).toHaveBeenCalledWith(["proj-new"]);
   });
+
+  it("reuses the planned project _clientId when retrying the same plan after a failure", async () => {
+    const plan = buildTodoistImportPlan(
+      [csvFile("Work", WORK_CSV)],
+      { projects: [], tasks: [] },
+      new Date("2026-10-14T00:00:00.000Z"),
+    );
+
+    expect(plan.projects[0].clientId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+
+    vi.mocked(taskMutations.createMany).mockRejectedValueOnce(
+      new Error("Transient task insert error"),
+    );
+
+    await expect(
+      executeTodoistArchiveImport(plan, {
+        isGuest: false,
+        fileName: "Todoist-backup.zip",
+      }),
+    ).rejects.toThrow(/Transient task insert error/);
+
+    const progressEvents: Array<{
+      phase: string;
+      done?: number;
+      total?: number;
+    }> = [];
+    await executeTodoistArchiveImport(plan, {
+      isGuest: false,
+      fileName: "Todoist-backup.zip",
+      onProgress: (p) => progressEvents.push(p),
+    });
+
+    expect(progressEvents[0]).toEqual({
+      phase: "Creating projects",
+      done: 0,
+      total: 2,
+    });
+    expect(progressEvents).toContainEqual({
+      phase: "Importing tasks",
+      done: 1,
+      total: 2,
+    });
+    expect(progressEvents).toContainEqual({
+      phase: "Importing steps",
+      done: 2,
+      total: 2,
+    });
+
+    const createCalls = vi.mocked(projectMutations.create).mock.calls;
+    expect(createCalls).toHaveLength(2);
+    expect(createCalls[0][0]._clientId).toBe(plan.projects[0].clientId);
+    expect(createCalls[1][0]._clientId).toBe(plan.projects[0].clientId);
+  });
 });

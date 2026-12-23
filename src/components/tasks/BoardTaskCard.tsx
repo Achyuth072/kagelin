@@ -11,9 +11,12 @@ import type { Task } from "@/lib/types/task";
 import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
+import { PostponeTally } from "./shared/PostponeTally";
 import { ProjectChip } from "./shared/ProjectChip";
+import { TaskLinkChip } from "./shared/TaskLinkChip";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { useUiStore } from "@/lib/store/uiStore";
+import { getFirstTaskLink } from "@/lib/utils/link-utils";
 
 interface BoardTaskCardProps {
   task: Task;
@@ -27,6 +30,7 @@ interface BoardTaskCardProps {
   isExpanded?: boolean;
   isKeyboardSelected?: boolean;
   isInspected?: boolean;
+  isOverlay?: boolean;
 }
 
 export function BoardTaskCard({
@@ -39,8 +43,10 @@ export function BoardTaskCard({
   shouldAnimate,
   isKeyboardSelected,
   isInspected = false,
+  isOverlay = false,
 }: BoardTaskCardProps) {
   const density = useUiStore((s) => s.density);
+  const taskLink = getFirstTaskLink(task);
   const isSelected = Boolean(isKeyboardSelected || isInspected);
   const temporalProminence = getTaskTemporalProminence(task);
   const isDeferredInk =
@@ -48,19 +54,24 @@ export function BoardTaskCard({
 
   return (
     <div
-      id={taskDomId(task.id)}
+      id={isOverlay ? undefined : taskDomId(task.id)}
       role="gridcell"
       aria-selected={isKeyboardSelected}
       aria-current={isSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       data-temporal-prominence={temporalProminence}
       className={cn(
-        "relative bg-card border border-border/80 cursor-pointer group/card rounded-xl transition-[color,background-color,border-color,transform] duration-150",
-        isSelected
-          ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
-          : "hover:border-border-strong",
+        "relative bg-card border rounded-xl transition-[color,background-color,border-color,transform] duration-150",
+        isOverlay
+          ? "border-primary/20 shadow-sm cursor-grabbing pointer-events-none"
+          : cn(
+              "border-border/80 cursor-pointer group/card",
+              isSelected
+                ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
+                : "hover:border-border-strong",
+            ),
       )}
-      onClick={onClick}
+      onClick={isOverlay ? undefined : onClick}
     >
       <div
         className={cn(
@@ -78,6 +89,7 @@ export function BoardTaskCard({
               checked={task.is_completed}
               label={task.content ?? ""}
               onToggle={handleComplete}
+              disabled={isOverlay}
             />
           </div>
 
@@ -95,7 +107,7 @@ export function BoardTaskCard({
           </p>
 
           {/* Pre-allocated zero-jump action cluster */}
-          {!task.is_completed && (
+          {!isOverlay && !task.is_completed && (
             <div
               data-testid="board-hover-actions"
               className="flex w-14 justify-end items-center gap-1 flex-shrink-0 transition-opacity opacity-100 md:opacity-0 md:group-hover/card:opacity-100 focus-within:opacity-100"
@@ -161,6 +173,8 @@ export function BoardTaskCard({
           {/* Project Indicator */}
           <ProjectChip project={project} />
 
+          <TaskLinkChip link={taskLink} />
+
           {/* Evening */}
           {task.is_evening && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
@@ -170,6 +184,11 @@ export function BoardTaskCard({
           )}
 
           <RecurringCalDavBadge syncState={task.sync_state} />
+
+          <PostponeTally
+            count={task.postpone_count}
+            originalDoDate={task.original_do_date}
+          />
 
           <StepProgressBadge subtasks={task.subtasks} />
         </div>

@@ -6,6 +6,7 @@ import { persist } from "zustand/middleware";
 interface FocusSession {
   id: string;
   taskId: string | null;
+  habitId?: string | null;
   duration: number; // in seconds
   completedAt: string; // ISO date string
 }

@@ -28,13 +28,13 @@ function renderField(
 }
 
 const isSelected = (name: RegExp) =>
-  screen.getByRole("tab", { name }).getAttribute("data-state") === "active";
+  screen.getByRole("radio", { name }).getAttribute("aria-checked") === "true";
 
 describe("HabitFrequencyField — four segments", () => {
   it("renders Daily, Weekly, Monthly, Custom", () => {
     renderField();
     for (const n of [/daily/i, /weekly/i, /monthly/i, /custom/i]) {
-      expect(screen.getByRole("tab", { name: n })).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: n })).toBeInTheDocument();
     }
   });
 
@@ -59,7 +59,7 @@ describe("HabitFrequencyField — segment switching calls correct callbacks", ()
   it("Daily resets count, period and days", () => {
     const { onCountChange, onPeriodChange, onFrequencyDaysChange } =
       renderField({ count: 3, period: "week" });
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /daily/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /daily/i }));
     expect(onCountChange).toHaveBeenCalledWith(1);
     expect(onPeriodChange).toHaveBeenCalledWith("day");
     expect(onFrequencyDaysChange).toHaveBeenCalledWith(undefined);
@@ -67,21 +67,21 @@ describe("HabitFrequencyField — segment switching calls correct callbacks", ()
 
   it("Weekly sets the week period and clears days", () => {
     const { onPeriodChange, onFrequencyDaysChange } = renderField();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /weekly/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /weekly/i }));
     expect(onPeriodChange).toHaveBeenCalledWith("week");
     expect(onFrequencyDaysChange).toHaveBeenCalledWith(undefined);
   });
 
   it("Monthly sets the month period and clears days", () => {
     const { onPeriodChange, onFrequencyDaysChange } = renderField();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /monthly/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /monthly/i }));
     expect(onPeriodChange).toHaveBeenCalledWith("month");
     expect(onFrequencyDaysChange).toHaveBeenCalledWith(undefined);
   });
 
   it("Custom clears the period and sets days ≥ 2", () => {
     const { onPeriodChange, onFrequencyDaysChange } = renderField();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /custom/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /custom/i }));
     expect(onPeriodChange).toHaveBeenCalledWith(null);
     const daysArg = (onFrequencyDaysChange as ReturnType<typeof vi.fn>).mock
       .calls[0][0] as number;
@@ -99,7 +99,7 @@ describe("HabitFrequencyField — segment switching calls correct callbacks", ()
         onFrequencyDaysChange={vi.fn()}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("tab", { name: /custom/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /custom/i }));
     rerender(
       <HabitFrequencyField
         count={1}

@@ -10,15 +10,20 @@ interface UseTasksOptions {
   projectId?: string | null;
   showCompleted?: boolean;
   filter?: TaskListFilter;
+  enabled?: boolean;
 }
 
 export function useTasks(options: UseTasksOptions = {}) {
-  const { projectId, showCompleted = false, filter } = options;
+  const { projectId, showCompleted = false, filter, enabled = true } = options;
   const { isGuestMode } = useAuth();
 
   return useQuery({
     queryKey: ["tasks", { projectId, showCompleted, filter, isGuestMode }],
     staleTime: 60000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
+    enabled,
     queryFn: async (): Promise<Task[]> => {
       if (isGuestMode) {
         let tasks = mockStore.getTasks();
@@ -130,6 +135,9 @@ export function useTask(taskId: string | null) {
 
   return useQuery({
     queryKey: ["task", taskId, isGuestMode],
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     queryFn: async (): Promise<Task | null> => {
       if (!taskId) return null;
 

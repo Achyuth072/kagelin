@@ -5,7 +5,15 @@ import { computeMoveOrders, computeReorderOrders } from "@/lib/utils/reorder";
 import { UNREADABLE_LABEL } from "@/components/encryption/ReadableText";
 
 export type TaskPlacement = Partial<
-  Pick<Task, "due_date" | "do_date" | "is_evening" | "priority" | "project_id">
+  Pick<
+    Task,
+    | "due_date"
+    | "do_date"
+    | "day_part"
+    | "is_evening"
+    | "priority"
+    | "project_id"
+  >
 >;
 
 // "Overdue" and "Needs Rescheduling" are derived with no settable property; cross-group drops cannot enter without back-dating.
@@ -21,19 +29,16 @@ export function isDropBlockedGroup(
 const dateBucketUpdates = (groupKey: string): TaskPlacement | null => {
   const today = new Date();
   if (groupKey === "today") {
-    const d = format(today, "yyyy-MM-dd");
-    return { do_date: d, due_date: d };
+    return { do_date: format(today, "yyyy-MM-dd") };
   }
   if (groupKey === "tomorrow") {
-    const d = format(addDays(today, 1), "yyyy-MM-dd");
-    return { do_date: d, due_date: d };
+    return { do_date: format(addDays(today, 1), "yyyy-MM-dd") };
   }
   if (groupKey === "upcoming") {
-    const d = format(addDays(today, 2), "yyyy-MM-dd");
-    return { do_date: d, due_date: d };
+    return { do_date: format(addDays(today, 2), "yyyy-MM-dd") };
   }
   if (groupKey === "no date") {
-    return { do_date: null, due_date: null };
+    return { do_date: null };
   }
   return null;
 };
@@ -73,15 +78,25 @@ const projectBucketUpdates = (
 };
 
 const eveningBucketUpdates = (groupKey: string): TaskPlacement | null => {
-  if (groupKey === "this evening" || groupKey === "evening-section") {
-    return { is_evening: true };
+  if (groupKey === "morning" || groupKey === "morning-section") {
+    return { day_part: "morning", is_evening: false };
+  }
+  if (groupKey === "afternoon" || groupKey === "afternoon-section") {
+    return { day_part: "afternoon", is_evening: false };
+  }
+  if (
+    groupKey === "this evening" ||
+    groupKey === "evening" ||
+    groupKey === "evening-section"
+  ) {
+    return { day_part: "evening", is_evening: true };
   }
   if (
     groupKey === "active" ||
     groupKey === "tasks" ||
     groupKey === "active-section"
   ) {
-    return { is_evening: false };
+    return { day_part: null, is_evening: false };
   }
   return null;
 };

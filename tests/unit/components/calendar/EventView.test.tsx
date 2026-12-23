@@ -7,6 +7,7 @@ import {
   act,
 } from "@testing-library/react";
 import { EventView } from "@/components/calendar/EventView";
+import { parseEventInput } from "@/lib/utils/nlp-event";
 
 vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({
@@ -48,10 +49,12 @@ vi.mock("@/lib/hooks/useCalendarEventMutations", () => ({
 }));
 
 vi.mock("@/lib/utils/nlp-event", () => ({
-  parseEventInput: vi.fn(() => ({
-    start: null,
-    end: null,
+  parseEventInput: vi.fn((input: string) => ({
+    title: input,
+    start: undefined,
+    end: undefined,
     allDay: false,
+    tokens: [],
   })),
 }));
 
@@ -186,6 +189,140 @@ describe("EventView standalone component", () => {
       expect(
         screen.getByRole("button", { name: "End date and time" }),
       ).toHaveTextContent(/November 12th, 2027.*11:00 AM/i);
+    });
+  });
+
+  it("does not run NLP parsing in edit mode", async () => {
+    render(<EventView event={sampleEvent} onClose={vi.fn()} />);
+    await flushResetTimer();
+
+    expect(parseEventInput).not.toHaveBeenCalled();
+  });
+
+  it("resets all_day back to false when transitioning from all-day NLP text to timed NLP text", async () => {
+    const mockParse = vi.mocked(parseEventInput);
+    mockParse.mockImplementation((input: string) => {
+      if (input.includes("March 15") && !input.includes("2pm")) {
+        return {
+          title: "Conference",
+          start: new Date(2027, 2, 15, 0, 0, 0),
+          end: new Date(2027, 2, 15, 1, 0, 0),
+          allDay: true,
+          tokens: [],
+        };
+      }
+      return {
+        title: "Conference",
+        start: new Date(2027, 2, 15, 14, 0, 0),
+        end: new Date(2027, 2, 15, 15, 0, 0),
+        allDay: false,
+        tokens: [],
+      };
+    });
+
+    render(<EventView defaultDate={defaultDate} onClose={vi.fn()} />);
+    await flushResetTimer();
+
+    const titleInput = screen.getByPlaceholderText(/add title/i);
+    const allDaySwitch = screen.getByRole("switch", { name: "All day" });
+
+    fireEvent.change(titleInput, { target: { value: "Conference March 15" } });
+    await flushResetTimer();
+    expect(allDaySwitch).toBeChecked();
+
+    fireEvent.change(titleInput, {
+      target: { value: "Conference March 15 2pm" },
+    });
+    await flushResetTimer();
+    expect(allDaySwitch).not.toBeChecked();
+  });
+
+  it("does not overwrite manually toggled all_day with NLP parsing", async () => {
+    const mockParse = vi.mocked(parseEventInput);
+    mockParse.mockReturnValue({
+      title: "Lunch",
+      start: new Date(2027, 2, 15, 12, 0, 0),
+      end: new Date(2027, 2, 15, 13, 0, 0),
+      allDay: false,
+      tokens: [],
+    });
+
+    render(<EventView defaultDate={defaultDate} onClose={vi.fn()} />);
+    await flushResetTimer();
+
+    const allDaySwitch = screen.getByRole("switch", { name: "All day" });
+    fireEvent.click(allDaySwitch);
+    expect(allDaySwitch).toBeChecked();
+
+    fireEvent.change(screen.getByPlaceholderText(/add title/i), {
+      target: { value: "Lunch tomorrow 12pm" },
+    });
+    await flushResetTimer();
+    expect(allDaySwitch).toBeChecked();
+  });
+
+  it("renders inline recurrence chip, supports Backspace-at-0 dismissal, and submits recurrence_rule", async () => {
+    const mockParse = vi.mocked(parseEventInput);
+    mockParse.mockImplementation((input: string, _refDate, options) => {
+      const dismissed = new Set(options?.dismissedKeys ?? []);
+      const key = "recurrence:weekly";
+      const active = !dismissed.has(key);
+      return {
+        title: active ? "Standup" : input,
+        start: new Date(2027, 2, 15, 9, 0, 0),
+        end: new Date(2027, 2, 15, 10, 0, 0),
+        allDay: false,
+        recurrenceRule: active ? "RRULE:FREQ=WEEKLY" : undefined,
+        recurrenceLabel: active ? "Weekly" : undefined,
+        tokens: active
+          ? [
+              {
+                key,
+                kind: "recurrence" as const,
+                label: "Repeats: Weekly · rule saved",
+                matchedText: "weekly",
+                start: 8,
+                end: 14,
+              },
+            ]
+          : [],
+      };
+    });
+
+    const onClose = vi.fn();
+    render(<EventView defaultDate={defaultDate} onClose={onClose} />);
+    await flushResetTimer();
+
+    const titleInput = screen.getByPlaceholderText(
+      /add title/i,
+    ) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: "Standup weekly" } });
+    await flushResetTimer();
+
+    expect(screen.getByTestId("event-nlp-chip-recurrence")).toHaveTextContent(
+      "Repeats: Weekly · rule saved",
+    );
+
+    // Submit preserves recurrence_rule and stripped title
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /create event/i }));
+    });
+    await waitFor(() => {
+      expect(mockCreateMutate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Standup",
+          recurrence_rule: "RRULE:FREQ=WEEKLY",
+        }),
+      );
+    });
+
+    // Backspace at cursor position 0 dismisses the chip
+    titleInput.setSelectionRange(0, 0);
+    fireEvent.keyDown(titleInput, { key: "Backspace" });
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId("event-nlp-chip-recurrence"),
+      ).not.toBeInTheDocument();
     });
   });
 });

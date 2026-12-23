@@ -2,9 +2,12 @@
 
 import { memo } from "react";
 import { format } from "date-fns";
-import { MapPin } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import type { CalendarEvent } from "@/lib/calendar/types";
-import { getCalendarEventChipStyle } from "./calendar-event-chip";
+import {
+  getCalendarEventChipStyle,
+  isHabitBlockDone,
+} from "./calendar-event-chip";
 import {
   Popover,
   PopoverContent,
@@ -21,10 +24,18 @@ interface EventOverflowPopoverProps {
   remainingEvents: CalendarEvent[];
   day: Date;
   onEventClick?: (event: CalendarEvent) => void;
+  compact?: boolean;
+  triggerClassName?: string;
 }
 
 export const EventOverflowPopover = memo(
-  ({ remainingEvents, day, onEventClick }: EventOverflowPopoverProps) => {
+  ({
+    remainingEvents,
+    day,
+    onEventClick,
+    compact = false,
+    triggerClassName,
+  }: EventOverflowPopoverProps) => {
     const { trigger } = useHaptic();
     const { formatTime } = useTimeFormat();
     const isMobile = useIsMobile();
@@ -39,10 +50,13 @@ export const EventOverflowPopover = memo(
               e.stopPropagation();
               trigger("toggle"); // Toggle haptic
             }}
-            className="text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap"
+            className={cn(
+              "text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap",
+              triggerClassName,
+            )}
           >
             +{remainingEvents.length}
-            {isMobile ? "" : " more"}
+            {compact || isMobile ? "" : " more"}
           </button>
         </PopoverTrigger>
         <PopoverContent
@@ -60,6 +74,8 @@ export const EventOverflowPopover = memo(
             <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1 scrollbar-hide">
               {remainingEvents.map((event) => {
                 const isTask = event.category === "task";
+                const isHabit = event.category === "habit";
+                const isHabitDone = isHabitBlockDone(event);
                 const timeText = formatTime(event.start);
                 const titleText = event.title ?? "";
                 return (
@@ -87,11 +103,25 @@ export const EventOverflowPopover = memo(
                     style={getCalendarEventChipStyle({
                       color: event.color,
                       isTask,
+                      isHabit,
                       borderLeftWidth: 3,
                     })}
                   >
-                    <span className="text-[11px] font-bold truncate text-foreground">
-                      <ReadableText text={event.title} />
+                    <span
+                      className={cn(
+                        "text-[11px] font-bold truncate text-foreground flex items-center gap-1",
+                        isHabitDone && "line-through opacity-75",
+                      )}
+                    >
+                      {isHabitDone && (
+                        <Check
+                          className="h-3 w-3 shrink-0"
+                          strokeWidth={2.25}
+                        />
+                      )}
+                      <span className="truncate">
+                        <ReadableText text={event.title} />
+                      </span>
                     </span>
                     <div className="flex items-center justify-between gap-2 overflow-hidden">
                       <span className="text-[10px] font-mono tabular-nums font-medium shrink-0 text-foreground/80">

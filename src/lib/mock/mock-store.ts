@@ -11,6 +11,9 @@ import {
 import type { FocusLog } from "@/lib/types/focus";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import {
+  normalizeBackupFocusLog,
+  normalizeBackupHabit,
+  normalizeBackupTask,
   pickBackupProfile,
   type BackupData,
   type BackupProfile,
@@ -19,6 +22,8 @@ import {
 } from "@/lib/backup/types";
 import { MEET_KAGELIN_PROJECT, meetKagelinSteps } from "@/lib/meet-kagelin";
 import { periodForFrequencyDays } from "@/lib/utils/habit-frequency";
+import { resolveAllowFocusTimer } from "@/lib/utils/habit-focus";
+import { syncDayPartWrite } from "@/lib/utils/day-part";
 
 export const STORAGE_KEY = "kanso_guest_data_v11";
 export const DEMO_TUTORIAL_PROJECT_ID = "demo-project-meet-kagelin";
@@ -52,16 +57,23 @@ export function createSeededRandom(seed: number): () => number {
 }
 
 class MockStore {
-  private data: GuestData;
+  private _data: GuestData | null = null;
 
-  constructor() {
-    const stored = this.loadFromStorage();
-    if (stored) {
-      this.data = stored;
-    } else {
-      this.data = this.getInitialData();
-      this.saveToStorage();
+  private get data(): GuestData {
+    if (this._data === null) {
+      const stored = this.loadFromStorage();
+      if (stored) {
+        this._data = stored;
+      } else {
+        this._data = this.getInitialData();
+        this.saveToStorage();
+      }
     }
+    return this._data;
+  }
+
+  private set data(value: GuestData) {
+    this._data = value;
   }
 
   private getInitialData(rng: () => number = Math.random): GuestData {
@@ -387,6 +399,7 @@ class MockStore {
       color: string,
       frequency: { count: number; days: number },
       measurable?: { target: number; unit: string },
+      allowFocusTimer = false,
     ): Habit => ({
       id,
       user_id: "guest",
@@ -409,6 +422,9 @@ class MockStore {
       question: null,
       reminder_time: null,
       reminder_days: REMINDER_EVERY_DAY,
+      show_on_calendar: false,
+      allow_focus_timer: allowFocusTimer,
+      default_duration_minutes: null,
     });
 
     const hWater = "habit-water";
@@ -435,6 +451,8 @@ class MockStore {
         "Book",
         "#9F8189",
         { count: 1, days: 1 },
+        undefined,
+        true,
       ),
       habit(
         hWalk,
@@ -444,10 +462,19 @@ class MockStore {
         "#A3B18A",
         { count: 5, days: 7 },
       ),
-      habit(hStretch, "Stretch", "Every 2 days", "Leaf", "#6B8E8A", {
-        count: 1,
-        days: 2,
-      }),
+      habit(
+        hStretch,
+        "Stretch",
+        "Every 2 days",
+        "Leaf",
+        "#6B8E8A",
+        {
+          count: 1,
+          days: 2,
+        },
+        undefined,
+        true,
+      ),
       habit(hCallFamily, "Call Family", "Once a week", "Heart", "#B56C5A", {
         count: 1,
         days: 7,
@@ -611,7 +638,15 @@ class MockStore {
 
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as GuestData;
+      if (Array.isArray(parsed.habits)) {
+        parsed.habits = parsed.habits.map((h) => ({
+          ...h,
+          allow_focus_timer: resolveAllowFocusTimer(h),
+        }));
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -672,31 +707,40 @@ class MockStore {
 
     const now = new Date().toISOString();
     const baseDayOrder = this.data.tasks.length;
-    const newTasks: Task[] = tasks.map((task, index) => ({
-      project_id: task.project_id ?? null,
-      parent_id: task.parent_id ?? null,
-      description: task.description ?? null,
-      priority: task.priority ?? 4,
-      due_date: task.due_date ?? null,
-      do_date: task.do_date ?? null,
-      is_evening: task.is_evening ?? false,
-      is_completed: task.is_completed ?? false,
-      completed_at: task.completed_at ?? null,
-      day_order: task.day_order ?? baseDayOrder + index,
-      recurrence: task.recurrence ?? null,
-      recurring_series_id: task.recurring_series_id ?? null,
-      reminder_days: task.reminder_days ?? 127,
-      google_event_id: task.google_event_id ?? null,
-      google_etag: task.google_etag ?? null,
-      content: task.content,
-      id:
-        task.id ||
-        `guest-task-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
-      user_id: "guest",
-      version: task.version ?? 1,
-      created_at: task.created_at || now,
-      updated_at: now,
-    }));
+    const newTasks: Task[] = tasks.map((task, index) => {
+      const dayPartFields = syncDayPartWrite({
+        day_part: task.day_part,
+        is_evening: task.is_evening ?? false,
+      });
+      return {
+        project_id: task.project_id ?? null,
+        parent_id: task.parent_id ?? null,
+        description: task.description ?? null,
+        priority: task.priority ?? 4,
+        due_date: task.due_date ?? null,
+        do_date: task.do_date ?? null,
+        postpone_count: task.postpone_count ?? 0,
+        original_do_date: task.original_do_date ?? null,
+        day_part: dayPartFields.day_part ?? null,
+        is_evening: dayPartFields.is_evening ?? false,
+        is_completed: task.is_completed ?? false,
+        completed_at: task.completed_at ?? null,
+        day_order: task.day_order ?? baseDayOrder + index,
+        recurrence: task.recurrence ?? null,
+        recurring_series_id: task.recurring_series_id ?? null,
+        reminder_days: task.reminder_days ?? 127,
+        google_event_id: task.google_event_id ?? null,
+        google_etag: task.google_etag ?? null,
+        content: task.content,
+        id:
+          task.id ||
+          `guest-task-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 9)}`,
+        user_id: "guest",
+        version: task.version ?? 1,
+        created_at: task.created_at || now,
+        updated_at: now,
+      };
+    });
 
     // Inherit seed status if spawned from a demo recurring series.
     const seededIds = new Set(
@@ -727,12 +771,20 @@ class MockStore {
 
     const updatedTasks = [...this.data.tasks];
     const current = updatedTasks[index];
-    updatedTasks[index] = {
+    const now = new Date().toISOString();
+    const updated: Task = {
       ...current,
       ...updates,
       version: (current.version ?? 1) + 1,
-      updated_at: new Date().toISOString(),
+      updated_at: now,
     };
+    if (
+      updates.is_completed !== undefined &&
+      updates.completed_at === undefined
+    ) {
+      updated.completed_at = updates.is_completed ? now : null;
+    }
+    updatedTasks[index] = updated;
     this.data.tasks = updatedTasks;
 
     this.saveToStorage();
@@ -771,11 +823,39 @@ class MockStore {
     return updatedTasks;
   }
 
+  reorderTasks(pairs: { id: string; day_order: number }[]): void {
+    if (pairs.length === 0) return;
+    const orderById = new Map(pairs.map((p) => [p.id, p.day_order]));
+    const now = new Date().toISOString();
+    let changed = false;
+
+    this.data.tasks = this.data.tasks.map((task) => {
+      const nextOrder = orderById.get(task.id);
+      if (nextOrder === undefined) return task;
+      changed = true;
+      return {
+        ...task,
+        day_order: nextOrder,
+        version: (task.version ?? 1) + 1,
+        updated_at: now,
+      };
+    });
+
+    if (changed) {
+      this.saveToStorage();
+    }
+  }
+
   deleteTask(id: string): boolean {
     const index = this.data.tasks.findIndex((t) => t.id === id);
     if (index === -1) return false;
 
     this.data.tasks = this.data.tasks.filter((t) => t.id !== id);
+    if (this.data.task_labels?.length) {
+      this.data.task_labels = this.data.task_labels.filter(
+        (tl) => tl.task_id !== id,
+      );
+    }
     this.unmarkSeedId(id);
     this.saveToStorage();
     return true;
@@ -794,6 +874,11 @@ class MockStore {
       id?: string;
     },
   ): Project {
+    if (project.id) {
+      const existing = this.data.projects.find((p) => p.id === project.id);
+      if (existing) return existing;
+    }
+
     const now = new Date().toISOString();
     const newProject: Project = {
       ...project,
@@ -939,6 +1024,9 @@ class MockStore {
       question: habit.question ?? null,
       reminder_time: habit.reminder_time ?? null,
       reminder_days: habit.reminder_days ?? REMINDER_EVERY_DAY,
+      show_on_calendar: habit.show_on_calendar ?? false,
+      allow_focus_timer: habit.allow_focus_timer ?? false,
+      default_duration_minutes: habit.default_duration_minutes ?? null,
       id:
         habit.id ??
         `guest-habit-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -972,6 +1060,29 @@ class MockStore {
 
     this.saveToStorage();
     return this.data.habits[index];
+  }
+
+  reorderHabits(pairs: { id: string; sort_order: number }[]): void {
+    if (pairs.length === 0) return;
+    const orderById = new Map(pairs.map((p) => [p.id, p.sort_order]));
+    const now = new Date().toISOString();
+    let changed = false;
+
+    this.data.habits = this.data.habits.map((habit) => {
+      const nextOrder = orderById.get(habit.id);
+      if (nextOrder === undefined) return habit;
+      changed = true;
+      return {
+        ...habit,
+        sort_order: nextOrder,
+        version: (habit.version ?? 1) + 1,
+        updated_at: now,
+      };
+    });
+
+    if (changed) {
+      this.saveToStorage();
+    }
   }
 
   deleteHabit(id: string): boolean {
@@ -1127,8 +1238,63 @@ class MockStore {
     return this.data.labels ?? [];
   }
 
+  addLabel(input: {
+    id?: string;
+    name: string | null;
+    color?: string | null;
+  }): Label {
+    const labels = this.data.labels ?? [];
+    if (input.id) {
+      const existing = labels.find((l) => l.id === input.id);
+      if (existing) return existing;
+    }
+
+    const newLabel: Label = {
+      id:
+        input.id ??
+        `guest-label-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+      user_id: "guest",
+      name: input.name,
+      color: input.color ?? "#D0BCFF",
+      created_at: new Date().toISOString(),
+    };
+
+    this.data.labels = [...labels, newLabel];
+    this.saveToStorage();
+    return newLabel;
+  }
+
   getTaskLabels(): TaskLabel[] {
     return this.data.task_labels ?? [];
+  }
+
+  upsertTaskLabels(
+    rows: ReadonlyArray<{
+      task_id: string;
+      label_id: string;
+      created_at?: string;
+    }>,
+  ): void {
+    if (rows.length === 0) return;
+    const existing = this.data.task_labels ?? [];
+    const seen = new Set(existing.map((r) => `${r.task_id}:${r.label_id}`));
+    const additions: TaskLabel[] = [];
+    const now = new Date().toISOString();
+
+    for (const row of rows) {
+      const key = `${row.task_id}:${row.label_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      additions.push({
+        task_id: row.task_id,
+        label_id: row.label_id,
+        created_at: row.created_at ?? now,
+      });
+    }
+
+    if (additions.length === 0) return;
+    this.data.task_labels = [...existing, ...additions];
+    this.saveToStorage();
   }
 
   getProfiles(): BackupProfile[] {
@@ -1137,11 +1303,11 @@ class MockStore {
 
   restoreBackup(data: BackupPayload): void {
     this.data = {
-      tasks: [...(data.tasks || [])],
+      tasks: (data.tasks || []).map(normalizeBackupTask),
       projects: [...(data.projects || [])],
-      habits: [...(data.habits || [])],
+      habits: (data.habits || []).map(normalizeBackupHabit),
       habit_entries: [...(data.habit_entries || [])],
-      focus_logs: [...(data.focus_logs || [])],
+      focus_logs: (data.focus_logs || []).map(normalizeBackupFocusLog),
       events: [...(data.events || [])],
       labels: [...(data.labels || [])],
       task_labels: [...(data.task_labels || [])],
@@ -1232,7 +1398,9 @@ export function stripDemoData(data: GuestData): GuestData {
       keptHabitIds.has(e.habit_id),
     ),
     focus_logs: (data.focus_logs ?? []).filter(
-      (l) => l.task_id === null || keptTaskIds.has(l.task_id),
+      (l) =>
+        (l.task_id === null || keptTaskIds.has(l.task_id)) &&
+        (!l.habit_id || keptHabitIds.has(l.habit_id)),
     ),
     seed_ids: [],
   };

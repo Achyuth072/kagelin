@@ -270,22 +270,22 @@ export function ConnectCalendarDialog({
                     {connectedProviders.map((p) => (
                       <div
                         key={p}
-                        className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <CheckCircle2
-                            className="w-4 h-4 text-emerald-700 dark:text-emerald-400"
+                            className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400"
                             strokeWidth={2.25}
                           />
-                          <span className="text-sm font-medium capitalize">
+                          <span className="text-sm font-medium capitalize truncate">
                             {p}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            className="h-9 sm:h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
                             title={`Choose ${p} calendars`}
                             disabled={isDisconnecting !== null}
                             onClick={() =>
@@ -301,7 +301,7 @@ export function ConnectCalendarDialog({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
+                            className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
                             title={`Disconnect ${p}`}
                             aria-label={`Disconnect ${p}`}
                             disabled={isDisconnecting !== null}
@@ -326,7 +326,7 @@ export function ConnectCalendarDialog({
                     {caldavCalendars.map((cal) => (
                       <div
                         key={cal.id}
-                        className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-secondary/30 px-3 py-2"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <CheckCircle2
@@ -345,7 +345,7 @@ export function ConnectCalendarDialog({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
+                          className="h-9 w-9 sm:h-7 sm:w-7 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
                           title={`Disconnect ${cal.name ?? cal.provider}`}
                           aria-label={`Disconnect ${cal.name ?? cal.provider}`}
                           disabled={isDisconnecting !== null}

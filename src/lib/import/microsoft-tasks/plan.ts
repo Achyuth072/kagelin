@@ -281,6 +281,7 @@ export function planMicrosoftTasksImport(
       status,
       color: PROJECT_COLORS[paletteIndex % PROJECT_COLORS.length].hex,
       existingProjectId,
+      ...(status === "new" ? { clientId: crypto.randomUUID() } : {}),
       tasks: keptTasks,
       duplicatesSkipped,
       parentRedirects,

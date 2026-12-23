@@ -14,6 +14,7 @@ import type { Task, Project } from "@/lib/types/task";
 import type { SortOption, GroupOption } from "@/lib/types/sorting";
 import type { TaskGroup, TaskPresentation } from "@/lib/types/task-view";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
+import { resolveTaskDayPart } from "@/lib/utils/day-part";
 
 export type { TaskGroup, TaskPresentation };
 export type ProcessedTasks = TaskPresentation;
@@ -25,18 +26,25 @@ interface useTaskViewDataProps {
   projects?: Project[];
 }
 
-// Board view columns: real groups if grouped, else Tasks/This Evening.
-// Empty columns are kept — an empty "This Evening" is a valid drop target.
+// Board view columns: real groups if grouped, else Tasks, non-empty Morning/Afternoon, and This Evening.
+// Empty "Tasks" and "This Evening" columns are kept as valid drop targets.
 export function getBoardColumns({
   groups,
   active,
+  morning = [],
+  afternoon = [],
   evening,
 }: ProcessedTasks): TaskGroup[] {
   if (groups && groups.length > 0) return groups;
-  return [
-    { title: "Tasks", tasks: active },
-    { title: "This Evening", tasks: evening },
-  ];
+  const columns: TaskGroup[] = [{ title: "Tasks", tasks: active }];
+  if (morning.length > 0) {
+    columns.push({ title: "Morning", tasks: morning });
+  }
+  if (afternoon.length > 0) {
+    columns.push({ title: "Afternoon", tasks: afternoon });
+  }
+  columns.push({ title: "This Evening", tasks: evening });
+  return columns;
 }
 
 export function useTaskViewData({
@@ -46,12 +54,22 @@ export function useTaskViewData({
   projects,
 }: useTaskViewDataProps): ProcessedTasks {
   return useMemo(() => {
-    if (!tasks) return { active: [], completed: [], evening: [], groups: null };
+    if (!tasks)
+      return {
+        active: [],
+        morning: [],
+        afternoon: [],
+        evening: [],
+        completed: [],
+        groups: null,
+      };
 
     const tasksToProcess = tasks;
 
     const completed: Task[] = [];
     const active: Task[] = [];
+    const morning: Task[] = [];
+    const afternoon: Task[] = [];
     const evening: Task[] = [];
     const allActive: Task[] = [];
 
@@ -125,7 +143,12 @@ export function useTaskViewData({
       }
 
       allActive.push(task);
-      if (task.is_evening) {
+      const dayPart = resolveTaskDayPart(task);
+      if (dayPart === "morning") {
+        morning.push(task);
+      } else if (dayPart === "afternoon") {
+        afternoon.push(task);
+      } else if (dayPart === "evening") {
         evening.push(task);
       } else {
         active.push(task);
@@ -211,6 +234,8 @@ export function useTaskViewData({
     };
 
     active.sort(sortFn);
+    morning.sort(sortFn);
+    afternoon.sort(sortFn);
     evening.sort(sortFn);
     allActive.sort(sortFn);
 
@@ -228,6 +253,13 @@ export function useTaskViewData({
             .filter((key) => groupMap[key].length > 0)
             .map((key) => ({ title: key, tasks: groupMap[key] }));
 
-    return { active, completed, evening, groups: finalGroups };
+    return {
+      active,
+      morning,
+      afternoon,
+      evening,
+      completed,
+      groups: finalGroups,
+    };
   }, [tasks, sortBy, groupBy, projects]);
 }

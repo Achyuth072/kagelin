@@ -170,7 +170,7 @@ describe("HabitView", () => {
 
     fireEvent.click(screen.getByText("More options"));
     expect(screen.getByLabelText("Habit question")).toBeInTheDocument();
-    expect(screen.getByText("Off")).toBeInTheDocument();
+    expect(screen.getByText("Reminder · Off")).toBeInTheDocument();
   });
 
   it("summarises what is set while More options is collapsed", () => {
@@ -223,5 +223,129 @@ describe("HabitView", () => {
       "data-state",
       "inactive",
     );
+  });
+
+  it("toggles Focus timer and configures decoupled session duration inside More options", () => {
+    const setAllowFocusTimer = vi.fn();
+    const setDefaultDurationMinutes = vi.fn();
+
+    const { rerender } = render(
+      <HabitView
+        {...baseProps}
+        allowFocusTimer={false}
+        setAllowFocusTimer={setAllowFocusTimer}
+        defaultDurationMinutes={null}
+        setDefaultDurationMinutes={setDefaultDurationMinutes}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Focus timer/i }));
+    expect(setAllowFocusTimer).toHaveBeenCalledWith(true);
+
+    rerender(
+      <HabitView
+        {...baseProps}
+        allowFocusTimer={true}
+        setAllowFocusTimer={setAllowFocusTimer}
+        defaultDurationMinutes={null}
+        setDefaultDurationMinutes={setDefaultDurationMinutes}
+      />,
+    );
+
+    expect(screen.getByText("Focus timer · On")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "45m" }));
+    expect(setDefaultDurationMinutes).toHaveBeenCalledWith(45);
+  });
+
+  it("renders a single unified Duration control when both Focus timer and Show on calendar are enabled", () => {
+    render(
+      <HabitView
+        {...baseProps}
+        allowFocusTimer={true}
+        setAllowFocusTimer={vi.fn()}
+        reminderTime="09:00"
+        showOnCalendar={true}
+        setShowOnCalendar={vi.fn()}
+        defaultDurationMinutes={30}
+        setDefaultDurationMinutes={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    expect(
+      screen.getAllByRole("group", { name: "Habit duration" }),
+    ).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "30m" })).toHaveLength(1);
+  });
+
+  it("shows custom interval label instead of Daily when frequencyDays is set", () => {
+    render(
+      <HabitView
+        {...baseProps}
+        frequencyCount={1}
+        frequencyPeriod="day"
+        frequencyDays={3}
+      />,
+    );
+    expect(screen.getByText("1x / 3d")).toBeInTheDocument();
+    expect(screen.queryByText("Daily")).not.toBeInTheDocument();
+  });
+
+  it("renders inline NLP chips in create mode with dismiss and Backspace-at-0 support", () => {
+    const onDismissNlpToken = vi.fn();
+    const tokens = [
+      {
+        key: "target:20m",
+        kind: "target" as const,
+        label: "Target: 20 min",
+        matchedText: "20m",
+        start: 5,
+        end: 8,
+      },
+      {
+        key: "frequency:daily",
+        kind: "frequency" as const,
+        label: "Freq: Daily",
+        matchedText: "daily",
+        start: 9,
+        end: 14,
+      },
+    ];
+
+    const { rerender } = render(
+      <HabitView
+        {...baseProps}
+        mode="create"
+        name="Read 20m daily"
+        nlpTokens={tokens}
+        onDismissNlpToken={onDismissNlpToken}
+      />,
+    );
+
+    expect(screen.getByTestId("habit-nlp-chips")).toBeInTheDocument();
+    expect(screen.getByText("Target: 20 min")).toBeInTheDocument();
+    expect(screen.getByText("Freq: Daily")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("habit-nlp-chip-dismiss-target"));
+    expect(onDismissNlpToken).toHaveBeenCalledWith("target:20m");
+
+    const input = screen.getByLabelText("Habit name") as HTMLInputElement;
+    input.setSelectionRange(0, 0);
+    fireEvent.keyDown(input, { key: "Backspace" });
+    expect(onDismissNlpToken).toHaveBeenCalledWith("frequency:daily");
+
+    // Does not render NLP chips in edit mode
+    rerender(
+      <HabitView
+        {...baseProps}
+        mode="edit"
+        onArchive={vi.fn()}
+        onDelete={vi.fn()}
+        nlpTokens={tokens}
+        onDismissNlpToken={onDismissNlpToken}
+      />,
+    );
+    expect(screen.queryByTestId("habit-nlp-chips")).not.toBeInTheDocument();
   });
 });

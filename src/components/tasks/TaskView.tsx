@@ -7,10 +7,12 @@ import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { useIsDrawer } from "@/components/ui/responsive-dialog";
 import { DateTimeWizardSubView } from "@/components/ui/date-time-wizard";
 import { buildDayCutUpdate, buildSwipeDeferUpdate } from "@/lib/utils/day-cut";
+import { DAY_PART_LABELS, DAY_PARTS } from "@/lib/utils/day-part";
 import { useStartTaskFocus } from "@/lib/hooks/useStartTaskFocus";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useSubtasks } from "@/lib/hooks/useSubtasks";
 import { useCreateTasks } from "@/lib/hooks/useTaskMutations";
+import { useCreateProject } from "@/lib/hooks/useProjectMutations";
 import { notify } from "@/lib/notify";
 import {
   CHECKLIST_PASTE_MAX_ITEMS,
@@ -29,33 +31,41 @@ import {
   Calendar,
   CalendarClock,
   ChevronDown,
+  Clock,
+  Folder,
   Inbox,
+  Link2,
   ListTodo,
   Play,
+  Plus,
+  Repeat,
   Save,
   Send,
   SlidersHorizontal,
   Sun,
   Sunrise,
   Sunset,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { IconCell } from "@/components/ui/IconCell";
 import SubtaskList from "./SubtaskList";
 import { TaskDatePicker } from "./shared/TaskDatePicker";
 import { PriorityGlyph } from "./PriorityGlyph";
 import { TaskNotesRow, type TaskNotesRowHandle } from "./shared/TaskNotesRow";
+import { PostponeTally } from "./shared/PostponeTally";
 import RecurrencePicker from "./TaskSheet/RecurrencePicker";
 import { TaskReminderField } from "./shared/TaskReminderField";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { isUnreadable } from "@/lib/crypto/unreadable";
+import type { DayPart } from "@/lib/types/task";
 import { TASK_TITLE_CREATE_ID, TASK_TITLE_EDIT_ID } from "./task-utils";
 import { useTaskEditorContext } from "./TaskEditorProvider";
-import { formatTaskNlpChip } from "@/lib/utils/nlp-task";
+import { getBackspaceDismissKey } from "@/lib/utils/nlp-shared";
+import type { TaskNlpToken } from "@/lib/utils/nlp-task";
 
 export interface TaskViewProps {
   layout?: "sheet" | "panel";
@@ -75,6 +85,8 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     setDoDate,
     isEvening,
     setIsEvening,
+    dayPart: editorDayPart,
+    setDayPart: editorSetDayPart,
     priority,
     setPriority,
     recurrence,
@@ -103,12 +115,13 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     onKeyDown,
     errors,
     autoFocusTitle,
-    nlpMatch,
-    setDismissedMatchText,
+    nlpDraft,
+    dismissToken,
   } = useTaskEditorContext();
 
   const { trigger } = useHaptic();
   const startFocus = useStartTaskFocus();
+  const createProject = useCreateProject();
   const isDrawer = useIsDrawer();
   const activeDrawerPicker = isDrawer
     ? doDatePickerOpen
@@ -123,12 +136,48 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
   };
   useBackNavigation(activeDrawerPicker !== null, closeDrawerPicker);
   const createManyTasks = useCreateTasks();
+  const dayPart =
+    editorDayPart !== undefined ? editorDayPart : isEvening ? "evening" : null;
+  const setDayPart =
+    editorSetDayPart ??
+    ((value: DayPart | null) => setIsEvening(value === "evening"));
+
   const [priorityOpen, setPriorityOpen] = useState(false);
   const isFinePointer = useMediaQuery("(pointer: fine)");
   const notesRowRef = useRef<TaskNotesRowHandle>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
+  const handleCreateProjectFromToken = async (token: TaskNlpToken) => {
+    if (!token.rawName) return;
+    try {
+      const created = await createProject.mutateAsync({
+        name: token.rawName,
+        color: "#D0BCFF",
+      });
+      setSelectedProjectId(created.id);
+      const trimmedContent = content.trim();
+      const before = trimmedContent.slice(0, token.start);
+      const after = trimmedContent.slice(token.end);
+      setContent((before + after).replace(/\s+/g, " ").trim());
+    } catch {
+      // Mutation error toast is surfaced by useCreateProject's onError handler.
+    }
+  };
+
   const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && mode === "create" && nlpDraft) {
+      const key = getBackspaceDismissKey(
+        nlpDraft.tokens,
+        e.currentTarget.selectionStart,
+        e.currentTarget.selectionEnd,
+      );
+      if (key) {
+        e.preventDefault();
+        dismissToken(key);
+        return;
+      }
+    }
+
     if (e.key === "Enter") {
       e.preventDefault();
       // Stop Enter from bubbling to the container which also listens for Cmd+Enter
@@ -265,18 +314,18 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     if (preset === "today") {
       const { do_date } = buildDayCutUpdate("today", currentNow);
       setDoDate(do_date ? parseISO(do_date) : undefined);
-      setIsEvening(false);
+      setDayPart(null);
       return;
     }
 
     if (preset === "evening") {
-      const { do_date, is_evening } = buildSwipeDeferUpdate(
+      const { do_date, day_part } = buildSwipeDeferUpdate(
         "defer_evening",
         null,
         currentNow,
       );
       setDoDate(parseISO(do_date));
-      setIsEvening(is_evening);
+      setDayPart(day_part);
       return;
     }
 
@@ -287,13 +336,13 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         doDate.getSeconds() !== 0 ||
         doDate.getMilliseconds() !== 0),
     );
-    const { do_date, is_evening } = buildSwipeDeferUpdate(
+    const { do_date, day_part } = buildSwipeDeferUpdate(
       "defer_tomorrow",
       hasExplicitTime && doDate ? doDate.toISOString() : null,
       currentNow,
     );
     setDoDate(parseISO(do_date));
-    setIsEvening(is_evening);
+    setDayPart(day_part);
   };
 
   if (activeDrawerPicker !== null) {
@@ -333,12 +382,20 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
     >
       {/* Title Input — unboxed native input, border-b (FORM_PATTERNS.md lines 35-39) */}
       <div className="px-4 pt-4 pb-2 shrink-0">
-        <span
-          data-testid="task-header-badge"
-          className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold block mb-0.5"
-        >
-          {taskIdBadge}
-        </span>
+        <div className="flex items-center justify-between gap-2 mb-0.5">
+          <span
+            data-testid="task-header-badge"
+            className="text-[10px] sm:text-xs font-mono uppercase text-brand-text tracking-wider font-semibold"
+          >
+            {taskIdBadge}
+          </span>
+          {mode === "edit" && initialTask && (
+            <PostponeTally
+              count={initialTask.postpone_count}
+              originalDoDate={initialTask.original_do_date}
+            />
+          )}
+        </div>
         <input
           type="text"
           ref={titleInputRef}
@@ -354,6 +411,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           }
           className={cn(
             "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
+            layout === "sheet" && "sm:pr-12",
             errors?.content && "placeholder:text-destructive/60",
           )}
           aria-invalid={!!errors?.content}
@@ -364,39 +422,111 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
             {errors.content.message}
           </p>
         )}
-        {mode === "create" && nlpMatch && (
-          <div className="mt-2 flex items-center">
-            <span
-              data-testid="task-nlp-chip"
-              className="bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none"
-            >
-              <Calendar
-                className="h-3.5 w-3.5 text-brand-text shrink-0"
-                strokeWidth={2.25}
-              />
-              <span>
-                {formatTaskNlpChip(
-                  nlpMatch.field,
-                  nlpMatch.date,
-                  nlpMatch.hasTime,
-                )}
-              </span>
-              <button
-                type="button"
-                aria-label="Ignore detected date"
-                data-testid="task-nlp-chip-dismiss"
-                onClick={() => setDismissedMatchText(nlpMatch.matchedText)}
-                className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
-              >
-                <X className="h-3 w-3" strokeWidth={2.25} />
-              </button>
-            </span>
+        {mode === "create" && nlpDraft && nlpDraft.tokens.length > 0 && (
+          <div
+            data-testid="task-nlp-chip-strip"
+            className="mt-2 flex flex-wrap items-center gap-1.5"
+          >
+            {nlpDraft.tokens.map((token) => {
+              const isDate = token.kind === "date";
+              const isUnmatchedProject =
+                token.kind === "project" && token.projectId === null;
+              const chipTestId = isDate
+                ? "task-nlp-chip"
+                : `task-nlp-chip-${token.kind}`;
+              const dismissTestId = isDate
+                ? "task-nlp-chip-dismiss"
+                : `task-nlp-chip-dismiss-${token.kind}`;
+              const dismissAriaLabel = isDate
+                ? "Ignore detected date"
+                : `Ignore detected ${token.kind} ${token.label}`;
+
+              return (
+                <span
+                  key={token.key}
+                  data-testid={chipTestId}
+                  className={cn(
+                    "bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none",
+                    isUnmatchedProject && "border-dashed text-muted-foreground",
+                  )}
+                >
+                  {token.kind === "link" && (
+                    <Link2
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "date" && (
+                    <Calendar
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "project" && (
+                    <Folder
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "label" && (
+                    <Tag
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "duration" && (
+                    <Clock
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "recurrence" && (
+                    <Repeat
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "priority" && token.priority && (
+                    <PriorityGlyph level={token.priority} />
+                  )}
+                  <span
+                    className={
+                      token.kind === "link"
+                        ? "max-w-[220px] truncate"
+                        : undefined
+                    }
+                  >
+                    {token.label}
+                  </span>
+                  {isUnmatchedProject && token.rawName && (
+                    <button
+                      type="button"
+                      disabled={createProject.isPending}
+                      onClick={() => void handleCreateProjectFromToken(token)}
+                      className="ml-0.5 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium bg-accent text-brand-text border border-border hover:bg-secondary transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="h-3 w-3" strokeWidth={2.25} />
+                      <span>Create #{token.rawName}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={dismissAriaLabel}
+                    data-testid={dismissTestId}
+                    onClick={() => dismissToken(token.key)}
+                    className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.25} />
+                  </button>
+                </span>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Property Strip — 2-Row Balanced Grid (Row 1: Dates, Row 2: Priority & Cadence) */}
-      <div className="px-4 py-1.5 flex items-start gap-2.5 shrink-0">
+      {/* Property Strip — Balanced Grid (Row 1: Dates, Row 2: Priority & Cadence, Row 3: Day Part) */}
+      <div className="px-3 sm:px-4 py-1.5 flex items-start gap-2 sm:gap-2.5 shrink-0">
         <div className="w-5 shrink-0 flex items-center justify-center text-muted-foreground pt-1.5">
           <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.25} />
         </div>
@@ -405,7 +535,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           className="py-0.5 px-0.5 flex flex-col gap-1.5 min-w-0 flex-1"
         >
           {/* Row 1: Dates & Notification Schedule (Do Date, Due Date, Alerts) */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <TaskDatePicker
               date={doDate}
               setDate={setDoDate}
@@ -448,7 +578,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           </div>
 
           {/* Row 2: Priority & Cadence */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             {/* Priority Chip */}
             <Button
               type="button"
@@ -459,9 +589,9 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
                 setPriorityOpen((prev) => !prev);
               }}
               className={cn(
-                "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2.5 py-1 rounded-md border transition-colors shrink-0 h-7 sm:h-8 shadow-none",
+                "inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-medium px-2 sm:px-2.5 py-1 rounded-md border transition-seijaku-fast shrink-0 h-7 sm:h-8 shadow-none",
                 priority !== 4
-                  ? "bg-accent border-border-strong font-semibold text-foreground"
+                  ? "bg-accent border-border-strong font-semibold text-brand-text"
                   : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
               )}
               aria-label={`Priority P${priority}`}
@@ -487,44 +617,76 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
               variant="chip"
               isMobile={isMobile}
             />
+          </div>
 
-            {/* Priority Inline Expansion */}
-            <CollapsibleReveal
-              open={priorityOpen}
-              className="basis-full w-full"
-            >
-              <div className="space-y-1.5 pt-1.5 pb-2 my-1 pl-2.5 ml-2 border-l-2 border-brand/40 rounded-r-md">
-                <Tabs
-                  value={String(priority)}
-                  onValueChange={(val) => {
-                    if (val) {
-                      trigger("tick");
-                      setPriority(Number(val) as 1 | 2 | 3 | 4);
-                      setPriorityOpen(false);
-                    }
-                  }}
-                  className="w-fit shrink-0"
-                >
-                  <TabsList
-                    size="xs"
-                    pillLayoutId="task-priority-pill"
-                    data-testid="priority-segmented-toggle"
-                  >
-                    {([1, 2, 3, 4] as const).map((p) => (
-                      <TabsTrigger
-                        key={p}
-                        value={String(p)}
-                        aria-label={`Priority P${p}`}
-                        className="font-mono text-xs px-2.5"
-                      >
-                        <PriorityGlyph level={p} />
-                        <span>P{p}</span>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
+          {/* Priority Inline Expansion (directly under Priority row) */}
+          <CollapsibleReveal open={priorityOpen} className="w-full">
+            <div className="space-y-1.5 pt-1.5 pb-2 my-1 pl-2.5 ml-1.5 sm:ml-2 border-l-2 border-brand/40 rounded-r-md">
+              <div
+                role="radiogroup"
+                aria-label="Priority"
+                data-testid="priority-segmented-toggle"
+                className="flex items-center gap-1.5 flex-wrap"
+              >
+                {([1, 2, 3, 4] as const).map((p) => {
+                  const active = priority === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={`Priority P${p}`}
+                      onClick={() => {
+                        trigger("tick");
+                        setPriority(p);
+                        setPriorityOpen(false);
+                      }}
+                      className={cn(
+                        "h-7 sm:h-8 px-2.5 rounded-md font-mono text-xs font-medium border transition-seijaku-fast cursor-pointer inline-flex items-center gap-1.5",
+                        active
+                          ? "bg-accent border-border-strong text-brand-text font-semibold"
+                          : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
+                      )}
+                    >
+                      <PriorityGlyph level={p} />
+                      <span>P{p}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </CollapsibleReveal>
+            </div>
+          </CollapsibleReveal>
+
+          {/* Row 3: Day Part */}
+          <div
+            role="group"
+            aria-label="Day Part"
+            className="flex items-center gap-1.5 flex-wrap"
+          >
+            {DAY_PARTS.map((part) => {
+              const isSelected = dayPart === part;
+              return (
+                <button
+                  key={part}
+                  type="button"
+                  aria-label={`Day Part: ${DAY_PART_LABELS[part]}`}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    trigger("tick");
+                    setDayPart(isSelected ? null : part);
+                  }}
+                  className={cn(
+                    "h-7 sm:h-8 px-2 sm:px-2.5 rounded-md text-xs font-medium border transition-seijaku-fast cursor-pointer",
+                    isSelected
+                      ? "bg-accent border-border-strong text-brand-text font-semibold"
+                      : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
+                  )}
+                >
+                  {DAY_PART_LABELS[part]}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -653,7 +815,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
         >
           <SelectTrigger
             onPointerDown={() => trigger("toggle")}
-            className="flex items-center gap-2 bg-secondary hover:bg-accent border border-border rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors max-w-[180px] h-9 shadow-none text-foreground [&>svg]:opacity-100 [&>svg]:text-foreground shrink-0"
+            className="flex items-center gap-2 bg-secondary hover:bg-accent border border-border rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors min-w-0 max-w-[180px] h-9 shadow-none text-foreground [&>svg]:opacity-100 [&>svg]:text-foreground"
           >
             <SelectValue placeholder="Inbox" />
           </SelectTrigger>
@@ -690,7 +852,7 @@ export function TaskView({ layout = "sheet" }: TaskViewProps = {}) {
           </SelectContent>
         </Select>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {mode === "create" && (
             <span className="type-micro font-mono text-muted-foreground hidden sm:inline">
               Shift+↵ add another

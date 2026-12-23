@@ -219,7 +219,7 @@ export function DiagnosticExportSettings() {
         }}
       >
         <ResponsiveDialogContent className="sm:max-w-xl border-border/80 shadow-none p-0 overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[90dvh]">
-          <ResponsiveDialogHeader className="p-4 sm:p-6 pb-4 border-b border-border/80 shrink-0 text-left pr-12 sm:pr-14">
+          <ResponsiveDialogHeader className="p-4 sm:p-6 pb-4 border-b border-border/80 shrink-0 text-left">
             <ResponsiveDialogTitle className="type-h2">
               Diagnostic Report
             </ResponsiveDialogTitle>
@@ -429,7 +429,6 @@ export function DiagnosticExportSettings() {
               </div>
             </div>
 
-            {/* Advanced toggle */}
             <div className="flex items-start justify-between gap-4 p-3.5 rounded-lg border border-border/50 bg-secondary/10">
               <div className="space-y-1">
                 <label
@@ -467,7 +466,6 @@ export function DiagnosticExportSettings() {
             </p>
           </div>
 
-          {/* Sticky footer with actions */}
           <div className="p-4 border-t border-border/80 shrink-0 bg-background flex flex-col sm:flex-row justify-end gap-2 pb-safe sm:pb-4">
             {includeDataStructure && (
               <Button

@@ -29,7 +29,7 @@ describe("HabitReminderField", () => {
         onReminderDaysChange={vi.fn()}
       />,
     );
-    expect(screen.getByText("Off")).toBeInTheDocument();
+    expect(screen.getByText("Reminder · Off")).toBeInTheDocument();
     expect(screen.queryByLabelText("Reminder time")).not.toBeInTheDocument();
   });
 
@@ -43,7 +43,7 @@ describe("HabitReminderField", () => {
         onReminderDaysChange={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByText("Off"));
+    fireEvent.click(screen.getByText("Reminder · Off"));
     expect(onReminderTimeChange).toHaveBeenCalledWith("09:00");
   });
 
@@ -178,7 +178,7 @@ describe("HabitReminderField", () => {
       (useAuth as Mock).mockReturnValue({ isGuestMode: true });
       const onReminderTimeChange = vi.fn();
       renderField(onReminderTimeChange);
-      fireEvent.click(screen.getByText("On"));
+      fireEvent.click(screen.getByText("Reminder · On"));
       expect(onReminderTimeChange).toHaveBeenCalledWith(null);
     });
 

@@ -11,7 +11,9 @@ import type { Task } from "@/lib/types/task";
 import { getTaskTemporalProminence, taskDomId } from "./task-utils";
 import { DoDateChip } from "./shared/DoDateChip";
 import { DueDateChip } from "./shared/DueDateChip";
+import { PostponeTally } from "./shared/PostponeTally";
 import { ProjectChip } from "./shared/ProjectChip";
+import { TaskLinkChip } from "./shared/TaskLinkChip";
 import {
   DraggableAttributes,
   DraggableSyntheticListeners,
@@ -19,6 +21,7 @@ import {
 import { DragHandle } from "./DragHandle";
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { PriorityGlyph } from "./PriorityGlyph";
+import { getFirstTaskLink } from "@/lib/utils/link-utils";
 
 interface ListTaskCardProps {
   task: Task;
@@ -41,6 +44,7 @@ interface ListTaskCardProps {
   isMultiSelected?: boolean;
   onLongPressSelect?: (taskId: string) => void;
   triggerHaptic?: (signature?: "tick" | "toggle" | "thud" | "success") => void;
+  isOverlay?: boolean;
 }
 
 const LONG_PRESS_MS = 450;
@@ -67,8 +71,10 @@ export function ListTaskCard({
   isMultiSelected = false,
   onLongPressSelect,
   triggerHaptic,
+  isOverlay = false,
 }: ListTaskCardProps) {
   const density = useUiStore((s) => s.density);
+  const taskLink = getFirstTaskLink(task);
   const completedSteps =
     task.subtasks?.filter((s) => s.is_completed).length ?? 0;
   const totalSteps = task.subtasks?.length ?? 0;
@@ -136,38 +142,47 @@ export function ListTaskCard({
 
   return (
     <div
-      id={taskDomId(task.id)}
+      id={isOverlay ? undefined : taskDomId(task.id)}
       role="row"
       aria-selected={isMultiSelected || isKeyboardSelected}
       aria-current={isSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       data-temporal-prominence={temporalProminence}
       aria-description={
-        !isDesktop && !task.is_completed
+        !isOverlay && !isDesktop && !task.is_completed
           ? "Long-press to multi-select, swipe right to complete, swipe left to delete"
           : undefined
       }
       className={cn(
-        "group relative flex items-start transition-colors cursor-pointer select-none w-full touch-manipulation",
+        "group relative flex items-start transition-colors select-none w-full touch-manipulation",
         density === "compact" ? "py-2 px-3 sm:px-4" : "p-3.5 sm:p-4",
-        !isExpanded && "border-b border-border",
-        isMultiSelected && "bg-accent border-l-2 border-l-brand",
-        isSelected
-          ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
-          : !isMultiSelected && "hover:bg-accent/50",
+        isOverlay
+          ? "bg-card border border-border-strong shadow-sm rounded-xl cursor-grabbing pointer-events-none"
+          : cn(
+              "cursor-pointer",
+              !isExpanded && "border-b border-border",
+              isMultiSelected && "bg-accent border-l-2 border-l-brand",
+              isSelected
+                ? "ring-1 ring-inset ring-brand-text bg-accent hover:bg-accent z-10"
+                : !isMultiSelected && "hover:bg-accent/50",
+            ),
       )}
       data-task-row="true"
       data-testid="task-list-row"
-      onPointerDown={handleRowPointerDown}
-      onPointerMove={handleRowPointerMove}
-      onPointerUp={clearLongPress}
-      onPointerCancel={clearLongPress}
-      onClickCapture={handleRowClickCapture}
-      onContextMenu={(e) => {
-        if (!isDesktop && onLongPressSelect) {
-          e.preventDefault();
-        }
-      }}
+      onPointerDown={isOverlay ? undefined : handleRowPointerDown}
+      onPointerMove={isOverlay ? undefined : handleRowPointerMove}
+      onPointerUp={isOverlay ? undefined : clearLongPress}
+      onPointerCancel={isOverlay ? undefined : clearLongPress}
+      onClickCapture={isOverlay ? undefined : handleRowClickCapture}
+      onContextMenu={
+        isOverlay
+          ? undefined
+          : (e) => {
+              if (!isDesktop && onLongPressSelect) {
+                e.preventDefault();
+              }
+            }
+      }
     >
       {isDesktop && (showDragHandle || dragListeners || dragAttributes) && (
         <DragHandle
@@ -191,6 +206,7 @@ export function ListTaskCard({
           checked={task.is_completed}
           label={task.content ?? ""}
           onToggle={handleComplete}
+          disabled={isOverlay}
         />
       </div>
 
@@ -212,29 +228,31 @@ export function ListTaskCard({
             </p>
           </div>
 
-          <div
-            data-testid="hover-action-cluster"
-            className="hidden md:flex w-14 justify-end items-center gap-1 flex-shrink-0 md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150"
-          >
-            <button
-              type="button"
-              title="Focus (f)"
-              aria-label="Start focus timer"
-              onClick={handlePlayFocus}
-              className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand-text hover:bg-secondary/50 transition-colors"
+          {!isOverlay && (
+            <div
+              data-testid="hover-action-cluster"
+              className="hidden md:flex w-14 justify-end items-center gap-1 flex-shrink-0 md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150"
             >
-              <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2.25} />
-            </button>
-            <button
-              type="button"
-              title="Delete (d)"
-              aria-label="Delete task"
-              onClick={onDeleteRequest}
-              className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-secondary/50 transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
-            </button>
-          </div>
+              <button
+                type="button"
+                title="Focus (f)"
+                aria-label="Start focus timer"
+                onClick={handlePlayFocus}
+                className="h-7 w-7 flex items-center justify-center rounded text-muted-foreground hover:text-brand-text hover:bg-secondary/50 transition-colors"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2.25} />
+              </button>
+              <button
+                type="button"
+                title="Delete (d)"
+                aria-label="Delete task"
+                onClick={onDeleteRequest}
+                className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-secondary/50 transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs">
@@ -266,6 +284,8 @@ export function ListTaskCard({
 
           <ProjectChip project={project} maxWidthClassName="max-w-none" />
 
+          <TaskLinkChip link={taskLink} />
+
           {task.is_evening && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
               <Moon className="h-3 w-3 fill-current" strokeWidth={2.25} />
@@ -275,9 +295,16 @@ export function ListTaskCard({
 
           <RecurringCalDavBadge syncState={task.sync_state} />
 
+          <PostponeTally
+            count={task.postpone_count}
+            originalDoDate={task.original_do_date}
+          />
+
           {totalSteps > 0 && (
             <button
               type="button"
+              disabled={isOverlay}
+              tabIndex={isOverlay ? -1 : undefined}
               onClick={toggleExpand}
               aria-label={isExpanded ? "Collapse steps" : "Expand steps"}
               className={cn(

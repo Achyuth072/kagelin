@@ -1,6 +1,7 @@
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { taskMutations } from "@/lib/mutations/task";
 import { projectMutations } from "@/lib/mutations/project";
+import type { ImportProgress } from "@/lib/import/progress";
 import type { GoogleTasksImportPreview, ParentRedirect } from "./types";
 
 export function chunkArray<T>(items: T[], chunkSize = 100): T[][] {
@@ -83,6 +84,7 @@ export interface ExecuteGoogleTasksImportOptions {
   fileName?: string;
   signal?: AbortSignal;
   includeCompleted?: boolean;
+  onProgress?: (progress: ImportProgress) => void;
 }
 
 export async function executeGoogleTasksImport(
@@ -92,6 +94,14 @@ export async function executeGoogleTasksImport(
   const includeCompleted = options.includeCompleted ?? true;
   const createdTaskIds: string[] = [];
   const createdProjectIds: string[] = [];
+  const totalTasks = preview.projects.reduce(
+    (sum, project) =>
+      sum +
+      (includeCompleted
+        ? project.tasks.length
+        : project.tasks.filter((task) => !task.isCompleted).length),
+    0,
+  );
 
   try {
     if (options.signal?.aborted) {
@@ -115,9 +125,15 @@ export async function executeGoogleTasksImport(
       } else if (project.status === "merged" && project.existingProjectId) {
         projectId = project.existingProjectId;
       } else {
+        options.onProgress?.({
+          phase: "Creating projects",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const createdProject = await projectMutations.create({
           name: project.name,
           color: project.color,
+          _clientId: project.clientId ?? crypto.randomUUID(),
         });
         projectId = createdProject.id;
         createdProjectIds.push(createdProject.id);
@@ -144,8 +160,18 @@ export async function executeGoogleTasksImport(
         if (options.signal?.aborted) {
           throw new Error("Import aborted by user");
         }
+        options.onProgress?.({
+          phase: "Importing tasks",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
         const createdRoots = await taskMutations.createMany(chunk);
         createdRoots.forEach((task) => createdTaskIds.push(task.id));
+        options.onProgress?.({
+          phase: "Importing tasks",
+          done: createdTaskIds.length,
+          total: totalTasks,
+        });
       }
 
       const rootIdByTempId = new Map<string, string>();
@@ -180,8 +206,18 @@ export async function executeGoogleTasksImport(
           if (options.signal?.aborted) {
             throw new Error("Import aborted by user");
           }
+          options.onProgress?.({
+            phase: "Importing steps",
+            done: createdTaskIds.length,
+            total: totalTasks,
+          });
           const createdSubtasks = await taskMutations.createMany(chunk);
           createdSubtasks.forEach((task) => createdTaskIds.push(task.id));
+          options.onProgress?.({
+            phase: "Importing steps",
+            done: createdTaskIds.length,
+            total: totalTasks,
+          });
         }
       }
     }

@@ -3,7 +3,9 @@
 import { useId, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ImportProgressIndicator } from "@/components/import/ImportProgressIndicator";
 import type { TickTickImportPreview } from "@/lib/import/ticktick/types";
+import type { ImportProgress } from "@/lib/import/progress";
 
 function formatDateRange(
   earliest: string | null | undefined,
@@ -35,6 +37,7 @@ function formatDateRange(
 export interface TickTickMigrationViewProps {
   preview: TickTickImportPreview;
   isImporting?: boolean;
+  progress?: ImportProgress | null;
   includeCompleted?: boolean;
   onIncludeCompletedChange?: (include: boolean) => void;
   onCommit: () => void | Promise<unknown>;
@@ -44,6 +47,7 @@ export interface TickTickMigrationViewProps {
 export function TickTickMigrationView({
   preview,
   isImporting = false,
+  progress = null,
   includeCompleted: externalIncludeCompleted,
   onIncludeCompletedChange,
   onCommit,
@@ -186,6 +190,14 @@ export function TickTickMigrationView({
           </div>
         )}
       </div>
+
+      {isImporting && (
+        <ImportProgressIndicator
+          progress={progress}
+          ariaLabel="TickTick import progress"
+          className="px-4 sm:px-6 pb-2"
+        />
+      )}
 
       <div className="flex justify-end gap-2 p-4 sm:p-6 pt-2 border-t border-border/80 shrink-0">
         <Button

@@ -20,6 +20,17 @@ import { trackTelemetry } from "@/lib/telemetry/client";
 import { markFirstAction } from "@/lib/telemetry/store";
 import { applyReadableUpdate, requireReadable } from "@/lib/crypto/unreadable";
 import {
+  resolvePostponementPatch,
+  shouldTriggerThreeStrike,
+} from "@/lib/utils/postpone";
+import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
+import {
+  getActiveTodayTaskCount,
+  getTodayLimitWarningMessage,
+  isTaskPlannedOrDueToday,
+} from "@/lib/utils/dayContext";
+import { startOfDay } from "date-fns";
+import {
   capturePreviousFields,
   type RollbackDescriptor,
 } from "@/lib/sync/mutation-rollback";
@@ -177,17 +188,18 @@ function findCachedTaskVersion(
   snapshot: TasksSnapshot,
   id: string,
 ): number | undefined {
-  const fromList = findCachedEntityVersion(
+  let maxVersion = findCachedEntityVersion(
     [...snapshot.tasks, ...snapshot.subtasks],
     id,
   );
-  if (fromList !== undefined) return fromList;
   for (const [, task] of snapshot.singleTasks) {
     if (task?.id === id && typeof task.version === "number") {
-      return task.version;
+      if (maxVersion === undefined || task.version > maxVersion) {
+        maxVersion = task.version;
+      }
     }
   }
-  return undefined;
+  return maxVersion;
 }
 
 function writeServerTaskToCache(
@@ -232,6 +244,17 @@ function writeServerTaskToCache(
   );
 }
 
+function collectUniqueTasks(snapshot: TasksSnapshot): Task[] {
+  const byId = new Map<string, Task>();
+  for (const [, list] of snapshot.tasks) {
+    if (!list) continue;
+    for (const task of list) {
+      byId.set(task.id, task);
+    }
+  }
+  return Array.from(byId.values());
+}
+
 function buildOptimisticTask(
   newTask: CreateTaskInput,
   clientId: string,
@@ -249,11 +272,22 @@ function buildOptimisticTask(
     priority: newTask.priority || 4,
     due_date: newTask.due_date || null,
     do_date: newTask.do_date || null,
-    is_evening: newTask.is_evening || false,
-    is_completed: false,
-    completed_at: null,
+    postpone_count: newTask.postpone_count ?? 0,
+    original_do_date: newTask.original_do_date ?? null,
+    ...(() => {
+      const synced = syncDayPartWrite({
+        day_part: newTask.day_part,
+        is_evening: newTask.is_evening ?? false,
+      });
+      return {
+        day_part: synced.day_part ?? null,
+        is_evening: synced.is_evening ?? false,
+      };
+    })(),
+    is_completed: newTask.is_completed ?? false,
+    completed_at: newTask.completed_at ?? null,
     day_order: newTask.day_order ?? defaultDayOrder,
-    recurrence: null,
+    recurrence: newTask.recurrence ?? null,
     recurring_series_id: null,
     reminder_days: newTask.reminder_days ?? 127,
     google_event_id: null,
@@ -283,6 +317,11 @@ export function useCreateTask() {
         clientId;
 
       const now = new Date().toISOString();
+      const nowDate = new Date(now);
+      const beforeTodayCount = getActiveTodayTaskCount(
+        collectUniqueTasks(snapshot),
+        nowDate,
+      );
       const optimisticTask = buildOptimisticTask(
         newTask,
         clientId,
@@ -291,6 +330,23 @@ export function useCreateTask() {
       );
 
       applyOptimisticTaskInsert(queryClient, snapshot, optimisticTask);
+
+      const todayLimit = useUiStore.getState().todayLimit;
+      if (
+        todayLimit > 0 &&
+        !optimisticTask.is_completed &&
+        !optimisticTask.parent_id &&
+        isTaskPlannedOrDueToday(optimisticTask, startOfDay(nowDate))
+      ) {
+        const warning = getTodayLimitWarningMessage({
+          beforeCount: beforeTodayCount,
+          afterCount: beforeTodayCount + 1,
+          todayLimit,
+        });
+        if (warning) {
+          notify.warning(warning, { id: "today-limit-warning" });
+        }
+      }
 
       return {
         rollback: {
@@ -491,14 +547,52 @@ export function useUpdateTask() {
           updates.expectedVersion = cachedVersion;
         }
       }
-      const { id, expectedVersion: _expectedVersion, ...rest } = updates;
+      const { id, expectedVersion: _expectedVersion, ...rawRest } = updates;
       const existing = findTaskInSnapshot(snapshot, id);
-      const previousFields = capturePreviousFields(existing, rest);
+      const rest = syncDayPartWrite(
+        rawRest,
+        existing ? resolveTaskDayPart(existing) : undefined,
+      );
+      const completionPatch =
+        rest.is_completed !== undefined && rest.completed_at === undefined
+          ? {
+              completed_at: rest.is_completed ? new Date().toISOString() : null,
+            }
+          : null;
+      const postponePatch = resolvePostponementPatch(existing, rest);
+      const optimisticRest = {
+        ...rest,
+        ...(completionPatch ?? {}),
+        ...(postponePatch ?? {}),
+      };
+      const previousFields = capturePreviousFields(existing, optimisticRest);
+      const nowDate = new Date();
+      const todayStart = startOfDay(nowDate);
+      const beforeTodayCount = getActiveTodayTaskCount(
+        collectUniqueTasks(snapshot),
+        nowDate,
+      );
+      const wasActiveToday = Boolean(
+        existing &&
+        !existing.is_completed &&
+        !existing.parent_id &&
+        isTaskPlannedOrDueToday(existing, todayStart),
+      );
+      const updatedCandidate = existing
+        ? applyReadableUpdate(existing, optimisticRest)
+        : null;
+      const isActiveToday = Boolean(
+        updatedCandidate &&
+        !updatedCandidate.is_completed &&
+        !updatedCandidate.parent_id &&
+        isTaskPlannedOrDueToday(updatedCandidate, todayStart),
+      );
 
       snapshot.tasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) => {
-            if (task.id === id) return applyReadableUpdate(task, rest);
+            if (task.id === id)
+              return applyReadableUpdate(task, optimisticRest);
             if (task.subtasks?.some((st) => st.id === id)) {
               return {
                 ...task,
@@ -506,8 +600,8 @@ export function useUpdateTask() {
                   st.id === id
                     ? {
                         ...st,
-                        ...(rest.is_completed !== undefined
-                          ? { is_completed: rest.is_completed }
+                        ...(optimisticRest.is_completed !== undefined
+                          ? { is_completed: optimisticRest.is_completed }
                           : {}),
                       }
                     : st,
@@ -522,16 +616,39 @@ export function useUpdateTask() {
       snapshot.subtasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) =>
-            task.id === id ? applyReadableUpdate(task, rest) : task,
+            task.id === id ? applyReadableUpdate(task, optimisticRest) : task,
           ),
         );
       });
 
       snapshot.singleTasks.forEach(([key]) => {
         queryClient.setQueryData<Task | null>(key, (old) =>
-          old && old.id === id ? applyReadableUpdate(old, rest) : old,
+          old && old.id === id ? applyReadableUpdate(old, optimisticRest) : old,
         );
       });
+
+      if (!wasActiveToday && isActiveToday) {
+        const warning = getTodayLimitWarningMessage({
+          beforeCount: beforeTodayCount,
+          afterCount: beforeTodayCount + 1,
+          todayLimit: useUiStore.getState().todayLimit,
+        });
+        if (warning) {
+          notify.warning(warning, { id: "today-limit-warning" });
+        }
+      }
+
+      if (
+        postponePatch &&
+        shouldTriggerThreeStrike(postponePatch.postpone_count) &&
+        !useUiStore.getState().dayCutOpen
+      ) {
+        useUiStore.getState().openThreeStrikePrompt({
+          taskId: id,
+          postponeCount: postponePatch.postpone_count,
+          originalDoDate: postponePatch.original_do_date,
+        });
+      }
 
       return {
         rollback: {
@@ -756,10 +873,6 @@ export function useReorderTasks() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["subtasks"] });
-      queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["stats-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["goal-progress"] });
-      queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
     },
   });
 }
@@ -900,10 +1013,18 @@ export function useBatchUpdateTasks() {
           : {}),
       };
 
+      const applyTaskPatch = (task: Task): Task => {
+        const postponePatch = resolvePostponementPatch(task, patch);
+        return applyReadableUpdate(
+          task,
+          postponePatch ? { ...patch, ...postponePatch } : patch,
+        );
+      };
+
       snapshot.tasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) => {
-            if (idSet.has(task.id)) return applyReadableUpdate(task, patch);
+            if (idSet.has(task.id)) return applyTaskPatch(task);
             if (task.subtasks?.some((st) => idSet.has(st.id))) {
               return {
                 ...task,
@@ -927,14 +1048,14 @@ export function useBatchUpdateTasks() {
       snapshot.subtasks.forEach(([key]) => {
         queryClient.setQueryData<Task[]>(key, (old) =>
           old?.map((task) =>
-            idSet.has(task.id) ? applyReadableUpdate(task, patch) : task,
+            idSet.has(task.id) ? applyTaskPatch(task) : task,
           ),
         );
       });
 
       snapshot.singleTasks.forEach(([key]) => {
         queryClient.setQueryData<Task | null>(key, (old) =>
-          old && idSet.has(old.id) ? applyReadableUpdate(old, patch) : old,
+          old && idSet.has(old.id) ? applyTaskPatch(old) : old,
         );
       });
 

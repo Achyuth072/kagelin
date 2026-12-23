@@ -95,6 +95,7 @@ export function useFocusTimer() {
       queryClient.invalidateQueries({ queryKey: ["heatmap-data"] });
       queryClient.invalidateQueries({ queryKey: ["today-focus-count"] });
       queryClient.invalidateQueries({ queryKey: ["has-focus-log"] });
+      queryClient.invalidateQueries({ queryKey: ["habit-focus-summary"] });
     },
   });
 
@@ -120,23 +121,31 @@ export function useFocusTimer() {
       }
 
       if (!options?.skipLog && prevState.mode === "focus") {
-        if (prevState.activeTaskId) {
+        const completedSeconds =
+          prevState.sessionDurationSeconds ?? settings.focusDuration * 60;
+        if (prevState.activeTaskId || prevState.activeHabitId) {
           logFocusSessionMutation({
             task_id: prevState.activeTaskId,
-            durationSeconds: settings.focusDuration * 60,
+            habit_id: prevState.activeHabitId,
+            durationSeconds: completedSeconds,
           });
         }
         useFocusHistoryStore.getState().addSession({
           taskId: prevState.activeTaskId,
-          duration: settings.focusDuration * 60,
+          habitId: prevState.activeHabitId,
+          duration: completedSeconds,
           completedAt: new Date().toISOString(),
         });
       }
 
       if (prevState.mode === "focus") {
+        const completedSeconds =
+          prevState.sessionDurationSeconds ?? settings.focusDuration * 60;
         trackTelemetry("focus_session", {
           status: "completed",
-          duration_minutes: clampFocusDurationMinutes(settings.focusDuration),
+          duration_minutes: clampFocusDurationMinutes(
+            Math.round(completedSeconds / 60),
+          ),
         });
         play("sessionComplete");
       } else {
@@ -245,10 +254,10 @@ export function useFocusTimer() {
   }, [state.isRunning, tick, play]);
 
   const start = useCallback(
-    async (taskId?: string) => {
+    async (taskId?: string, habitId?: string) => {
       play("focusStart");
       markFirstAction();
-      storeStart(taskId);
+      storeStart(taskId, habitId);
       syncToServer();
     },
     [play, storeStart, syncToServer],

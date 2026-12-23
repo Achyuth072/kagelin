@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { EncryptionSetupScreen } from "@/components/encryption/EncryptionSetupScreen";
 import { setupEncryption } from "@/lib/crypto/keyManager";
@@ -93,6 +99,7 @@ describe("EncryptionSetupScreen", () => {
     expect(setupEncryption).toHaveBeenCalledWith(
       "user-1",
       "a sufficiently long passphrase",
+      expect.any(Function),
     );
 
     const continueButton = screen.getByRole("button", { name: "Continue" });
@@ -118,5 +125,51 @@ describe("EncryptionSetupScreen", () => {
     expect(
       screen.getByRole("button", { name: "Set passphrase" }),
     ).toBeInTheDocument();
+  });
+
+  it("displays stepped phase labels while setting up encryption", async () => {
+    let resolveSetup!: (result: { recoveryCode: string }) => void;
+    let emitPhase!: (phase: string) => void;
+    vi.mocked(setupEncryption).mockImplementation(
+      (_userId, _passphrase, onPhase) => {
+        emitPhase = (phase) => onPhase?.(phase as never);
+        return new Promise((resolve) => {
+          resolveSetup = resolve;
+        });
+      },
+    );
+    render(<EncryptionSetupScreen userId="user-1" onComplete={vi.fn()} />);
+
+    fillPassphrase("a sufficiently long passphrase");
+    fireEvent.click(screen.getByRole("button", { name: "Set passphrase" }));
+
+    expect(
+      screen.getByRole("button", { name: "Loading encryption..." }),
+    ).toBeDisabled();
+
+    act(() => {
+      emitPhase("deriving-key");
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Deriving key..." }),
+      ).toBeDisabled(),
+    );
+
+    act(() => {
+      emitPhase("saving-key");
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Saving content key..." }),
+      ).toBeDisabled(),
+    );
+
+    act(() => {
+      resolveSetup({ recoveryCode: RECOVERY_CODE });
+    });
+    await waitFor(() =>
+      expect(screen.getByText(RECOVERY_CODE)).toBeInTheDocument(),
+    );
   });
 });

@@ -30,10 +30,15 @@ export function HabitDisclosureRow({
         onOpenChange(!open);
       }}
       aria-expanded={open}
-      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md transition-seijaku-fast text-left hover:bg-muted/40"
+      className={cn(
+        "w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-md border border-border/80 bg-secondary/40 text-left transition-seijaku-fast cursor-pointer select-none touch-manipulation",
+        "hover:bg-accent/60 hover:border-border-strong active:bg-accent",
+        "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        open && "bg-accent/50 border-border-strong",
+      )}
     >
       <IconCell className="items-center pt-0">{icon}</IconCell>
-      <span className="text-sm text-foreground">{label}</span>
+      <span className="text-sm font-medium text-foreground">{label}</span>
       {summary && !open && (
         <span className="text-[13px] text-muted-foreground truncate min-w-0 flex-1">
           {summary}
@@ -45,6 +50,7 @@ export function HabitDisclosureRow({
           open && "rotate-180",
         )}
         strokeWidth={2.25}
+        aria-hidden="true"
       />
     </button>
   );

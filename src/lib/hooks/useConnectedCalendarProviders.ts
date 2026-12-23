@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOptionalAuth } from "@/components/AuthProvider";
+import { getDeploymentPolicy } from "@/lib/data";
 
 export interface ConnectedCalendarState {
-  /** Providers with a live token row (actually connected). */
   providers: string[];
-  /** Providers the user opted into whose token was revoked — reconnect needed. */
+  // Opted-in providers whose token was revoked.
   needsReconnect: string[];
 }
 
@@ -20,10 +21,14 @@ async function fetchConnectedProviders(): Promise<ConnectedCalendarState> {
 }
 
 export function useConnectedCalendarProviders() {
+  const isGuestMode = useOptionalAuth()?.isGuestMode ?? false;
+  const { oauthCalendarEnabled } = getDeploymentPolicy(isGuestMode);
+
   return useQuery({
     queryKey: ["calendar-connected-providers"],
     queryFn: fetchConnectedProviders,
     staleTime: 30_000,
+    enabled: oauthCalendarEnabled,
   });
 }
 

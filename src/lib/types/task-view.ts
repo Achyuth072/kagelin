@@ -1,9 +1,9 @@
-import type { Task, Project } from "@/lib/types/task";
+import type { DayPart, Task, Project } from "@/lib/types/task";
 import type { CreateTaskInput } from "@/lib/schemas/task";
 import type { UseFormReturn, FieldErrors } from "react-hook-form";
 import type { RecurrenceRule } from "@/lib/utils/recurrence";
 import type { GroupOption, SortOption } from "@/lib/types/sorting";
-import type { ParsedTaskInput } from "@/lib/utils/nlp-task";
+import type { ParsedTaskDraft } from "@/lib/utils/nlp-task";
 import type {
   CollisionDetection,
   DragEndEvent,
@@ -21,6 +21,8 @@ export interface TaskGroup {
 export interface TaskPresentation {
   groups: TaskGroup[] | null;
   active: Task[];
+  morning?: Task[];
+  afternoon?: Task[];
   evening: Task[];
   completed: Task[];
 }
@@ -75,6 +77,8 @@ export interface TaskEditorState {
   setDoDate: (value: Date | undefined) => void;
   isEvening: boolean;
   setIsEvening: (value: boolean) => void;
+  dayPart?: DayPart | null;
+  setDayPart?: (value: DayPart | null) => void;
   priority: 1 | 2 | 3 | 4;
   setPriority: (value: 1 | 2 | 3 | 4) => void;
   recurrence: RecurrenceRule | null;
@@ -104,9 +108,9 @@ export interface TaskEditorState {
   hasContent: boolean;
   errors: FieldErrors<TaskFormValues>;
 
-  nlpMatch: ParsedTaskInput | null;
-  dismissedMatchText: string | null;
-  setDismissedMatchText: (text: string | null) => void;
+  nlpDraft: ParsedTaskDraft | null;
+  dismissedTokenKeys: string[];
+  dismissToken: (key: string) => void;
 
   onSubmit: (options?: { keepOpen?: boolean } | React.SyntheticEvent) => void;
   onKeyDown: (e: React.KeyboardEvent) => void;

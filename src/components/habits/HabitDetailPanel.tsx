@@ -16,16 +16,19 @@ interface HabitDetailPanelProps {
   habit: Habit | null;
   onClose?: () => void;
   initialTab?: SheetTab;
+  entryDate?: string;
 }
 
 function HabitDetailPanelInner({
   habit,
   onClose,
   initialTab = "insights",
+  entryDate,
 }: {
   habit: Habit;
   onClose?: () => void;
   initialTab?: SheetTab;
+  entryDate?: string;
 }) {
   const [tab, setTab] = useState<SheetTab>(initialTab);
   const { trigger: triggerHaptic } = useHaptic();
@@ -76,7 +79,7 @@ function HabitDetailPanelInner({
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {tab === "insights" ? (
           <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
-            <HabitInsightsPanel habit={habit} />
+            <HabitInsightsPanel habit={habit} entryDate={entryDate} />
           </div>
         ) : (
           <HabitView
@@ -105,6 +108,7 @@ export function HabitDetailPanel({
   habit,
   onClose,
   initialTab = "insights",
+  entryDate,
 }: HabitDetailPanelProps) {
   if (!habit) {
     return null;
@@ -116,6 +120,7 @@ export function HabitDetailPanel({
       habit={habit}
       onClose={onClose}
       initialTab={initialTab}
+      entryDate={entryDate}
     />
   );
 }

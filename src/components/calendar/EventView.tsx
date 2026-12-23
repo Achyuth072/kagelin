@@ -19,6 +19,7 @@ import {
   X,
   SlidersHorizontal,
   ChevronDown,
+  Repeat,
 } from "lucide-react";
 import {
   Command,
@@ -59,6 +60,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { DEFAULT_EVENT_REMINDER_MINUTES } from "@/lib/types/profile";
 import { reminderOptions, snapAllDayReminder } from "@/lib/utils/eventReminder";
 import { parseEventInput } from "@/lib/utils/nlp-event";
+import { getBackspaceDismissKey, stripEscapes } from "@/lib/utils/nlp-shared";
 import { cn } from "@/lib/utils";
 import { IconCell } from "@/components/ui/IconCell";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
@@ -75,6 +77,7 @@ export const CreateEventSchema = z.object({
   location: z.string().max(200).optional(),
   all_day: z.boolean(),
   reminder_minutes: z.number().nullable(),
+  recurrence_rule: z.string().nullable().optional(),
 });
 
 export type CreateEventFormData = z.infer<typeof CreateEventSchema>;
@@ -182,6 +185,10 @@ export function EventView({
   const locationListRef = useRef<HTMLDivElement>(null);
   const scrollRef = useHorizontalScroll();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [hasManualStart, setHasManualStart] = useState(false);
+  const [hasManualEnd, setHasManualEnd] = useState(false);
+  const [hasManualAllDay, setHasManualAllDay] = useState(false);
+  const [dismissedTokenKeys, setDismissedTokenKeys] = useState<string[]>([]);
   const events = useCalendarStore((state) => state.events);
   const locationHistory = useLocationHistoryStore((state) => state.locations);
   const addLocation = useLocationHistoryStore((state) => state.addLocation);
@@ -207,6 +214,7 @@ export function EventView({
         location: "",
         all_day: false,
         reminder_minutes: null,
+        recurrence_rule: null,
       },
     });
 
@@ -231,21 +239,54 @@ export function EventView({
 
   const isRecurring = !!event?.metadata?.recurring_series_id;
 
+  const nlpDraft = useMemo(() => {
+    if (event || !title || title.length < 2) return null;
+    return parseEventInput(title, new Date(), {
+      dismissedKeys: dismissedTokenKeys,
+    });
+  }, [dismissedTokenKeys, event, title]);
+
+  const activeTokens = nlpDraft?.tokens ?? [];
+
+  const dismissToken = (key: string) => {
+    setDismissedTokenKeys((prev) =>
+      prev.includes(key) ? prev : [...prev, key],
+    );
+  };
+
   useEffect(() => {
-    if (event || !title || title.length < 3) return;
-    const parsed = parseEventInput(title);
-    const start = parsed.start;
-    const end = parsed.end;
-    const isAllDay = parsed.allDay;
-    if (start) {
-      const timer = setTimeout(() => {
-        setStartDate(start);
-        setEndDate(coerceValidDate(end) ?? getDefaultEndDate(start));
-        if (isAllDay) setValue("all_day", true);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [title, setValue, event]);
+    if (event || !nlpDraft) return;
+    const start = nlpDraft.start;
+    const end = nlpDraft.end;
+    const isAllDay = nlpDraft.allDay;
+    const timer = setTimeout(() => {
+      if (start) {
+        if (!hasManualStart) {
+          setStartDate(start);
+        }
+        if (!hasManualEnd) {
+          setEndDate(coerceValidDate(end) ?? getDefaultEndDate(start));
+        }
+        if (!hasManualAllDay) {
+          setValue("all_day", isAllDay);
+        }
+      } else if (nlpDraft.durationMinutes && !hasManualEnd && safeStartDate) {
+        setEndDate(
+          new Date(safeStartDate.getTime() + nlpDraft.durationMinutes * 60_000),
+        );
+      }
+      setValue("recurrence_rule", nlpDraft.recurrenceRule ?? null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    event,
+    hasManualAllDay,
+    hasManualEnd,
+    hasManualStart,
+    nlpDraft,
+    safeStartDate,
+    setValue,
+  ]);
 
   useScrollIsolation(locationListRef, locationOpen);
 
@@ -270,8 +311,13 @@ export function EventView({
             location: event.location || "",
             all_day: event.allDay || false,
             reminder_minutes: event.reminderMinutes ?? null,
+            recurrence_rule: null,
           });
           setDraftLocation(event.location || "");
+          setHasManualStart(false);
+          setHasManualEnd(false);
+          setHasManualAllDay(false);
+          setDismissedTokenKeys([]);
         } else {
           const now = normalizedDefaultDate ?? new Date();
           setStartDate(now);
@@ -282,8 +328,13 @@ export function EventView({
             location: "",
             all_day: false,
             reminder_minutes: getDefaultReminder(),
+            recurrence_rule: null,
           });
           setDraftLocation("");
+          setHasManualStart(false);
+          setHasManualEnd(false);
+          setHasManualAllDay(false);
+          setDismissedTokenKeys([]);
         }
       }, 0);
       return () => clearTimeout(timer);
@@ -299,6 +350,7 @@ export function EventView({
   ]);
 
   const handleStartDateChange = (nextStart: Date | undefined) => {
+    setHasManualStart(true);
     if (!nextStart) {
       setStartDate(undefined);
       return;
@@ -313,6 +365,7 @@ export function EventView({
   };
 
   const handleEndDateChange = (nextEnd: Date | undefined) => {
+    setHasManualEnd(true);
     if (!nextEnd) {
       setEndDate(undefined);
       return;
@@ -352,13 +405,16 @@ export function EventView({
         ...reminderPayload,
       });
     } else {
+      const cleanTitle = nlpDraft?.title || stripEscapes(data.title);
       createEvent.mutate({
-        title: data.title,
+        title: cleanTitle,
         description: data.description || undefined,
         location: data.location || undefined,
         start_time: safeStartDate.toISOString(),
         end_time: clampedEndDate.toISOString(),
         all_day: data.all_day,
+        recurrence_rule:
+          data.recurrence_rule ?? nlpDraft?.recurrenceRule ?? undefined,
         ...reminderPayload,
       });
     }
@@ -419,7 +475,6 @@ export function EventView({
         return `EVENT-${raw.slice(0, 4)}`;
       })();
 
-  const hoverCls = isRecurring ? "" : "hover:bg-muted/40";
   const activeDrawerPicker = isDrawer
     ? showStartPicker
       ? "start"
@@ -489,13 +544,74 @@ export function EventView({
                 placeholder="Add title"
                 autoFocus={layout === "sheet" && isFinePointer && !isRecurring}
                 disabled={isRecurring}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Backspace" &&
+                    !event &&
+                    activeTokens.length > 0
+                  ) {
+                    const key = getBackspaceDismissKey(
+                      activeTokens,
+                      e.currentTarget.selectionStart,
+                      e.currentTarget.selectionEnd,
+                    );
+                    if (key) {
+                      e.preventDefault();
+                      dismissToken(key);
+                    }
+                  }
+                }}
                 className={cn(
                   "w-full text-xl font-semibold tracking-tight bg-transparent border-b border-border pb-2 pt-0.5 outline-none placeholder:text-muted-foreground text-foreground",
+                  layout === "sheet" && "sm:pr-12",
                   errors.title && "placeholder:text-destructive/60",
                 )}
               />
             )}
           />
+          {!event && activeTokens.length > 0 && (
+            <div
+              data-testid="event-nlp-chips"
+              className="flex flex-wrap items-center gap-1.5 pt-2"
+            >
+              {activeTokens.map((token) => (
+                <span
+                  key={token.key}
+                  data-testid={`event-nlp-chip-${token.kind}`}
+                  className="bg-muted border border-border rounded-md px-2 py-1 type-ui text-foreground inline-flex items-center gap-1.5 shadow-none"
+                >
+                  {token.kind === "date" && (
+                    <Calendar
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "duration" && (
+                    <Clock
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  {token.kind === "recurrence" && (
+                    <Repeat
+                      className="h-3.5 w-3.5 text-brand-text shrink-0"
+                      strokeWidth={2.25}
+                    />
+                  )}
+                  <span>{token.label}</span>
+                  <button
+                    type="button"
+                    aria-label={`Ignore detected ${token.kind} ${token.label}`}
+                    data-testid={`event-nlp-chip-dismiss-${token.kind}`}
+                    onClick={() => dismissToken(token.key)}
+                    className="relative before:absolute before:-inset-1.5 hover:text-muted-foreground transition-colors p-0.5 rounded cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.25} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           {errors.title && (
             <p className="text-xs text-destructive mt-1">
               {errors.title.message}
@@ -503,17 +619,17 @@ export function EventView({
           )}
         </div>
 
-        <div className="px-4 py-1.5 flex flex-col gap-1 shrink-0">
-          <div className="flex items-center gap-2.5">
+        <div className="px-3 sm:px-4 py-1.5 flex flex-col gap-1 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="w-5 shrink-0 flex items-center justify-center text-muted-foreground">
               <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.25} />
             </div>
             <div
               ref={scrollRef}
               data-testid="property-strip"
-              className="py-1 px-0.5 flex items-center gap-2 overflow-x-auto scrollbar-hide min-w-0 flex-1 pr-2"
+              className="py-1 px-0.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide min-w-0 flex-1 pr-2"
             >
-              <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2.5 py-1 border border-border shrink-0 min-h-10">
+              <div className="flex items-center gap-1.5 bg-secondary rounded-md px-2 sm:px-2.5 py-1 border border-border shrink-0 h-7 sm:h-8">
                 <Sun
                   className="h-3.5 w-3.5 text-muted-foreground"
                   strokeWidth={2.25}
@@ -528,6 +644,7 @@ export function EventView({
                   disabled={isRecurring}
                   onCheckedChange={(checked) => {
                     trigger("toggle");
+                    setHasManualAllDay(true);
                     setValue("all_day", checked);
                   }}
                 />
@@ -544,9 +661,9 @@ export function EventView({
                   setReminderOpen((prev) => !prev);
                 }}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-md px-2.5 py-1 border transition-colors shrink-0 h-7 sm:h-8 text-xs sm:text-[13px] font-medium cursor-pointer",
+                  "flex items-center gap-1.5 rounded-md px-2 sm:px-2.5 py-1 border transition-seijaku-fast shrink-0 h-7 sm:h-8 text-xs sm:text-[13px] font-medium cursor-pointer",
                   reminderMinutes !== null
-                    ? "bg-accent border-border-strong font-semibold text-foreground"
+                    ? "bg-accent border-border-strong font-semibold text-brand-text"
                     : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
                   (isRecurring || isGuestMode) &&
                     "opacity-50 cursor-not-allowed hover:bg-secondary hover:text-muted-foreground",
@@ -578,7 +695,7 @@ export function EventView({
             open={reminderOpen && !isGuestMode && !isRecurring}
             className="w-full"
           >
-            <div className="pt-1.5 pb-2 my-1 pl-2.5 ml-7 border-l-2 border-brand/40 rounded-r-md">
+            <div className="pt-1.5 pb-2 my-1 pl-2.5 ml-6 sm:ml-7 border-l-2 border-brand/40 rounded-r-md">
               <div
                 role="group"
                 aria-label="Reminder options"
@@ -601,10 +718,10 @@ export function EventView({
                       }}
                       aria-pressed={isSelected}
                       className={cn(
-                        "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer",
+                        "h-7 sm:h-8 flex items-center gap-1.5 px-2 sm:px-2.5 rounded-md text-xs font-medium border transition-seijaku-fast cursor-pointer",
                         isSelected
-                          ? "bg-accent border-border-strong text-foreground font-semibold"
-                          : "bg-secondary hover:bg-accent border-border text-muted-foreground hover:text-foreground",
+                          ? "bg-accent border-border-strong text-brand-text font-semibold"
+                          : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:bg-accent/60",
                       )}
                     >
                       <span>{o.label}</span>
@@ -847,9 +964,10 @@ export function EventView({
                       aria-controls="location-combobox-list"
                       disabled={isRecurring}
                       className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-md transition-seijaku-fast",
-                        hoverCls,
-                        "w-full text-left",
+                        "flex items-center gap-3 px-3 py-2.5 rounded-md border transition-seijaku-fast w-full text-left",
+                        !isRecurring
+                          ? "border-border/80 bg-secondary/40 hover:bg-accent/60 hover:border-border-strong active:bg-accent cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                          : "border-transparent bg-transparent",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
                       )}
                     >
@@ -882,6 +1000,17 @@ export function EventView({
                         >
                           <X className="h-3.5 w-3.5" strokeWidth={2.25} />
                         </span>
+                      )}
+                      {!isRecurring && (
+                        <ChevronDown
+                          className={cn(
+                            "h-4 w-4 text-muted-foreground shrink-0 transition-seijaku-fast",
+                            !field.value && "ml-auto",
+                            locationOpen && "rotate-180",
+                          )}
+                          strokeWidth={2.25}
+                          aria-hidden="true"
+                        />
                       )}
                     </button>
                   </PopoverTrigger>
@@ -967,14 +1096,14 @@ export function EventView({
             />
           </div>
 
-          <div className="mx-2">
+          <div className="mx-2 mt-1 border-t border-border/50">
             <div
               className={cn(
-                "flex items-start gap-3 px-3 py-2.5 rounded-md transition-colors",
+                "flex items-start gap-3 px-3 py-3 rounded-md transition-colors",
                 !isRecurring && "hover:bg-muted/40",
               )}
             >
-              <IconCell>
+              <IconCell className="pt-[5px]">
                 <AlignLeft
                   className="h-4 w-4 text-muted-foreground"
                   strokeWidth={2.25}
@@ -992,11 +1121,10 @@ export function EventView({
                     aria-label="Event notes"
                     disabled={isRecurring}
                     rows={1}
-                    style={{ fontSize: "0.875rem" }}
                     className={cn(
                       "flex-1 bg-transparent border-0 outline-none resize-none",
-                      "text-sm text-foreground placeholder:text-muted-foreground",
-                      "leading-normal p-0 min-h-6 field-sizing-content max-h-32",
+                      "text-base sm:text-[14px] text-foreground placeholder:text-muted-foreground",
+                      "leading-relaxed p-0 min-h-7 field-sizing-content max-h-32",
                     )}
                   />
                 )}

@@ -22,14 +22,22 @@ function pageRootHeight(page: Page) {
   );
 }
 
+async function waitForScrollContainer(page: Page) {
+  await expect(page.getByTestId("scroll-container")).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
 async function expectPageToEndAtNav(page: Page) {
+  await waitForScrollContainer(page);
   await expect
     .poll(() =>
       page.evaluate(() => {
         const root = document.querySelector(
           '[data-testid="scroll-container"]',
-        )!.firstElementChild!;
-        const nav = document.querySelector("nav.fixed.bottom-0")!;
+        )?.firstElementChild;
+        const nav = document.querySelector("nav.fixed.bottom-0");
+        if (!root || !nav) return 999;
         return Math.abs(
           nav.getBoundingClientRect().top - root.getBoundingClientRect().bottom,
         );
@@ -71,6 +79,7 @@ test.describe("fixed-height routes have no hidden overflow", () => {
   for (const path of ["/", "/habits", "/calendar"]) {
     test(path, async ({ page }) => {
       await seedGuestMode(page, `http://localhost:3000${path}`);
+      await waitForScrollContainer(page);
       await expect.poll(() => pageRootHeight(page)).toBeGreaterThan(400);
       await expect
         .poll(() =>

@@ -21,18 +21,29 @@ import { habitMutations } from "@/lib/mutations/habit";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
+import type { ImportProgress } from "@/lib/import/progress";
 
 const ENTRY_CHUNK_SIZE = 500;
 
 export function useUhabitsImport() {
   const [isImporting, setIsImporting] = useState(false);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
   const { trigger } = useHaptic();
   const queryClient = useQueryClient();
 
-  const importUhabits = async (file: File) => {
+  const importUhabits = async (
+    file: File,
+    options?: { onProgress?: (progress: ImportProgress) => void },
+  ) => {
     if (!file) return;
 
+    const reportProgress = (next: ImportProgress) => {
+      setProgress(next);
+      options?.onProgress?.(next);
+    };
+
     setIsImporting(true);
+    setProgress(null);
     trigger("toggle");
     const loadingToastId = notify.loading(`Parsing ${file.name}...`);
 
@@ -47,6 +58,7 @@ export function useUhabitsImport() {
       let habits: ImportedHabit[];
       let entries: HabitEntry[];
       let source: UhabitsRawSource;
+      reportProgress({ phase: "Parsing import file" });
       try {
         ({ habits, entries, source } = await parseUhabitsFile(file));
       } catch (err) {
@@ -102,6 +114,11 @@ export function useUhabitsImport() {
       });
 
       const habitIdMap = new Map<string, string>();
+      reportProgress({
+        phase: "Importing habits",
+        done: 0,
+        total: habitsToImport.length,
+      });
 
       for (const habit of habitsToImport) {
         const created = await habitMutations.create({
@@ -109,6 +126,11 @@ export function useUhabitsImport() {
           sort_order: isGuest ? undefined : nextSortOrder++,
         });
         habitIdMap.set(habit.id, created.id);
+        reportProgress({
+          phase: "Importing habits",
+          done: habitIdMap.size,
+          total: habitsToImport.length,
+        });
       }
 
       if (entries.length > 0) {
@@ -129,13 +151,23 @@ export function useUhabitsImport() {
           }));
 
         if (isGuest) {
+          reportProgress({ phase: "Importing history entries" });
           mockStore.addHabitEntries(remapped);
         } else {
           const adapter = getDataAdapter();
+          reportProgress({
+            phase: "Importing history entries",
+            done: 0,
+            total: remapped.length,
+          });
           for (let i = 0; i < remapped.length; i += ENTRY_CHUNK_SIZE) {
-            await adapter.habits.insertHabitEntries(
-              remapped.slice(i, i + ENTRY_CHUNK_SIZE),
-            );
+            const chunk = remapped.slice(i, i + ENTRY_CHUNK_SIZE);
+            await adapter.habits.insertHabitEntries(chunk);
+            reportProgress({
+              phase: "Importing history entries",
+              done: Math.min(i + chunk.length, remapped.length),
+              total: remapped.length,
+            });
           }
         }
       }
@@ -156,8 +188,9 @@ export function useUhabitsImport() {
       return reportImportFailure(err, SAVE_ERROR_MESSAGE);
     } finally {
       setIsImporting(false);
+      setProgress(null);
     }
   };
 
-  return { importUhabits, isImporting };
+  return { importUhabits, isImporting, progress };
 }

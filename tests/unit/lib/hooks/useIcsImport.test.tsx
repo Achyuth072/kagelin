@@ -176,13 +176,25 @@ describe("useIcsImport", () => {
       preview = await result.current.prepareImport(new File([], "x.ics"));
     });
 
+    const progressEvents: Array<{
+      phase: string;
+      done?: number;
+      total?: number;
+    }> = [];
     let success;
     await act(async () => {
-      success = await result.current.commitImport(preview);
+      success = await result.current.commitImport(preview, {
+        onProgress: (p) => progressEvents.push(p),
+      });
     });
 
     expect(success).toBe(true);
     expect(createImpl.fn).toHaveBeenCalledTimes(2);
+    expect(progressEvents).toEqual([
+      { phase: "Importing events", done: 0, total: 2 },
+      { phase: "Importing events", done: 1, total: 2 },
+      { phase: "Importing events", done: 2, total: 2 },
+    ]);
   });
 
   it("no new events after dedup skips the write loop entirely", async () => {

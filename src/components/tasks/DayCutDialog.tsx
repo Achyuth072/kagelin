@@ -1,11 +1,22 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { addDays, format } from "date-fns";
 import {
   Archive,
   Calendar,
   CalendarArrowUp,
   Check,
+  Clock,
+  Plus,
+  Repeat,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -15,23 +26,44 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { buildLogWinInput } from "@/components/tasks/LogWinPopover";
+import {
+  FirstStepForm,
+  buildFirstStepInput,
+} from "@/components/tasks/shared/FirstStepForm";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { useProjects } from "@/lib/hooks/useProjects";
+import { useHabits } from "@/lib/hooks/useHabits";
+import { useMarkHabitComplete } from "@/lib/hooks/useHabitMutations";
+import { useTodayFocusTotalSeconds } from "@/lib/hooks/useTodayFocusSessions";
 import {
   useBatchUpdateTasks,
+  useCreateTask,
   useDeleteTask,
   useUpdateTask,
 } from "@/lib/hooks/useTaskMutations";
-import { buildDayCutUpdate, getLingeringTasks } from "@/lib/utils/day-cut";
+import {
+  buildDayCutUpdate,
+  getCloseTheDayTriageQueue,
+  getCompletedTodayTasks,
+  getTomorrowAnchorCandidates,
+} from "@/lib/utils/day-cut";
+import { selectHabitsToday } from "@/lib/utils/habits-today";
 import { formatDueDate } from "./task-utils";
 import type { Project, Task } from "@/lib/types/task";
+import type { HabitWithEntries } from "@/lib/types/habit";
 import { notify } from "@/lib/notify";
+import { cn } from "@/lib/utils";
 
 interface DayCutDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
+
+type RitualStep = 1 | 2 | 3 | "closed";
 
 interface DayCutTallies {
   today: number;
@@ -47,54 +79,164 @@ const INITIAL_TALLIES: DayCutTallies = {
   dropped: 0,
 };
 
-export function DayCutDialog(props: DayCutDialogProps) {
-  if (!props.open) return null;
-  return <DayCutDialogContent {...props} />;
+const MAX_TOMORROW_ANCHORS = 3;
+
+export function DayCutDialog({ open, onOpenChange }: DayCutDialogProps) {
+  const [hasOpened, setHasOpened] = useState(open);
+  if (open && !hasOpened) {
+    setHasOpened(true);
+  }
+
+  return (
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      {hasOpened ? (
+        <DayCutDialogContent open={open} onOpenChange={onOpenChange} />
+      ) : null}
+    </ResponsiveDialog>
+  );
 }
 
 function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   const { data: tasks = [] } = useTasks({ projectId: "all" });
   const { data: projects = [] } = useProjects();
+  const { data: habits = [] } = useHabits();
+  const { data: focusSeconds = 0 } = useTodayFocusTotalSeconds();
+
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
   const batchUpdateTasks = useBatchUpdateTasks();
+  const createTask = useCreateTask();
+  const markHabitComplete = useMarkHabitComplete();
 
-  const [queue, setQueue] = useState<Task[]>(() => getLingeringTasks(tasks));
+  const [now] = useState(() => new Date());
+  const todayKey = format(now, "yyyy-MM-dd");
+  const tomorrowKey = format(addDays(now, 1), "yyyy-MM-dd");
+
+  const [step, setStep] = useState<RitualStep>(1);
+  const [queue, setQueue] = useState<Task[]>(() =>
+    getCloseTheDayTriageQueue(tasks, now),
+  );
   const [index, setIndex] = useState(0);
   const [tallies, setTallies] = useState<DayCutTallies>(INITIAL_TALLIES);
+  const [movedToTomorrowTasks, setMovedToTomorrowTasks] = useState<Task[]>([]);
+  const [selectedAnchorIds, setSelectedAnchorIds] = useState<string[]>([]);
+  const [anchorsInitialized, setAnchorsInitialized] = useState(false);
+
+  const [winInput, setWinInput] = useState("");
+  const [loggedWins, setLoggedWins] = useState<string[]>([]);
+  const [baselineCompletedIds, setBaselineCompletedIds] = useState<Set<string>>(
+    () => new Set(getCompletedTodayTasks(tasks, now).map((t) => t.id)),
+  );
+  const [stepFormOpen, setStepFormOpen] = useState(false);
+  const [stepInput, setStepInput] = useState("");
+
   const prevOpenRef = useRef(false);
 
   useEffect(() => {
     if (open && !prevOpenRef.current) {
-      setQueue(getLingeringTasks(tasks));
+      setStep(1);
+      setQueue(getCloseTheDayTriageQueue(tasks, now));
       setIndex(0);
       setTallies(INITIAL_TALLIES);
+      setMovedToTomorrowTasks([]);
+      setSelectedAnchorIds([]);
+      setAnchorsInitialized(false);
+      setWinInput("");
+      setLoggedWins([]);
+      setBaselineCompletedIds(
+        new Set(getCompletedTodayTasks(tasks, now).map((t) => t.id)),
+      );
+      setStepFormOpen(false);
+      setStepInput("");
     }
     prevOpenRef.current = open;
-  }, [open, tasks]);
+  }, [open, tasks, now]);
 
-  const projectsMap = new Map<string, Project>();
-  for (const p of projects) {
-    projectsMap.set(p.id, p);
-  }
+  const projectsMap = useMemo(() => {
+    const map = new Map<string, Project>();
+    for (const p of projects) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [projects]);
+
+  const completedToday = useMemo(
+    () => getCompletedTodayTasks(tasks, now),
+    [tasks, now],
+  );
+  const pendingLoggedWins = useMemo(() => {
+    if (loggedWins.length === 0) return [];
+    const newContentCounts = new Map<string, number>();
+    for (const task of completedToday) {
+      if (baselineCompletedIds.has(task.id)) continue;
+      const key = (task.content ?? "").trim();
+      newContentCounts.set(key, (newContentCounts.get(key) ?? 0) + 1);
+    }
+    const pending: string[] = [];
+    for (const win of loggedWins) {
+      const count = newContentCounts.get(win) ?? 0;
+      if (count > 0) {
+        newContentCounts.set(win, count - 1);
+      } else {
+        pending.push(win);
+      }
+    }
+    return pending;
+  }, [loggedWins, completedToday, baselineCompletedIds]);
+  const focusMinutes = Math.round(focusSeconds / 60);
+
+  const pendingHabits = useMemo(() => {
+    const { items } = selectHabitsToday(habits, now);
+    return items.filter((item) => !item.completedToday);
+  }, [habits, now]);
+
+  const tomorrowCandidates = useMemo(() => {
+    const fromTasks = getTomorrowAnchorCandidates(tasks, now);
+    const seen = new Set(fromTasks.map((t) => t.id));
+    const extras = movedToTomorrowTasks.filter((t) => !seen.has(t.id));
+    return [...fromTasks, ...extras];
+  }, [tasks, movedToTomorrowTasks, now]);
+
+  const enterStep3 = useCallback(() => {
+    if (!anchorsInitialized) {
+      setSelectedAnchorIds(
+        tomorrowCandidates.slice(0, MAX_TOMORROW_ANCHORS).map((t) => t.id),
+      );
+      setAnchorsInitialized(true);
+    }
+    setStep(3);
+  }, [anchorsInitialized, tomorrowCandidates]);
 
   const remaining = Math.max(0, queue.length - index);
   const currentTask = remaining > 0 ? queue[index] : null;
+
+  const advanceQueue = useCallback(() => {
+    setStepFormOpen(false);
+    setStepInput("");
+    setIndex((prev) => prev + 1);
+  }, []);
 
   const handleScheduleDecision = useCallback(
     (decision: "today" | "tomorrow" | "someday") => {
       if (!currentTask) return;
       updateTask.mutate({
         id: currentTask.id,
-        ...buildDayCutUpdate(decision),
+        ...buildDayCutUpdate(decision, now),
       });
+      if (decision === "tomorrow") {
+        setMovedToTomorrowTasks((prev) =>
+          prev.some((t) => t.id === currentTask.id)
+            ? prev
+            : [...prev, currentTask],
+        );
+      }
       setTallies((prev) => ({
         ...prev,
         [decision]: prev[decision] + 1,
       }));
-      setIndex((prev) => prev + 1);
+      advanceQueue();
     },
-    [currentTask, updateTask],
+    [currentTask, updateTask, now, advanceQueue],
   );
 
   const handleDrop = useCallback(() => {
@@ -104,25 +246,90 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       ...prev,
       dropped: prev.dropped + 1,
     }));
-    setIndex((prev) => prev + 1);
-  }, [currentTask, deleteTask]);
+    advanceQueue();
+  }, [currentTask, deleteTask, advanceQueue]);
 
   const handleMoveRemainingToday = () => {
     if (remaining === 0) return;
     const remainingIds = queue.slice(index).map((t) => t.id);
     batchUpdateTasks.mutate({
       ids: remainingIds,
-      updates: buildDayCutUpdate("today"),
+      updates: buildDayCutUpdate("today", now),
     });
     setTallies((prev) => ({
       ...prev,
       today: prev.today + remainingIds.length,
     }));
+    setStepFormOpen(false);
+    setStepInput("");
     setIndex(queue.length);
     notify.success(
       `Moved ${remainingIds.length} remaining ${remainingIds.length === 1 ? "task" : "tasks"} to today`,
     );
   };
+
+  const handleLogWinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = winInput.trim();
+    if (!trimmed) return;
+    createTask.mutate(buildLogWinInput(trimmed, now));
+    setLoggedWins((prev) => [...prev, trimmed]);
+    setWinInput("");
+  };
+
+  const handleCheckOffHabit = useCallback(
+    (habit: HabitWithEntries) => {
+      markHabitComplete.mutate({
+        habitId: habit.id,
+        date: todayKey,
+        value: 1,
+      });
+    },
+    [markHabitComplete, todayKey],
+  );
+
+  const handleBreakIntoStepSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentTask) return;
+    const trimmed = stepInput.trim();
+    if (!trimmed) return;
+    createTask.mutate(buildFirstStepInput(currentTask, trimmed));
+    setStepInput("");
+    setStepFormOpen(false);
+    notify.success("Added step");
+  };
+
+  const toggleAnchor = useCallback((taskId: string) => {
+    setSelectedAnchorIds((prev) => {
+      if (prev.includes(taskId)) {
+        return prev.filter((id) => id !== taskId);
+      }
+      if (prev.length >= MAX_TOMORROW_ANCHORS) {
+        return prev;
+      }
+      return [...prev, taskId];
+    });
+  }, []);
+
+  const handleConfirmAnchors = useCallback(() => {
+    const selectedSet = new Set(selectedAnchorIds);
+    const unselectedOrders = tomorrowCandidates
+      .filter((t) => !selectedSet.has(t.id))
+      .map((t) => t.day_order);
+    const baseOrder =
+      unselectedOrders.length > 0
+        ? Math.min(0, Math.min(...unselectedOrders) - selectedAnchorIds.length)
+        : 0;
+
+    selectedAnchorIds.forEach((id, idx) => {
+      updateTask.mutate({
+        id,
+        do_date: tomorrowKey,
+        day_order: baseOrder + idx,
+      });
+    });
+    setStep("closed");
+  }, [selectedAnchorIds, tomorrowCandidates, updateTask, tomorrowKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,34 +348,89 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
-      if (remaining > 0 && currentTask) {
-        if (key === "t") {
+
+      if (step === 1) {
+        if (e.key === "Enter") {
           e.preventDefault();
-          handleScheduleDecision("today");
-        } else if (key === "m") {
-          e.preventDefault();
-          handleScheduleDecision("tomorrow");
-        } else if (key === "s") {
-          e.preventDefault();
-          handleScheduleDecision("someday");
-        } else if (key === "x") {
-          e.preventDefault();
-          handleDrop();
+          e.stopPropagation();
+          setStep(2);
+          return;
         }
-      } else if (remaining === 0 && e.key === "Enter") {
+        const num = Number(e.key);
+        if (num >= 1 && num <= 9 && pendingHabits[num - 1]) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleCheckOffHabit(pendingHabits[num - 1].habit);
+        }
+        return;
+      }
+
+      if (step === 2) {
+        if (remaining > 0 && currentTask) {
+          if (key === "t") {
+            e.preventDefault();
+            e.stopPropagation();
+            handleScheduleDecision("today");
+          } else if (key === "m") {
+            e.preventDefault();
+            e.stopPropagation();
+            handleScheduleDecision("tomorrow");
+          } else if (key === "s") {
+            e.preventDefault();
+            e.stopPropagation();
+            handleScheduleDecision("someday");
+          } else if (key === "x") {
+            e.preventDefault();
+            e.stopPropagation();
+            handleDrop();
+          }
+        } else if (remaining === 0 && e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          enterStep3();
+        }
+        return;
+      }
+
+      if (step === 3) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          handleConfirmAnchors();
+          return;
+        }
+        const num = Number(e.key);
+        if (num >= 1 && num <= 9 && tomorrowCandidates[num - 1]) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleAnchor(tomorrowCandidates[num - 1].id);
+        }
+        return;
+      }
+
+      if (step === "closed" && e.key === "Enter") {
         e.preventDefault();
+        e.stopPropagation();
         onOpenChange(false);
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", handleKeyDown, { capture: true });
   }, [
     open,
+    step,
     remaining,
     currentTask,
+    pendingHabits,
+    tomorrowCandidates,
+    handleCheckOffHabit,
     handleScheduleDecision,
     handleDrop,
+    enterStep3,
+    handleConfirmAnchors,
+    toggleAnchor,
     onOpenChange,
   ]);
 
@@ -179,160 +441,552 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     tallies.dropped > 0 ? `${tallies.dropped} dropped` : null,
   ].filter(Boolean);
 
-  const taskMetaParts: string[] = [];
-  if (currentTask) {
-    if (currentTask.do_date) {
-      taskMetaParts.push(`Planned ${formatDueDate(currentTask.do_date)}`);
-    } else if (currentTask.due_date) {
-      taskMetaParts.push(`Due ${formatDueDate(currentTask.due_date)}`);
-    }
-    const project = currentTask.project_id
-      ? projectsMap.get(currentTask.project_id)
-      : null;
-    taskMetaParts.push(project?.name ?? "Inbox");
-    if (currentTask.priority < 4) {
-      taskMetaParts.push(`P${currentTask.priority}`);
-    }
-  }
+  const headerEyebrow =
+    step === "closed"
+      ? "CLOSE THE DAY · COMPLETE"
+      : `CLOSE THE DAY · STEP ${step} OF 3`;
+
+  const headerTitle =
+    step === 1
+      ? "Review your day."
+      : step === 2
+        ? "Triage unfinished work."
+        : step === 3
+          ? "Pick tomorrow's anchor."
+          : "Close the Day.";
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="sm:max-w-lg bg-card border border-border rounded-xl p-0 overflow-hidden gap-0">
-        <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
-          <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand">
-            {remaining > 0
-              ? `DAY CUT · ${remaining} REMAINING`
-              : "DAY CUT · COMPLETE"}
-          </p>
-          <ResponsiveDialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
-            Close lingering work.
-          </ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className="sr-only">
-            Triage lingering tasks into today, tomorrow, someday, or drop them.
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+    <ResponsiveDialogContent className="sm:max-w-lg bg-card border border-border rounded-t-xl sm:rounded-xl p-0 overflow-hidden gap-0">
+      <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
+        <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand-text">
+          {headerEyebrow}
+        </p>
+        <ResponsiveDialogTitle className="text-lg font-medium tracking-tight text-foreground mt-1">
+          {headerTitle}
+        </ResponsiveDialogTitle>
+        <ResponsiveDialogDescription className="sr-only">
+          Three-step Close the Day ritual to review progress, triage unfinished
+          tasks, and pick tomorrow&apos;s anchors.
+        </ResponsiveDialogDescription>
+      </ResponsiveDialogHeader>
 
-        {remaining > 0 && currentTask ? (
-          <>
-            <div className="p-6 flex flex-col gap-5">
-              <div className="bg-secondary border border-border rounded-lg p-4">
-                <p className="text-base font-medium text-foreground leading-snug break-words">
-                  <ReadableText text={currentTask.content} />
-                </p>
-                {taskMetaParts.length > 0 && (
-                  <p className="font-mono text-xs text-muted-foreground mt-2">
-                    {taskMetaParts.join(" · ")}
-                  </p>
-                )}
-              </div>
+      {step === 1 && (
+        <StepOneReview
+          completedToday={completedToday}
+          loggedWins={pendingLoggedWins}
+          focusMinutes={focusMinutes}
+          pendingHabits={pendingHabits}
+          winInput={winInput}
+          onWinInputChange={setWinInput}
+          onLogWinSubmit={handleLogWinSubmit}
+          onCheckOffHabit={handleCheckOffHabit}
+          onContinue={() => setStep(2)}
+        />
+      )}
 
-              <div className="flex flex-col gap-2.5">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleScheduleDecision("today")}
-                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                  >
-                    <Calendar
-                      className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                      strokeWidth={2.25}
-                    />
-                    <span>Today</span>
-                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                      T
-                    </kbd>
-                  </button>
+      {step === 2 && (
+        <StepTwoTriage
+          queueLength={queue.length}
+          remaining={remaining}
+          currentTask={currentTask}
+          projectsMap={projectsMap}
+          summaryParts={summaryParts}
+          stepFormOpen={stepFormOpen}
+          stepInput={stepInput}
+          onOpenStepForm={() => setStepFormOpen(true)}
+          onStepInputChange={setStepInput}
+          onBreakIntoStepSubmit={handleBreakIntoStepSubmit}
+          onScheduleDecision={handleScheduleDecision}
+          onDrop={handleDrop}
+          onMoveRemainingToday={handleMoveRemainingToday}
+          onContinue={enterStep3}
+        />
+      )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleScheduleDecision("tomorrow")}
-                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                  >
-                    <CalendarArrowUp
-                      className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                      strokeWidth={2.25}
-                    />
-                    <span>Tomorrow</span>
-                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                      M
-                    </kbd>
-                  </button>
+      {step === 3 && (
+        <StepThreeAnchor
+          candidates={tomorrowCandidates}
+          selectedAnchorIds={selectedAnchorIds}
+          onToggleAnchor={toggleAnchor}
+          onConfirm={handleConfirmAnchors}
+        />
+      )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleScheduleDecision("someday")}
-                    className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                  >
-                    <Archive
-                      className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-                      strokeWidth={2.25}
-                    />
-                    <span>Someday</span>
-                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
-                      S
-                    </kbd>
-                  </button>
+      {step === "closed" && (
+        <DayClosedView
+          completedCount={completedToday.length + pendingLoggedWins.length}
+          focusMinutes={focusMinutes}
+          anchorCount={selectedAnchorIds.length}
+          onDone={() => onOpenChange(false)}
+        />
+      )}
+    </ResponsiveDialogContent>
+  );
+}
 
-                  <button
-                    type="button"
-                    onClick={handleDrop}
-                    className="h-10 px-3 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
-                  >
-                    <Trash2
-                      className="h-3.5 w-3.5 shrink-0"
-                      strokeWidth={2.25}
-                    />
-                    <span>Drop</span>
-                    <kbd className="hidden sm:inline-flex font-mono text-[10px] text-destructive-foreground/90 bg-destructive-foreground/15 border border-destructive-foreground/25 rounded px-1 py-0.5 leading-none">
-                      X
-                    </kbd>
-                  </button>
-                </div>
+interface StepOneReviewProps {
+  completedToday: Task[];
+  loggedWins: string[];
+  focusMinutes: number;
+  pendingHabits: ReturnType<typeof selectHabitsToday>["items"];
+  winInput: string;
+  onWinInputChange: (value: string) => void;
+  onLogWinSubmit: (e: React.FormEvent) => void;
+  onCheckOffHabit: (habit: HabitWithEntries) => void;
+  onContinue: () => void;
+}
 
-                <p className="text-xs text-muted-foreground text-center">
-                  Dropping unneeded work is progress.
-                </p>
-              </div>
-            </div>
+function StepOneReview({
+  completedToday,
+  loggedWins,
+  focusMinutes,
+  pendingHabits,
+  winInput,
+  onWinInputChange,
+  onLogWinSubmit,
+  onCheckOffHabit,
+  onContinue,
+}: StepOneReviewProps) {
+  const totalCompleted = completedToday.length + loggedWins.length;
 
-            <div className="px-6 py-3.5 border-t border-border/80 bg-background flex items-center justify-end">
-              <button
-                type="button"
-                onClick={handleMoveRemainingToday}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-seijaku-fast"
-              >
-                Move remaining ({remaining}) to Today
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="px-6 py-10 text-center">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
-              <Check
-                className="h-5 w-5 text-muted-foreground"
-                strokeWidth={2.25}
-              />
-            </div>
-            <h3 className="text-base font-medium tracking-tight text-foreground">
-              {queue.length === 0
-                ? "Nothing lingering."
-                : "Yesterday is closed."}
-            </h3>
-            {summaryParts.length > 0 && (
-              <p className="mt-1.5 font-mono text-xs tabular-nums text-muted-foreground">
-                {summaryParts.join(" · ")}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="mt-5 inline-flex h-9 items-center justify-center rounded-lg bg-foreground px-4 text-xs font-medium text-background hover:opacity-90 transition-opacity duration-150"
-            >
-              Done
-            </button>
+  return (
+    <>
+      <div className="p-6 flex flex-col gap-5 max-h-[65dvh] overflow-y-auto">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-foreground">
+            <Check className="h-3.5 w-3.5 text-brand-text" strokeWidth={2.25} />
+            {totalCompleted} completed
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-foreground">
+            <Clock
+              className="h-3.5 w-3.5 text-muted-foreground"
+              strokeWidth={2.25}
+            />
+            {focusMinutes}m focus
+          </span>
+        </div>
+
+        {(completedToday.length > 0 || loggedWins.length > 0) && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              Completed today
+            </p>
+            <ul className="space-y-1 max-h-28 overflow-y-auto">
+              {completedToday.slice(0, 5).map((task) => (
+                <li
+                  key={task.id}
+                  className="text-xs text-foreground flex items-center gap-2"
+                >
+                  <Check
+                    className="h-3 w-3 text-muted-foreground shrink-0"
+                    strokeWidth={2.25}
+                  />
+                  <span className="truncate">
+                    <ReadableText text={task.content} />
+                  </span>
+                </li>
+              ))}
+              {loggedWins.map((win, idx) => (
+                <li
+                  key={`win-${idx}`}
+                  className="text-xs text-foreground flex items-center gap-2"
+                >
+                  <Sparkles
+                    className="h-3 w-3 text-brand-text shrink-0"
+                    strokeWidth={2.25}
+                  />
+                  <span className="truncate">{win}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+
+        {pendingHabits.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Repeat className="h-3.5 w-3.5" strokeWidth={2.25} />
+              <span>Remaining habits today</span>
+            </div>
+            <ul className="space-y-1.5">
+              {pendingHabits.map((item) => {
+                const name = item.habit.name ?? "Habit";
+                return (
+                  <li key={item.habit.id}>
+                    <button
+                      type="button"
+                      onClick={() => onCheckOffHabit(item.habit)}
+                      aria-label={`Check off ${name}`}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/60 hover:bg-accent px-3 py-2 text-left text-xs font-medium text-foreground transition-colors duration-150"
+                    >
+                      <span className="truncate">
+                        <ReadableText text={name} />
+                      </span>
+                      <Check
+                        className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                        strokeWidth={2.25}
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        <form onSubmit={onLogWinSubmit} className="space-y-1.5">
+          <label
+            htmlFor="close-day-log-win"
+            className="text-xs font-medium text-muted-foreground block"
+          >
+            Log a win
+          </label>
+          <div className="flex items-center gap-2">
+            <Input
+              id="close-day-log-win"
+              aria-label="Log a win"
+              value={winInput}
+              onChange={(e) => onWinInputChange(e.target.value)}
+              placeholder="Record an unplanned win..."
+              className="h-9 text-xs"
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              size="sm"
+              disabled={!winInput.trim()}
+              className="h-9 shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" strokeWidth={2.25} />
+              Log win
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      <div className="px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-end">
+        <Button type="button" onClick={onContinue} className="text-xs">
+          Continue
+        </Button>
+      </div>
+    </>
+  );
+}
+
+interface StepTwoTriageProps {
+  queueLength: number;
+  remaining: number;
+  currentTask: Task | null;
+  projectsMap: Map<string, Project>;
+  summaryParts: (string | null)[];
+  stepFormOpen: boolean;
+  stepInput: string;
+  onOpenStepForm: () => void;
+  onStepInputChange: (value: string) => void;
+  onBreakIntoStepSubmit: (e: React.FormEvent) => void;
+  onScheduleDecision: (decision: "today" | "tomorrow" | "someday") => void;
+  onDrop: () => void;
+  onMoveRemainingToday: () => void;
+  onContinue: () => void;
+}
+
+function StepTwoTriage({
+  queueLength,
+  remaining,
+  currentTask,
+  projectsMap,
+  summaryParts,
+  stepFormOpen,
+  stepInput,
+  onOpenStepForm,
+  onStepInputChange,
+  onBreakIntoStepSubmit,
+  onScheduleDecision,
+  onDrop,
+  onMoveRemainingToday,
+  onContinue,
+}: StepTwoTriageProps) {
+  if (remaining === 0 || !currentTask) {
+    return (
+      <div className="px-6 py-10 text-center">
+        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
+          <Check className="h-5 w-5 text-muted-foreground" strokeWidth={2.25} />
+        </div>
+        <h3 className="text-base font-medium tracking-tight text-foreground">
+          {queueLength === 0
+            ? "Nothing unfinished to triage."
+            : "Unfinished work triaged."}
+        </h3>
+        {summaryParts.length > 0 && (
+          <p className="mt-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+            {summaryParts.join(" · ")}
+          </p>
+        )}
+        <Button type="button" onClick={onContinue} className="mt-5 text-xs">
+          Continue
+        </Button>
+      </div>
+    );
+  }
+
+  const taskMetaParts: string[] = [];
+  if (currentTask.do_date) {
+    taskMetaParts.push(`Planned ${formatDueDate(currentTask.do_date)}`);
+  }
+  if (currentTask.due_date) {
+    taskMetaParts.push(`Due ${formatDueDate(currentTask.due_date)}`);
+  }
+  const project = currentTask.project_id
+    ? projectsMap.get(currentTask.project_id)
+    : null;
+  taskMetaParts.push(project?.name ?? "Inbox");
+  if (currentTask.priority < 4) {
+    taskMetaParts.push(`P${currentTask.priority}`);
+  }
+
+  const postponeCount = currentTask.postpone_count ?? 0;
+
+  return (
+    <>
+      <div className="p-6 flex flex-col gap-5">
+        <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+          <span>{remaining} REMAINING</span>
+          {postponeCount >= 3 && (
+            <span
+              data-testid="triage-postpone-tally"
+              className="tabular-nums text-muted-foreground"
+            >
+              {postponeCount}×
+            </span>
+          )}
+        </div>
+
+        <div className="bg-secondary border border-border rounded-lg p-4 space-y-2.5">
+          <p className="text-base font-medium text-foreground leading-snug break-words">
+            <ReadableText text={currentTask.content} />
+          </p>
+          {taskMetaParts.length > 0 && (
+            <p className="font-mono text-xs text-muted-foreground">
+              {taskMetaParts.join(" · ")}
+            </p>
+          )}
+          {currentTask.due_date && (
+            <p className="text-xs text-muted-foreground">
+              Someday clears Do Date only — Due Date (
+              {formatDueDate(currentTask.due_date)}) stays intact.
+            </p>
+          )}
+
+          {postponeCount >= 3 && (
+            <div className="pt-1">
+              {!stepFormOpen ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenStepForm}
+                  className="h-9 sm:h-7 text-xs"
+                >
+                  Break into a Step
+                </Button>
+              ) : (
+                <FirstStepForm
+                  value={stepInput}
+                  onChange={onStepInputChange}
+                  onSubmit={onBreakIntoStepSubmit}
+                  submitLabel="Add Step"
+                  size="sm"
+                  className="pt-1"
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button
+              type="button"
+              onClick={() => onScheduleDecision("today")}
+              className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+            >
+              <Calendar
+                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                strokeWidth={2.25}
+              />
+              <span>Today</span>
+              <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                T
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onScheduleDecision("tomorrow")}
+              className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+            >
+              <CalendarArrowUp
+                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                strokeWidth={2.25}
+              />
+              <span>Tomorrow</span>
+              <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                M
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onScheduleDecision("someday")}
+              className="h-10 px-3 rounded-lg bg-secondary hover:bg-accent border border-border text-xs font-medium text-foreground inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+            >
+              <Archive
+                className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+                strokeWidth={2.25}
+              />
+              <span>Someday</span>
+              <kbd className="hidden sm:inline-flex font-mono text-[10px] text-muted-foreground bg-card border border-border rounded px-1 py-0.5 leading-none">
+                S
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={onDrop}
+              className="h-10 px-3 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+              <span>Drop</span>
+              <kbd className="hidden sm:inline-flex font-mono text-[10px] text-destructive-foreground/90 bg-destructive-foreground/15 border border-destructive-foreground/25 rounded px-1 py-0.5 leading-none">
+                X
+              </kbd>
+            </button>
+          </div>
+
+          <p className="text-xs text-muted-foreground text-center">
+            Dropping unneeded work is progress.
+          </p>
+        </div>
+      </div>
+
+      <div className="px-6 py-3.5 border-t border-border/80 bg-background flex items-center justify-end">
+        <button
+          type="button"
+          onClick={onMoveRemainingToday}
+          className="min-h-9 sm:min-h-0 px-2 -mx-2 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-seijaku-fast"
+        >
+          Move remaining ({remaining}) to Today
+        </button>
+      </div>
+    </>
+  );
+}
+
+interface StepThreeAnchorProps {
+  candidates: Task[];
+  selectedAnchorIds: string[];
+  onToggleAnchor: (taskId: string) => void;
+  onConfirm: () => void;
+}
+
+function StepThreeAnchor({
+  candidates,
+  selectedAnchorIds,
+  onToggleAnchor,
+  onConfirm,
+}: StepThreeAnchorProps) {
+  return (
+    <>
+      <div className="p-6 flex flex-col gap-4 max-h-[65dvh] overflow-y-auto">
+        <p className="text-xs text-muted-foreground">
+          Select 1–3 tasks to place at the top of tomorrow&apos;s list.
+        </p>
+
+        {candidates.length === 0 ? (
+          <div className="rounded-lg border border-border bg-secondary/50 px-4 py-6 text-center text-xs text-muted-foreground">
+            No tasks scheduled for tomorrow yet.
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {candidates.map((task) => {
+              const selectedIndex = selectedAnchorIds.indexOf(task.id);
+              const isSelected = selectedIndex !== -1;
+              return (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onToggleAnchor(task.id)}
+                    className={cn(
+                      "w-full flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors duration-150",
+                      isSelected
+                        ? "border-brand bg-secondary text-foreground"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/50",
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={cn(
+                          "h-5 w-5 rounded-full border inline-flex items-center justify-center font-mono text-[10px] shrink-0",
+                          isSelected
+                            ? "border-brand bg-brand text-brand-foreground"
+                            : "border-border bg-background text-muted-foreground",
+                        )}
+                      >
+                        {isSelected ? selectedIndex + 1 : ""}
+                      </span>
+                      <span className="truncate font-medium">
+                        <ReadableText text={task.content} />
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-between">
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+          {selectedAnchorIds.length}/{MAX_TOMORROW_ANCHORS} selected
+        </span>
+        <Button type="button" onClick={onConfirm} className="text-xs">
+          Close the Day
+        </Button>
+      </div>
+    </>
+  );
+}
+
+interface DayClosedViewProps {
+  completedCount: number;
+  focusMinutes: number;
+  anchorCount: number;
+  onDone: () => void;
+}
+
+function DayClosedView({
+  completedCount,
+  focusMinutes,
+  anchorCount,
+  onDone,
+}: DayClosedViewProps) {
+  return (
+    <div className="px-6 py-10 text-center">
+      <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary">
+        <Check className="h-5 w-5 text-brand-text" strokeWidth={2.25} />
+      </div>
+      <h3 className="text-base font-medium tracking-tight text-foreground">
+        Day closed.
+      </h3>
+      <p className="mt-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+        {completedCount} completed · {focusMinutes}m focus · {anchorCount}{" "}
+        {anchorCount === 1 ? "anchor" : "anchors"} for tomorrow
+      </p>
+      <Button type="button" onClick={onDone} className="mt-5 text-xs">
+        Done
+      </Button>
+    </div>
   );
 }

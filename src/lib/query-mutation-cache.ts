@@ -80,11 +80,16 @@ export function findCachedEntityVersion<
   snapshots: Array<[readonly unknown[], T[] | undefined]>,
   id: string,
 ): number | undefined {
+  let maxVersion: number | undefined;
   for (const [, list] of snapshots) {
     const found = list?.find((item) => item.id === id);
-    if (found && typeof found.version === "number") return found.version;
+    if (found && typeof found.version === "number") {
+      if (maxVersion === undefined || found.version > maxVersion) {
+        maxVersion = found.version;
+      }
+    }
   }
-  return undefined;
+  return maxVersion;
 }
 
 export function invalidateEntityQueries(

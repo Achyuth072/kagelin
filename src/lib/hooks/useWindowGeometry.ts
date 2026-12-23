@@ -7,13 +7,27 @@ import {
   INITIAL_WIDTH_GUESS_PX,
 } from "@/lib/calendar/week-window";
 
+function computeGeometry(
+  containerWidth: number,
+  gutterPx: number,
+  fixedDays?: number,
+) {
+  if (fixedDays && fixedDays > 0) {
+    return {
+      visibleDays: fixedDays,
+      colWidth: Math.max(0, (containerWidth - gutterPx) / fixedDays),
+    };
+  }
+  return computeWindowGeometry(containerWidth, gutterPx);
+}
+
 export function useWindowGeometry(
   containerRef: RefObject<HTMLElement | null>,
   gutterRef: RefObject<HTMLElement | null>,
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, fixedDays }: { enabled?: boolean; fixedDays?: number } = {},
 ) {
   const [geometry, setGeometry] = useState(() =>
-    computeWindowGeometry(INITIAL_WIDTH_GUESS_PX, GUTTER_PX),
+    computeGeometry(INITIAL_WIDTH_GUESS_PX, GUTTER_PX, fixedDays),
   );
 
   useLayoutEffect(() => {
@@ -21,8 +35,8 @@ export function useWindowGeometry(
     const el = containerRef.current;
     if (!el) return;
     const gutterPx = gutterRef.current?.clientWidth ?? GUTTER_PX;
-    setGeometry(computeWindowGeometry(el.clientWidth, gutterPx));
-  }, [enabled, containerRef, gutterRef]);
+    setGeometry(computeGeometry(el.clientWidth, gutterPx, fixedDays));
+  }, [enabled, fixedDays, containerRef, gutterRef]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -30,11 +44,13 @@ export function useWindowGeometry(
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
       const gutterPx = gutterRef.current?.clientWidth ?? GUTTER_PX;
-      setGeometry(computeWindowGeometry(entry.contentRect.width, gutterPx));
+      setGeometry(
+        computeGeometry(entry.contentRect.width, gutterPx, fixedDays),
+      );
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [enabled, containerRef, gutterRef]);
+  }, [enabled, fixedDays, containerRef, gutterRef]);
 
   return geometry;
 }

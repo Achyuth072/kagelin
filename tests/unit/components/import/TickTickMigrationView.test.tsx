@@ -108,4 +108,23 @@ describe("TickTickMigrationView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Import \d+ tasks/ }));
     expect(onCommit).toHaveBeenCalledTimes(1);
   });
+
+  it("renders itemized progress when importing", () => {
+    render(
+      <TickTickMigrationView
+        preview={mockPreview}
+        isImporting={true}
+        progress={{ phase: "Importing tasks", done: 2, total: 5 }}
+        onCommit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Importing tasks — 2 of 5",
+    );
+    expect(
+      screen.getByRole("progressbar", { name: "TickTick import progress" }),
+    ).toBeInTheDocument();
+  });
 });

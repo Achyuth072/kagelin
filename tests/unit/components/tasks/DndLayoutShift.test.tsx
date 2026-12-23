@@ -192,6 +192,10 @@ describe("TaskList DnD layout shift protection", () => {
         setHabitViewMode: vi.fn(),
         showDailyBrief: true,
         setShowDailyBrief: vi.fn(),
+        todayLimit: 5,
+        setTodayLimit: vi.fn(),
+        dailyCapacityHours: 8,
+        setDailyCapacityHours: vi.fn(),
         statsPeriod: "30d",
         setStatsPeriod: vi.fn(),
         timeFormat: "system",
@@ -270,6 +274,9 @@ describe("TaskList DnD layout shift protection", () => {
         calendarTaskRailOpen: false,
         setCalendarTaskRailOpen: vi.fn(),
         toggleCalendarTaskRail: vi.fn(),
+        threeStrikePrompt: null,
+        openThreeStrikePrompt: vi.fn(),
+        closeThreeStrikePrompt: vi.fn(),
       }),
     );
   });

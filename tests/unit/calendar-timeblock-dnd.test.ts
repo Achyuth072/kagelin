@@ -120,6 +120,8 @@ describe("scheduleTaskTimeblock", () => {
     expect(updateTask).toHaveBeenNthCalledWith(2, {
       id: "task-1",
       do_date: "2026-12-03",
+      postpone_count: 0,
+      original_do_date: null,
     });
   });
 
@@ -140,6 +142,34 @@ describe("scheduleTaskTimeblock", () => {
     expect(updateTask).toHaveBeenNthCalledWith(2, {
       id: "task-1",
       do_date: null,
+      postpone_count: 0,
+      original_do_date: null,
+    });
+  });
+
+  it("restores prior postpone_count and original_do_date on Undo after forward move", () => {
+    const task = makeTask({
+      do_date: "2026-12-03",
+      postpone_count: 1,
+      original_do_date: "2026-12-01",
+    });
+    const snappedDate = new Date(2026, 11, 5, 11, 0, 0, 0);
+    const updateTask = vi.fn();
+    const { notifyFn, triggerUndo } = createNotifySpy();
+
+    scheduleTaskTimeblock({
+      task,
+      snappedDate,
+      updateTask,
+      notifyFn,
+    });
+
+    triggerUndo();
+    expect(updateTask).toHaveBeenNthCalledWith(2, {
+      id: "task-1",
+      do_date: "2026-12-03",
+      postpone_count: 1,
+      original_do_date: "2026-12-01",
     });
   });
 });

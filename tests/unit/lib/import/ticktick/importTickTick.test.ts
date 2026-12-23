@@ -5,6 +5,7 @@ import {
   TickTickImportFailure,
   chunkArray,
 } from "@/lib/import/ticktick/importTickTick";
+import { planTickTickImport } from "@/lib/import/ticktick/plan";
 import type { TickTickImportPreview } from "@/lib/import/ticktick/types";
 import { taskMutations } from "@/lib/mutations/task";
 import { projectMutations } from "@/lib/mutations/project";
@@ -181,6 +182,7 @@ describe("executeTickTickImport & rollbackTickTickImport (Execution Engine)", ()
     expect(projectMutations.create).toHaveBeenCalledWith({
       name: "Work / Launch",
       color: "#00FF00",
+      _clientId: expect.any(String),
     });
 
     expect(taskMutations.createMany).toHaveBeenCalledTimes(2);
@@ -581,5 +583,48 @@ describe("executeTickTickImport & rollbackTickTickImport (Execution Engine)", ()
     const callArgs = vi.mocked(taskMutations.createMany).mock.calls[0][0];
     expect(callArgs[0].parent_id).toBeUndefined();
     expect(callArgs[0].parent_id).not.toBe("tt-parent-raw-string-12345");
+  });
+
+  it("reuses the planned project _clientId when retrying the same preview after a failure", async () => {
+    const preview = planTickTickImport([
+      {
+        tempId: "root-1",
+        tempParentId: null,
+        originalTaskId: "tt-1",
+        originalParentId: null,
+        content: "Retry Task",
+        description: null,
+        priority: 4,
+        dueDate: null,
+        doDate: null,
+        createdAt: null,
+        is_completed: false,
+        completedAt: null,
+        recurrence: null,
+        listName: "Retry List",
+        folderName: null,
+        dayOrder: 0,
+        originalDepth: 0,
+      },
+    ]);
+
+    expect(preview.projects[0].clientId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+
+    vi.mocked(taskMutations.createMany).mockRejectedValueOnce(
+      new Error("Transient task insert error"),
+    );
+
+    await expect(executeTickTickImport(preview)).rejects.toThrow(
+      TickTickImportFailure,
+    );
+
+    await executeTickTickImport(preview);
+
+    const createCalls = vi.mocked(projectMutations.create).mock.calls;
+    expect(createCalls).toHaveLength(2);
+    expect(createCalls[0][0]._clientId).toBe(preview.projects[0].clientId);
+    expect(createCalls[1][0]._clientId).toBe(preview.projects[0].clientId);
   });
 });

@@ -3,6 +3,9 @@ import { fetchAllRows } from "@/lib/supabase/paginate";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import type { Profile } from "@/lib/types/profile";
 import {
+  normalizeBackupFocusLog,
+  normalizeBackupHabit,
+  normalizeBackupTask,
   pickBackupProfile,
   stripCalDavSyncState,
   type BackupData,
@@ -215,10 +218,18 @@ export async function replaceCloudBackup(
 
     const readable = rowsFor(table).filter((row) => !unrestorable.has(row.id));
     const rows = readable.map((row) => {
+      const base =
+        table === "tasks"
+          ? normalizeBackupTask(row as BackupData["tasks"][number])
+          : table === "habits"
+            ? normalizeBackupHabit(row as BackupData["habits"][number])
+            : table === "focus_logs"
+              ? normalizeBackupFocusLog(row as BackupData["focus_logs"][number])
+              : { ...row };
       const cleaned =
         table === "tasks" || table === "calendar_events"
-          ? stripCalDavSyncState(row as unknown as Record<string, unknown>)
-          : { ...row };
+          ? stripCalDavSyncState(base as unknown as Record<string, unknown>)
+          : base;
       // habit_entries is scoped through habit_id and has no user_id column.
       return table === "habit_entries"
         ? cleaned

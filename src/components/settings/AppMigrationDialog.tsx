@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/responsive-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { ImportProgressIndicator } from "@/components/import/ImportProgressIndicator";
 import { BetaBadge } from "@/components/ui/beta-badge";
 import {
   Loader2,
@@ -108,12 +109,17 @@ export function AppMigrationDialog({
     setPrevOpen(open);
   }
 
-  const { importUhabits, isImporting: isImportingUhabits } = useUhabitsImport();
+  const {
+    importUhabits,
+    progress: uhabitsProgress,
+    isImporting: isImportingUhabits,
+  } = useUhabitsImport();
   const {
     prepareImport,
     commitImport,
     cancelImport,
     preview,
+    progress: icsProgress,
     isImporting: isImportingIcs,
   } = useIcsImport();
   const {
@@ -121,6 +127,7 @@ export function AppMigrationDialog({
     commitImport: commitTodoistImport,
     cancelImport: cancelTodoistImport,
     preview: todoistPreview,
+    progress: todoistProgress,
     isImporting: isImportingTodoist,
   } = useTodoistImport();
   const {
@@ -129,6 +136,7 @@ export function AppMigrationDialog({
     commitImport: commitGoogleTasksImport,
     cancelImport: cancelGoogleTasksImport,
     preview: googleTasksPreview,
+    progress: googleTasksProgress,
     isImporting: isImportingGoogleTasks,
   } = useGoogleTasksImport();
   const {
@@ -138,6 +146,7 @@ export function AppMigrationDialog({
     cancelImport: cancelMicrosoftTasksImport,
     preview: microsoftTasksPreview,
     state: microsoftTasksState,
+    progress: microsoftTasksProgress,
     isImporting: isImportingMicrosoftTasks,
   } = useMicrosoftTasksImport();
   const {
@@ -145,6 +154,7 @@ export function AppMigrationDialog({
     commitImport: commitTickTickImport,
     cancelImport: cancelTickTickImport,
     preview: tickTickPreview,
+    progress: tickTickProgress,
     isImporting: isImportingTickTick,
   } = useTickTickImport();
 
@@ -334,6 +344,7 @@ export function AppMigrationDialog({
           <MicrosoftTasksMigrationView
             preview={microsoftTasksPreview}
             state={microsoftTasksState}
+            progress={microsoftTasksProgress}
             isImporting={isImportingMicrosoftTasks}
             onCommit={async (opts) => {
               const success = await commitMicrosoftTasksImport(
@@ -367,6 +378,7 @@ export function AppMigrationDialog({
           <TickTickMigrationView
             preview={tickTickPreview}
             isImporting={isImportingTickTick}
+            progress={tickTickProgress}
             includeCompleted={includeCompletedTickTick}
             onIncludeCompletedChange={setIncludeCompletedTickTick}
             onCommit={handleConfirmTickTickImport}
@@ -543,6 +555,14 @@ export function AppMigrationDialog({
               </div>
             )}
           </div>
+
+          {isImportingGoogleTasks && (
+            <ImportProgressIndicator
+              progress={googleTasksProgress}
+              ariaLabel="Google Tasks import progress"
+              className="px-4 sm:px-6 pb-2"
+            />
+          )}
 
           <div className="flex justify-end gap-2 p-4 sm:p-6 pt-2 border-t border-border/80 shrink-0">
             <Button
@@ -723,6 +743,14 @@ export function AppMigrationDialog({
             </p>
           </div>
 
+          {isImportingTodoist && (
+            <ImportProgressIndicator
+              progress={todoistProgress}
+              ariaLabel="Todoist import progress"
+              className="px-4 sm:px-6 pb-2"
+            />
+          )}
+
           <div className="flex justify-end gap-2 p-4 sm:p-6 pt-2 border-t border-border/80 shrink-0">
             <Button
               variant="ghost"
@@ -799,6 +827,14 @@ export function AppMigrationDialog({
               )}
             </dl>
           </div>
+
+          {isImportingIcs && (
+            <ImportProgressIndicator
+              progress={icsProgress}
+              ariaLabel="ICS calendar import progress"
+              className="px-4 sm:px-6 pb-2"
+            />
+          )}
 
           <div className="flex justify-end gap-2 p-4 sm:p-6 pt-2 border-t border-border/80 shrink-0">
             <Button
@@ -1012,6 +1048,18 @@ export function AppMigrationDialog({
                 />
               ) : (
                 <div className="space-y-4 min-h-[340px]">
+                  {isImportingUhabits && (
+                    <ImportProgressIndicator
+                      progress={uhabitsProgress}
+                      ariaLabel="Loop Habit Tracker import progress"
+                    />
+                  )}
+                  {isImportingIcs && (
+                    <ImportProgressIndicator
+                      progress={icsProgress}
+                      ariaLabel="ICS calendar import progress"
+                    />
+                  )}
                   {/* ICS Card */}
                   <div
                     role="button"

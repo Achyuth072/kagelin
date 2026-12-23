@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import esbuild from "esbuild";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -481,9 +482,52 @@ describe("Self-Hosted Hono Server Integration", () => {
       `http://localhost/api/v1/tasks/${taskId}`,
       { headers: { Cookie: cookie } },
     );
-    expect(
-      ((await taskGet.json()) as { data: { content: string } }).data.content,
-    ).toBe("Original");
+    const taskGetJson = (await taskGet.json()) as {
+      data: {
+        content: string;
+        postpone_count: number;
+        original_do_date: string | null;
+        day_part: string | null;
+        is_evening: boolean;
+        version: number;
+      };
+    };
+    expect(taskGetJson.data.content).toBe("Original");
+    expect(taskGetJson.data.postpone_count).toBe(0);
+    expect(taskGetJson.data.original_do_date).toBeNull();
+    expect(taskGetJson.data.day_part).toBeNull();
+    expect(taskGetJson.data.is_evening).toBe(false);
+
+    const taskPatch = await app.request(
+      `http://localhost/api/v1/tasks/${taskId}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...authHeaders,
+          "If-Match": `"${taskGetJson.data.version}"`,
+        },
+        body: JSON.stringify({
+          postpone_count: 2,
+          original_do_date: "2026-12-15",
+          day_part: "evening",
+        }),
+      },
+    );
+    expect(taskPatch.status).toBe(200);
+    const taskPatchJson = (await taskPatch.json()) as {
+      data: {
+        postpone_count: number;
+        original_do_date: string | null;
+        day_part: string | null;
+        is_evening: boolean;
+        version: number;
+      };
+    };
+    expect(taskPatchJson.data.postpone_count).toBe(2);
+    expect(taskPatchJson.data.original_do_date).toBe("2026-12-15");
+    expect(taskPatchJson.data.day_part).toBe("evening");
+    expect(taskPatchJson.data.is_evening).toBe(true);
+    expect(taskPatchJson.data.version).toBe(taskGetJson.data.version + 1);
 
     // Task-labels DELETE by (task_id, label_id)
     const label1 = (
@@ -597,8 +641,47 @@ describe("Self-Hosted Hono Server Integration", () => {
           headers: authHeaders,
           body: JSON.stringify({ name: "Read", habit_type: "boolean" }),
         })
-      ).json()) as { data: { id: string } }
+      ).json()) as {
+        data: {
+          id: string;
+          version: number;
+          show_on_calendar: boolean;
+          allow_focus_timer: boolean;
+          default_duration_minutes: number | null;
+        };
+      }
     ).data;
+    expect(boolHabit.show_on_calendar).toBe(false);
+    expect(boolHabit.allow_focus_timer).toBe(false);
+    expect(boolHabit.default_duration_minutes).toBeNull();
+
+    const habitPatch = await app.request(
+      `http://localhost/api/v1/habits/${boolHabit.id}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...authHeaders,
+          "If-Match": `"${boolHabit.version}"`,
+        },
+        body: JSON.stringify({
+          reminder_time: "08:00",
+          show_on_calendar: true,
+          allow_focus_timer: true,
+          default_duration_minutes: 45,
+        }),
+      },
+    );
+    expect(habitPatch.status).toBe(200);
+    const habitPatchJson = (await habitPatch.json()) as {
+      data: {
+        show_on_calendar: boolean;
+        allow_focus_timer: boolean;
+        default_duration_minutes: number | null;
+      };
+    };
+    expect(habitPatchJson.data.show_on_calendar).toBe(true);
+    expect(habitPatchJson.data.allow_focus_timer).toBe(true);
+    expect(habitPatchJson.data.default_duration_minutes).toBe(45);
     const skipRes = await app.request("http://localhost/api/v1/habits/entry", {
       method: "POST",
       headers: authHeaders,
@@ -1436,6 +1519,57 @@ describe("Self-Hosted Hono Server Integration", () => {
       );
       expect(rscTree.status).toBe(200);
       expect(await rscTree.text()).toBe('0:{"b":"test","t":"habits-tree"}');
+    } finally {
+      fs.rmSync(tmpStaticDir, { recursive: true, force: true });
+    }
+  });
+
+  it("gzips compressible static assets when Accept-Encoding includes gzip", async () => {
+    const tmpStaticDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "kagelin-static-gzip-"),
+    );
+    const jsContent = `export const payload = "${"kagelin-".repeat(300)}";`;
+    const pngContent = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    try {
+      const chunksDir = path.join(tmpStaticDir, "_next", "static", "chunks");
+      fs.mkdirSync(chunksDir, { recursive: true });
+      fs.writeFileSync(path.join(chunksDir, "app.js"), jsContent, "utf8");
+      fs.writeFileSync(path.join(tmpStaticDir, "icon.png"), pngContent);
+
+      const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler,
+        staticDir: tmpStaticDir,
+      });
+
+      const gzipRes = await app.request(
+        "http://localhost/_next/static/chunks/app.js",
+        { headers: { "Accept-Encoding": "gzip, deflate, br" } },
+      );
+      expect(gzipRes.status).toBe(200);
+      expect(gzipRes.headers.get("content-encoding")).toBe("gzip");
+      expect(gzipRes.headers.get("vary")).toContain("Accept-Encoding");
+      const rawBuf = Buffer.from(await gzipRes.arrayBuffer());
+      expect(rawBuf.length).toBeLessThan(jsContent.length);
+      expect(zlib.gunzipSync(rawBuf).toString("utf8")).toBe(jsContent);
+
+      const plainRes = await app.request(
+        "http://localhost/_next/static/chunks/app.js",
+      );
+      expect(plainRes.status).toBe(200);
+      expect(plainRes.headers.get("content-encoding")).toBeNull();
+      expect(plainRes.headers.get("vary")).toContain("Accept-Encoding");
+      expect(await plainRes.text()).toBe(jsContent);
+
+      const pngRes = await app.request("http://localhost/icon.png", {
+        headers: { "Accept-Encoding": "gzip, br" },
+      });
+      expect(pngRes.status).toBe(200);
+      expect(pngRes.headers.get("content-encoding")).toBeNull();
     } finally {
       fs.rmSync(tmpStaticDir, { recursive: true, force: true });
     }

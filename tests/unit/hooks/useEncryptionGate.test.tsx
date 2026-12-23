@@ -104,6 +104,16 @@ describe("useEncryptionGate", () => {
     await waitFor(() => expect(result.current.status).toBe("not-applicable"));
   });
 
+  it("resolves to not-applicable for a guest even while auth is still loading", () => {
+    authState.isGuestMode = true;
+    authState.loading = true;
+    const { result } = renderHook(() => useEncryptionGate(), {
+      wrapper: ({ children }) => withQueryClient(children),
+    });
+    expect(result.current.status).toBe("not-applicable");
+    expect(getEncryptionKeyRowMock).not.toHaveBeenCalled();
+  });
+
   it("resolves to not-applicable when signed out", async () => {
     authState.user = null;
     const { result } = renderHook(() => useEncryptionGate(), {

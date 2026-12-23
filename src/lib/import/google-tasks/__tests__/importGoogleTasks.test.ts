@@ -370,4 +370,65 @@ describe("executeGoogleTasksImport & rollbackGoogleTasksImport", () => {
     expect(projectMutations.delete).toHaveBeenCalledWith("proj-1");
     expect(projectMutations.delete).toHaveBeenCalledWith("proj-2");
   });
+
+  it("reuses the planned project _clientId when retrying the same preview after a failure", async () => {
+    const dataset: GoogleTasksDataset = {
+      lists: [{ id: "list-retry", title: "Retry Project" }],
+      tasksByListId: {
+        "list-retry": [{ id: "t1", title: "Task 1", status: "needsAction" }],
+      },
+    };
+
+    const preview = planGoogleTasksImport(dataset);
+    expect(preview.projects[0].clientId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+
+    vi.mocked(taskMutations.createMany).mockRejectedValueOnce(
+      new Error("Transient task insert error"),
+    );
+
+    await expect(
+      executeGoogleTasksImport(preview, { isGuest: false }),
+    ).rejects.toThrow(GoogleTasksImportFailure);
+
+    await executeGoogleTasksImport(preview, { isGuest: false });
+
+    const createCalls = vi.mocked(projectMutations.create).mock.calls;
+    expect(createCalls).toHaveLength(2);
+    expect(createCalls[0][0]._clientId).toBe(preview.projects[0].clientId);
+    expect(createCalls[1][0]._clientId).toBe(preview.projects[0].clientId);
+  });
+
+  it("emits truthful progress phases and counts across projects, tasks, and steps", async () => {
+    const dataset: GoogleTasksDataset = {
+      lists: [{ id: "list-work", title: "Work" }],
+      tasksByListId: {
+        "list-work": [
+          { id: "r1", title: "Root", status: "needsAction" },
+          { id: "s1", title: "Step", parent: "r1", status: "needsAction" },
+        ],
+      },
+    };
+
+    const preview = planGoogleTasksImport(dataset);
+    const progressEvents: Array<{
+      phase: string;
+      done?: number;
+      total?: number;
+    }> = [];
+
+    await executeGoogleTasksImport(preview, {
+      isGuest: false,
+      onProgress: (p) => progressEvents.push(p),
+    });
+
+    expect(progressEvents).toEqual([
+      { phase: "Creating projects", done: 0, total: 2 },
+      { phase: "Importing tasks", done: 0, total: 2 },
+      { phase: "Importing tasks", done: 1, total: 2 },
+      { phase: "Importing steps", done: 1, total: 2 },
+      { phase: "Importing steps", done: 2, total: 2 },
+    ]);
+  });
 });

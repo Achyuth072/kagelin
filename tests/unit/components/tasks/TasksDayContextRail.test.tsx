@@ -1,9 +1,11 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TasksDayContextRail } from "@/components/tasks/TasksDayContextRail";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import { useTimerStore } from "@/lib/store/timerStore";
+import { useUiStore } from "@/lib/store/uiStore";
 import { format } from "date-fns";
 
 const mockPush = vi.fn();
@@ -29,6 +31,11 @@ vi.mock("@/lib/hooks/useTimeFormat", () => ({
   useTimeFormat: () => ({
     formatTime: (d: Date) => format(d, "HH:mm"),
   }),
+}));
+
+const mockCreateTaskMutate = vi.fn();
+vi.mock("@/lib/hooks/useTaskMutations", () => ({
+  useCreateTask: () => ({ mutate: mockCreateTaskMutate }),
 }));
 
 function makeTask(overrides: Partial<Task> = {}): Task {
@@ -145,5 +152,136 @@ describe("TasksDayContextRail", () => {
     );
     expect(requestFocusStartSpy).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith("/focus");
+  });
+
+  it("does not render the Habits Today module in the rail", () => {
+    render(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    expect(screen.queryByTestId("habits-today-module")).not.toBeInTheDocument();
+  });
+
+  it("shows Today Limit capacity signal in the summary card when active top-level Today tasks exceed todayLimit", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const tasks: Task[] = [
+      makeTask({ id: "1", do_date: todayStr }),
+      makeTask({ id: "2", do_date: todayStr }),
+      makeTask({ id: "3", do_date: todayStr }),
+      makeTask({ id: "4", do_date: todayStr }),
+      makeTask({ id: "5", do_date: todayStr }),
+      makeTask({ id: "6", do_date: todayStr }),
+      makeTask({ id: "step-1", parent_id: "1", do_date: todayStr }),
+      makeTask({
+        id: "win-1",
+        do_date: todayStr,
+        is_completed: true,
+        completed_at: new Date().toISOString(),
+      }),
+    ];
+
+    useUiStore.setState({ todayLimit: 5 });
+    const { rerender } = render(
+      <TasksDayContextRail tasks={tasks} completedCount={1} />,
+    );
+    expect(screen.getByTestId("context-rail-today-limit")).toHaveTextContent(
+      "6 / 5 active",
+    );
+
+    useUiStore.setState({ todayLimit: 0 });
+    rerender(<TasksDayContextRail tasks={tasks} completedCount={1} />);
+    expect(
+      screen.queryByTestId("context-rail-today-limit"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("captures a completed win for today via Log a Win popover", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <TasksDayContextRail tasks={[]} completedCount={0} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /log a win/i }));
+    const input = screen.getByLabelText("Win description");
+    fireEvent.change(input, { target: { value: "Fixed flaky build" } });
+    fireEvent.click(screen.getByRole("button", { name: /^log$/i }));
+
+    expect(mockCreateTaskMutate).toHaveBeenCalledTimes(1);
+    const payload = mockCreateTaskMutate.mock.calls[0][0];
+    expect(payload.content).toBe("Fixed flaky build");
+    expect(payload.is_completed).toBe(true);
+    expect(payload.do_date).toBe(todayStr);
+    expect(payload.completed_at).toBeTruthy();
+  });
+
+  it("shows meeting capacity in Schedule card when enabled with timed meetings", () => {
+    const today = new Date();
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      10,
+      0,
+      0,
+    );
+    const end = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      12,
+      0,
+      0,
+    );
+
+    mockEvents.length = 0;
+    useUiStore.setState({ dailyCapacityHours: 8 });
+    const { rerender } = render(
+      <TasksDayContextRail tasks={[]} completedCount={0} />,
+    );
+    expect(
+      screen.queryByTestId("context-rail-capacity"),
+    ).not.toBeInTheDocument();
+
+    mockEvents.push({
+      id: "cap-1",
+      user_id: "user-1",
+      title: "Team Sync",
+      description: null,
+      location: null,
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      all_day: false,
+      color: "#3b82f6",
+      category: null,
+      recurrence_rule: null,
+      remote_id: null,
+      remote_calendar_id: null,
+      etag: null,
+      ics_uid: null,
+      sync_state: null,
+      is_archived: false,
+      metadata: null,
+      created_at: start.toISOString(),
+      updated_at: start.toISOString(),
+    });
+    rerender(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    const indicator = screen.getByTestId("context-rail-capacity");
+    expect(indicator).toHaveTextContent("2h meetings · 6h open");
+    expect(indicator).toHaveClass("text-muted-foreground");
+
+    useUiStore.setState({ dailyCapacityHours: 2 });
+    rerender(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    const full = screen.getByTestId("context-rail-capacity");
+    expect(full).toHaveTextContent("2h meetings · 0m open");
+    expect(full).toHaveClass("text-destructive-surface-foreground");
+
+    useUiStore.setState({ dailyCapacityHours: 0 });
+    rerender(<TasksDayContextRail tasks={[]} completedCount={0} />);
+    expect(
+      screen.queryByTestId("context-rail-capacity"),
+    ).not.toBeInTheDocument();
   });
 });
