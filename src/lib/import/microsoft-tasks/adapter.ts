@@ -80,11 +80,12 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 function resolveUrl(baseUrl: string, link: string): string {
-  if (link.startsWith("http://") || link.startsWith("https://")) {
-    return link;
-  }
   const base = new URL(baseUrl);
-  return new URL(link, base.origin).toString();
+  const resolved = new URL(link, base.origin);
+  if (resolved.origin !== base.origin || resolved.protocol !== base.protocol) {
+    throw new Error("Refusing to follow cross-origin pagination link");
+  }
+  return resolved.toString();
 }
 
 /**

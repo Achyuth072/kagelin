@@ -24,6 +24,20 @@ import type {
 import { registerAdapter } from "./adapter-interface";
 
 const MS_GRAPH_API = "https://graph.microsoft.com/v1.0";
+const MS_GRAPH_ORIGIN = new URL(MS_GRAPH_API).origin;
+
+function assertMsGraphUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("Invalid Microsoft Graph sync URL");
+  }
+  if (parsed.protocol !== "https:" || parsed.origin !== MS_GRAPH_ORIGIN) {
+    throw new Error("Refusing to send OAuth token to non-Microsoft Graph URL");
+  }
+  return parsed.toString();
+}
 
 class MicrosoftGraphAdapter implements SyncAdapter {
   readonly provider: CalendarProvider = "outlook";
@@ -83,7 +97,9 @@ class MicrosoftGraphAdapter implements SyncAdapter {
       throw new Error("Adapter not initialized or remote_calendar_id not set");
     }
 
-    const calendarId = this.externalCalendar.remote_calendar_id;
+    const calendarId = encodeURIComponent(
+      this.externalCalendar.remote_calendar_id,
+    );
     const startDateTime = new Date(
       Date.now() - pastDays * 24 * 60 * 60 * 1000,
     ).toISOString();
@@ -92,7 +108,7 @@ class MicrosoftGraphAdapter implements SyncAdapter {
     ).toISOString();
 
     // Use calendarView for time-windowed query
-    const url = `${MS_GRAPH_API}/me/calendars/${calendarId}/calendarView?startDateTime=${startDateTime}&endDateTime=${endDateTime}`;
+    const url = `${MS_GRAPH_API}/me/calendars/${calendarId}/calendarView?startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}`;
 
     const response = await fetch(url, {
       headers: {
@@ -137,8 +153,12 @@ class MicrosoftGraphAdapter implements SyncAdapter {
       throw new Error("Adapter not initialized");
     }
 
-    const response = await fetch(syncToken, {
-      headers: { Authorization: `Bearer ${this.accessToken}` },
+    const safeUrl = assertMsGraphUrl(syncToken);
+    const response = await fetch(safeUrl, {
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        Prefer: 'outlook.timezone="UTC"',
+      },
     });
 
     if (!response.ok) {
@@ -184,7 +204,9 @@ class MicrosoftGraphAdapter implements SyncAdapter {
       throw new Error("Adapter not initialized or remote_calendar_id not set");
     }
 
-    const calendarId = this.externalCalendar.remote_calendar_id;
+    const calendarId = encodeURIComponent(
+      this.externalCalendar.remote_calendar_id,
+    );
     const msEvent = this.toMicrosoftEvent(event);
 
     const response = await fetch(
@@ -217,14 +239,17 @@ class MicrosoftGraphAdapter implements SyncAdapter {
 
     const msEvent = this.toMicrosoftEvent(event);
 
-    const response = await fetch(`${MS_GRAPH_API}/me/events/${remoteId}`, {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-        "Content-Type": "application/json",
+    const response = await fetch(
+      `${MS_GRAPH_API}/me/events/${encodeURIComponent(remoteId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(msEvent),
       },
-      body: JSON.stringify(msEvent),
-    });
+    );
 
     if (!response.ok) {
       throw new Error(`Failed to update event: ${response.status}`);
@@ -239,10 +264,13 @@ class MicrosoftGraphAdapter implements SyncAdapter {
       throw new Error("Adapter not initialized");
     }
 
-    const response = await fetch(`${MS_GRAPH_API}/me/events/${remoteId}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${this.accessToken}` },
-    });
+    const response = await fetch(
+      `${MS_GRAPH_API}/me/events/${encodeURIComponent(remoteId)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+      },
+    );
 
     // 404/410 both mean already-absent — delete is idempotent (see google-adapter).
     if (!response.ok && response.status !== 404 && response.status !== 410) {

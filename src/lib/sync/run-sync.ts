@@ -95,18 +95,28 @@ const tokenCache = new Map<
   { accessToken: string; expiresAt: number }
 >();
 
-async function getCachedToken(provider: string): Promise<string> {
-  const cached = tokenCache.get(provider);
+export function clearTokenCache(): void {
+  tokenCache.clear();
+}
+
+async function getCachedToken(
+  userId: string,
+  provider: string,
+): Promise<string> {
+  const cacheKey = `${userId}:${provider}`;
+  const cached = tokenCache.get(cacheKey);
   if (cached && cached.expiresAt - Date.now() > TOKEN_REFRESH_MARGIN_MS) {
     return cached.accessToken;
   }
-  const res = await fetch(`/api/calendar/token?provider=${provider}`);
+  const res = await fetch(
+    `/api/calendar/token?provider=${encodeURIComponent(provider)}`,
+  );
   if (!res.ok) throw new Error(`${provider} needs reconnecting`);
   const { access_token, expires_at } = (await res.json()) as {
     access_token: string;
     expires_at: number;
   };
-  tokenCache.set(provider, {
+  tokenCache.set(cacheKey, {
     accessToken: access_token,
     expiresAt: expires_at,
   });
@@ -139,14 +149,17 @@ export function formatSyncSummary(s: RunSyncSummary): string {
 }
 
 /** Resolve one access token per OAuth provider in the set, deduplicated + parallel. */
-async function mintTokens(providers: string[]): Promise<Map<string, string>> {
+async function mintTokens(
+  userId: string,
+  providers: string[],
+): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   const oauth = [
     ...new Set(providers.filter((p) => OAUTH_PROVIDERS.includes(p))),
   ];
   await Promise.all(
     oauth.map(async (provider) => {
-      result.set(provider, await getCachedToken(provider));
+      result.set(provider, await getCachedToken(userId, provider));
     }),
   );
   return result;
@@ -183,7 +196,11 @@ export async function runCalendarSync(options?: {
   };
   if (!list.length) return summary;
 
-  const tokens = await mintTokens(list.map((c) => c.provider));
+  const userId = (await dataAdapter.auth.getUserId()) ?? "";
+  const tokens = await mintTokens(
+    userId,
+    list.map((c) => c.provider),
+  );
   const concurrency = getDeploymentPolicy().isSelfHosted ? 2 : 3;
 
   const results = await runWithConcurrency(list, concurrency, async (cal) => {
@@ -255,7 +272,11 @@ export async function runCalendarPush(): Promise<RunSyncSummary> {
   };
   if (!list.length) return summary;
 
-  const tokens = await mintTokens(list.map((c) => c.provider));
+  const userId = (await dataAdapter.auth.getUserId()) ?? "";
+  const tokens = await mintTokens(
+    userId,
+    list.map((c) => c.provider),
+  );
   const concurrency = getDeploymentPolicy().isSelfHosted ? 2 : 3;
 
   const results = await runWithConcurrency(list, concurrency, async (cal) => {

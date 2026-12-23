@@ -241,6 +241,24 @@ describe("fetchMicrosoftTasksDataset (Throttled Microsoft Graph API Transport)",
     expect(dataset.tasksByListId["list-p2"]).toHaveLength(1);
   });
 
+  it("rejects cross-origin @odata.nextLink pagination links", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        "@odata.nextLink": "https://evil.example.com/steal-token",
+        value: [{ id: "list-1", displayName: "List 1" }],
+      }),
+    })) as unknown as typeof fetch;
+
+    await expect(
+      fetchMicrosoftTasksDataset("mock-token", {
+        fetchFn: fetchMock,
+        interRequestDelayMs: 0,
+      }),
+    ).rejects.toThrow(/cross-origin pagination link/i);
+  });
+
   it("retries with exponential backoff and respects Retry-After on HTTP 429", async () => {
     let callCount = 0;
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
