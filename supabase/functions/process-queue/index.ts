@@ -70,7 +70,8 @@ serve(async (req: Request) => {
       polls: 0,
     };
     const startTime = Date.now();
-    const MAX_RUNTIME = 50000;
+    // Poll nearly the full minute before the next cron tick; atomic claims make brief overlap safe.
+    const MAX_RUNTIME = 58000;
     const POLL_INTERVAL = 1500;
 
     const queue = supabaseAdmin.from("notification_queue");

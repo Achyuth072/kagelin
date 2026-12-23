@@ -1857,10 +1857,7 @@ DECLARE
   depth INT := 0;
   MAX_CHAIN_DEPTH CONSTANT INT := 5;
 BEGIN
-  -- Skip entirely when nothing chain-relevant changed (e.g. a reconcile write
-  -- that re-persists remaining_seconds/source_device_id on an already-running,
-  -- already-projected timer) — otherwise every such write would cancel and
-  -- rebuild an identical chain for no reason.
+  -- Skip reconcile writes that don't affect the projected notification chain.
   IF TG_OP = 'UPDATE'
     AND NEW.is_running IS NOT DISTINCT FROM OLD.is_running
     AND NEW.ends_at IS NOT DISTINCT FROM OLD.ends_at
@@ -1872,16 +1869,13 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Phase 1 (cleanup): unconditionally cancel every still-pending timer_end
-  -- row for this user. Safe because Phase 2 immediately rebuilds whatever
-  -- chain is still needed, and there is exactly one user_timer_state row per
-  -- user (enforced by user_timer_state_user_id_idx), so this is scoped
-  -- correctly by construction — no device-local ref required.
+  -- Only cancel future rows so a completion write doesn't cancel its own due alert (#139).
   UPDATE public.notification_queue
   SET status = 'cancelled'
   WHERE user_id = NEW.user_id
     AND status = 'pending'
-    AND type = 'timer_end';
+    AND type = 'timer_end'
+    AND scheduled_at > now();
 
   -- Phase 2 (create): only project a chain for a running timer with a known
   -- deadline, and only if the user has timer alerts enabled.
@@ -1894,13 +1888,7 @@ BEGIN
       auto_start_break := COALESCE((timer_settings->>'autoStartBreak')::boolean, false);
       auto_start_focus := COALESCE((timer_settings->>'autoStartFocus')::boolean, false);
 
-      -- Replays timerStore's completeTimer() state machine: a focus interval
-      -- advances to shortBreak/longBreak depending on the post-increment
-      -- session count vs. the threshold; a break interval always advances
-      -- back to focus and resets the counter only after a long break. Each
-      -- subsequent interval is appended only while the relevant auto-start
-      -- flag is true — the chain terminates the first time it isn't, capped
-      -- at MAX_CHAIN_DEPTH regardless of settings as a safety net.
+      -- Stop projecting once auto-start ends or MAX_CHAIN_DEPTH is reached.
       WHILE depth < MAX_CHAIN_DEPTH LOOP
         depth := depth + 1;
 
@@ -1910,9 +1898,7 @@ BEGIN
           ELSE 'Your break is over. Time to focus!'
         END;
 
-        -- reference_id stays NULL: timer_end rows are owned by the timer, not
-        -- a task — a task-scoped reference_id would let task cleanup cancel a
-        -- running timer's notification.
+        -- Keep reference_id NULL so task cleanup cannot cancel a running timer alert.
         INSERT INTO public.notification_queue (user_id, scheduled_at, type, payload, reference_id)
         VALUES (
           NEW.user_id,

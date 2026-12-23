@@ -191,6 +191,9 @@ describe("task and event notification actions migrations", () => {
 
 describe("handle_timer_notification_sync", () => {
   const body = functionBody(schemaSql, "handle_timer_notification_sync");
+  const migration = read(
+    "supabase/migrations/20261223121500_restore_timer_notification_self_cancel_guard.sql",
+  );
 
   it("queues no readable task text when a focus session completes", () => {
     expect(body).not.toMatch(/\bFROM\s+tasks\b/i);
@@ -199,6 +202,16 @@ describe("handle_timer_notification_sync", () => {
 
   it("still deep-links to the task it was run against", () => {
     expect(body).toContain("'taskId', NEW.active_task_id");
+  });
+
+  it("only cancels future pending timer_end rows so completion cannot cancel a due notification (#139)", () => {
+    expect(body).toContain("AND scheduled_at > now()");
+  });
+
+  it("matches the restore-guard migration", () => {
+    expect(functionBody(migration, "handle_timer_notification_sync")).toBe(
+      body,
+    );
   });
 });
 
