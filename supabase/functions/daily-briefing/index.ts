@@ -4,23 +4,35 @@ import {
   composeBriefing,
   type BriefingInput,
 } from "../_shared/compose-briefing.ts";
-import { toErrorMessage } from "../_shared/errors.ts";
+import { describeError, toErrorMessage } from "../_shared/errors.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
 
 serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   try {
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (
+      !serviceRoleKey ||
+      !timingSafeEqual(authHeader, `Bearer ${serviceRoleKey}`)
+    ) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        headers: { "Content-Type": "application/json" },
+        status: 401,
+      });
+    }
+
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      serviceRoleKey,
     );
 
     const { data: morningUsers, error: morningError } = await supabaseAdmin.rpc(
@@ -89,13 +101,13 @@ serve(async (req: Request) => {
     }
 
     return new Response(JSON.stringify(results), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       status: 200,
     });
   } catch (error) {
     console.error("Critical error in daily-briefing:", error);
-    return new Response(JSON.stringify({ error: toErrorMessage(error) }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({ error: describeError(error) }), {
+      headers: { "Content-Type": "application/json" },
       status: 500,
     });
   }

@@ -371,6 +371,38 @@ describe("daily-briefing", () => {
     expect(dailyBriefing).not.toMatch(/\.select\(\s*"[^"]*content/);
     expect(dailyBriefing).not.toContain("tasks[0].content");
   });
+
+  it("requires constant-time service-role bearer auth without wildcard CORS", () => {
+    expect(dailyBriefing).toContain("function timingSafeEqual(");
+    expect(dailyBriefing).toContain(
+      "timingSafeEqual(authHeader, `Bearer ${serviceRoleKey}`)",
+    );
+    expect(dailyBriefing).not.toContain("Access-Control-Allow-Origin");
+    expect(dailyBriefing).not.toContain('req.method === "OPTIONS"');
+  });
+});
+
+describe("process-queue", () => {
+  const processQueue = read("supabase/functions/process-queue/index.ts");
+
+  it("preserves web-push@3.6.7 pin", () => {
+    expect(processQueue).toContain('import webpush from "npm:web-push@3.6.7"');
+  });
+
+  it("requires constant-time service-role bearer auth without wildcard CORS", () => {
+    expect(processQueue).toContain("function timingSafeEqual(");
+    expect(processQueue).toContain(
+      "timingSafeEqual(authHeader, `Bearer ${serviceRoleKey}`)",
+    );
+    expect(processQueue).not.toContain("Access-Control-Allow-Origin");
+    expect(processQueue).not.toContain('req.method === "OPTIONS"');
+  });
+
+  it("validates push endpoints before calling webpush.sendNotification", () => {
+    expect(processQueue).toContain(
+      "if (!isAllowedPushEndpoint(sub.subscription))",
+    );
+  });
 });
 
 describe("notification action payloads", () => {
