@@ -9,12 +9,9 @@ export function stripHtmlTags(html?: string | null): string {
 
   let text = html;
 
-  // Strip script and style blocks entirely
-  text = text.replace(
-    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-    "",
-  );
-  text = text.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "");
+  // Strip script and style blocks entirely (including whitespace before '>' and unclosed tails)
+  text = text.replace(/<script\b[\s\S]*?(?:<\/script\s*>|$)/gi, "");
+  text = text.replace(/<style\b[\s\S]*?(?:<\/style\s*>|$)/gi, "");
 
   // Convert line breaks and paragraph/block closures into newlines
   text = text.replace(/<br\s*\/?>/gi, "\n");
@@ -23,15 +20,6 @@ export function stripHtmlTags(html?: string | null): string {
 
   // Strip remaining HTML tags
   text = text.replace(/<[^>]+>/g, "");
-
-  // Decode common named HTML entities
-  text = text
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'");
 
   // Decode decimal entities (e.g. &#65;)
   text = text.replace(/&#(\d+);/g, (_, dec) => {
@@ -50,6 +38,15 @@ export function stripHtmlTags(html?: string | null): string {
       return "";
     }
   });
+
+  // Decode common named HTML entities (&amp; strictly last to prevent double-unescaping)
+  text = text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, "&");
 
   // Normalize line breaks and remove carriage returns
   text = text.replace(/\r\n|\r/g, "\n");

@@ -60,4 +60,10 @@ describe("stripHtmlTags", () => {
       stripHtmlTags("   <div>   \n\n\nHello\n\n\n\nWorld   </div>   "),
     ).toBe("Hello\n\nWorld");
   });
+
+  it("decodes &amp; last to prevent double-unescaping", () => {
+    expect(stripHtmlTags("&amp;lt;script&amp;gt;")).toBe("&lt;script&gt;");
+    expect(stripHtmlTags("<script>alert(1)</script >Safe")).toBe("Safe");
+    expect(stripHtmlTags("Visible<script>unclosed")).toBe("Visible");
+  });
 });

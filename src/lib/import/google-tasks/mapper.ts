@@ -64,66 +64,83 @@ export function mapGoogleTaskList(
   let currentDayOrder = 0;
   const visited = new Set<string>();
 
-  function traverse(
-    task: GoogleTaskResource,
-    rootAncestorId: string | null,
-    ancestorTitles: string[],
-    depth: number,
-  ) {
-    if (visited.has(task.id)) return;
-    visited.add(task.id);
+  function traverseIterative(startTask: GoogleTaskResource) {
+    const stack: Array<{
+      task: GoogleTaskResource;
+      rootAncestorId: string | null;
+      ancestorTitles: string[];
+      depth: number;
+    }> = [
+      { task: startTask, rootAncestorId: null, ancestorTitles: [], depth: 0 },
+    ];
 
-    const content = task.title.trim();
-    const trimmedNotes = task.notes?.trim() || "";
+    while (stack.length > 0) {
+      const { task, rootAncestorId, ancestorTitles, depth } = stack.pop()!;
+      if (visited.has(task.id)) continue;
+      visited.add(task.id);
 
-    let parentId: string | null = null;
-    let description: string | null = null;
-    let effectiveRootId = rootAncestorId;
+      const content = task.title.trim();
+      const trimmedNotes = task.notes?.trim() || "";
 
-    if (depth === 0) {
-      parentId = null;
-      effectiveRootId = task.id;
-      description = trimmedNotes || null;
-    } else if (depth === 1) {
-      parentId = effectiveRootId;
-      description = trimmedNotes || null;
-    } else {
-      parentId = effectiveRootId;
-      const breadcrumb = `[Context: ${ancestorTitles.join(" > ")}]`;
-      description = trimmedNotes
-        ? `${breadcrumb}\n${trimmedNotes}`
-        : breadcrumb;
-    }
+      let parentId: string | null = null;
+      let description: string | null = null;
+      let effectiveRootId = rootAncestorId;
 
-    const dueDate = parseGoogleTaskDueDate(task.due) ?? null;
-    const isCompleted = task.status === "completed";
-    const completedAt = isCompleted && task.completed ? task.completed : null;
+      if (depth === 0) {
+        parentId = null;
+        effectiveRootId = task.id;
+        description = trimmedNotes || null;
+      } else if (depth === 1) {
+        parentId = effectiveRootId;
+        description = trimmedNotes || null;
+      } else {
+        parentId = effectiveRootId;
+        const breadcrumb = `[Context: ${ancestorTitles.join(" > ")}]`;
+        description = trimmedNotes
+          ? `${breadcrumb}\n${trimmedNotes}`
+          : breadcrumb;
+      }
 
-    mappedTasks.push({
-      id: task.id,
-      tempId: task.id,
-      parentId,
-      tempParentId: parentId,
-      content,
-      description,
-      dueDate,
-      isCompleted,
-      completedAt,
-      dayOrder: currentDayOrder++,
-      listId,
-      originalDepth: depth,
-    });
+      const dueDate = parseGoogleTaskDueDate(task.due) ?? null;
+      const isCompleted = task.status === "completed";
+      const completedAt = isCompleted && task.completed ? task.completed : null;
 
-    const children = childrenMap.get(task.id) ?? [];
-    const nextAncestorTitles = [...ancestorTitles, task.title.trim()];
+      mappedTasks.push({
+        id: task.id,
+        tempId: task.id,
+        parentId,
+        tempParentId: parentId,
+        content,
+        description,
+        dueDate,
+        isCompleted,
+        completedAt,
+        dayOrder: currentDayOrder++,
+        listId,
+        originalDepth: depth,
+      });
 
-    for (const child of children) {
-      traverse(child, effectiveRootId, nextAncestorTitles, depth + 1);
+      const children = childrenMap.get(task.id) ?? [];
+      const nextAncestorTitles = [...ancestorTitles, content];
+
+      for (let i = children.length - 1; i >= 0; i--) {
+        stack.push({
+          task: children[i],
+          rootAncestorId: effectiveRootId,
+          ancestorTitles: nextAncestorTitles,
+          depth: depth + 1,
+        });
+      }
     }
   }
 
   for (const root of roots) {
-    traverse(root, null, [], 0);
+    traverseIterative(root);
+  }
+  for (const task of tasks) {
+    if (!visited.has(task.id)) {
+      traverseIterative(task);
+    }
   }
 
   return mappedTasks;
