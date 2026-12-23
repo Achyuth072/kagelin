@@ -1,5 +1,43 @@
 [
   {
+    "version": "1.60.0",
+    "date": "2026-12-23",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Soft Today Limit, Day Parts, and Defer to Evening scheduling",
+        "Log a Win quick capture and quiet postponement tally",
+        "Three-step Close the Day ritual with keyboard navigation",
+        "Focus timer habit binding with one-tap session closure",
+        "Virtual habit calendar blocks for planned daily routines",
+        "Opt-in habit focus controls and insights summary",
+        "Task NLP quick capture with inline preview chips",
+        "Event NLP duration and recurrence capture via >e",
+        "Habit NLP quick capture with inline chips via >h",
+        "Proportional calendar timeline with +N overlap popovers",
+        "Meeting-aware daily capacity readout on calendar",
+        "Quick-add link chips and one-click task links",
+        "Click-through stats drill-down dialog for sessions and tasks",
+        "Stepped progress indicators for importers and vault unlock"
+      ],
+      "Improved": [
+        "Advanced tiering and deep-link highlights in Settings",
+        "Faster startup across cloud, guest, and self-hosted modes",
+        "Pinned mobile all-day strip and ScheduleView multi-day events",
+        "Stats quick-add action, affordances, and changelog links",
+        "Quieter mobile sync indicator with status popover",
+        "Smoother mobile board scroll and refined inspector layout"
+      ],
+      "Fixed": [
+        "Task uncomplete version conflicts and stale completion times",
+        "Calendar fetches gated when OAuth calendar is disabled",
+        "Dropdown touch click-through and mobile keyboard auto-open",
+        "WebKit board drawer scroll and DnD due-date preservation",
+        "Push notification boot error on self-hosted queue worker"
+      ]
+    }
+  },
+  {
     "version": "1.60.0-preview.10",
     "date": "2026-12-22",
     "channel": "preview",
@@ -803,26 +841,6 @@
         "Reset focus timer cycle and session counter on new day",
         "Align toast spinner icon to prevent layout shift",
         "Allow clearing task dates directly in picker and chips"
-      ]
-    }
-  },
-  {
-    "version": "1.52.0-preview.3",
-    "date": "2026-11-23",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Update ticktick icon, alphabetize task imports, and unmark loop beta",
-        "Ticktick migration card, drill-down preview view, and e2e verification",
-        "Ticktick planner, deduplication, executor, and useTickTickImport hook",
-        "Ticktick inbound csv parser, zod validation, and domain mapper"
-      ],
-      "Fixed": [
-        "Gate board split view toggle and selection during active dialogs",
-        "Suppress drag-and-drop and hotkeys while dialogs are open",
-        "Reset idle focus cycle and today session counter on new day",
-        "Anchor sonner toast spinner absolutely to prevent icon misalignment",
-        "Refine ticktick parent resolution, creation timestamps, and preview view"
       ]
     }
   }
