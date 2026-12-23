@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.60.1",
+    "date": "2026-12-23",
+    "channel": "stable",
+    "sections": {
+      "Fixed": [
+        "Top-align content inside interactive Stats metric cards",
+        "Timer alerts no longer cancel themselves when a session ends",
+        "Longer push queue polling window for more reliable alerts"
+      ]
+    }
+  },
+  {
     "version": "1.60.0",
     "date": "2026-12-23",
     "channel": "stable",
@@ -814,33 +826,6 @@
       "Fixed": [
         "Use compact placeholder on mobile in command menu to prevent text truncation",
         "Align TickTick migration card upload button styling with brand accent"
-      ]
-    }
-  },
-  {
-    "version": "1.52.0",
-    "date": "2026-11-24",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Microsoft To Do universal migration with steps and list mapping",
-        "Google Tasks universal migration with hierarchy and notes",
-        "TickTick task and project import from CSV exports",
-        "Configurable task reminder notification days",
-        "Calendar export in standard ICS format"
-      ],
-      "Improved": [
-        "Interactive migration drill-down preview and duplicate counts",
-        "Disambiguate lapsed schedules from overdue deadlines on task cards",
-        "Dedicated task metrics and decoupled habit statistics",
-        "Unified export format dropdowns and hover-reveal actions",
-        "Promote Loop Habit Tracker migration to stable"
-      ],
-      "Fixed": [
-        "Suppress keyboard shortcuts and drag-and-drop during open dialogs",
-        "Reset focus timer cycle and session counter on new day",
-        "Align toast spinner icon to prevent layout shift",
-        "Allow clearing task dates directly in picker and chips"
       ]
     }
   }
