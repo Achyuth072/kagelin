@@ -98,6 +98,7 @@ function extractComponentTypes(
  */
 export function parseMultiStatus(xmlText: string): DavMultiStatusResponse[] {
   if (!xmlText.trim()) return [];
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xmlText)) return [];
   let parsed: unknown;
   try {
     parsed = parser.parse(xmlText);

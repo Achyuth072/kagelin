@@ -129,4 +129,13 @@ describe("CalDAV XML parser & builders", () => {
       "supported-calendar-component-set",
     );
   });
+
+  it("rejects DOCTYPE and ENTITY declarations before parsing", () => {
+    const xxe = `<?xml version="1.0"?>
+      <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+      <d:multistatus xmlns:d="DAV:">
+        <d:response><d:href>&xxe;</d:href><d:status>HTTP/1.1 200 OK</d:status></d:response>
+      </d:multistatus>`;
+    expect(parseMultiStatus(xxe)).toEqual([]);
+  });
 });
