@@ -98,8 +98,11 @@ const wasmRoute: RuntimeCaching = {
   }),
 };
 
+const isSensitiveApiOrAuth = (pathname: string) =>
+  pathname.startsWith("/api/") || pathname.startsWith("/auth/");
+
 const apiV1Route: RuntimeCaching = {
-  matcher: ({ url }) => url.pathname.startsWith("/api/v1/"),
+  matcher: ({ url }) => isSensitiveApiOrAuth(url.pathname),
   handler: new NetworkOnly(),
 };
 
@@ -115,7 +118,7 @@ const finalCache: RuntimeCaching[] = [
     return !isCatchAll;
   }),
   {
-    matcher: ({ url }) => !url.pathname.startsWith("/api/v1/"),
+    matcher: ({ url }) => !isSensitiveApiOrAuth(url.pathname),
     method: "GET",
     handler: new NetworkFirst({
       cacheName: "others",
@@ -245,10 +248,14 @@ self.addEventListener("notificationclick", (event) => {
       displayNotification,
       registration: self.registration,
       openWindow: (url: string) => {
+        const safeUrl =
+          url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\")
+            ? url
+            : "/";
         const openUrl =
-          url !== "/" && url.startsWith("/")
-            ? `/?redirect=${encodeURIComponent(url)}`
-            : url;
+          safeUrl !== "/"
+            ? `/?redirect=${encodeURIComponent(safeUrl)}`
+            : safeUrl;
         return self.clients.openWindow?.(openUrl);
       },
     }),

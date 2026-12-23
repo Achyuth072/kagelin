@@ -137,7 +137,17 @@ async function postAction(
 
 function notificationUrl(data: NotificationData | undefined): string {
   if (data?.habitId) return habitPath(data.habitId);
-  return data?.url || "/";
+  const raw = data?.url;
+  if (
+    typeof raw === "string" &&
+    raw.startsWith("/") &&
+    !raw.startsWith("//") &&
+    !raw.startsWith("/\\") &&
+    !/[\u0000-\u001f\u007f]/.test(raw)
+  ) {
+    return raw;
+  }
+  return "/";
 }
 
 function matchWindows(deps: NotificationClickDeps) {
