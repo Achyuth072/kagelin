@@ -145,7 +145,7 @@ export function MetricCard({
           onClick={onClick}
           aria-label={ariaLabel ?? `View details for ${title}`}
           className={cn(
-            "w-full h-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-[inherit]",
+            "flex flex-col w-full h-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset rounded-[inherit]",
             compact ? "p-4" : "p-4 md:p-6",
           )}
         >

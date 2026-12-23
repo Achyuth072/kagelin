@@ -88,4 +88,20 @@ describe("MetricCard", () => {
     expect(screen.getByText("2,165")).toBeInTheDocument();
     expect(screen.getByText("glasses")).toBeInTheDocument();
   });
+
+  it("top-aligns content inside interactive cards when trend badge is absent", () => {
+    render(
+      <MetricCard
+        title="Sessions"
+        value="213"
+        icon={Clock}
+        onClick={() => {}}
+      />,
+    );
+
+    const button = screen.getByRole("button", {
+      name: /view details for sessions/i,
+    });
+    expect(button).toHaveClass("flex", "flex-col", "w-full", "h-full");
+  });
 });
