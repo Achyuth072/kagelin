@@ -82,7 +82,12 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 function resolveUrl(baseUrl: string, link: string): string {
   const base = new URL(baseUrl);
   const resolved = new URL(link, base.origin);
-  if (resolved.origin !== base.origin || resolved.protocol !== base.protocol) {
+  if (
+    resolved.origin !== base.origin ||
+    resolved.protocol !== base.protocol ||
+    resolved.username ||
+    resolved.password
+  ) {
     throw new Error("Refusing to follow cross-origin pagination link");
   }
   return resolved.toString();

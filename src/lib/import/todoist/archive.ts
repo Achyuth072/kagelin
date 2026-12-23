@@ -36,13 +36,13 @@ export function extractTodoistCsvFiles(bytes: Uint8Array): TodoistCsvFile[] {
   try {
     entries = unzipSync(bytes, {
       filter(file) {
-        if (!isImportableCsv(file.name)) return false;
         entryCount++;
+        if (entryCount > MAX_ZIP_ENTRIES) {
+          throw new Error("Invalid Todoist backup: archive exceeds size limit");
+        }
+        if (!isImportableCsv(file.name)) return false;
         totalBytes += Math.max(file.originalSize, file.size);
-        if (
-          entryCount > MAX_ZIP_ENTRIES ||
-          totalBytes > MAX_UNCOMPRESSED_BYTES
-        ) {
+        if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
           throw new Error("Invalid Todoist backup: archive exceeds size limit");
         }
         return true;
@@ -56,6 +56,14 @@ export function extractTodoistCsvFiles(bytes: Uint8Array): TodoistCsvFile[] {
       throw err;
     }
     throw new Error("Invalid Todoist backup: not a valid ZIP archive");
+  }
+
+  let inflatedBytes = 0;
+  for (const data of Object.values(entries)) {
+    inflatedBytes += data.byteLength;
+    if (inflatedBytes > MAX_UNCOMPRESSED_BYTES) {
+      throw new Error("Invalid Todoist backup: archive exceeds size limit");
+    }
   }
 
   const csvEntries = Object.entries(entries)

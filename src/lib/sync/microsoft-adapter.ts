@@ -33,7 +33,12 @@ function assertMsGraphUrl(url: string): string {
   } catch {
     throw new Error("Invalid Microsoft Graph sync URL");
   }
-  if (parsed.protocol !== "https:" || parsed.origin !== MS_GRAPH_ORIGIN) {
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.origin !== MS_GRAPH_ORIGIN ||
+    parsed.username ||
+    parsed.password
+  ) {
     throw new Error("Refusing to send OAuth token to non-Microsoft Graph URL");
   }
   return parsed.toString();

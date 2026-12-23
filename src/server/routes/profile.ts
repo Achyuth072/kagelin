@@ -3,7 +3,7 @@ import type webPush from "web-push";
 import { handleWebDavProxy } from "@/lib/api/handlers/webdav";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
-  assertSafePushEndpoint,
+  assertSafePushEndpointResolved,
   SsrfBlockedError,
 } from "@/lib/webdav/ssrf-guard";
 import {
@@ -92,7 +92,7 @@ export function createProfileRoutes(deps: RouteDeps): Hono {
       return apiError(400, "BAD_REQUEST", "subscription.endpoint required");
     }
     try {
-      assertSafePushEndpoint(endpoint);
+      await assertSafePushEndpointResolved(endpoint);
     } catch (err) {
       if (err instanceof SsrfBlockedError) {
         return apiError(400, "BAD_REQUEST", err.message);

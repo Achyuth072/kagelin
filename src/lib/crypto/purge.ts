@@ -7,6 +7,7 @@ import {
   clearLastSessionUserId,
   parkedQueueStore,
 } from "@/lib/sync/parked-queue";
+import { clearTokenCache } from "@/lib/sync/run-sync";
 
 // Notifications in the OS tray retain decrypted plaintext until dismissed or closed.
 async function closeDisplayedNotifications(): Promise<void> {
@@ -25,6 +26,7 @@ export async function purgeDeviceContent(
   options?: { preserveParkedQueue?: boolean },
 ): Promise<void> {
   const preserveParkedQueue = options?.preserveParkedQueue ?? false;
+  clearTokenCache();
   const tasks: Promise<unknown>[] = [
     keyStore.clear(),
     purgePersistedQueryCache(queryClient),

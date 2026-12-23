@@ -194,7 +194,7 @@ async function fetchDiscoveryWithRedirects(
 ): Promise<{ response: CalDavUpstreamResponse; finalUrl: URL }> {
   const fetchImpl = deps.fetchFn ?? ssrfSafeFetch;
   let currentUrl = await validateAndResolveUrl(initialUrl, deps);
-  let sendAuth = true;
+  const sendAuth = true;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
     const headers = new Headers({
@@ -230,10 +230,7 @@ async function fetchDiscoveryWithRedirects(
       await response.body?.cancel().catch(() => {});
       const nextRaw = new URL(location, currentUrl).toString();
       const nextUrl = await validateAndResolveUrl(nextRaw, deps);
-      const sameOrigin = nextUrl.origin === currentUrl.origin;
-      if (!sameOrigin && !isSameApexIcloudHandoff(currentUrl, nextUrl)) {
-        sendAuth = false;
-      }
+      assertTrustedDiscoveryTarget(currentUrl, nextUrl);
       currentUrl = nextUrl;
       continue;
     }

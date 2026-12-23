@@ -5,24 +5,13 @@ import {
   type BriefingInput,
 } from "../_shared/compose-briefing.ts";
 import { describeError, toErrorMessage } from "../_shared/errors.ts";
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  if (ab.length !== bb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
-  return diff === 0;
-}
+import { isServiceRoleAuthorized } from "../_shared/auth.ts";
 
 serve(async (req: Request) => {
   try {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const authHeader = req.headers.get("Authorization") ?? "";
     if (
-      !serviceRoleKey ||
-      !timingSafeEqual(authHeader, `Bearer ${serviceRoleKey}`)
+      !isServiceRoleAuthorized(req.headers.get("Authorization"), serviceRoleKey)
     ) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         headers: { "Content-Type": "application/json" },

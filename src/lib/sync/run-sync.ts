@@ -103,10 +103,12 @@ async function getCachedToken(
   userId: string,
   provider: string,
 ): Promise<string> {
-  const cacheKey = `${userId}:${provider}`;
-  const cached = tokenCache.get(cacheKey);
-  if (cached && cached.expiresAt - Date.now() > TOKEN_REFRESH_MARGIN_MS) {
-    return cached.accessToken;
+  const cacheKey = userId ? `${userId}:${provider}` : null;
+  if (cacheKey) {
+    const cached = tokenCache.get(cacheKey);
+    if (cached && cached.expiresAt - Date.now() > TOKEN_REFRESH_MARGIN_MS) {
+      return cached.accessToken;
+    }
   }
   const res = await fetch(
     `/api/calendar/token?provider=${encodeURIComponent(provider)}`,
@@ -116,10 +118,12 @@ async function getCachedToken(
     access_token: string;
     expires_at: number;
   };
-  tokenCache.set(cacheKey, {
-    accessToken: access_token,
-    expiresAt: expires_at,
-  });
+  if (cacheKey) {
+    tokenCache.set(cacheKey, {
+      accessToken: access_token,
+      expiresAt: expires_at,
+    });
+  }
   return access_token;
 }
 

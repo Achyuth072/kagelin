@@ -26,8 +26,25 @@ const parser = new XMLParser({
   removeNSPrefix: true,
   trimValues: true,
   parseTagValue: false,
+  processEntities: {
+    enabled: true,
+    maxTotalExpansions: 1000,
+    maxEntityCount: 50,
+    maxExpandedLength: 100_000,
+  },
   isArray: (tagName) => ARRAY_TAGS.has(tagName),
 });
+
+function safeParseXml(xmlText: string): unknown | null {
+  if (!xmlText.trim()) return null;
+  const withoutCdata = xmlText.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(withoutCdata)) return null;
+  try {
+    return parser.parse(xmlText);
+  } catch {
+    return null;
+  }
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -97,14 +114,8 @@ function extractComponentTypes(
  * Parses a WebDAV/CalDAV 207 Multi-Status XML response into normalized items.
  */
 export function parseMultiStatus(xmlText: string): DavMultiStatusResponse[] {
-  if (!xmlText.trim()) return [];
-  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xmlText)) return [];
-  let parsed: unknown;
-  try {
-    parsed = parser.parse(xmlText);
-  } catch {
-    return [];
-  }
+  const parsed = safeParseXml(xmlText);
+  if (parsed === null) return [];
 
   const root = asRecord(parsed);
   const multistatus = asRecord(root?.multistatus);
@@ -202,13 +213,8 @@ export function parseMultiStatus(xmlText: string): DavMultiStatusResponse[] {
  * Extracts the first DAV:error condition element name from an error XML body.
  */
 export function parseDavError(xmlText: string): string | null {
-  if (!xmlText.trim()) return null;
-  let parsed: unknown;
-  try {
-    parsed = parser.parse(xmlText);
-  } catch {
-    return null;
-  }
+  const parsed = safeParseXml(xmlText);
+  if (parsed === null) return null;
   const root = asRecord(parsed);
   const errorNode = asRecord(root?.error);
   if (!errorNode) return null;
@@ -270,13 +276,8 @@ export function buildPropfindCollectionsXml(): string {
  * Extracts a top-level `<D:sync-token>` from a 207 Multi-Status sync-collection response.
  */
 export function parseSyncCollectionToken(xmlText: string): string | undefined {
-  if (!xmlText.trim()) return undefined;
-  let parsed: unknown;
-  try {
-    parsed = parser.parse(xmlText);
-  } catch {
-    return undefined;
-  }
+  const parsed = safeParseXml(xmlText);
+  if (parsed === null) return undefined;
   const root = asRecord(parsed);
   const multistatus = asRecord(root?.multistatus);
   if (!multistatus) return undefined;

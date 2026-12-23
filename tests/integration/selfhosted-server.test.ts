@@ -5,7 +5,22 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import esbuild from "esbuild";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns/promises")>();
+  const lookup = vi.fn(async (hostname: string, options?: unknown) => {
+    if (
+      hostname === "example.com" ||
+      hostname.endsWith(".example.com") ||
+      hostname.endsWith(".example")
+    ) {
+      return [{ address: "93.184.216.34", family: 4 }];
+    }
+    return actual.lookup(hostname, options as never);
+  });
+  return { ...actual, default: { ...actual, lookup }, lookup };
+});
 import {
   openDatabase,
   runMigrations,

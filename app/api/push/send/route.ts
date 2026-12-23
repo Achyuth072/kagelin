@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/api/require-user";
 import { webpush } from "@/lib/push";
-import { assertSafePushEndpoint } from "@/lib/webdav/ssrf-guard";
+import { assertSafePushEndpointResolved } from "@/lib/webdav/ssrf-guard";
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
           failedCount++;
           continue;
         }
-        assertSafePushEndpoint(subObj.endpoint);
+        await assertSafePushEndpointResolved(subObj.endpoint);
         await webpush.sendNotification(
           subObj as unknown as webpush.PushSubscription,
           payload,

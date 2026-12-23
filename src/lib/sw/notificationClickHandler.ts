@@ -135,9 +135,7 @@ async function postAction(
   }
 }
 
-function notificationUrl(data: NotificationData | undefined): string {
-  if (data?.habitId) return habitPath(data.habitId);
-  const raw = data?.url;
+export function sanitizeNotificationPath(raw: unknown): string {
   if (
     typeof raw === "string" &&
     raw.startsWith("/") &&
@@ -148,6 +146,11 @@ function notificationUrl(data: NotificationData | undefined): string {
     return raw;
   }
   return "/";
+}
+
+function notificationUrl(data: NotificationData | undefined): string {
+  if (data?.habitId) return habitPath(data.habitId);
+  return sanitizeNotificationPath(data?.url);
 }
 
 function matchWindows(deps: NotificationClickDeps) {

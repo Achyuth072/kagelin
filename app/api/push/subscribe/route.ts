@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import {
-  assertSafePushEndpoint,
+  assertSafePushEndpointResolved,
   SsrfBlockedError,
 } from "@/lib/webdav/ssrf-guard";
 import { NextResponse } from "next/server";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     }
 
     try {
-      assertSafePushEndpoint(endpoint);
+      await assertSafePushEndpointResolved(endpoint);
     } catch (err) {
       if (err instanceof SsrfBlockedError) {
         return NextResponse.json({ error: err.message }, { status: 400 });

@@ -21,32 +21,40 @@ export function stripHtmlTags(html?: string | null): string {
   // Strip remaining HTML tags
   text = text.replace(/<[^>]+>/g, "");
 
-  // Decode decimal entities (e.g. &#65;)
-  text = text.replace(/&#(\d+);/g, (_, dec) => {
-    try {
-      return String.fromCodePoint(Number(dec));
-    } catch {
-      return "";
-    }
-  });
-
-  // Decode hexadecimal entities (e.g. &#x41;)
-  text = text.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
-    try {
-      return String.fromCodePoint(parseInt(hex, 16));
-    } catch {
-      return "";
-    }
-  });
-
-  // Decode common named HTML entities (&amp; strictly last to prevent double-unescaping)
-  text = text
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&amp;/gi, "&");
+  // Decode numeric and common named HTML entities in a single pass to prevent double-unescaping
+  const namedEntities: Record<string, string> = {
+    nbsp: " ",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    amp: "&",
+  };
+  text = text.replace(
+    /&(?:#(\d+)|#x([0-9a-fA-F]+)|(nbsp|lt|gt|quot|apos|amp));/gi,
+    (
+      _,
+      dec: string | undefined,
+      hex: string | undefined,
+      named: string | undefined,
+    ) => {
+      if (dec !== undefined) {
+        try {
+          return String.fromCodePoint(Number(dec));
+        } catch {
+          return "";
+        }
+      }
+      if (hex !== undefined) {
+        try {
+          return String.fromCodePoint(parseInt(hex, 16));
+        } catch {
+          return "";
+        }
+      }
+      return namedEntities[named!.toLowerCase()] ?? "";
+    },
+  );
 
   // Normalize line breaks and remove carriage returns
   text = text.replace(/\r\n|\r/g, "\n");

@@ -41,6 +41,9 @@ function isBackupJsonEntry(entryName: string): boolean {
 }
 
 export async function parseBackupZip(blob: Blob): Promise<BackupData> {
+  if (blob.size > MAX_BACKUP_JSON_BYTES) {
+    throw new Error("Invalid backup archive: backup.json exceeds size limit");
+  }
   const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as ArrayBuffer);

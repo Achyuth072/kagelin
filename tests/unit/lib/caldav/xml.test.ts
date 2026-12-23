@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseMultiStatus,
   parseDavError,
+  parseSyncCollectionToken,
   normalizeDavHref,
   buildPropfindPrincipalXml,
   buildPropfindCalendarHomeXml,
@@ -130,12 +131,39 @@ describe("CalDAV XML parser & builders", () => {
     );
   });
 
-  it("rejects DOCTYPE and ENTITY declarations before parsing", () => {
+  it("rejects DOCTYPE and ENTITY declarations before parsing across all XML parsers", () => {
     const xxe = `<?xml version="1.0"?>
       <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
       <d:multistatus xmlns:d="DAV:">
         <d:response><d:href>&xxe;</d:href><d:status>HTTP/1.1 200 OK</d:status></d:response>
+        <d:sync-token>&xxe;</d:sync-token>
       </d:multistatus>`;
     expect(parseMultiStatus(xxe)).toEqual([]);
+    expect(parseSyncCollectionToken(xxe)).toBeUndefined();
+
+    const errXxe = `<?xml version="1.0"?>
+      <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+      <d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>`;
+    expect(parseDavError(errXxe)).toBeNull();
+  });
+
+  it("does not falsely reject DOCTYPE text inside CDATA calendar-data", () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+      <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+        <d:response>
+          <d:href>/dav/event.ics</d:href>
+          <d:propstat>
+            <d:prop>
+              <c:calendar-data><![CDATA[BEGIN:VCALENDAR
+DESCRIPTION:Example <!DOCTYPE html> snippet
+END:VCALENDAR]]></c:calendar-data>
+            </d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`;
+    const responses = parseMultiStatus(xml);
+    expect(responses).toHaveLength(1);
+    expect(responses[0].calendarData).toContain("<!DOCTYPE html>");
   });
 });
