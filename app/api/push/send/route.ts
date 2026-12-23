@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/api/require-user";
 import { webpush } from "@/lib/push";
+import { assertSafePushEndpoint } from "@/lib/webdav/ssrf-guard";
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -53,20 +54,20 @@ export async function POST(request: Request) {
 
     for (const sub of subscriptions) {
       try {
-        console.log(
-          `[Push Send] Sending to endpoint: ${sub.subscription.endpoint}`,
-        );
-        const result = await webpush.sendNotification(
-          sub.subscription as unknown as webpush.PushSubscription,
+        const subObj = sub.subscription as
+          (webpush.PushSubscription & { endpoint?: unknown }) | null;
+        if (!subObj || typeof subObj.endpoint !== "string") {
+          failedCount++;
+          continue;
+        }
+        assertSafePushEndpoint(subObj.endpoint);
+        await webpush.sendNotification(
+          subObj as unknown as webpush.PushSubscription,
           payload,
           {
             TTL: 60,
             urgency: "high",
           },
-        );
-        console.log(
-          `[Push Send] Success for endpoint: ${sub.subscription.endpoint}`,
-          result.statusCode,
         );
         sentCount++;
       } catch (error: unknown) {

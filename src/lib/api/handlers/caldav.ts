@@ -223,9 +223,11 @@ async function fetchDiscoveryWithRedirects(
       response.headers.get("location")
     ) {
       if (hop === MAX_REDIRECT_HOPS) {
+        await response.body?.cancel().catch(() => {});
         throw new Error("Too many CalDAV discovery redirects");
       }
       const location = response.headers.get("location")!;
+      await response.body?.cancel().catch(() => {});
       const nextRaw = new URL(location, currentUrl).toString();
       const nextUrl = await validateAndResolveUrl(nextRaw, deps);
       const sameOrigin = nextUrl.origin === currentUrl.origin;
@@ -240,6 +242,31 @@ async function fetchDiscoveryWithRedirects(
   }
 
   throw new Error("CalDAV discovery redirect loop");
+}
+
+function assertTrustedDiscoveryTarget(from: URL, to: URL): void {
+  if (to.origin !== from.origin && !isSameApexIcloudHandoff(from, to)) {
+    throw new SsrfBlockedError(
+      "CalDAV discovery referenced a cross-origin URL",
+    );
+  }
+}
+
+async function readDiscoveryText(
+  response: CalDavUpstreamResponse,
+): Promise<string> {
+  if (response.body) {
+    const bytes = await readResponseWithCap(
+      response,
+      MAX_CALDAV_RESPONSE_BYTES,
+    );
+    return bytes ? new TextDecoder().decode(bytes) : "";
+  }
+  const text = await response.text();
+  if (text.length > MAX_CALDAV_RESPONSE_BYTES) {
+    throw new ResponseTooLargeError();
+  }
+  return text;
 }
 
 function ensureTrailingSlash(pathname: string): string {
@@ -339,8 +366,9 @@ export async function handleCalDavConnect(
       );
     }
 
+    assertTrustedDiscoveryTarget(entryUrl, principalStep.finalUrl);
     entryUrl = principalStep.finalUrl;
-    const principalXml = await principalStep.response.text();
+    const principalXml = await readDiscoveryText(principalStep.response);
     const principalResponses = parseMultiStatus(principalXml);
     const principalHref = principalResponses.find(
       (r) => r.currentUserPrincipal,
@@ -354,6 +382,7 @@ export async function handleCalDavConnect(
         new URL(principalHref, entryUrl).toString(),
         deps,
       );
+      assertTrustedDiscoveryTarget(entryUrl, principalUrl);
 
       // 2. Discover calendar-home-set.
       const homeStep = await fetchDiscoveryWithRedirects(
@@ -379,7 +408,8 @@ export async function handleCalDavConnect(
         );
       }
 
-      const homeXml = await homeStep.response.text();
+      assertTrustedDiscoveryTarget(principalUrl, homeStep.finalUrl);
+      const homeXml = await readDiscoveryText(homeStep.response);
       const homeResponses = parseMultiStatus(homeXml);
       const homeHref = homeResponses.find(
         (r) => r.calendarHomeSet,
@@ -390,6 +420,7 @@ export async function handleCalDavConnect(
           new URL(homeHref, homeStep.finalUrl).toString(),
           deps,
         );
+        assertTrustedDiscoveryTarget(homeStep.finalUrl, homeUrl);
       } else {
         homeUrl = homeStep.finalUrl;
       }
@@ -419,6 +450,7 @@ export async function handleCalDavConnect(
       );
     }
 
+    assertTrustedDiscoveryTarget(homeUrl, collectionsStep.finalUrl);
     const canonicalOrigin = collectionsStep.finalUrl.origin;
     const calendarHomePath = ensureTrailingSlash(
       normalizeDavHref(collectionsStep.finalUrl.pathname, canonicalOrigin),
@@ -427,7 +459,7 @@ export async function handleCalDavConnect(
       ? normalizeDavHref(principalUrl.pathname, canonicalOrigin)
       : null;
 
-    const collectionsXml = await collectionsStep.response.text();
+    const collectionsXml = await readDiscoveryText(collectionsStep.response);
     const parsedCollections = parseMultiStatus(collectionsXml);
 
     const collections: DiscoveredCalDavCollection[] = parsedCollections
@@ -552,6 +584,7 @@ export async function handleCalDavUpdateCredentials(
       { allowPrivateIps: deps.allowPrivateIps },
     );
 
+    await verifyRes.body?.cancel().catch(() => {});
     if (verifyRes.status === 401 || verifyRes.status === 403) {
       return jsonError(401, "AUTH_FAILED", "CalDAV authentication failed");
     }
@@ -621,7 +654,7 @@ export async function handleCalDavDisconnect(
 
 function hasPathSmuggling(rawPath: string, segments: string[]): boolean {
   if (rawPath.includes("?") || rawPath.includes("#")) return true;
-  if (rawPath.includes("@") || rawPath.includes("\\")) return true;
+  if (rawPath.includes("\\")) return true;
   if (/%2e/i.test(rawPath) || /%2f/i.test(rawPath) || /%5c/i.test(rawPath)) {
     return true;
   }
@@ -631,7 +664,6 @@ function hasPathSmuggling(rawPath: string, segments: string[]): boolean {
       seg === "." ||
       seg === "" ||
       seg.includes("..") ||
-      seg.includes("@") ||
       seg.includes("?") ||
       seg.includes("#") ||
       seg.includes("\\") ||
@@ -837,8 +869,15 @@ export async function handleCalDavProxy(
       }
     }
 
+    const isNullBodyStatus =
+      upstreamRes.status === 204 ||
+      upstreamRes.status === 205 ||
+      upstreamRes.status === 304;
+
     return new Response(
-      responseBytes ? new Uint8Array(responseBytes).buffer : null,
+      !isNullBodyStatus && responseBytes
+        ? new Uint8Array(responseBytes).buffer
+        : null,
       {
         status: upstreamRes.status,
         headers: outHeaders,
