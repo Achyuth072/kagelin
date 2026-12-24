@@ -95,6 +95,11 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: vi.fn() }),
 }));
 
+vi.mock("@/components/TimerProvider", () => ({
+  useTimer: () => ({ start: vi.fn() }),
+  useTimerActions: () => ({ stop: vi.fn() }),
+}));
+
 vi.mock("@/lib/hooks/use-js-loaded", () => ({
   useJsLoaded: () => true,
 }));

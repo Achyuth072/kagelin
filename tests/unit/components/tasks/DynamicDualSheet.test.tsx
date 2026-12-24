@@ -73,6 +73,11 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: mockHapticTrigger }),
 }));
 
+vi.mock("@/components/TimerProvider", () => ({
+  useTimer: () => ({ start: vi.fn() }),
+  useTimerActions: () => ({ stop: vi.fn() }),
+}));
+
 let mockIsWide = true;
 vi.mock("@/lib/hooks/useMediaQuery", () => ({
   useMediaQuery: (query: string) => {
