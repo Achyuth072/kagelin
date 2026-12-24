@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.60.2",
+    "date": "2026-12-24",
+    "channel": "stable",
+    "sections": {
+      "Fixed": [
+        "Encrypted push notifications failing to decrypt reliably",
+        "Task list shortcut to stop focus timer not syncing across devices",
+        "Guest sessions now redirect properly away from account-only pages"
+      ]
+    }
+  },
+  {
     "version": "1.60.1",
     "date": "2026-12-23",
     "channel": "stable",
@@ -808,24 +820,6 @@
       ],
       "Improved": [
         "Lazy-load HabitScoreChart and HabitSheet to prevent recharts leak"
-      ]
-    }
-  },
-  {
-    "version": "1.53.0-preview.0",
-    "date": "2026-11-25",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Tactile motion, sliding switcher pills, and opaque calendar chips"
-      ],
-      "Improved": [
-        "Migrate Drawer to Base UI and swap tailwindcss-animate for tw-animate-css",
-        "Smooth sliding pill transitions on mobile headers"
-      ],
-      "Fixed": [
-        "Use compact placeholder on mobile in command menu to prevent text truncation",
-        "Align TickTick migration card upload button styling with brand accent"
       ]
     }
   }
