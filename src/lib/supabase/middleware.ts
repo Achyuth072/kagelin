@@ -23,9 +23,7 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const isGuest = request.cookies.get("kanso_guest_mode")?.value === "true";
-  const isGuestAllowed =
-    isGuest && isGuestAllowedRoute(request.nextUrl.pathname);
-  if (isGuestAllowed) {
+  if (isGuest && isGuestAllowedRoute(request.nextUrl.pathname)) {
     return supabaseResponse;
   }
 
@@ -102,7 +100,7 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   }
 
-  if (error && !isPublicRoute && !isGuestAllowed) {
+  if (error && !isPublicRoute) {
     // Redirecting while offline creates an infinite loop.
     const isNetworkError =
       error.message?.toLowerCase().includes("fetch") ||
@@ -117,7 +115,7 @@ export async function updateSession(request: NextRequest) {
     return redirectToLogin();
   }
 
-  if (!user && !isPublicRoute && !isGuestAllowed) {
+  if (!user && !isPublicRoute) {
     return redirectToLogin();
   }
 
