@@ -26,6 +26,18 @@ function isAllowedIp(ip: string, allowPrivateIps: boolean): boolean {
     const v6 = addr as ipaddr.IPv6;
     if (v6.isIPv4MappedAddress()) {
       addr = v6.toIPv4Address();
+    } else if (
+      v6.parts[0] === 0 &&
+      v6.parts[1] === 0 &&
+      v6.parts[2] === 0 &&
+      v6.parts[3] === 0 &&
+      v6.parts[4] === 0 &&
+      v6.parts[5] === 0 &&
+      (v6.parts[6] !== 0 || v6.parts[7] > 1)
+    ) {
+      // Deprecated IPv4-compatible IPv6 (::/96) — unwrap and validate as IPv4.
+      const ipv4 = `${v6.parts[6] >> 8}.${v6.parts[6] & 0xff}.${v6.parts[7] >> 8}.${v6.parts[7] & 0xff}`;
+      addr = ipaddr.parse(ipv4);
     }
   }
 
@@ -33,6 +45,51 @@ function isAllowedIp(ip: string, allowPrivateIps: boolean): boolean {
   return allowPrivateIps
     ? PRIVATE_OPT_IN_RANGES.has(range)
     : range === "unicast";
+}
+
+export function assertSafePushEndpoint(rawUrl: string): URL {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new SsrfBlockedError("Invalid push subscription endpoint");
+  }
+  if (url.protocol !== "https:") {
+    throw new SsrfBlockedError("Push subscription endpoint must use HTTPS");
+  }
+  if (url.username || url.password) {
+    throw new SsrfBlockedError(
+      "Push subscription endpoint must not include credentials",
+    );
+  }
+  const hostname = url.hostname
+    .toLowerCase()
+    .replace(/^\[(.*)\]$/, "$1")
+    .replace(/\.+$/, "");
+  if (
+    !hostname ||
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal")
+  ) {
+    throw new SsrfBlockedError(
+      "Push subscription endpoint host is not allowed",
+    );
+  }
+  if (ipaddr.isValid(hostname) && !isAllowedIp(hostname, false)) {
+    throw new SsrfBlockedError(
+      "Push subscription endpoint resolves to a disallowed IP",
+    );
+  }
+  return url;
+}
+
+export async function assertSafePushEndpointResolved(
+  rawUrl: string,
+): Promise<SafeTarget> {
+  assertSafePushEndpoint(rawUrl);
+  return resolveSafeTarget(rawUrl, { allowPrivateIps: false });
 }
 
 export interface SafeTarget {
@@ -56,27 +113,40 @@ export async function resolveSafeTarget(
     throw new SsrfBlockedError(`Scheme not allowed: ${url.protocol}`);
   }
 
-  // Strip IPv6 literal brackets so dns.lookup and ipaddr agree on format.
-  const hostname = url.hostname.replace(/^\[(.*)\]$/, "$1");
+  // Strip IPv6 literal brackets and trailing FQDN dots so dns.lookup and ipaddr agree.
+  const hostname = url.hostname.replace(/^\[(.*)\]$/, "$1").replace(/\.+$/, "");
+  if (!hostname) {
+    throw new SsrfBlockedError("Invalid WebDAV server URL");
+  }
 
-  let resolved: { address: string; family: number };
+  let resolvedList: Array<{ address: string; family: number }>;
   try {
-    resolved = await dns.lookup(hostname);
+    const raw = (await dns.lookup(hostname, { all: true })) as
+      | Array<{ address: string; family: number }>
+      | { address: string; family: number };
+    resolvedList = Array.isArray(raw) ? raw : [raw];
   } catch {
     throw new SsrfBlockedError("Could not resolve WebDAV server host");
   }
 
-  const allowPrivateIps = options?.allowPrivateIps ?? false;
-  if (!isAllowedIp(resolved.address, allowPrivateIps)) {
-    throw new SsrfBlockedError(
-      "WebDAV server resolves to a private, link-local, or otherwise disallowed address",
-    );
+  if (resolvedList.length === 0) {
+    throw new SsrfBlockedError("Could not resolve WebDAV server host");
   }
 
+  const allowPrivateIps = options?.allowPrivateIps ?? false;
+  for (const entry of resolvedList) {
+    if (!isAllowedIp(entry.address, allowPrivateIps)) {
+      throw new SsrfBlockedError(
+        "WebDAV server resolves to a private, link-local, or otherwise disallowed address",
+      );
+    }
+  }
+
+  const primary = resolvedList[0];
   return {
     url,
-    pinnedIp: resolved.address,
-    family: resolved.family === 6 ? 6 : 4,
+    pinnedIp: primary.address,
+    family: primary.family === 6 ? 6 : 4,
   };
 }
 

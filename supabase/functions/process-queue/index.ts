@@ -10,13 +10,11 @@ import {
   type FailureResolution,
   type NotificationType,
 } from "../_shared/push-delivery.ts";
-import { describeError, toErrorMessage } from "../_shared/errors.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { describeError } from "../_shared/errors.ts";
+import {
+  isAllowedPushEndpoint,
+  isServiceRoleAuthorized,
+} from "../_shared/auth.ts";
 
 interface QueueRow {
   id: string;
@@ -41,14 +39,20 @@ interface Subscription {
 }
 
 serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   try {
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (
+      !isServiceRoleAuthorized(req.headers.get("Authorization"), serviceRoleKey)
+    ) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        headers: { "Content-Type": "application/json" },
+        status: 401,
+      });
+    }
+
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      serviceRoleKey,
     );
 
     const publicVapidKey = Deno.env.get("VAPID_PUBLIC_KEY");
@@ -159,6 +163,13 @@ serve(async (req: Request) => {
 
           const outcomes = await Promise.all(
             subscriptions.map(async (sub) => {
+              if (!isAllowedPushEndpoint(sub.subscription)) {
+                return {
+                  ok: false as const,
+                  id: sub.id,
+                  statusCode: 400,
+                };
+              }
               try {
                 await webpush.sendNotification(
                   sub.subscription,
@@ -227,13 +238,13 @@ serve(async (req: Request) => {
     }
 
     return new Response(JSON.stringify(results), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       status: 200,
     });
   } catch (error) {
     console.error("Critical error in process-queue:", error);
-    return new Response(JSON.stringify({ error: toErrorMessage(error) }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({ error: describeError(error) }), {
+      headers: { "Content-Type": "application/json" },
       status: 500,
     });
   }

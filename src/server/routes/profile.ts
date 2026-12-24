@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import type webPush from "web-push";
 import { handleWebDavProxy } from "@/lib/api/handlers/webdav";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import {
+  assertSafePushEndpointResolved,
+  SsrfBlockedError,
+} from "@/lib/webdav/ssrf-guard";
 import {
   snoozeNotification,
   snoozeReminder,
@@ -86,6 +91,14 @@ export function createProfileRoutes(deps: RouteDeps): Hono {
     if (!endpoint || typeof endpoint !== "string") {
       return apiError(400, "BAD_REQUEST", "subscription.endpoint required");
     }
+    try {
+      await assertSafePushEndpointResolved(endpoint);
+    } catch (err) {
+      if (err instanceof SsrfBlockedError) {
+        return apiError(400, "BAD_REQUEST", err.message);
+      }
+      throw err;
+    }
     const stored = profileRepo.upsertPushSubscription(
       auth.userId,
       endpoint,
@@ -108,6 +121,8 @@ export function createProfileRoutes(deps: RouteDeps): Hono {
   router.post("/push/send", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const limited = await enforceRateLimit("push-send", auth.userId);
+    if (limited) return limited;
     const body = (await readJsonBody(c.req.raw)) as {
       endpoint?: string;
       title?: string;
@@ -198,6 +213,8 @@ export function createProfileRoutes(deps: RouteDeps): Hono {
   router.post("/push/target/test", async (c) => {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
+    const limited = await enforceRateLimit("push-send", auth.userId);
+    if (limited) return limited;
     const target = pushTargetsRepo.getPushTarget(auth.userId);
     if (!target) {
       return apiError(404, "NOT_FOUND", "No push target configured");

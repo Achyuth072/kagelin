@@ -37,6 +37,11 @@ function createThenableBuilder<T>(result: T) {
   return builder;
 }
 
+vi.mock("node:dns/promises", () => {
+  const lookup = vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]);
+  return { default: { lookup }, lookup };
+});
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(() => Promise.resolve(mockSupabase)),
 }));
@@ -144,6 +149,23 @@ describe("Push Notification API Routes", () => {
 
       const response = await subscribePOST(request);
       expect(response.status).toBe(500);
+    });
+
+    it("TC-SUB-05: rejects unsafe push endpoints (SSRF guard)", async () => {
+      mockAuthGetUser.mockResolvedValue({
+        data: { user: { id: "user-123" } },
+      });
+
+      const request = new Request("http://localhost/api/push/subscribe", {
+        method: "POST",
+        body: JSON.stringify({
+          subscription: { endpoint: "http://127.0.0.1:8080/push", keys: {} },
+        }),
+      });
+
+      const response = await subscribePOST(request);
+      expect(response.status).toBe(400);
+      expect(mockFrom).not.toHaveBeenCalled();
     });
   });
 

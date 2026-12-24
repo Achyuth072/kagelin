@@ -168,4 +168,15 @@ describe("Todoist Domain Mapper & Hierarchy Restructuring", () => {
     expect(normalChild.tempParentId).toBe(parent.tempId);
     expect(normalChild.content).toBe("Normal Subtask");
   });
+
+  it("clamps indent values into [1, 10]", () => {
+    const result = mapTodoistRowsToKagelin([
+      { type: "task", content: "Root", indent: 1 },
+      { type: "task", content: "Huge", indent: 999 },
+      { type: "task", content: "Negative", indent: -5 },
+    ]);
+
+    expect(result.tasks[1].indent).toBe(10);
+    expect(result.tasks[2].indent).toBe(1);
+  });
 });

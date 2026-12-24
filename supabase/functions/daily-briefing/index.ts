@@ -4,23 +4,24 @@ import {
   composeBriefing,
   type BriefingInput,
 } from "../_shared/compose-briefing.ts";
-import { toErrorMessage } from "../_shared/errors.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+import { describeError, toErrorMessage } from "../_shared/errors.ts";
+import { isServiceRoleAuthorized } from "../_shared/auth.ts";
 
 serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
   try {
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (
+      !isServiceRoleAuthorized(req.headers.get("Authorization"), serviceRoleKey)
+    ) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        headers: { "Content-Type": "application/json" },
+        status: 401,
+      });
+    }
+
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      serviceRoleKey,
     );
 
     const { data: morningUsers, error: morningError } = await supabaseAdmin.rpc(
@@ -89,13 +90,13 @@ serve(async (req: Request) => {
     }
 
     return new Response(JSON.stringify(results), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       status: 200,
     });
   } catch (error) {
     console.error("Critical error in daily-briefing:", error);
-    return new Response(JSON.stringify({ error: toErrorMessage(error) }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return new Response(JSON.stringify({ error: describeError(error) }), {
+      headers: { "Content-Type": "application/json" },
       status: 500,
     });
   }

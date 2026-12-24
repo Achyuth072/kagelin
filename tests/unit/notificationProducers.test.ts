@@ -1,4 +1,9 @@
 import { describe, it, expect } from "vitest";
+import {
+  isAllowedPushEndpoint,
+  isServiceRoleAuthorized,
+  timingSafeEqual,
+} from "../../supabase/functions/_shared/auth";
 import { readdirSync, readFileSync } from "fs";
 import path from "path";
 
@@ -370,6 +375,74 @@ describe("daily-briefing", () => {
   it("counts tasks without selecting their content", () => {
     expect(dailyBriefing).not.toMatch(/\.select\(\s*"[^"]*content/);
     expect(dailyBriefing).not.toContain("tasks[0].content");
+  });
+
+  it("requires constant-time service-role bearer auth without wildcard CORS", () => {
+    expect(dailyBriefing).toContain("isServiceRoleAuthorized(");
+    expect(dailyBriefing).not.toContain("Access-Control-Allow-Origin");
+    expect(dailyBriefing).not.toContain('req.method === "OPTIONS"');
+  });
+});
+
+describe("process-queue", () => {
+  const processQueue = read("supabase/functions/process-queue/index.ts");
+
+  it("preserves web-push@3.6.7 pin", () => {
+    expect(processQueue).toContain('import webpush from "npm:web-push@3.6.7"');
+  });
+
+  it("requires constant-time service-role bearer auth without wildcard CORS", () => {
+    expect(processQueue).toContain("isServiceRoleAuthorized(");
+    expect(processQueue).not.toContain("Access-Control-Allow-Origin");
+    expect(processQueue).not.toContain('req.method === "OPTIONS"');
+  });
+
+  it("validates push endpoints before calling webpush.sendNotification", () => {
+    expect(processQueue).toContain(
+      "if (!isAllowedPushEndpoint(sub.subscription))",
+    );
+  });
+});
+
+describe("edge function shared auth & push endpoint guard", () => {
+  it("compares bearer tokens in constant time", () => {
+    expect(timingSafeEqual("abc", "abc")).toBe(true);
+    expect(timingSafeEqual("abc", "abd")).toBe(false);
+    expect(timingSafeEqual("abc", "abcd")).toBe(false);
+    expect(isServiceRoleAuthorized("Bearer secret", "secret")).toBe(true);
+    expect(isServiceRoleAuthorized("Bearer wrong", "secret")).toBe(false);
+    expect(isServiceRoleAuthorized(null, "secret")).toBe(false);
+    expect(isServiceRoleAuthorized("Bearer ", "")).toBe(false);
+  });
+
+  it("allows major web push providers including fcm.googleapis.com", () => {
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc123",
+      "https://updates.push.services.mozilla.com/wpush/v2/xyz",
+      "https://web.push.apple.com/Q123",
+      "https://wns2-bl2p.notify.windows.com/w/?token=1",
+    ]) {
+      expect(isAllowedPushEndpoint({ endpoint })).toBe(true);
+    }
+  });
+
+  it("rejects non-HTTPS, credentials, localhost, and private/metadata IPv4/IPv6 endpoints", () => {
+    for (const endpoint of [
+      "http://fcm.googleapis.com/fcm/send/abc",
+      "https://user:pass@fcm.googleapis.com/fcm/send/abc",
+      "https://localhost/push",
+      "https://internal.local/push",
+      "https://127.0.0.1/push",
+      "https://169.254.169.254/latest/meta-data",
+      "https://100.64.0.1/push",
+      "https://[::1]/push",
+      "https://[fc00::1]/push",
+      "https://[fd12::1]/push",
+      "https://[fe80::1]/push",
+      "https://[::ffff:127.0.0.1]/push",
+    ]) {
+      expect(isAllowedPushEndpoint({ endpoint })).toBe(false);
+    }
   });
 });
 

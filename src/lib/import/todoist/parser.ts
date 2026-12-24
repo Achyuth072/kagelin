@@ -145,7 +145,8 @@ export function parseTodoistCsv(csvContent: string): ParseTodoistResult {
         : undefined;
 
     const rawIndent = indentIndex !== -1 ? parseInt(row[indentIndex], 10) : NaN;
-    const indent = !isNaN(rawIndent) && rawIndent >= 1 ? rawIndent : 1;
+    const indent =
+      !isNaN(rawIndent) && rawIndent >= 1 ? Math.min(rawIndent, 10) : 1;
 
     const rawDuration =
       durationIndex !== -1 ? parseFloat(row[durationIndex]) : NaN;
