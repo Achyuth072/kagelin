@@ -1,4 +1,4 @@
-import { statSync } from "fs";
+import { readFileSync, statSync } from "fs";
 import { join } from "path";
 import { test, expect } from "@playwright/test";
 
@@ -6,6 +6,20 @@ import { test, expect } from "@playwright/test";
 
 const BASE = "http://localhost:3000";
 const WASM_BYTES = statSync(join(process.cwd(), "public/sql-wasm.wasm")).size;
+
+test.describe("service worker bundle self-containment", () => {
+  test("bundles libsodium inline without webpack async chunk loaders", () => {
+    const swSource = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
+    expect(
+      swSource,
+      "public/sw.js must not emit webpack async chunks; browsers forbid importScripts() after SW install",
+    ).not.toContain("webpackChunk_N_E");
+    expect(
+      swSource,
+      "public/sw.js must bundle libsodium inline so push notifications can decrypt",
+    ).toContain("crypto_aead_xchacha20poly1305_ietf_decrypt");
+  });
+});
 
 test.describe("service worker delivery of the sql.js binary", () => {
   test.setTimeout(90_000);

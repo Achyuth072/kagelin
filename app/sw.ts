@@ -18,6 +18,11 @@ import {
   type NotificationData,
 } from "@/lib/sw/notificationClickHandler";
 import { hasWasmMagicBytes } from "@/lib/sw/wasmIntegrity";
+import sodium from "libsodium-wrappers-sumo";
+import { primeSodium } from "@/lib/crypto/sodium";
+
+// Bundle libsodium into sw.js so push decryption never invokes importScripts() after install.
+primeSodium(sodium);
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
