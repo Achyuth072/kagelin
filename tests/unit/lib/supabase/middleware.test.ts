@@ -147,3 +147,46 @@ describe("updateSession direct guest entry and /robots.txt", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 });
+
+describe("updateSession guest cookie route scoping", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    "/",
+    "/calendar",
+    "/habits/abc",
+    "/focus",
+    "/settings",
+    "/share",
+    "/stats",
+    "/api/webdav/backup.zip",
+    "/api/telemetry",
+  ])("allows guest cookie on %s without calling getClaims", async (path) => {
+    const req = new NextRequest(`http://localhost:3000${path}`, {
+      headers: { cookie: "kanso_guest_mode=true" },
+    });
+
+    const res = await updateSession(req);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(mockGetClaims).not.toHaveBeenCalled();
+  });
+
+  it.each(["/admin/metrics", "/api/tasks"])(
+    "does not let guest cookie bypass auth redirect on %s",
+    async (path) => {
+      mockGetClaims.mockResolvedValue({ data: null, error: null });
+      const req = new NextRequest(`http://localhost:3000${path}`, {
+        headers: { cookie: "kanso_guest_mode=true" },
+      });
+
+      const res = await updateSession(req);
+
+      expect(res.status).toBe(307);
+      expect(res.headers.get("location")).toContain("/login");
+    },
+  );
+});

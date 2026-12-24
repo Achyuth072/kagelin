@@ -1,11 +1,31 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const GUEST_ROUTE_PREFIXES = [
+  "/calendar",
+  "/focus",
+  "/habits",
+  "/settings",
+  "/share",
+  "/stats",
+  "/api/webdav",
+  "/api/telemetry",
+] as const;
+
+function isGuestAllowedRoute(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return GUEST_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const isGuest = request.cookies.get("kanso_guest_mode")?.value === "true";
-  if (isGuest) {
+  const isGuestAllowed =
+    isGuest && isGuestAllowedRoute(request.nextUrl.pathname);
+  if (isGuestAllowed) {
     return supabaseResponse;
   }
 
@@ -82,7 +102,7 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   }
 
-  if (error && !isPublicRoute && !isGuest) {
+  if (error && !isPublicRoute && !isGuestAllowed) {
     // Redirecting while offline creates an infinite loop.
     const isNetworkError =
       error.message?.toLowerCase().includes("fetch") ||
@@ -97,7 +117,7 @@ export async function updateSession(request: NextRequest) {
     return redirectToLogin();
   }
 
-  if (!user && !isPublicRoute && !isGuest) {
+  if (!user && !isPublicRoute && !isGuestAllowed) {
     return redirectToLogin();
   }
 
