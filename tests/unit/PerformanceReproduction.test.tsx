@@ -55,6 +55,7 @@ vi.mock("@/lib/calendar/store", () => ({
 }));
 vi.mock("@/components/TimerProvider", () => ({
   useTimer: () => ({ start: vi.fn() }),
+  useTimerActions: () => ({ stop: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),

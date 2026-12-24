@@ -96,6 +96,9 @@ vi.mock("@/components/TimerProvider", () => ({
     resume: vi.fn(),
     status: "idle",
   }),
+  useTimerActions: () => ({
+    stop: vi.fn(),
+  }),
 }));
 
 // Mock TaskItem component (use correct alias path)

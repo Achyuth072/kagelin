@@ -50,6 +50,9 @@ vi.mock("@/components/TimerProvider", () => ({
   useTimer: () => ({
     start: vi.fn(),
   }),
+  useTimerActions: () => ({
+    stop: vi.fn(),
+  }),
 }));
 
 vi.mock("@dnd-kit/core", async () => {

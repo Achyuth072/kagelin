@@ -114,6 +114,7 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
 
 vi.mock("@/components/TimerProvider", () => ({
   useTimer: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
+  useTimerActions: vi.fn(() => ({ stop: vi.fn() })),
 }));
 
 vi.mock("@/components/TaskActionsProvider", () => ({

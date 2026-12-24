@@ -8,6 +8,7 @@ import noUnboundedSupabaseSelect from "./eslint-rules/no-unbounded-supabase-sele
 import noElevatedMatteTokens from "./eslint-rules/no-elevated-matte-tokens.mjs";
 import noGhostDestructiveButton from "./eslint-rules/no-ghost-destructive-button.mjs";
 import lucideStrokeWidth from "./eslint-rules/lucide-stroke-width.mjs";
+import noRawTimerStoreActions from "./eslint-rules/no-raw-timer-store-actions.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -158,6 +159,7 @@ const eslintConfig = defineConfig([
           "no-elevated-matte-tokens": noElevatedMatteTokens,
           "no-ghost-destructive-button": noGhostDestructiveButton,
           "lucide-stroke-width": lucideStrokeWidth,
+          "no-raw-timer-store-actions": noRawTimerStoreActions,
         },
       },
     },
@@ -175,6 +177,14 @@ const eslintConfig = defineConfig([
       "local/no-elevated-matte-tokens": "error",
       "local/no-ghost-destructive-button": "error",
       "local/lucide-stroke-width": "error",
+      "local/no-raw-timer-store-actions": "error",
+    },
+  },
+  // useFocusTimer.ts owns the synced wrapper around raw timerStore actions.
+  {
+    files: ["src/lib/hooks/useFocusTimer.ts"],
+    rules: {
+      "local/no-raw-timer-store-actions": "off",
     },
   },
   // src/components/ui contains primitives (Radix wrappers) which own base styling.

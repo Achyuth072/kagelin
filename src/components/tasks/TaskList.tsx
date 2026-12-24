@@ -64,6 +64,7 @@ const TaskBoard = dynamic(
   },
 );
 import { useTimerStore } from "@/lib/store/timerStore";
+import { useTimerActions } from "@/components/TimerProvider";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -255,6 +256,7 @@ function TaskListBase({
   const { openAddTask } = useTaskActions();
   const { trigger: triggerHaptic } = useHaptic();
   const setActiveTaskId = useTimerStore((state) => state.setActiveTaskId);
+  const { stop: stopTimer } = useTimerActions();
 
   const projectsMap = useMemo(() => {
     const map = new Map<string, Project>();
@@ -757,7 +759,7 @@ function TaskListBase({
         const timerState = useTimerStore.getState().state;
         triggerHaptic("thud");
         if (timerState.isRunning && timerState.activeTaskId === task.id) {
-          useTimerStore.getState().stop();
+          stopTimer();
           return;
         }
         useTimerStore.getState().setActiveTaskId(task.id);

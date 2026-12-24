@@ -72,6 +72,10 @@ vi.mock("@/components/tasks/TaskGhost", () => ({
 }));
 vi.mock("@/components/tasks/TaskSheet", () => ({ default: () => null }));
 
+vi.mock("@/components/TimerProvider", () => ({
+  useTimer: () => ({ start: vi.fn(), stop: vi.fn() }),
+  useTimerActions: () => ({ stop: vi.fn() }),
+}));
 vi.mock("@/components/TaskActionsProvider", () => ({
   useTaskActions: () => ({ openAddTask: vi.fn(), isAddTaskOpen: false }),
 }));

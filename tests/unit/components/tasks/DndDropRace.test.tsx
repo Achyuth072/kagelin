@@ -191,6 +191,7 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
 
 vi.mock("@/components/TimerProvider", () => ({
   useTimer: () => ({ start: vi.fn() }),
+  useTimerActions: () => ({ stop: vi.fn() }),
 }));
 
 // 5 active tasks in non-evening section, no groups
