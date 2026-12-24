@@ -50,7 +50,7 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
   <img src="public/screenshots/habits-side-by-side.webp" alt="Habits on desktop and mobile" width="80%" />
 </p>
 
-See [all screenshots](docs/screenshots.md) (Calendar, Focus Timer, and Command Palette).
+See [all screenshots](docs/screenshots.md) (Kanban Board, Calendar, Focus Timer, Stats & Insights, Command Palette, and Settings).
 
 ## Why Kagelin
 
