@@ -257,15 +257,12 @@ self.addEventListener("notificationclick", (event) => {
 
 // Chrome Android auto-rotates push subscriptions.
 self.addEventListener("pushsubscriptionchange", (event) => {
-  console.log("[SW] Push subscription change detected");
-
   event.waitUntil(
     (async () => {
       try {
         const existingSubscription =
           await self.registration.pushManager.getSubscription();
         if (existingSubscription) {
-          console.log("[SW] Unsubscribing from old push subscription");
           await existingSubscription.unsubscribe();
         }
 
@@ -317,8 +314,6 @@ self.addEventListener("pushsubscriptionchange", (event) => {
           );
           return;
         }
-
-        console.log("[SW] Push subscription re-synced successfully");
       } catch (err) {
         console.error("[SW] Failed to re-sync push subscription:", err);
         throw err;
