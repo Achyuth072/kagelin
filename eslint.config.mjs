@@ -9,6 +9,9 @@ import noElevatedMatteTokens from "./eslint-rules/no-elevated-matte-tokens.mjs";
 import noGhostDestructiveButton from "./eslint-rules/no-ghost-destructive-button.mjs";
 import lucideStrokeWidth from "./eslint-rules/lucide-stroke-width.mjs";
 import noRawTimerStoreActions from "./eslint-rules/no-raw-timer-store-actions.mjs";
+import noUnguardedAnimatePulse from "./eslint-rules/no-unguarded-animate-pulse.mjs";
+import noRawNumberInput from "./eslint-rules/no-raw-number-input.mjs";
+import noDirectSupabaseFrom from "./eslint-rules/no-direct-supabase-from.mjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -160,6 +163,9 @@ const eslintConfig = defineConfig([
           "no-ghost-destructive-button": noGhostDestructiveButton,
           "lucide-stroke-width": lucideStrokeWidth,
           "no-raw-timer-store-actions": noRawTimerStoreActions,
+          "no-unguarded-animate-pulse": noUnguardedAnimatePulse,
+          "no-raw-number-input": noRawNumberInput,
+          "no-direct-supabase-from": noDirectSupabaseFrom,
         },
       },
     },
@@ -178,6 +184,25 @@ const eslintConfig = defineConfig([
       "local/no-ghost-destructive-button": "error",
       "local/lucide-stroke-width": "error",
       "local/no-raw-timer-store-actions": "error",
+      "local/no-unguarded-animate-pulse": "error",
+    },
+  },
+  {
+    files: ["src/**/*.tsx", "app/**/*.tsx"],
+    ignores: [
+      "src/components/ui/number-field.tsx",
+      "src/components/FocusSettingsDialog.tsx",
+      "src/components/settings/SettingsClient.tsx",
+    ],
+    rules: {
+      "local/no-raw-number-input": "error",
+    },
+  },
+  {
+    files: ["src/components/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+    ignores: ["app/api/**"],
+    rules: {
+      "local/no-direct-supabase-from": "warn",
     },
   },
   // useFocusTimer.ts owns the synced wrapper around raw timerStore actions.

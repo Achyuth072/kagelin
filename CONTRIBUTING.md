@@ -82,7 +82,6 @@ This runs Prettier format checks, strict ESLint (`lint:strict`), TypeScript type
 npm run test         # Vitest in watch mode
 npm run e2e          # Playwright end-to-end tests
 npm run dead-code    # Knip scan for unused exports
-npm run ast-grep     # Repo-specific structural AST lint rules
 ```
 
 ---
