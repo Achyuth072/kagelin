@@ -61,3 +61,16 @@ data off the device without giving it to us. That is the whole feature.
 - Users who want genuine cross-device convergence are pointed at the premium
   tier, not at WebDAV. This is a product boundary we are choosing, and the copy
   should say so plainly rather than implying WebDAV half-does it.
+
+## Amended — Vault carve-out for Notes
+
+The rejection of a "registered but local-only" mode above continues to apply
+unconditionally to **Tasks**, **Habits**, **Projects**, **Focus logs**, and
+**Calendar Events**, which depend on cloud Postgres rows for server-scheduled
+reminders and briefings. **Notes** (the Markdown **Vault**) are explicitly
+carved out as local-first on both **Guest** and **Registered (free)** accounts,
+with E2EE **Cloud Vault Sync** gated to **Premium** (and `/data` disk storage on
+**Self-Hosted**). Notes have no server-side triggers or push reminders, and
+keeping free-tier notes off Supabase Postgres protects Free-tier database and
+egress limits. See
+[ADR 0035](0035-local-first-markdown-vault-and-notes.md).

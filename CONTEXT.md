@@ -224,6 +224,13 @@ One exception is automatic: a **Stale device** is Locked when the server next
 refuses its write. Its key has been replaced, so staying unlocked would only make
 every save fail.
 
+For an unsynced local **Vault** (on **Guest** or **Registered (free)** accounts,
+whether in a user-owned disk folder or browser OPFS), Locking hides the Notes UI
+without deleting the user's sole local copy on device; when **Cloud Vault Sync**
+(**Premium**) is enabled, Locking purges the cached decrypted browser Vault
+alongside other cloud-synced caches. See
+`docs/adr/0035-local-first-markdown-vault-and-notes.md`.
+
 _Avoid_: "log out to lock", which implies one is a way of doing the other.
 
 ### Content key
@@ -287,10 +294,15 @@ An unregistered user. Data is local-only, with **Backup** export/import and
 
 Guest is Kagelin's **local-only tier**, not a trial state to graduate out of. A
 person who wants their data never to reach Kagelin's servers is already served:
-stay a Guest, and back up to a server you own. There is deliberately no
-"registered but local-only" mode — an account whose content stays on the device
+stay a Guest, and back up to a server you own. For scheduled productivity data
+(Tasks, Habits, Calendar Events, and Focus), there is deliberately no
+"registered but local-only" mode — an account whose tasks stay on the device
 would be a Guest that also cannot receive reminders, since reminders are
-scheduled from the data server-side.
+scheduled from the data server-side. **Notes** (the **Vault**) are the one
+explicit carve-out: because notes have no server-side triggers or reminders, a
+Registered (free) user's Vault stays local until they opt into **Cloud Vault
+Sync** on **Premium** (see
+`docs/adr/0035-local-first-markdown-vault-and-notes.md`).
 
 **Encrypted content is not that mode**, and the two must not be collapsed. An
 encrypted Registered account's rows _do_ reach Kagelin's servers; the server
@@ -326,12 +338,13 @@ content is plaintext by default, with optional setup-time encryption.)
 ### Premium (paid)
 
 A registered user with the Premium entitlement. Adds realtime cross-device
-mirroring and background auto-sync on top of the registered-free capabilities.
-The line is **work Kagelin's servers do while the app is shut**, not reach:
-push delivery is registered-free, because a queued notification costs a row,
-while mirroring and scheduled sync cost ongoing compute per user. Usually paid for, but a **founding grant** confers
-the same entitlement without payment — the tier records the entitlement, never
-its source.
+mirroring, background auto-sync, and **Cloud Vault Sync** (for **Notes**) on top
+of the registered-free capabilities. The line is **ongoing server cost per
+user** — work Kagelin's servers do while the app is shut (mirroring, scheduled
+sync) or unbounded per-user storage and egress (encrypted notes and attachments),
+not reach: push delivery is registered-free because a queued notification costs
+a row. Usually paid for, but a **founding grant** confers the same entitlement
+without payment — the tier records the entitlement, never its source.
 
 ---
 
@@ -839,13 +852,17 @@ _Avoid_: "stats" for a per-item view.
 
 Three distinct things that say "export" or "import":
 
-- **Backup** — full portability: the complete dataset as a ZIP (JSON + ICS),
-  round-trips with Import across **Guest**, **Kagelin Cloud**, and
-  **Self-Hosted**. **One artifact, however it travels.** The file a
-  **WebDAV backup** leaves on the user's own server is the same ZIP the Export
-  button produces — pull it off that server, hand it to Import, and it restores.
-  A second, WebDAV-only format would make the escape hatch a dead end, since the
-  file would only be readable by the button that wrote it.
+- **Backup** — full portability for structured productivity data (Tasks,
+  Projects, Habits, Entries, Focus logs, Calendar Events, Settings): the
+  complete dataset as a ZIP (JSON + ICS), round-trips with Import across
+  **Guest**, **Kagelin Cloud**, and **Self-Hosted**. **One artifact, however it
+  travels.** The file a **WebDAV backup** leaves on the user's own server is the
+  same ZIP the Export button produces — pull it off that server, hand it to
+  Import, and it restores. A second, WebDAV-only format would make the escape
+  hatch a dead end, since the file would only be readable by the button that
+  wrote it. A user's **Vault** (Markdown notes and attachments) is exported and
+  imported separately as its own Vault ZIP rather than embedded inside the
+  structured Backup JSON.
 - **Stats export** — a read-only analytics extract (CSV daily rollup / JSON stats
   payload), scoped to the current period or one item's Insights. Not a backup;
   does not round-trip.
@@ -1181,3 +1198,61 @@ pull can recognise a just-created event and adopt its `remote_id` / `etag` witho
 inserting a duplicate. Distinct from `remote_id` (the provider's own event
 identifier) and from `id` (the local DB primary key, which happens to be the same
 value).
+
+---
+
+## Notes _(planned — ADR 0035)_
+
+### Vault
+
+The user's local-first collection of Markdown files and attached assets (`Daily
+Notes`, `Periodic Notes`, standalone `Notes`, and `assets/`). On **Guest** and
+**Registered (free)** accounts, the Vault lives strictly on the user's device
+(user-owned folder on native shells and supported desktop browsers, or
+browser-managed local file storage elsewhere) and never consumes Kagelin Cloud
+storage. On **Self-Hosted**, the Vault lives directly on the owner's `/data`
+volume. On **Premium**, the Vault can opt into **Cloud Vault Sync**.
+_Avoid_: calling the Vault a "notebook" or "database"; _avoid_: implying strict
+external Obsidian compatibility (the Vault is Obsidian-_style_ in layout and
+feel, not an Obsidian plugin).
+
+### Daily Note
+
+A date-anchored Markdown page (`YYYY-MM-DD`) in the **Vault** representing one
+calendar day's reflection and notes. Untouched days write no file. Every Daily
+Note pairs with a read-only **Day Ledger** for that date and can be opened from
+the Today Bar, **Close the Day**, `/calendar`, or `/notes`.
+_Avoid_: "journal entry" as a separate entity disconnected from Notes.
+
+### Periodic Note
+
+A calendar-period Markdown rollup (`Weekly` or `Monthly`) in the **Vault**
+paired with a deterministic, read-only **Day Ledger** aggregated over that
+period.
+
+### Note
+
+A standalone, non-date-anchored Markdown page in the **Vault** (e.g. project
+docs, meeting notes, evergreen ideas). Notes can link to other Notes and
+reference Tasks, Habits, Projects, or Events to surface backlinks in their
+inspectors.
+
+### Day Ledger
+
+The read-only, deterministic (zero-AI) summary of a day or period projected
+client-side alongside a **Daily Note** or **Periodic Note** — showing completed
+Tasks, **Log a Win** items, **Postponements**, Habit **Entries** (done, skipped,
+and notes), Calendar Events / **Meeting load**, and Focus time. Like a **Habit
+Block** (ADR 0032), a Day Ledger is derived purely from existing records and
+never creates duplicate rows.
+_Avoid_: "daily summary" or "AI recap".
+
+### Cloud Vault Sync
+
+End-to-end encrypted cross-device synchronization of a user's **Vault**
+(Markdown files and `assets/`) on **Kagelin Cloud**. A **Premium** capability
+(not yet built) because long-form notes and binary attachments carry ongoing
+storage and egress cost. Uses optimistic concurrency with visible **Conflict
+copies** rather than server-side merging or CRDTs.
+_Avoid_: "note backup" (exporting a Vault ZIP is backup; Cloud Vault Sync is
+cross-device convergence).
