@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, dev]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -14,9 +17,9 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: "npm"
@@ -32,9 +35,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: "npm"
@@ -43,7 +46,7 @@ jobs:
         env:
           HUSKY: 0
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .next/cache
           key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -55,7 +58,7 @@ jobs:
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build self-hosted Docker image
         run: docker build -t kagelin:smoke .
@@ -88,7 +91,7 @@ jobs:
           node -e '
             const raw = process.argv[1].split("/")[0].trim();
             const m = raw.match(/^([\d.]+)\s*(KiB|MiB|GiB|kB|MB|GB)$/i);
-            if (!m) process.exit(0);
+            if (!m) { console.error(`Unparseable docker stats memory usage: ${raw}`); process.exit(1); }
             const val = Number(m[1]);
             const unit = m[2].toLowerCase();
             const mib = unit === "gib" || unit === "gb" ? val * 1024 : unit === "kib" || unit === "kb" ? val / 1024 : val;
