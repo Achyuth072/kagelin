@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -88,6 +89,18 @@ function acceptsGzip(acceptEncoding: string | null): boolean {
   return /\bgzip\b(?!\s*;\s*q=0(?:\.0+)?\b)/i.test(acceptEncoding);
 }
 
+function injectScriptNonce(html: string, nonce: string): string {
+  // Match complete <script>...</script> elements so literal "<script" inside
+  // inline JS strings (e.g. RSC payloads) is never rewritten.
+  return html.replace(
+    /<script(\b[^>]*)>([\s\S]*?)<\/script>/gi,
+    (match, attrs: string, body: string) => {
+      if (/\bnonce\s*=/i.test(attrs)) return match;
+      return `<script nonce="${nonce}"${attrs}>${body}</script>`;
+    },
+  );
+}
+
 function serveStaticFile(
   staticDir: string,
   reqPath: string,
@@ -150,6 +163,29 @@ function serveStaticFile(
       if (varyParts.length > 0) {
         headers.Vary = varyParts.join(", ");
       }
+      const isHtml = ext === ".html";
+      if (isHtml) {
+        const nonce = crypto.randomBytes(16).toString("base64");
+        const htmlCsp = contentSecurityPolicyHeader({
+          selfHosted: true,
+          nonce,
+        });
+        headers[htmlCsp.key] = htmlCsp.value;
+        const noncedRaw = Buffer.from(
+          injectScriptNonce(fs.readFileSync(fullPath, "utf8"), nonce),
+          "utf8",
+        );
+        let body: Buffer = noncedRaw;
+        if (acceptsGzip(acceptEncoding) && noncedRaw.length >= MIN_GZIP_BYTES) {
+          body = zlib.gzipSync(noncedRaw);
+          headers["Content-Encoding"] = "gzip";
+        }
+        return new Response(new Uint8Array(body), {
+          status: 200,
+          headers,
+        });
+      }
+
       let body: Buffer;
       if (compressible && acceptsGzip(acceptEncoding)) {
         const cached = isImmutable ? gzipCache?.get(fullPath) : undefined;
@@ -184,11 +220,18 @@ function serveStaticFile(
 
   const notFound = path.resolve(resolvedRoot, "404.html");
   if (fs.existsSync(notFound)) {
-    return new Response(fs.readFileSync(notFound), {
+    const nonce = crypto.randomBytes(16).toString("base64");
+    const htmlCsp = contentSecurityPolicyHeader({ selfHosted: true, nonce });
+    const noncedHtml = injectScriptNonce(
+      fs.readFileSync(notFound, "utf8"),
+      nonce,
+    );
+    return new Response(noncedHtml, {
       status: 404,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",
+        [htmlCsp.key]: htmlCsp.value,
       },
     });
   }
@@ -265,7 +308,9 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     c.res.headers.set("X-Frame-Options", "DENY");
     c.res.headers.set("X-Content-Type-Options", "nosniff");
     c.res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    c.res.headers.set(selfHostedCsp.key, selfHostedCsp.value);
+    if (!c.res.headers.has(selfHostedCsp.key)) {
+      c.res.headers.set(selfHostedCsp.key, selfHostedCsp.value);
+    }
     if (isRequestHttps(c.req.raw, trustProxy)) {
       c.res.headers.set(
         "Strict-Transport-Security",

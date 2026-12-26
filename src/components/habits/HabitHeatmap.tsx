@@ -143,7 +143,6 @@ export const HabitHeatmap = React.memo(function HabitHeatmap({
         }
         showColorLegend={false}
         showMonthLabels={false}
-        showTotalCount={false}
         labels={{
           months: [
             "Jan",
@@ -159,8 +158,6 @@ export const HabitHeatmap = React.memo(function HabitHeatmap({
             "Nov",
             "Dec",
           ],
-          weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-          totalCount: "{{count}} completions in {{year}}",
           legend: {
             less: "Less",
             more: "More",

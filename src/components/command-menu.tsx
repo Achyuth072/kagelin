@@ -947,7 +947,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         </div>
                         {parsedQuickEvent &&
                           parsedQuickEvent.tokens.length > 0 && (
-                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                            <div className="flex items-center gap-1 flex-wrap pl-7.5">
                               {parsedQuickEvent.tokens.map((token) => (
                                 <span
                                   key={token.key}
@@ -981,7 +981,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         </div>
                         {parsedQuickHabit &&
                           parsedQuickHabit.tokens.length > 0 && (
-                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                            <div className="flex items-center gap-1 flex-wrap pl-7.5">
                               {parsedQuickHabit.tokens.map((token) => (
                                 <span
                                   key={token.key}
@@ -1068,7 +1068,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         </div>
                         {parsedQuickCapture &&
                           parsedQuickCapture.tokens.length > 0 && (
-                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                            <div className="flex items-center gap-1 flex-wrap pl-7.5">
                               {parsedQuickCapture.tokens.map((token) => (
                                 <TokenPreviewChip
                                   key={token.key}
@@ -1695,8 +1695,8 @@ function TokenPreviewChip({
         className={
           isLink
             ? isBulk
-              ? "max-w-[160px] truncate"
-              : "max-w-[200px] truncate"
+              ? "max-w-40 truncate"
+              : "max-w-50 truncate"
             : undefined
         }
       >

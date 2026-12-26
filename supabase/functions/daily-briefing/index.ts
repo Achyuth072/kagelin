@@ -5,19 +5,13 @@ import {
   type BriefingInput,
 } from "../_shared/compose-briefing.ts";
 import { describeError, toErrorMessage } from "../_shared/errors.ts";
-import { isServiceRoleAuthorized } from "../_shared/auth.ts";
+import { requireServiceRole } from "../_shared/auth.ts";
 
 serve(async (req: Request) => {
   try {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    if (
-      !isServiceRoleAuthorized(req.headers.get("Authorization"), serviceRoleKey)
-    ) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        headers: { "Content-Type": "application/json" },
-        status: 401,
-      });
-    }
+    const unauthorized = requireServiceRole(req, serviceRoleKey);
+    if (unauthorized) return unauthorized;
 
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",

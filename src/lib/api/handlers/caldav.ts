@@ -1,5 +1,6 @@
 import { encryptSecret, decryptSecret } from "@/lib/crypto/server-secret";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { readStreamWithCap } from "./stream";
 import {
   resolveSafeTarget,
   SsrfBlockedError,
@@ -194,16 +195,13 @@ async function fetchDiscoveryWithRedirects(
 ): Promise<{ response: CalDavUpstreamResponse; finalUrl: URL }> {
   const fetchImpl = deps.fetchFn ?? ssrfSafeFetch;
   let currentUrl = await validateAndResolveUrl(initialUrl, deps);
-  const sendAuth = true;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
     const headers = new Headers({
       "Content-Type": "application/xml; charset=utf-8",
       Depth: depth,
+      Authorization: authHeader,
     });
-    if (sendAuth) {
-      headers.set("Authorization", authHeader);
-    }
 
     const bodyBuffer = new TextEncoder().encode(bodyText).buffer;
     const response = await fetchImpl(
@@ -670,36 +668,6 @@ function hasPathSmuggling(rawPath: string, segments: string[]): boolean {
     }
   }
   return false;
-}
-
-async function readStreamWithCap(
-  stream: ReadableStream<Uint8Array>,
-  maxBytes: number,
-  onLimitExceeded: () => Error,
-): Promise<Uint8Array> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw onLimitExceeded();
-    }
-    chunks.push(value);
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return combined;
 }
 
 async function readBodyWithCap(

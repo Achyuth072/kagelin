@@ -10,8 +10,6 @@ export interface Activity {
 
 export interface ActivityCalendarLabels {
   months?: string[];
-  weekdays?: string[];
-  totalCount?: string;
   legend?: {
     less?: string;
     more?: string;
@@ -31,7 +29,6 @@ export interface ActivityCalendarProps {
   fontSize?: number;
   showColorLegend?: boolean;
   showMonthLabels?: boolean;
-  showTotalCount?: boolean;
   labels?: ActivityCalendarLabels;
   renderBlock?: (
     block: React.ReactElement<React.SVGProps<SVGRectElement>>,
@@ -132,6 +129,30 @@ function buildWeeks(data: Activity[]): Array<Array<Activity | null>> {
   return weeks;
 }
 
+function computeMonthMarkers(
+  weeks: Array<Array<Activity | null>>,
+  months: string[],
+): Array<{ weekIndex: number; label: string }> {
+  const markers: Array<{ weekIndex: number; label: string }> = [];
+  let lastMonth = -1;
+  let lastWeekIndex = -3;
+
+  weeks.forEach((week, weekIndex) => {
+    const firstDay = week.find((d): d is Activity => d !== null);
+    if (!firstDay) return;
+    const month = Number(firstDay.date.slice(5, 7)) - 1;
+    if (month !== lastMonth) {
+      if (weekIndex - lastWeekIndex >= 3) {
+        markers.push({ weekIndex, label: months[month] ?? "" });
+        lastWeekIndex = weekIndex;
+        lastMonth = month;
+      }
+    }
+  });
+
+  return markers;
+}
+
 export function ActivityCalendar({
   data,
   theme,
@@ -145,7 +166,7 @@ export function ActivityCalendar({
   labels,
   renderBlock,
 }: ActivityCalendarProps) {
-  const weeks = React.useMemo(() => buildWeeks(data), [data]);
+  const weeks = buildWeeks(data);
   const palette = colorScheme === "dark" ? theme.dark : theme.light;
   const months = labels?.months ?? DEFAULT_MONTHS;
 
@@ -154,27 +175,9 @@ export function ActivityCalendar({
   const width = Math.max(blockSize, weeks.length * step - blockMargin);
   const height = labelHeight + 7 * step - blockMargin;
 
-  const monthMarkers = React.useMemo(() => {
-    if (!showMonthLabels) return [];
-    const markers: Array<{ weekIndex: number; label: string }> = [];
-    let lastMonth = -1;
-    let lastWeekIndex = -3;
-
-    weeks.forEach((week, weekIndex) => {
-      const firstDay = week.find((d): d is Activity => d !== null);
-      if (!firstDay) return;
-      const month = Number(firstDay.date.slice(5, 7)) - 1;
-      if (month !== lastMonth) {
-        if (weekIndex - lastWeekIndex >= 3) {
-          markers.push({ weekIndex, label: months[month] ?? "" });
-          lastWeekIndex = weekIndex;
-          lastMonth = month;
-        }
-      }
-    });
-
-    return markers;
-  }, [weeks, showMonthLabels, months]);
+  const monthMarkers = showMonthLabels
+    ? computeMonthMarkers(weeks, months)
+    : [];
 
   return (
     <div data-slot="activity-calendar">

@@ -11,10 +11,7 @@ import {
   type NotificationType,
 } from "../_shared/push-delivery.ts";
 import { describeError } from "../_shared/errors.ts";
-import {
-  isAllowedPushEndpoint,
-  isServiceRoleAuthorized,
-} from "../_shared/auth.ts";
+import { isAllowedPushEndpoint, requireServiceRole } from "../_shared/auth.ts";
 
 interface QueueRow {
   id: string;
@@ -41,14 +38,8 @@ interface Subscription {
 serve(async (req: Request) => {
   try {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    if (
-      !isServiceRoleAuthorized(req.headers.get("Authorization"), serviceRoleKey)
-    ) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        headers: { "Content-Type": "application/json" },
-        status: 401,
-      });
-    }
+    const unauthorized = requireServiceRole(req, serviceRoleKey);
+    if (unauthorized) return unauthorized;
 
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",

@@ -158,7 +158,6 @@ export function StatsClient() {
             value={`${stats?.totalFocusHours || 0}h`}
             icon={Clock}
             trend={hasComparison ? stats?.trends?.focus : undefined}
-            isolate={false}
             ariaLabel="Inspect focus sessions for this period"
             onClick={() =>
               setDrilldownTarget({
@@ -172,7 +171,6 @@ export function StatsClient() {
             title="Sessions"
             value={stats?.totalSessions?.toString() || "0"}
             icon={Zap}
-            isolate={false}
             ariaLabel="Inspect focus sessions for this period"
             onClick={() =>
               setDrilldownTarget({
@@ -187,7 +185,6 @@ export function StatsClient() {
             value={stats?.tasksCompleted?.toString() || "0"}
             icon={CheckCircle2}
             trend={hasComparison ? stats?.trends?.tasks : undefined}
-            isolate={false}
             ariaLabel="Inspect completed tasks for this period"
             onClick={() =>
               setDrilldownTarget({
@@ -201,21 +198,18 @@ export function StatsClient() {
             title="Streak"
             value={`${stats?.currentStreak || 0}d`}
             icon={Flame}
-            isolate={false}
           />
           <MetricCard
             title="Rate"
             value={`${stats?.completionRate || 0}%`}
             icon={Target}
             trend={hasComparison ? stats?.trends?.rate : undefined}
-            isolate={false}
           />
           <MetricCard
             title="Habits"
             value={stats?.habitReps?.toString() || "0"}
             icon={Repeat}
             trend={hasComparison ? stats?.trends?.habitReps : undefined}
-            isolate={false}
           />
         </div>
 

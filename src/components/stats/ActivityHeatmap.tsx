@@ -48,7 +48,6 @@ const CALENDAR_LABELS = {
     "Nov",
     "Dec",
   ],
-  weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   legend: {
     less: "Less",
     more: "More",
@@ -193,7 +192,6 @@ export function ActivityHeatmap({
                   fontSize={13}
                   showColorLegend={true}
                   showMonthLabels={true}
-                  showTotalCount={false}
                   labels={CALENDAR_LABELS}
                   renderBlock={(block, activity) => {
                     const tooltip = renderTooltip(activity);

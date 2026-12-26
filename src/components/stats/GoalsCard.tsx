@@ -120,7 +120,6 @@ export function GoalsCard({ className }: GoalsCardProps) {
                     <span className="inline-flex items-baseline justify-center whitespace-nowrap text-sm font-mono font-bold text-foreground tabular-nums">
                       <AnimatedNumber
                         value={displayValue}
-                        isolate={false}
                         className="tabular-nums"
                       />
                       /{ring.target}

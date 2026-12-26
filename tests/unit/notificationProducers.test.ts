@@ -378,7 +378,7 @@ describe("daily-briefing", () => {
   });
 
   it("requires constant-time service-role bearer auth without wildcard CORS", () => {
-    expect(dailyBriefing).toContain("isServiceRoleAuthorized(");
+    expect(dailyBriefing).toContain("requireServiceRole(");
     expect(dailyBriefing).not.toContain("Access-Control-Allow-Origin");
     expect(dailyBriefing).not.toContain('req.method === "OPTIONS"');
   });
@@ -392,7 +392,7 @@ describe("process-queue", () => {
   });
 
   it("requires constant-time service-role bearer auth without wildcard CORS", () => {
-    expect(processQueue).toContain("isServiceRoleAuthorized(");
+    expect(processQueue).toContain("requireServiceRole(");
     expect(processQueue).not.toContain("Access-Control-Allow-Origin");
     expect(processQueue).not.toContain('req.method === "OPTIONS"');
   });
@@ -421,6 +421,7 @@ describe("edge function shared auth & push endpoint guard", () => {
       "https://updates.push.services.mozilla.com/wpush/v2/xyz",
       "https://web.push.apple.com/Q123",
       "https://wns2-bl2p.notify.windows.com/w/?token=1",
+      "https://[2606:4700:4700::1111]/push",
     ]) {
       expect(isAllowedPushEndpoint({ endpoint })).toBe(true);
     }
@@ -435,11 +436,20 @@ describe("edge function shared auth & push endpoint guard", () => {
       "https://127.0.0.1/push",
       "https://169.254.169.254/latest/meta-data",
       "https://100.64.0.1/push",
+      "https://240.0.0.1/push",
       "https://[::1]/push",
       "https://[fc00::1]/push",
       "https://[fd12::1]/push",
       "https://[fe80::1]/push",
       "https://[::ffff:127.0.0.1]/push",
+      "https://[::127.0.0.1]/push",
+      "https://[::7f00:1]/push",
+      "https://[::ffff:0:127.0.0.1]/push",
+      "https://[64:ff9b::127.0.0.1]/push",
+      "https://[64:ff9b:1::1]/push",
+      "https://[2001::1]/push",
+      "https://[2002:7f00:1::]/push",
+      "https://[ff02::1]/push",
     ]) {
       expect(isAllowedPushEndpoint({ endpoint })).toBe(false);
     }

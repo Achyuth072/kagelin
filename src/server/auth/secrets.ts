@@ -10,6 +10,33 @@ export interface ServerSecrets {
   credentialEncKey: string;
 }
 
+function writeSecretsAtomically(
+  filePath: string,
+  secrets: ServerSecrets,
+): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.tmp.${process.pid}.${crypto.randomBytes(6).toString("hex")}`;
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(tmpPath, "wx", 0o600);
+    fs.writeFileSync(fd, JSON.stringify(secrets, null, 2), "utf8");
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {}
+    }
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
+    throw err;
+  }
+}
+
 export function loadOrCreateSecrets(secretsPath?: string): ServerSecrets {
   const resolvedPath =
     secretsPath ?? process.env.KAGELIN_SECRETS_PATH ?? "/data/secrets.json";
@@ -37,9 +64,7 @@ export function loadOrCreateSecrets(secretsPath?: string): ServerSecrets {
         vapidPrivateKey: parsed.vapidPrivateKey,
         credentialEncKey: crypto.randomBytes(32).toString("hex"),
       };
-      fs.writeFileSync(resolvedPath, JSON.stringify(backfilled, null, 2), {
-        mode: 0o600,
-      });
+      writeSecretsAtomically(resolvedPath, backfilled);
       return backfilled;
     }
   }
@@ -53,10 +78,7 @@ export function loadOrCreateSecrets(secretsPath?: string): ServerSecrets {
   };
 
   if (resolvedPath !== ":memory:") {
-    fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
-    fs.writeFileSync(resolvedPath, JSON.stringify(secrets, null, 2), {
-      mode: 0o600,
-    });
+    writeSecretsAtomically(resolvedPath, secrets);
   }
 
   return secrets;

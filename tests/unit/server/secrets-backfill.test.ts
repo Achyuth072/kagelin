@@ -26,6 +26,7 @@ describe("loadOrCreateSecrets credentialEncKey backfill", () => {
     expect(secrets.credentialEncKey).toMatch(/^[0-9a-f]{64}$/);
     const stat = fs.statSync(filePath);
     expect(stat.mode & 0o777).toBe(0o600);
+    expect(fs.readdirSync(path.dirname(filePath))).toEqual(["secrets.json"]);
   });
 
   it("lazily backfills credentialEncKey into an existing secrets.json while preserving existing keys", () => {

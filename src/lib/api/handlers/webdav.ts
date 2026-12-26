@@ -1,5 +1,6 @@
 import { SsrfBlockedError, ssrfSafeFetch } from "@/lib/webdav/ssrf-guard";
 import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
+import { readStreamWithCap } from "./stream";
 
 const ALLOWED_METHODS = [
   "GET",
@@ -74,33 +75,16 @@ const WEBDAV_TIMEOUT_MS = 30_000;
 
 class BodyLimitExceededError extends Error {}
 
-async function readStreamWithCap(
+async function readWebDavStream(
   stream: ReadableStream<Uint8Array>,
   maxBytes: number,
 ): Promise<ArrayBuffer> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new BodyLimitExceededError();
-    }
-    chunks.push(value);
-  }
-
-  const combined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return combined.buffer as ArrayBuffer;
+  const bytes = await readStreamWithCap(
+    stream,
+    maxBytes,
+    () => new BodyLimitExceededError(),
+  );
+  return bytes.buffer as ArrayBuffer;
 }
 
 export async function handleWebDavProxy(
@@ -173,7 +157,7 @@ export async function handleWebDavProxy(
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     try {
       if (request.body) {
-        const buf = await readStreamWithCap(request.body, MAX_WEBDAV_BYTES);
+        const buf = await readWebDavStream(request.body, MAX_WEBDAV_BYTES);
         body = buf.byteLength > 0 ? buf : undefined;
       } else {
         const buf = await request.arrayBuffer();
@@ -219,7 +203,7 @@ export async function handleWebDavProxy(
     let responseBody: ArrayBuffer;
     try {
       if (response.body) {
-        responseBody = await readStreamWithCap(response.body, MAX_WEBDAV_BYTES);
+        responseBody = await readWebDavStream(response.body, MAX_WEBDAV_BYTES);
       } else {
         responseBody = await response.arrayBuffer();
         if (responseBody.byteLength > MAX_WEBDAV_BYTES) {

@@ -19,6 +19,7 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { formatOAuthError } from "@/lib/auth/auth-routes";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
@@ -384,20 +385,6 @@ function formatBackupDate(exportedAt: string): string {
   const date = new Date(exportedAt);
   if (Number.isNaN(date.getTime())) return "Unknown date";
   return format(date, "MMM d, yyyy 'at' h:mm a");
-}
-
-function formatOAuthError(code: string): string {
-  switch (code) {
-    case "access_denied":
-      return "Access was denied by the provider.";
-    case "invalid_state":
-    case "state_mismatch":
-      return "Session expired. Please try connecting again.";
-    case "unauthorized":
-      return "Please sign in and try again.";
-    default:
-      return "Please try connecting again.";
-  }
 }
 
 export function BackupSyncSettings() {

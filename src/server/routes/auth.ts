@@ -33,6 +33,10 @@ const changePasswordSchema = z.object({
   password: z.string().min(10).max(256),
 });
 
+// Used on unknown login emails to equalize scrypt verification timing.
+const DUMMY_PASSWORD_SALT = "0".repeat(32);
+const DUMMY_PASSWORD_HASH = "0".repeat(128);
+
 export function createAuthRoutes(deps: RouteDeps): Hono {
   const { db, trustProxy, getSession, requireUser, getRequestClientIp } = deps;
   const router = new Hono();
@@ -160,8 +164,8 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     if (!user) {
       await verifyPassword(
         parsed.data.password,
-        "00000000000000000000000000000000",
-        "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        DUMMY_PASSWORD_SALT,
+        DUMMY_PASSWORD_HASH,
       );
       return apiError(401, "INVALID_CREDENTIALS", "Invalid email or password");
     }

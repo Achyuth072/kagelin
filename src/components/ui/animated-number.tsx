@@ -6,14 +6,10 @@ import { useIsDocumentVisible } from "@/lib/hooks/useIsDocumentVisible";
 export interface AnimatedNumberProps {
   value: number | string;
   format?: Intl.NumberFormatOptions;
-  trend?: number;
   prefix?: string;
   suffix?: string;
-  duration?: number;
   className?: string;
-  isolate?: boolean;
   animated?: boolean;
-  willChange?: boolean;
   "data-testid"?: string;
 }
 

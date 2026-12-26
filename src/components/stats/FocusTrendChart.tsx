@@ -177,19 +177,12 @@ export function FocusTrendChart({
                   {activePoint.tooltipLabel}:
                 </span>
                 <span className="font-mono text-brand-text font-semibold">
-                  <AnimatedNumber
-                    value={activePoint.hours}
-                    suffix="h"
-                    duration={160}
-                  />
+                  <AnimatedNumber value={activePoint.hours} suffix="h" />
                 </span>
                 <span className="text-muted-foreground mx-1.5">•</span>
                 <span>
                   <span className="font-mono">
-                    <AnimatedNumber
-                      value={activePoint.tasksCompleted}
-                      duration={160}
-                    />
+                    <AnimatedNumber value={activePoint.tasksCompleted} />
                   </span>{" "}
                   {activePoint.tasksCompleted === 1 ? "task" : "tasks"}
                 </span>

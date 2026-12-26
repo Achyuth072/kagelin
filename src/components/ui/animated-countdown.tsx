@@ -6,7 +6,6 @@ import { useIsDocumentVisible } from "@/lib/hooks/useIsDocumentVisible";
 export interface AnimatedCountdownProps {
   seconds: number;
   className?: string;
-  willChange?: boolean;
   animated?: boolean;
   isRunning?: boolean;
   "data-testid"?: string;

@@ -16,7 +16,6 @@ interface MetricCardProps {
   };
   // "compact" tightens padding/scale for dense contexts (e.g. insights); "default" is the stats-page scale.
   size?: "default" | "compact";
-  isolate?: boolean;
   className?: string;
   onClick?: () => void;
   ariaLabel?: string;
@@ -29,7 +28,6 @@ export function MetricCard({
   icon: Icon,
   trend,
   size = "default",
-  isolate,
   className,
   onClick,
   ariaLabel,
@@ -72,11 +70,7 @@ export function MetricCard({
             : "text-2xl md:text-4xl",
         )}
       >
-        <AnimatedNumber
-          value={value}
-          isolate={isolate}
-          className="tabular-nums"
-        />
+        <AnimatedNumber value={value} className="tabular-nums" />
         {unit && (
           <span className="ml-1 text-xs font-sans font-medium tracking-normal text-muted-foreground">
             {unit}
@@ -123,7 +117,6 @@ export function MetricCard({
             <AnimatedNumber
               value={Math.abs(trend.value)}
               suffix="%"
-              isolate={isolate}
               className="tabular-nums"
             />
           </span>
