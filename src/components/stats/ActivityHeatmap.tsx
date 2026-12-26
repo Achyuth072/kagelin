@@ -8,7 +8,7 @@ import {
   useCallback,
   type ComponentProps,
 } from "react";
-import { ActivityCalendar } from "react-activity-calendar";
+import { ActivityCalendar } from "@/components/ui/activity-calendar";
 
 type Activity = ComponentProps<typeof ActivityCalendar>["data"][number];
 import { useTheme } from "next-themes";

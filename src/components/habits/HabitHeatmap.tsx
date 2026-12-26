@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, type ComponentProps } from "react";
-import { ActivityCalendar } from "react-activity-calendar";
+import { ActivityCalendar } from "@/components/ui/activity-calendar";
 
 type ActivityCalendarProps = ComponentProps<typeof ActivityCalendar>;
 type Activity = ActivityCalendarProps["data"][number];

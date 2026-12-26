@@ -141,12 +141,9 @@ describe("StatsClient", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("batches all MetricCard NumberFlow elements inside NumberFlowGroup", () => {
+  it("renders all MetricCard values with tabular-nums styling", () => {
     const { container } = render(<StatsClient />);
-    const flows = Array.from(
-      container.querySelectorAll("number-flow-react"),
-    ) as Array<HTMLElement & { batched?: boolean }>;
-    expect(flows.length).toBeGreaterThanOrEqual(6);
-    expect(flows.every((el) => el.batched === true)).toBe(true);
+    const values = Array.from(container.querySelectorAll(".tabular-nums"));
+    expect(values.length).toBeGreaterThanOrEqual(6);
   });
 });

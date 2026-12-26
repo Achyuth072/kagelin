@@ -43,9 +43,46 @@ describe("ICS Generator", () => {
 
     // All-day events in ICS should have DTSTART;VALUE=DATE
     expect(ics).toContain("DTSTART;VALUE=DATE:20240102");
-    // Note: Some generators use DTEND as the day after, some use the same day.
-    // ical-generator follows RFC 5545 where DTEND is non-inclusive end time.
+    // RFC 5545 specifies DTEND as the non-inclusive end date
     expect(ics).toContain("DTEND;VALUE=DATE:20240103");
+  });
+
+  it("exports an inclusive multi-day span with an exclusive DTEND", () => {
+    const ics = generateICS([
+      {
+        ...mockEvents[1],
+        start: new Date("2024-01-02T00:00:00Z"),
+        end: new Date("2024-01-04T23:59:59Z"),
+      },
+    ]);
+
+    expect(ics).toContain("DTSTART;VALUE=DATE:20240102");
+    expect(ics).toContain("DTEND;VALUE=DATE:20240105");
+  });
+
+  it("sanitizes CRLF injection in calendar name, uid, category, and text fields", () => {
+    const ics = generateICS(
+      [
+        {
+          ...mockEvents[0],
+          id: "evt-1\r\nSUMMARY:Injected",
+          title: "Line 1\r\nLine 2",
+          description: "Desc 1\r\nDesc 2\rDesc 3",
+          location: "Room A\r\nFloor 2",
+          category: "Work\r\nX-EVIL:1",
+        },
+      ],
+      "My Cal\r\nX-INJECTED:true",
+    );
+
+    expect(ics).toContain("X-WR-CALNAME:My Cal X-INJECTED:true");
+    expect(ics).toContain("UID:evt-1 SUMMARY:Injected");
+    expect(ics).toContain("CATEGORIES:Work X-EVIL:1");
+    expect(ics).toContain("SUMMARY:Line 1\\nLine 2");
+    expect(ics).toContain("DESCRIPTION:Desc 1\\nDesc 2\\nDesc 3");
+    expect(ics).toContain("LOCATION:Room A\\nFloor 2");
+    expect(ics).not.toContain("\nX-INJECTED:true");
+    expect(ics).not.toContain("\nX-EVIL:1");
   });
 
   it("skips archived events", () => {
