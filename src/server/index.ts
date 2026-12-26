@@ -1,4 +1,5 @@
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
 import { openDatabase } from "./db/connection";
 import { loadOrCreateSecrets } from "./auth/secrets";
@@ -14,13 +15,18 @@ export async function startServer() {
     process.env.KAGELIN_SECRETS_PATH ?? path.join(dataDir, "secrets.json");
   const staticDir =
     process.env.KAGELIN_STATIC_DIR ?? path.resolve(process.cwd(), "out");
-  const port = Number(process.env.PORT ?? 3000);
+  const parsedPort = Number(process.env.PORT ?? 3000);
+  const port =
+    Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+      ? parsedPort
+      : 3000;
 
   const database = await openDatabase({ dbPath });
   const secrets = loadOrCreateSecrets(secretsPath);
   const { resetPasswordEnvActive } = await applyEnvPasswordResetIfNeeded(
     database.db,
     process.env.KAGELIN_RESET_OWNER_PASSWORD,
+    secrets.credentialEncKey,
   );
 
   const pushScheduler = createPushScheduler(database.db, secrets);
@@ -66,7 +72,7 @@ export async function startServer() {
 const isMainModule =
   typeof process !== "undefined" &&
   process.argv[1] &&
-  import.meta.url === new URL(`file://${process.argv[1]}`).href;
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 
 if (isMainModule) {
   void startServer();

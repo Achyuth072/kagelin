@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, useEffect } from "react";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
-import { getDataAdapter, isSelfHostedMode, type AuthSession } from "@/lib/data";
+import { getDataAdapter, type AuthSession } from "@/lib/data";
 import { taskMutations } from "@/lib/mutations/task";
 import { habitMutations } from "@/lib/mutations/habit";
 import { calendarEventMutations } from "@/lib/mutations/calendar-event";
@@ -201,9 +201,6 @@ export default function QueryProvider({
             const user = session?.user;
             if (user) {
               void conflictCopyStore.hydrate();
-              if (!isSelfHostedMode() && isGuest) {
-                queryClient.resumePausedMutations();
-              }
             } else if (isGuest) {
               queryClient.resumePausedMutations();
             } else {

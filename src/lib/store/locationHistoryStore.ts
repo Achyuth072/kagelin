@@ -8,6 +8,7 @@ const MAX_HISTORY = 50;
 interface LocationHistoryState {
   locations: string[];
   addLocation: (location: string) => void;
+  clear: () => void;
 }
 
 export const useLocationHistoryStore = create<LocationHistoryState>()(
@@ -31,6 +32,7 @@ export const useLocationHistoryStore = create<LocationHistoryState>()(
           return { locations: [canonical, ...rest].slice(0, MAX_HISTORY) };
         });
       },
+      clear: () => set({ locations: [] }),
     }),
     {
       name: "kanso-location-history",

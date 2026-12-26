@@ -1217,8 +1217,8 @@ export const supabaseAdapter: DataAdapter = {
       return createClient().auth.signOut(options);
     },
 
-    async updatePassword(password, nonce) {
-      return createClient().auth.updateUser({ password, nonce });
+    async updatePassword(password, reauth) {
+      return createClient().auth.updateUser({ password, nonce: reauth?.nonce });
     },
 
     async hasPassword() {

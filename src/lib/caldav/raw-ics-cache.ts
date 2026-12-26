@@ -136,11 +136,13 @@ export function createRawIcsCache(
     },
 
     async clear(): Promise<void> {
-      const index = await readLruIndex();
-      for (const key of index) {
-        await del(key);
-      }
-      await del(RAW_ICS_LRU_INDEX_KEY);
+      await withIndexedDbFallback(async () => {
+        const index = await readLruIndex();
+        for (const key of index) {
+          await del(key);
+        }
+        await del(RAW_ICS_LRU_INDEX_KEY);
+      }, undefined);
     },
   };
 }

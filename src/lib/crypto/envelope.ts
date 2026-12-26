@@ -119,6 +119,9 @@ export async function sealEnvelope(
   keyId: string = INITIAL_KEY_ID,
   binding?: Binding,
 ): Promise<string> {
+  if (key.every((byte) => byte === 0)) {
+    throw new Error("Refusing to seal with a wiped key");
+  }
   const sodium = await getSodium();
   const nonce = sodium.randombytes_buf(
     sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES,

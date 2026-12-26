@@ -650,7 +650,7 @@ export function createPushScheduler(
   const dispatch =
     options?.dispatcher ?? createWebPushDispatcher(secrets, timeoutMs);
   const externalPushFetch = options?.externalPushFetch;
-  const pushTargetsRepo = createPushTargetsRepo(db);
+  const pushTargetsRepo = createPushTargetsRepo(db, secrets.credentialEncKey);
   const intervalMs = options?.intervalMs ?? TICK_INTERVAL_MS;
   const getNow = options?.now ?? (() => new Date());
 
@@ -676,9 +676,22 @@ export function createPushScheduler(
       enqueueDailyBriefings(db, now);
       enqueueDueHabitReminders(db, now);
 
+      const staleClaimCutoff = new Date(
+        now.getTime() - 5 * 60_000,
+      ).toISOString();
+
       let dueRows: DueQueueRow[] = [];
       db.exec("BEGIN IMMEDIATE");
       try {
+        // Reclaim rows stranded in 'processing' after an unclean shutdown.
+        db.prepare(
+          `UPDATE notification_queue
+           SET status = CASE WHEN retry_count + 1 >= ? THEN 'failed' ELSE 'pending' END,
+               retry_count = retry_count + 1,
+               claimed_at = NULL
+           WHERE status = 'processing' AND claimed_at < ?`,
+        ).run(MAX_RETRIES, staleClaimCutoff);
+
         dueRows = db
           .prepare(
             `SELECT id, user_id, type, payload, retry_count
@@ -724,13 +737,21 @@ export function createPushScheduler(
         let lastErrorMessage: string | null = null;
 
         if (subs.length > 0) {
-          const targets = subs.map((sub) => ({
-            id: sub.id,
-            endpoint: sub.endpoint,
-            subscription: JSON.parse(
-              sub.subscription,
-            ) as webPush.PushSubscription,
-          }));
+          const targets = subs.flatMap((sub) => {
+            try {
+              return [
+                {
+                  id: sub.id,
+                  endpoint: sub.endpoint,
+                  subscription: JSON.parse(
+                    sub.subscription,
+                  ) as webPush.PushSubscription,
+                },
+              ];
+            } catch {
+              return [];
+            }
+          });
 
           const summary = await dispatchToSubscriptions(
             targets,
@@ -828,6 +849,7 @@ export function createPushScheduler(
         `DELETE FROM notification_queue
          WHERE status IN ('sent', 'failed', 'cancelled') AND created_at < ?`,
       ).run(cutoff);
+      db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(nowIso);
     } finally {
       running = false;
     }
@@ -838,7 +860,9 @@ export function createPushScheduler(
     start() {
       if (timer) return;
       timer = setInterval(() => {
-        void tick();
+        tick().catch((err) => {
+          console.error("[pushScheduler] tick failed:", err);
+        });
       }, intervalMs);
       timer.unref();
     },

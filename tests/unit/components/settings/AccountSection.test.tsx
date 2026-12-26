@@ -230,7 +230,10 @@ describe("AccountSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set password" }));
 
     await waitFor(() => {
-      expect(mockUpdatePassword).toHaveBeenCalledWith("hunter2222", undefined);
+      expect(mockUpdatePassword).toHaveBeenCalledWith("hunter2222", {
+        nonce: undefined,
+        currentPassword: undefined,
+      });
     });
     // Initial mount + the post-success refetch.
     await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
@@ -263,10 +266,10 @@ describe("AccountSection", () => {
     );
 
     await waitFor(() => {
-      expect(mockUpdatePassword).toHaveBeenLastCalledWith(
-        "hunter2222",
-        "123456",
-      );
+      expect(mockUpdatePassword).toHaveBeenLastCalledWith("hunter2222", {
+        nonce: "123456",
+        currentPassword: undefined,
+      });
     });
     expect(
       screen.queryByLabelText("Verification code"),
@@ -297,10 +300,10 @@ describe("AccountSection", () => {
     );
 
     await waitFor(() => {
-      expect(mockUpdatePassword).toHaveBeenLastCalledWith(
-        "hunter2222",
-        "123456",
-      );
+      expect(mockUpdatePassword).toHaveBeenLastCalledWith("hunter2222", {
+        nonce: "123456",
+        currentPassword: undefined,
+      });
     });
   });
 
