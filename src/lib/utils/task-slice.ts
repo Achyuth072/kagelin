@@ -1,3 +1,4 @@
+import { parseISO } from "date-fns";
 import type { Task } from "@/lib/types/task";
 
 export interface TaskSliceParams {
@@ -36,8 +37,8 @@ export function taskMatchesSlice(
     if (!task.due_date && !task.do_date) return false;
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
-    const hasDoToday = task.do_date && new Date(task.do_date) <= todayEnd;
-    const hasDueToday = task.due_date && new Date(task.due_date) <= todayEnd;
+    const hasDoToday = task.do_date && parseISO(task.do_date) <= todayEnd;
+    const hasDueToday = task.due_date && parseISO(task.due_date) <= todayEnd;
     if (!hasDoToday && !hasDueToday) return false;
   }
 

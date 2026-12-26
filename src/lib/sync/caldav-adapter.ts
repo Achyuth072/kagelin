@@ -45,6 +45,18 @@ function toVEventPatch(event: CalendarEvent): VEventPatch {
   };
 }
 
+export function parseIcsLastModified(ics: string): Date | undefined {
+  const match = ics.match(/LAST-MODIFIED(?:;[^:\r\n]*)?:(\S+)/i);
+  if (!match) return undefined;
+  const parsed = new Date(
+    match[1].replace(
+      /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/,
+      "$1-$2-$3T$4:$5:$6$7",
+    ),
+  );
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
 export class CalDAVAdapter implements SyncAdapter {
   readonly provider: CalendarProvider = "caldav";
 
@@ -119,6 +131,7 @@ export class CalDAVAdapter implements SyncAdapter {
         remoteId: obj.href,
         etag: obj.etag,
         data: obj.ics,
+        updatedAt: parseIcsLastModified(obj.ics),
       });
     }
 
@@ -156,6 +169,7 @@ export class CalDAVAdapter implements SyncAdapter {
         remoteId: obj.href,
         etag: obj.etag,
         data: obj.ics,
+        updatedAt: parseIcsLastModified(obj.ics),
       });
     }
 
@@ -212,8 +226,18 @@ export class CalDAVAdapter implements SyncAdapter {
     let baseIcs = event.etag ? await rawIcsCache.get(icsUid, event.etag) : null;
 
     if (!baseIcs) {
-      const fetched = await transport.getObject(remoteId);
-      baseIcs = fetched.ics;
+      try {
+        const fetched = await transport.getObject(remoteId);
+        baseIcs = fetched.ics;
+      } catch (getErr) {
+        if (
+          getErr instanceof CalDavSyncError &&
+          (getErr.httpStatus === 404 || getErr.code === "NOT_FOUND")
+        ) {
+          return { etag: "", remoteDeleted: true };
+        }
+        throw getErr;
+      }
     }
 
     const patchedIcs = patchVEventIcs(baseIcs, toVEventPatch(event));

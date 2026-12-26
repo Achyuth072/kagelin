@@ -58,7 +58,7 @@ export function SessionClosureCard({
         {task?.content ?? habit?.name ?? "Focus session finished."}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {prompt.taskId && !task?.is_completed && (
+        {prompt.taskId && task && !task.is_completed && (
           <Button
             type="button"
             size="sm"

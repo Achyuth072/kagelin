@@ -61,7 +61,7 @@ export function DayColumn({
   return (
     <div
       data-testid="day-column"
-      data-date={column.date.toISOString().slice(0, 10)}
+      data-date={format(column.date, "yyyy-MM-dd")}
       data-today={isToday}
       className={cn("relative", isToday && "bg-brand/[0.09]", className)}
       style={style}

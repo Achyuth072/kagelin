@@ -9,6 +9,7 @@ import { mockStore } from "@/lib/mock/mock-store";
 import { fetchAllRows } from "@/lib/supabase/paginate";
 import {
   ENTRY_VALUE_NOT_DONE,
+  ENTRY_VALUE_REST,
   ENTRY_VALUE_SKIPPED,
   type Habit,
   type HabitEntry,
@@ -115,7 +116,7 @@ export function entryToRepetitionValue(
   value: number,
   habitType: HabitType,
 ): number {
-  if (value === ENTRY_VALUE_SKIPPED) {
+  if (value === ENTRY_VALUE_SKIPPED || value === ENTRY_VALUE_REST) {
     return LOOP_VALUE_SKIP;
   }
   if (value === ENTRY_VALUE_NOT_DONE) {

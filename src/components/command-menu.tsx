@@ -61,7 +61,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useSidebar } from "@/components/ui/sidebar";
 import { SignOutConfirmation } from "@/components/auth/SignOutConfirmation";
 import { DayCutDialog } from "@/components/tasks/DayCutDialog";
-import { useDocumentPiP } from "@/lib/hooks/useDocumentPiP";
+import { useOptionalPiP } from "@/components/providers/PiPProvider";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useUiStore } from "@/lib/store/uiStore";
 import {
@@ -331,7 +331,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { openSheet: openCompletedSheet } = useCompletedTasks();
   const { user, signOut, isGuestMode } = useAuth();
   const { toggleSidebar } = useSidebar();
-  const { openPiP, closePiP, isPiPActive } = useDocumentPiP();
+  const pip = useOptionalPiP();
+  const isPiPActive = pip?.isPiPActive ?? false;
+  const openPiP = pip?.openPiP ?? (async () => null);
+  const closePiP = pip?.closePiP ?? (() => {});
   const isMobile = useMediaQuery("(max-width: 640px)");
   const setShortcutsHelpOpen = useUiStore(
     (state) => state.setShortcutsHelpOpen,

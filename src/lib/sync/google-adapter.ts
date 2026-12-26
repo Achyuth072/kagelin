@@ -253,12 +253,12 @@ export class GoogleCalendarAdapter implements SyncAdapter {
     const calendarId = encodeURIComponent(
       this.externalCalendar.remote_calendar_id,
     );
-    const googleEvent = this.toGoogleEvent(event);
+    const googleEvent = this.toGoogleEvent(event, true);
 
     const response = await fetch(
-      `${GOOGLE_CALENDAR_API}/calendars/${calendarId}/events/${remoteId}`,
+      `${GOOGLE_CALENDAR_API}/calendars/${calendarId}/events/${encodeURIComponent(remoteId)}`,
       {
-        method: "PUT",
+        method: "PATCH",
         headers: {
           Authorization: `Bearer ${this.accessToken}`,
           "Content-Type": "application/json",
@@ -285,7 +285,7 @@ export class GoogleCalendarAdapter implements SyncAdapter {
     );
 
     const response = await fetch(
-      `${GOOGLE_CALENDAR_API}/calendars/${calendarId}/events/${remoteId}`,
+      `${GOOGLE_CALENDAR_API}/calendars/${calendarId}/events/${encodeURIComponent(remoteId)}`,
       {
         method: "DELETE",
         headers: { Authorization: `Bearer ${this.accessToken}` },
@@ -348,21 +348,38 @@ export class GoogleCalendarAdapter implements SyncAdapter {
   /**
    * Convert Kagelin event to Google Calendar event format
    */
-  private toGoogleEvent(event: CalendarEvent): Record<string, unknown> {
+  // PATCH merges fields, so clears and the other start/end form must be explicit nulls.
+  private toGoogleEvent(
+    event: CalendarEvent,
+    patch = false,
+  ): Record<string, unknown> {
+    const cleared = patch ? null : undefined;
     const googleEvent: Record<string, unknown> = {
       summary: event.title,
-      description: event.description || undefined,
-      location: event.location || undefined,
+      description: event.description || cleared,
+      location: event.location || cleared,
       extendedProperties: { private: { kansoId: event.id } },
     };
 
     if (event.all_day) {
-      googleEvent.start = { date: event.start_time.split("T")[0] };
+      googleEvent.start = {
+        date: event.start_time.split("T")[0],
+        ...(patch && { dateTime: null }),
+      };
       // Google end.date is exclusive — step forward a day from our inclusive last day.
-      googleEvent.end = { date: shiftDateUTC(event.end_time.split("T")[0], 1) };
+      googleEvent.end = {
+        date: shiftDateUTC(event.end_time.split("T")[0], 1),
+        ...(patch && { dateTime: null }),
+      };
     } else {
-      googleEvent.start = { dateTime: event.start_time };
-      googleEvent.end = { dateTime: event.end_time };
+      googleEvent.start = {
+        dateTime: event.start_time,
+        ...(patch && { date: null }),
+      };
+      googleEvent.end = {
+        dateTime: event.end_time,
+        ...(patch && { date: null }),
+      };
     }
 
     return googleEvent;

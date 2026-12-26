@@ -97,7 +97,9 @@ export function DayCutDialog({ open, onOpenChange }: DayCutDialogProps) {
 }
 
 function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
-  const { data: tasks = [] } = useTasks({ projectId: "all" });
+  const { data: tasks = [], isLoading: tasksLoading } = useTasks({
+    projectId: "all",
+  });
   const { data: projects = [] } = useProjects();
   const { data: habits = [] } = useHabits();
   const { data: focusSeconds = 0 } = useTodayFocusTotalSeconds();
@@ -133,7 +135,11 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   const prevOpenRef = useRef(false);
 
   useEffect(() => {
-    if (open && !prevOpenRef.current) {
+    if (!open) {
+      prevOpenRef.current = false;
+      return;
+    }
+    if (!tasksLoading && !prevOpenRef.current) {
       setStep(1);
       setQueue(getCloseTheDayTriageQueue(tasks, now));
       setIndex(0);
@@ -148,9 +154,9 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       );
       setStepFormOpen(false);
       setStepInput("");
+      prevOpenRef.current = true;
     }
-    prevOpenRef.current = open;
-  }, [open, tasks, now]);
+  }, [open, tasks, tasksLoading, now]);
 
   const projectsMap = useMemo(() => {
     const map = new Map<string, Project>();

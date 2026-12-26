@@ -68,3 +68,7 @@ export function usePiP() {
   }
   return context;
 }
+
+export function useOptionalPiP(): PiPContextType | null {
+  return useContext(PiPContext);
+}
