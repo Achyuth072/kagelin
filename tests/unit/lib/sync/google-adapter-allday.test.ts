@@ -126,4 +126,47 @@ describe("GoogleCalendarAdapter — all-day exclusive end date", () => {
     expect(sentBody.start).toEqual({ date: "2026-06-06" });
     expect(sentBody.end).toEqual({ date: "2026-06-07" });
   });
+
+  it("updateRemoteEvent uses PATCH with explicit nulls for cleared fields and all-day/timed toggles", async () => {
+    const adapter = await makeAdapter();
+    vi.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ etag: "etag-2" }),
+    } as Response);
+
+    await adapter.updateRemoteEvent(
+      "remote/id",
+      makeEvent({ description: null, location: "", all_day: true }),
+    );
+
+    const [url1, init1] = (global.fetch as ReturnType<typeof vi.fn>).mock
+      .calls[0];
+    expect(url1).toContain("/events/remote%2Fid");
+    expect(init1.method).toBe("PATCH");
+    const body1 = JSON.parse(init1.body as string);
+    expect(body1.description).toBeNull();
+    expect(body1.location).toBeNull();
+    expect(body1.start).toEqual({ date: "2026-06-06", dateTime: null });
+    expect(body1.end).toEqual({ date: "2026-06-07", dateTime: null });
+
+    await adapter.updateRemoteEvent(
+      "remote-2",
+      makeEvent({
+        all_day: false,
+        start_time: "2026-06-06T10:00:00Z",
+        end_time: "2026-06-06T11:00:00Z",
+      }),
+    );
+
+    const [, init2] = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[1];
+    const body2 = JSON.parse(init2.body as string);
+    expect(body2.start).toEqual({
+      dateTime: "2026-06-06T10:00:00Z",
+      date: null,
+    });
+    expect(body2.end).toEqual({
+      dateTime: "2026-06-06T11:00:00Z",
+      date: null,
+    });
+  });
 });

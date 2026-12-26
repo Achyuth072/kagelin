@@ -212,4 +212,61 @@ describe("useAccountData", () => {
     await expect(result.current.importData(mockFile)).resolves.not.toThrow();
     expect(rowInserts.map((r) => r.ics_uid)).toEqual(["dupe", "unique"]);
   });
+
+  it("importData orders parent tasks before subtasks, remaps parent_id and focus_logs.task_id, and strips remote sync fields", async () => {
+    const { parseBackupZip } = await import("@/lib/backup/export-import");
+    vi.mocked(parseBackupZip).mockResolvedValueOnce({
+      metadata: { version: 1, exportedAt: "2024-01-01", appVersion: "1.0.0" },
+      tasks: [
+        {
+          id: "sub-1",
+          parent_id: "parent-1",
+          content: "Child",
+          remote_calendar_id: "rc-1",
+          remote_id: "r-1",
+          etag: "e-1",
+          sync_state: "synced",
+        },
+        {
+          id: "parent-1",
+          parent_id: null,
+          content: "Parent",
+        },
+      ],
+      projects: [],
+      habits: [],
+      habit_entries: [],
+      focus_logs: [{ id: "fl-1", task_id: "parent-1", duration: 60 }],
+      events: [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
+
+    const insertedByTable: Record<string, Record<string, unknown>[]> = {};
+    mockSupabase.from.mockImplementation((...args: unknown[]) => {
+      const table = String(args[0]);
+      return {
+        ...mockQuery,
+        insert: vi.fn((rows: Record<string, unknown>[]) => {
+          insertedByTable[table] = rows;
+          return Promise.resolve({ error: null });
+        }),
+      };
+    });
+
+    const { result } = renderHook(() => useAccountData());
+    await result.current.importData(
+      new File(["test"], "backup.zip", { type: "application/zip" }),
+    );
+
+    const tasks = insertedByTable.tasks;
+    expect(tasks).toHaveLength(2);
+    expect(tasks[0].content).toBe("Parent");
+    expect(tasks[1].content).toBe("Child");
+    expect(tasks[1].parent_id).toBe(tasks[0].id);
+    expect(tasks[1].remote_calendar_id).toBeUndefined();
+    expect(tasks[1].remote_id).toBeUndefined();
+    expect(tasks[1].etag).toBeUndefined();
+    expect(tasks[1].sync_state).toBeUndefined();
+    expect(insertedByTable.focus_logs[0].task_id).toBe(tasks[0].id);
+  });
 });

@@ -547,19 +547,24 @@ export function SettingsClient({ version }: SettingsClientProps) {
     setShowSignOutConfirm(false);
     setShowSignOutAllConfirm(false);
     setIsSigningOut(true);
-    if (allDevices) {
-      const { error } = await signOutAllDevices();
-      if (error) {
-        setIsSigningOut(false);
-        notify.error("Couldn't sign out of all devices", {
-          description: error.message,
-        });
-        return;
+    try {
+      if (allDevices) {
+        const { error } = await signOutAllDevices();
+        if (error) {
+          setIsSigningOut(false);
+          notify.error("Couldn't sign out of all devices", {
+            description: error.message,
+          });
+          return;
+        }
+      } else {
+        await signOut();
       }
-    } else {
-      await signOut();
+      router.push("/login");
+    } catch {
+      setIsSigningOut(false);
+      notify.error("Couldn't sign out");
     }
-    router.push("/login");
   };
 
   const handleClearData = async () => {

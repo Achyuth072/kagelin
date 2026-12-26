@@ -381,7 +381,23 @@ function BackupRemindersCard() {
 export { buildGuestBackupData } from "@/lib/backup/guest-data";
 
 function formatBackupDate(exportedAt: string): string {
-  return format(new Date(exportedAt), "MMM d, yyyy 'at' h:mm a");
+  const date = new Date(exportedAt);
+  if (Number.isNaN(date.getTime())) return "Unknown date";
+  return format(date, "MMM d, yyyy 'at' h:mm a");
+}
+
+function formatOAuthError(code: string): string {
+  switch (code) {
+    case "access_denied":
+      return "Access was denied by the provider.";
+    case "invalid_state":
+    case "state_mismatch":
+      return "Session expired. Please try connecting again.";
+    case "unauthorized":
+      return "Please sign in and try again.";
+    default:
+      return "Please try connecting again.";
+  }
 }
 
 export function BackupSyncSettings() {
@@ -405,7 +421,9 @@ export function BackupSyncSettings() {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get("oauth_error");
     if (oauthError) {
-      notify.error(`Task migration connection failed: ${oauthError}`);
+      notify.error(
+        `Task migration connection failed: ${formatOAuthError(oauthError)}`,
+      );
       params.delete("oauth_error");
       const nextSearch = params.toString();
       window.history.replaceState(

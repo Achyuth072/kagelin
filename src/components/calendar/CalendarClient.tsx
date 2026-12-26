@@ -296,7 +296,11 @@ export function CalendarClient() {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get("oauth_error");
     if (oauthError) {
-      notify.error(`Calendar connection failed: ${oauthError}`);
+      const safeMsg =
+        oauthError === "access_denied"
+          ? "Access was denied by the provider."
+          : "Please try connecting again.";
+      notify.error(`Calendar connection failed: ${safeMsg}`);
       window.history.replaceState({}, "", "/calendar");
     }
   }, []);

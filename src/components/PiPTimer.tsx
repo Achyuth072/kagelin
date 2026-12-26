@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo, useEffect } from "react";
+import React, { memo, useEffect, useRef } from "react";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { useTimer } from "@/components/TimerProvider";
 import { Play, Pause, X } from "lucide-react";
@@ -35,15 +35,22 @@ export const PiPTimer = memo(function PiPTimer({ onClose }: PiPTimerProps) {
     }
   };
 
-  // Prevent default context menu
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Prevent default context menu inside the PiP window only
   useEffect(() => {
+    const ownerDoc = containerRef.current?.ownerDocument;
+    if (!ownerDoc) return;
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
-    document.addEventListener("contextmenu", handleContextMenu);
-    return () => document.removeEventListener("contextmenu", handleContextMenu);
+    ownerDoc.addEventListener("contextmenu", handleContextMenu);
+    return () => ownerDoc.removeEventListener("contextmenu", handleContextMenu);
   }, []);
 
   return (
-    <div className="flex flex-col items-center justify-center h-full w-full bg-background p-4 select-none">
+    <div
+      ref={containerRef}
+      className="flex flex-col items-center justify-center h-full w-full bg-background p-4 select-none"
+    >
       {/* Mode Badge */}
       <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-2">
         {mode === "focus"

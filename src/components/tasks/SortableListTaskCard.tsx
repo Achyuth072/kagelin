@@ -80,8 +80,14 @@ const TaskItemContent = memo(
     return (
       prev.task.id === next.task.id &&
       prev.task.content === next.task.content &&
+      prev.task.description === next.task.description &&
       prev.task.is_completed === next.task.is_completed &&
       prev.task.priority === next.task.priority &&
+      prev.task.do_date === next.task.do_date &&
+      prev.task.due_date === next.task.due_date &&
+      prev.task.is_evening === next.task.is_evening &&
+      prev.task.project_id === next.task.project_id &&
+      prev.task.sync_state === next.task.sync_state &&
       prev.task.subtasks === next.task.subtasks &&
       prev.isKeyboardSelected === next.isKeyboardSelected &&
       prev.isInspected === next.isInspected &&
@@ -91,8 +97,10 @@ const TaskItemContent = memo(
       prev.isDndActive === next.isDndActive &&
       prev.isDndDisabled === next.isDndDisabled &&
       prev.project?.color === next.project?.color &&
+      prev.project?.name === next.project?.name &&
       prev.isDesktop === next.isDesktop &&
       prev.shouldShowHint === next.shouldShowHint &&
+      prev.onHintShown === next.onHintShown &&
       prev.onSelect === next.onSelect &&
       prev.onLongPressSelect === next.onLongPressSelect
     );

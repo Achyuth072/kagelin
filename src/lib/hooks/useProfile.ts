@@ -20,13 +20,7 @@ export function useProfile(options?: { enabled?: boolean }) {
     queryFn: async (): Promise<Profile | null> => {
       if (!user || isGuestMode) return null;
 
-      let data: Profile | null = null;
-      try {
-        data = await getDataAdapter().profile.getProfile(user.id);
-      } catch (error) {
-        console.error("Error fetching profile:", error);
-        return null;
-      }
+      const data = await getDataAdapter().profile.getProfile(user.id);
       if (!data) return null;
 
       // Ensure settings has defaults (deep merge notifications)
@@ -65,19 +59,29 @@ export function useProfile(options?: { enabled?: boolean }) {
         "profile",
         user?.id,
       ]);
-      const currentSettings = cachedProfile?.settings || DEFAULT_USER_SETTINGS;
-      const mergedSettings = {
+      const baseProfile =
+        cachedProfile ?? (await getDataAdapter().profile.getProfile(user.id));
+      const currentSettings = baseProfile?.settings || DEFAULT_USER_SETTINGS;
+      const mergedSettings: UserSettings = {
+        ...DEFAULT_USER_SETTINGS,
         ...currentSettings,
         ...newSettings,
         notifications: {
+          ...DEFAULT_USER_SETTINGS.notifications,
           ...(currentSettings.notifications || {}),
           ...(newSettings.notifications || {}),
-        },
+        } as UserSettings["notifications"],
       };
 
       await getDataAdapter().profile.updateProfile(user.id, {
         settings: mergedSettings,
       });
+      if (baseProfile) {
+        queryClient.setQueryData<Profile>(["profile", user.id], {
+          ...baseProfile,
+          settings: mergedSettings,
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["profile", user?.id] });

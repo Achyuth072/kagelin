@@ -168,7 +168,7 @@ export function TaskBoard({
     return () => {
       el.removeEventListener("wheel", handleWheel);
     };
-  }, []);
+  }, [isJsLoaded]);
 
   if (!isJsLoaded) return null;
 

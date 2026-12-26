@@ -1,5 +1,6 @@
 "use client";
 
+import { parseISO } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { getDataAdapter, type TaskListFilter } from "@/lib/data";
 import { useAuth } from "@/components/AuthProvider";
@@ -33,8 +34,8 @@ export function useTasks(options: UseTasksOptions = {}) {
           today.setHours(23, 59, 59, 999);
           tasks = tasks.filter(
             (t) =>
-              (t.do_date && new Date(t.do_date) <= today) ||
-              (t.due_date && new Date(t.due_date) <= today),
+              (t.do_date && parseISO(t.do_date) <= today) ||
+              (t.due_date && parseISO(t.due_date) <= today),
           );
         } else if (filter === "p1") {
           tasks = tasks.filter((t) => t.priority === 1);
@@ -185,7 +186,7 @@ export function useInboxProject() {
   const { isGuestMode } = useAuth();
 
   return useQuery({
-    queryKey: ["inbox-project"],
+    queryKey: ["inbox-project", isGuestMode],
     queryFn: async () => {
       if (isGuestMode) {
         return mockStore.getProjects().find((p) => p.is_inbox) || null;
