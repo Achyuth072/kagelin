@@ -1303,11 +1303,14 @@ export function createRestApiAdapter(
         });
       },
 
-      async updatePassword(password) {
+      async updatePassword(password, reauth) {
         return runAuthAction(async () => {
           await requestJson("/api/v1/auth/change-password", {
             method: "POST",
-            body: JSON.stringify({ password }),
+            body: JSON.stringify({
+              password,
+              currentPassword: reauth?.currentPassword,
+            }),
           });
         });
       },

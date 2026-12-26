@@ -25,6 +25,7 @@ export function createWebPushDispatcher(
     const sendPromise = webPush.sendNotification(subscription, payload, {
       timeout: timeoutMs,
     });
+    sendPromise.catch(() => {});
     const abortPromise = new Promise<never>((_, reject) => {
       if (signal.aborted) {
         reject(new Error("Push dispatch timed out"));

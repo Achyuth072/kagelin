@@ -33,15 +33,30 @@ export function stringifyJson(value: unknown): string | null {
   return JSON.stringify(value);
 }
 
+const txDepth = new WeakMap<DatabaseSync, number>();
+
 export function withImmediateTx<T>(db: DatabaseSync, fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
+  const depth = txDepth.get(db) ?? 0;
+  txDepth.set(db, depth + 1);
+  const savepoint = depth > 0 ? `sp_${depth}` : null;
+  db.exec(savepoint ? `SAVEPOINT ${savepoint}` : "BEGIN IMMEDIATE");
   try {
     const result = fn();
-    db.exec("COMMIT");
+    db.exec(savepoint ? `RELEASE SAVEPOINT ${savepoint}` : "COMMIT");
     return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    db.exec(
+      savepoint
+        ? `ROLLBACK TO SAVEPOINT ${savepoint}; RELEASE SAVEPOINT ${savepoint}`
+        : "ROLLBACK",
+    );
     throw error;
+  } finally {
+    if (depth === 0) {
+      txDepth.delete(db);
+    } else {
+      txDepth.set(db, depth);
+    }
   }
 }
 

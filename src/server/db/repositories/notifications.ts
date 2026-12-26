@@ -236,7 +236,10 @@ export function snoozeReminder(
         : settings.event_reminders;
   if (enabled === false) return "dropped";
 
-  const safeMinutes = Math.min(Math.max(minutes, 1), 1440);
+  const safeMinutes = Math.min(
+    Math.max(Number.isFinite(minutes) ? minutes : 10, 1),
+    1440,
+  );
   const nowMs = Date.now();
   const nowStr = new Date(nowMs).toISOString();
   const snoozeUntilMs = nowMs + safeMinutes * 60_000;
@@ -337,7 +340,10 @@ export function snoozeNotification(
   notificationId: string,
   minutes: number,
 ): boolean {
-  const safeMinutes = Math.min(Math.max(minutes, 1), 1440);
+  const safeMinutes = Math.min(
+    Math.max(Number.isFinite(minutes) ? minutes : 10, 1),
+    1440,
+  );
   const nextAt = new Date(Date.now() + safeMinutes * 60_000).toISOString();
   const result = db
     .prepare(

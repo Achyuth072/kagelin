@@ -1,5 +1,54 @@
+import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { fromBool, newId, nowIso, toBool } from "./shared";
+
+const ENC_PREFIX = "enc:v1:";
+
+function encryptAuthToken(
+  plaintext: string,
+  userId: string,
+  encKeyHex: string,
+): string {
+  const key = Buffer.from(encKeyHex, "hex");
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(userId, "utf8"));
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `${ENC_PREFIX}${iv.toString("base64")}:${tag.toString("base64")}:${encrypted.toString("base64")}`;
+}
+
+function decryptAuthToken(
+  stored: string | null,
+  userId: string,
+  encKeyHex?: string,
+): string | null {
+  if (!stored) return null;
+  if (!stored.startsWith(ENC_PREFIX)) return stored;
+  if (!encKeyHex) return null;
+  const parts = stored.slice(ENC_PREFIX.length).split(":");
+  if (parts.length !== 3) return null;
+  const [ivB64, tagB64, ctB64] = parts;
+  try {
+    const key = Buffer.from(encKeyHex, "hex");
+    const iv = Buffer.from(ivB64, "base64");
+    const tag = Buffer.from(tagB64, "base64");
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAAD(Buffer.from(userId, "utf8"));
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(ctB64, "base64")),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
 
 export type PushTargetKind = "ntfy" | "webhook";
 
@@ -41,14 +90,22 @@ export type PushTargetDeliveryResult =
 
 const MAX_ERROR_LENGTH = 200;
 
-function mapPushTarget(row: Record<string, unknown>): StoredPushTarget {
+function mapPushTarget(
+  row: Record<string, unknown>,
+  encKeyHex?: string,
+): StoredPushTarget {
+  const userId = String(row.user_id);
   return {
     id: String(row.id),
-    user_id: String(row.user_id),
+    user_id: userId,
     enabled: toBool(row.enabled),
     kind: row.kind === "webhook" ? "webhook" : "ntfy",
     url: String(row.url),
-    auth_token: (row.auth_token as string | null) ?? null,
+    auth_token: decryptAuthToken(
+      (row.auth_token as string | null) ?? null,
+      userId,
+      encKeyHex,
+    ),
     last_error: (row.last_error as string | null) ?? null,
     last_error_at: (row.last_error_at as string | null) ?? null,
     created_at: String(row.created_at),
@@ -70,13 +127,13 @@ export function toPublicPushTarget(row: StoredPushTarget): PushTargetPublic {
   };
 }
 
-export function createPushTargetsRepo(db: DatabaseSync) {
+export function createPushTargetsRepo(db: DatabaseSync, encKeyHex?: string) {
   return {
     getPushTarget(userId: string): StoredPushTarget | null {
       const row = db
         .prepare("SELECT * FROM push_targets WHERE user_id = ?")
         .get(userId) as Record<string, unknown> | undefined;
-      return row ? mapPushTarget(row) : null;
+      return row ? mapPushTarget(row, encKeyHex) : null;
     },
 
     getPublicPushTarget(userId: string): PushTargetPublic | null {
@@ -137,7 +194,9 @@ export function createPushTargetsRepo(db: DatabaseSync) {
         fromBool(input.enabled),
         input.kind,
         trimmedUrl,
-        nextAuthToken,
+        nextAuthToken && encKeyHex
+          ? encryptAuthToken(nextAuthToken, userId, encKeyHex)
+          : nextAuthToken,
         nextLastError,
         nextLastErrorAt,
         createdAt,

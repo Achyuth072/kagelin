@@ -26,6 +26,7 @@ import {
   createSessionHelpers,
   handleRepoMutationError,
   InvalidJsonError,
+  PayloadTooLargeError,
   type RouteDeps,
 } from "./routes/shared";
 import { createAuthRoutes } from "./routes/auth";
@@ -216,7 +217,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   const calendarRepo = createCalendarRepo(db);
   const focusRepo = createFocusRepo(db);
   const profileRepo = createProfileRepo(db);
-  const pushTargetsRepo = createPushTargetsRepo(db);
+  const pushTargetsRepo = createPushTargetsRepo(db, secrets.credentialEncKey);
   const caldavCredentialsRepo = createCalDavCredentialsRepo(db);
   const { getSession, requireUser, getRequestClientIp } = createSessionHelpers(
     db,
@@ -246,6 +247,9 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
 
   // Global error handler: malformed JSON -> 400 and repo concurrency/conflict errors
   app.onError((err) => {
+    if (err instanceof PayloadTooLargeError) {
+      return apiError(413, "PAYLOAD_TOO_LARGE", "Request body too large");
+    }
     if (err instanceof InvalidJsonError) {
       return apiError(400, "BAD_REQUEST", "Malformed JSON body");
     }

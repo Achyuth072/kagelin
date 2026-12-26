@@ -54,8 +54,8 @@ vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-vi.mock("@/lib/hooks/useEncryptionGate", () => ({
-  useEncryptionGate: () => mockUseEncryptionGate(),
+vi.mock("@/components/encryption/EncryptionGate", () => ({
+  useEncryptionGateStatus: () => mockUseEncryptionGate().status,
 }));
 
 vi.mock("@/components/CompletedTasksProvider", () => ({

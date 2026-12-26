@@ -92,6 +92,7 @@ export async function verifyPassword(
 
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_MAX_ATTEMPTS = 10;
+const MAX_AUTH_ATTEMPT_KEYS = 2000;
 const authAttempts = new Map<string, number[]>();
 
 export function checkAuthRateLimit(ip: string): {
@@ -100,6 +101,16 @@ export function checkAuthRateLimit(ip: string): {
 } {
   const now = Date.now();
   const windowStart = now - AUTH_WINDOW_MS;
+  if (authAttempts.size >= MAX_AUTH_ATTEMPT_KEYS && !authAttempts.has(ip)) {
+    for (const [key, times] of authAttempts) {
+      if (times.every((t) => t <= windowStart)) authAttempts.delete(key);
+    }
+    while (authAttempts.size >= MAX_AUTH_ATTEMPT_KEYS) {
+      const oldestKey = authAttempts.keys().next().value;
+      if (oldestKey === undefined) break;
+      authAttempts.delete(oldestKey);
+    }
+  }
   const timestamps = (authAttempts.get(ip) ?? []).filter(
     (t) => t > windowStart,
   );
@@ -130,6 +141,7 @@ export const MIN_SELFHOSTED_PASSWORD_LENGTH = 10;
 export async function applyEnvPasswordResetIfNeeded(
   db: DatabaseSync,
   resetPasswordValue: string | undefined,
+  sentinelKey?: string,
 ): Promise<{ resetPasswordEnvActive: boolean; didReset: boolean }> {
   const trimmed = resetPasswordValue?.trim() ?? "";
   if (!trimmed) {
@@ -151,14 +163,20 @@ export async function applyEnvPasswordResetIfNeeded(
     return { resetPasswordEnvActive: true, didReset: false };
   }
 
-  const sentinel = crypto.createHash("sha256").update(trimmed).digest("hex");
+  const legacySentinel = crypto
+    .createHash("sha256")
+    .update(trimmed)
+    .digest("hex");
+  const sentinel = sentinelKey
+    ? `hmac:${crypto.createHmac("sha256", Buffer.from(sentinelKey, "hex")).update(trimmed).digest("hex")}`
+    : legacySentinel;
   const existing = db
     .prepare(
       "SELECT value FROM system_meta WHERE key = 'reset_owner_password_sentinel'",
     )
     .get() as { value: string } | undefined;
 
-  if (existing?.value === sentinel) {
+  if (existing?.value === sentinel || existing?.value === legacySentinel) {
     return { resetPasswordEnvActive: true, didReset: false };
   }
 
