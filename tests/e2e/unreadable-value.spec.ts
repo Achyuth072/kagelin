@@ -121,6 +121,16 @@ test("a moved task title reads as unreadable in place and can be retyped", async
   await title.fill("Retyped title");
   await page.getByRole("button", { name: "Save changes" }).click();
 
+  await expect
+    .poll(
+      async () => {
+        const updated = await storedTasks();
+        return updated.find((r) => r.id === target.id)?.content;
+      },
+      { timeout: 15_000 },
+    )
+    .not.toBe(source.content);
+
   await reloadFromServer(page);
   await expect(list.getByText("Retyped title")).toBeVisible({
     timeout: 15_000,
