@@ -8,11 +8,5 @@
   ],
   "project": ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
   "ignore": ["src/components/ui/**"],
-  "ignoreDependencies": [
-    "autoprefixer",
-    "tailwindcss",
-    "tw-animate-css",
-    "@tailwindcss/typography",
-    "supabase"
-  ]
+  "ignoreDependencies": ["tailwindcss", "tw-animate-css", "supabase"]
 }

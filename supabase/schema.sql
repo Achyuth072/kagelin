@@ -299,9 +299,9 @@ BEGIN
   SELECT p.id, p.timezone
   FROM public.profiles p
   WHERE
-    -- Is it 8 AM in their timezone?
-    (now() AT TIME ZONE p.timezone)::time >= '08:00:00'
-    AND (now() AT TIME ZONE p.timezone)::time < '09:00:00'
+    -- Is it 8 AM in their timezone? (invalid timezones return NULL and skip the row)
+    (public.at_timezone_or_null(now(), p.timezone))::time >= '08:00:00'
+    AND (public.at_timezone_or_null(now(), p.timezone))::time < '09:00:00'
     -- Haven't received a briefing in the last 20 hours
     AND NOT EXISTS (
       SELECT 1 FROM public.notification_queue n
@@ -324,9 +324,9 @@ BEGIN
   SELECT p.id, p.timezone
   FROM public.profiles p
   WHERE
-    -- Is it 6 PM in their timezone? (18:00)
-    (now() AT TIME ZONE p.timezone)::time >= '18:00:00'
-    AND (now() AT TIME ZONE p.timezone)::time < '19:00:00'
+    -- Is it 6 PM in their timezone? (invalid timezones return NULL and skip the row)
+    (public.at_timezone_or_null(now(), p.timezone))::time >= '18:00:00'
+    AND (public.at_timezone_or_null(now(), p.timezone))::time < '19:00:00'
     -- Haven't received an evening plan in the last 20 hours
     AND NOT EXISTS (
       SELECT 1 FROM public.notification_queue n

@@ -29,6 +29,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with:
+          version: v3.5.0
 
       - run: supabase link --project-ref "$PROJECT_ID"
 
@@ -43,8 +45,8 @@ jobs:
         run: |
           tar -czf backup.tar.gz roles.sql schema.sql data.sql
           gpg --batch --yes --symmetric --cipher-algo AES256 \
-            --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
-            -o backup.tar.gz.gpg backup.tar.gz
+            --passphrase-fd 0 \
+            -o backup.tar.gz.gpg backup.tar.gz <<< "$BACKUP_ENCRYPTION_PASSPHRASE"
           rm -f roles.sql schema.sql data.sql backup.tar.gz
 
       - name: Upload encrypted dump to R2
