@@ -8,16 +8,17 @@
 
 # Kagelin
 
+<p>Pronounced <strong>kah-geh-lin</strong>: <em>kage</em> (Japanese for &ldquo;shadow&rdquo;) + <em>lin</em> to soften it.</p>
+
 ### One quiet, offline-first workspace for tasks, habits, calendar, and focus.
 
-Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To Do**, and **Loop Habit Tracker**. Works offline in your browser with no account, backs up to your own WebDAV server, or syncs with zero-knowledge encryption.
+Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, and **Microsoft To Do**. Works offline in your browser with no account, backs up to your own WebDAV server, or syncs with zero-knowledge encryption.
 
 <p>
   <a href="https://app.kagelin.app/?start=guest"><strong>Try it now (no account)</strong></a> ·
   <a href="https://kagelin.app"><strong>Website</strong></a> ·
   <a href="docs/features.md"><strong>Features</strong></a> ·
   <a href="docs/sync-and-offline.md"><strong>Sync & Limits</strong></a> ·
-  <a href="SECURITY.md"><strong>Security</strong></a> ·
   <a href="docs/shortcuts.md"><strong>Shortcuts</strong></a> ·
   <a href="https://www.reddit.com/r/Kagelin/"><strong>r/Kagelin</strong></a>
 </p>
@@ -29,9 +30,9 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
 
 </div>
 
-## Use it
+## Get Started
 
-- **Kagelin Cloud (Free & Premium):** **[app.kagelin.app](https://app.kagelin.app/?start=guest)** — installable as a PWA, works fully offline in Guest Mode with no account required, or sign in for encrypted cloud storage with zero-knowledge encryption.
+- **Kagelin Cloud (Free & Premium):** **[app.kagelin.app](https://app.kagelin.app/?start=guest)**. Installable as a PWA, works fully offline in Guest Mode with no account required, or sign in for zero-knowledge encrypted cloud storage.
 - **Self-Host (Single Container, 256 MB RAM):** Run Kagelin on your own server or NAS with zero required environment variables:
 
   ```bash
@@ -57,7 +58,7 @@ See [all screenshots](docs/screenshots.md) (Kanban Board, Calendar, Focus Timer,
 
 Most productivity apps want your email before you've written a single task, and keep your data on their servers either way. Kagelin doesn't.
 
-- **Nothing to sign up for.** Tasks, habits, focus, and calendar — all offline in guest mode. Account only if you want cloud sync.
+- **Nothing to sign up for.** Tasks, habits, focus, and calendar all work offline in guest mode. Account only if you want cloud sync.
 - **Free forever core (AGPL-3.0).** Offline mode, zero-knowledge encryption (`libsodium`), WebDAV backup, all importers/exporters, and self-hosting stay free and open source.
 - **Your data, your server.** Back up to Nextcloud, Synology, or any WebDAV server, or leave anytime with encrypted ZIPs, Todoist backups, Loop `.db` files, and standard `.ics` calendars.
 
@@ -74,7 +75,7 @@ See the [full feature list](docs/features.md).
 
 ## Shortcuts
 
-A few essentials — see the [full shortcut list](docs/shortcuts.md) for everything.
+A few essentials. See the [full shortcut list](docs/shortcuts.md) for everything.
 
 | Shortcut      | Action                                                             |
 | ------------- | ------------------------------------------------------------------ |
@@ -85,8 +86,20 @@ A few essentials — see the [full shortcut list](docs/shortcuts.md) for everyth
 | `Space / x`   | Toggle task completion                                             |
 | `? / Shift+H` | View all shortcuts                                                 |
 
+## Development
+
+**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`.
+
+```bash
+git clone https://github.com/Achyuth072/kagelin.git
+cd kagelin
+npm install
+cp .env.example .env.local   # add all relevant keys
+npm run dev
+```
+
 <details>
-<summary><strong>Stack</strong></summary>
+<summary><strong>Tech Stack</strong></summary>
 
 - **Next.js 16** (App Router) + **React 19** (React Compiler)
 - **Supabase** (Postgres, Auth, Realtime)
@@ -99,27 +112,11 @@ A few essentials — see the [full shortcut list](docs/shortcuts.md) for everyth
 
 </details>
 
-## Setup
-
-For single-container Docker self-hosting, see [docs/self-hosting/README.md](docs/self-hosting/README.md).
-
-For local development against Supabase:
-
-**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`.
-
-```bash
-git clone https://github.com/Achyuth072/kagelin.git
-cd kagelin
-npm install
-cp .env.example .env.local   # add all relevant keys
-npm run dev
-```
-
 ## Contributing & Feedback
 
-Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) — all PRs target `dev`, not `main`.
+Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md). All PRs target `dev`, not `main`.
 
-Bug reports and feature requests go in [GitHub Issues](../../issues); questions and feedback in [GitHub Discussions](../../discussions) or [r/Kagelin](https://www.reddit.com/r/Kagelin/). Please report security vulnerabilities privately via [SECURITY.md](SECURITY.md) instead of opening public issues.
+Bug reports and feature requests go in [GitHub Issues](../../issues); questions and feedback in [GitHub Discussions](../../discussions) or [r/Kagelin](https://www.reddit.com/r/Kagelin/).
 
 ## License
 
