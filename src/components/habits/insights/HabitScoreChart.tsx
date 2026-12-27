@@ -142,11 +142,7 @@ export function HabitScoreChart({ habit, entries }: HabitScoreChartProps) {
                 style={{ backgroundColor: habit.color }}
                 aria-hidden="true"
               />
-              <AnimatedNumber
-                value={activePoint.score}
-                suffix="%"
-                duration={160}
-              />{" "}
+              <AnimatedNumber value={activePoint.score} suffix="%" />{" "}
               <span className="font-sans">Score</span>
             </span>
           </div>

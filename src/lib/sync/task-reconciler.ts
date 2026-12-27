@@ -118,11 +118,15 @@ export async function reconcileBoundProject(
       newSyncToken: externalCalendar.sync_token,
     };
 
-    result.deleted += await flushPendingDeletes(
-      transport,
-      adapter,
-      externalCalendar.id,
-    );
+    const canPush = externalCalendar.sync_direction !== "pull";
+
+    if (canPush) {
+      result.deleted += await flushPendingDeletes(
+        transport,
+        adapter,
+        externalCalendar.id,
+      );
+    }
 
     if (!externalCalendar.linked_project_id) {
       // Bound project was deleted with remote-delete option: tombstones are flushed, remove binding.
@@ -228,7 +232,7 @@ export async function reconcileBoundProject(
 
       upsertRows.push(
         parsedVTodoToRow(parsed, {
-          id: existing?.id,
+          id: existing?.id ?? crypto.randomUUID(),
           userId: externalCalendar.user_id,
           projectId,
           remoteCalendarId: externalCalendar.id,
@@ -250,12 +254,13 @@ export async function reconcileBoundProject(
       }
     }
 
-    const pendingTasks = await adapter.tasks.listPendingTasks(
-      externalCalendar.id,
-    );
+    const pendingTasks = canPush
+      ? await adapter.tasks.listPendingTasks(externalCalendar.id)
+      : [];
     for (const task of pendingTasks) {
       if (task.parent_id !== null) continue;
       if (task.sync_state === "readonly_recurring") continue;
+      if (task.unreadable) continue;
 
       const icsUid = task.ics_uid ?? task.id;
 

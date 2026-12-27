@@ -199,6 +199,10 @@ export function syncTimerNotifications(
 
 export type SnoozeReminderType = "due_date" | "do_date" | "event_reminder";
 
+function clampSnoozeMinutes(minutes: number): number {
+  return Math.min(Math.max(Number.isFinite(minutes) ? minutes : 10, 1), 1440);
+}
+
 export function snoozeReminder(
   db: DatabaseSync,
   userId: string,
@@ -236,7 +240,7 @@ export function snoozeReminder(
         : settings.event_reminders;
   if (enabled === false) return "dropped";
 
-  const safeMinutes = Math.min(Math.max(minutes, 1), 1440);
+  const safeMinutes = clampSnoozeMinutes(minutes);
   const nowMs = Date.now();
   const nowStr = new Date(nowMs).toISOString();
   const snoozeUntilMs = nowMs + safeMinutes * 60_000;
@@ -337,7 +341,7 @@ export function snoozeNotification(
   notificationId: string,
   minutes: number,
 ): boolean {
-  const safeMinutes = Math.min(Math.max(minutes, 1), 1440);
+  const safeMinutes = clampSnoozeMinutes(minutes);
   const nextAt = new Date(Date.now() + safeMinutes * 60_000).toISOString();
   const result = db
     .prepare(

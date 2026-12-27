@@ -225,6 +225,19 @@ test("re-running migration on an already-migrated account is a no-op (§12)", as
   await completePassphraseSetup(page);
   await waitForTaskCount(admin, account.id, guestData.tasks.length);
 
+  // Wait for useMigrationStrategy's post-migration cleanup + window.location.reload()
+  // to settle before re-seeding guest data and reloading, avoiding net::ERR_ABORTED.
+  await expect
+    .poll(
+      () =>
+        page
+          .evaluate(() => localStorage.getItem("kanso_guest_mode"))
+          .catch(() => "navigating"),
+      { timeout: 15_000 },
+    )
+    .toBeNull();
+  await page.waitForLoadState("load");
+
   const { data: firstRunTasks } = await admin
     .from("tasks")
     .select("id")

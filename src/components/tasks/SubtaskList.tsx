@@ -697,6 +697,7 @@ export default function SubtaskList({
           collisionDetection={closestCenter}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
+          onDragCancel={() => setActiveId(null)}
           accessibility={{ announcements: dndAnnouncements }}
           measuring={{
             droppable: { strategy: MeasuringStrategy.WhileDragging },

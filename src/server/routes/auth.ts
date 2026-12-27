@@ -29,8 +29,13 @@ const loginSchema = z.object({
 });
 
 const changePasswordSchema = z.object({
+  currentPassword: z.string(),
   password: z.string().min(10).max(256),
 });
+
+// Used on unknown login emails to equalize scrypt verification timing.
+const DUMMY_PASSWORD_SALT = "0".repeat(32);
+const DUMMY_PASSWORD_HASH = "0".repeat(128);
 
 export function createAuthRoutes(deps: RouteDeps): Hono {
   const { db, trustProxy, getSession, requireUser, getRequestClientIp } = deps;
@@ -157,6 +162,11 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
       | undefined;
 
     if (!user) {
+      await verifyPassword(
+        parsed.data.password,
+        DUMMY_PASSWORD_SALT,
+        DUMMY_PASSWORD_HASH,
+      );
       return apiError(401, "INVALID_CREDENTIALS", "Invalid email or password");
     }
 
@@ -228,6 +238,22 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
         "VALIDATION_ERROR",
         parsed.error.issues[0]?.message ??
           "Password must be at least 10 characters",
+      );
+    }
+
+    const current = db
+      .prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
+      .get(auth.userId) as { password_hash: string; password_salt: string };
+    const currentValid = await verifyPassword(
+      parsed.data.currentPassword,
+      current.password_salt,
+      current.password_hash,
+    );
+    if (!currentValid) {
+      return apiError(
+        403,
+        "INVALID_CURRENT_PASSWORD",
+        "Current password is incorrect",
       );
     }
 

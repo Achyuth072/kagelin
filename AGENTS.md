@@ -5,7 +5,7 @@ Kagelin (codename Kanso) is a Next.js 16 App Router monolith backed by Supabase 
 ## Commands
 
 - Single test (fast iteration): `npx vitest run <path>` or `npx vitest run -t "<name>"`
-- Full gate (code/config changes): `npm run validate` (`format:check` → `lint:strict` → `typecheck` → `ast-grep` → `test:run`)
+- Full gate (code/config changes): `npm run validate` (`format:check` → `lint:strict` → `typecheck` → `test:run`)
 - WSL2 memory-capped gate / build: `npm run validate:wsl` / `npm run build:wsl` (stop `npm run dev` first for `build:wsl`)
 - Docs-only (`.md`) changes: `npm run format:check` (or `npx prettier --check <files>`)
 - E2E: `npm run e2e` (`npm run e2e:chromium` on WSL2, `npx playwright test <path>`). Playwright manages the dev server via `playwright.config.ts`.
@@ -24,7 +24,7 @@ Gotchas:
 - **Three sync tiers** (read [`CONTEXT.md`](CONTEXT.md) before touching sync): **Guest** (local-only, CalDAV only, no Google/Outlook OAuth), **Registered (free)** (cloud-persisted, browser-direct OAuth sync), **Premium (paid)** (Supabase Realtime mirroring + scheduled server sync).
 - **Database & grants:** `supabase/schema.sql` is the source of truth; RLS enforces `user_id = auth.uid()` on every table. `schema.sql` revokes `public` function defaults globally, so any client-facing RPC or `SECURITY INVOKER` trigger helper must explicitly `GRANT EXECUTE ... TO authenticated` (enforced by tests).
 - **React Compiler:** Enabled (`eslint-plugin-react-compiler` error) — let the compiler handle memoization and fix the underlying code on compiler bailouts.
-- **Custom AST lint:** `npm run ast-grep` (blocking in `validate`) enforces `.ast-grep/rules/` (eager motion, unguarded pulse, raw number inputs, icon stroke weights).
+- **Custom ESLint guardrails:** `eslint-rules/` (blocking in `lint:strict`) enforces Ink & Matte rules, Lucide stroke widths, unguarded `animate-pulse`, raw `<input type="number">`, unbounded Supabase selects, raw timer store actions, and direct `supabase.from()` calls in components.
 - **PR size tripwire:** When a diff against `origin/dev` passes ~500 non-test lines, stop and propose a PR into `dev` before adding more (slice by user-visible behavior, schema + tests together; `.husky/pre-push` warns at the same threshold).
 
 ## Boundaries

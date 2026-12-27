@@ -8,7 +8,7 @@ import {
   useCallback,
   type ComponentProps,
 } from "react";
-import { ActivityCalendar } from "react-activity-calendar";
+import { ActivityCalendar } from "@/components/ui/activity-calendar";
 
 type Activity = ComponentProps<typeof ActivityCalendar>["data"][number];
 import { useTheme } from "next-themes";
@@ -48,7 +48,6 @@ const CALENDAR_LABELS = {
     "Nov",
     "Dec",
   ],
-  weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   legend: {
     less: "Less",
     more: "More",
@@ -88,8 +87,9 @@ export function ActivityHeatmap({
 
   // Transform data to react-activity-calendar format
   const calendarData: Activity[] = useMemo(() => {
-    // Ensure at least today is represented to prevent "Activity data must not be empty" crash
-    const today = new Date().toISOString().split("T")[0];
+    // Ensure at least today (local date) is represented to prevent "Activity data must not be empty" crash
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const rawData = data || [];
 
     // Map existing data points
@@ -107,11 +107,11 @@ export function ActivityHeatmap({
     return Array.from(heatmapMap.entries())
       .map(([date, combined]) => ({
         date,
-        count: combined,
+        count: Math.max(0, combined),
         level:
-          combined === 0
+          combined <= 0
             ? 0
-            : (Math.min(Math.ceil((combined / maxVal) * 4), 4) as
+            : (Math.min(Math.max(Math.ceil((combined / maxVal) * 4), 1), 4) as
                 0 | 1 | 2 | 3 | 4),
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -142,7 +142,7 @@ export function ActivityHeatmap({
 
   // Custom tooltip render function
   const renderTooltip = (activity: Activity) => {
-    const point = data.find((d) => d.date === activity.date);
+    const point = data?.find((d) => d.date === activity.date);
     if (!point) return activity.date;
     return `${activity.date}: ${point.focus}h focus • ${point.tasks} tasks`;
   };
@@ -192,7 +192,6 @@ export function ActivityHeatmap({
                   fontSize={13}
                   showColorLegend={true}
                   showMonthLabels={true}
-                  showTotalCount={false}
                   labels={CALENDAR_LABELS}
                   renderBlock={(block, activity) => {
                     const tooltip = renderTooltip(activity);

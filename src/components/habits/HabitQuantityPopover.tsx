@@ -17,7 +17,7 @@ import {
 import { NumberField } from "@/components/ui/number-field";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
-import { ENTRY_VALUE_SKIPPED } from "@/lib/types/habit";
+import { ENTRY_VALUE_REST, ENTRY_VALUE_SKIPPED } from "@/lib/types/habit";
 
 interface HabitQuantityPopoverProps {
   stored: number | null;
@@ -42,7 +42,11 @@ export function HabitQuantityPopover({
   const { trigger } = useHaptic();
   const hasEntry = stored !== null;
   const loggedValue =
-    stored !== null && stored !== ENTRY_VALUE_SKIPPED ? stored : null;
+    stored !== null &&
+    stored !== ENTRY_VALUE_SKIPPED &&
+    stored !== ENTRY_VALUE_REST
+      ? stored
+      : null;
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);

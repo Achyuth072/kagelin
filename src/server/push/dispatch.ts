@@ -1,4 +1,5 @@
 import webPush from "web-push";
+import { assertSafePushEndpointResolved } from "@/lib/webdav/ssrf-guard";
 import type { ServerSecrets } from "../auth/secrets";
 
 export const DEFAULT_PUSH_TIMEOUT_MS = 10_000;
@@ -24,6 +25,7 @@ export function createWebPushDispatcher(
     const sendPromise = webPush.sendNotification(subscription, payload, {
       timeout: timeoutMs,
     });
+    sendPromise.catch(() => {});
     const abortPromise = new Promise<never>((_, reject) => {
       if (signal.aborted) {
         reject(new Error("Push dispatch timed out"));
@@ -70,6 +72,7 @@ export async function dispatchToSubscriptions(
     const controller = new AbortController();
     const timerId = setTimeout(() => controller.abort(), timeoutMs);
     try {
+      await assertSafePushEndpointResolved(target.endpoint);
       await dispatcher(target.subscription, payload, controller.signal);
       sentCount++;
     } catch (err) {

@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { seedGuestState } from "./support/guest-mode";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  adminClient,
+  createConfirmedTestAccount,
+  deleteTestAccount,
+  signInWithPasswordUI,
+  type TestAccount,
+} from "./support/testAccount";
 
 // Regression test: useBackAnchor bounces deep links through "/" so Back exits
 // to home, which made opening an admin route render the tasks page for a beat
@@ -9,11 +16,24 @@ import { seedGuestState } from "./support/guest-mode";
 // has to outlast that rather than just reaching a quiet network.
 const SETTLE_MS = 4000;
 
+let admin: SupabaseClient;
+let account: TestAccount;
+
+test.beforeEach(async () => {
+  admin = adminClient();
+  account = await createConfirmedTestAccount(admin);
+});
+
+test.afterEach(async () => {
+  await deleteTestAccount(admin, account.id);
+});
+
 test("opening an admin route never renders / on the way", async ({
   page,
   baseURL,
 }) => {
-  await seedGuestState(page, baseURL!);
+  await signInWithPasswordUI(page, account);
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
   const homeHits: string[] = [];
   page.on("request", (req) => {

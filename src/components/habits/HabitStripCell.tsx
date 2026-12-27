@@ -11,6 +11,7 @@ import { useEntryAnnouncement } from "@/lib/hooks/useEntryAnnouncement";
 import {
   ENTRY_VALUE_DONE,
   ENTRY_VALUE_NOT_DONE,
+  ENTRY_VALUE_REST,
   ENTRY_VALUE_SKIPPED,
   type Habit,
 } from "@/lib/types/habit";
@@ -44,7 +45,7 @@ export function HabitStripCell({
   const inert = isBeforeStart || isFuture;
   const isMeasurable = habit?.habit_type === "measurable";
   const stored = hasEntry ? value : null;
-  const skipped = stored === ENTRY_VALUE_SKIPPED;
+  const skipped = stored === ENTRY_VALUE_SKIPPED || stored === ENTRY_VALUE_REST;
   const complete = !isMeasurable && stored === ENTRY_VALUE_DONE;
   const missed = !isMeasurable && stored === ENTRY_VALUE_NOT_DONE;
   const loggedValue =

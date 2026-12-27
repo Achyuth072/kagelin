@@ -11,14 +11,30 @@ RUN npm run build:selfhosted
 
 FROM --platform=$BUILDPLATFORM node:24.15-alpine AS server-deps
 WORKDIR /server-deps
-COPY --from=builder /app/package.json /tmp/root-package.json
-RUN node -e ' \
-  const fs = require("node:fs"); \
-  const root = JSON.parse(fs.readFileSync("/tmp/root-package.json", "utf8")); \
-  const names = ["hono", "@hono/node-server", "web-push", "ipaddr.js", "undici", "zod", "fast-xml-parser"]; \
-  const dependencies = Object.fromEntries(names.map((n) => [n, root.dependencies[n]])); \
-  fs.writeFileSync("package.json", JSON.stringify({ name: "kagelin-server-deps", private: true, dependencies }, null, 2)); \
-' && npm install --omit=dev --no-audit --no-fund && rm -f /tmp/root-package.json
+RUN --mount=from=builder,source=/app/package-lock.json,target=/tmp/package-lock.json \
+    --mount=from=builder,source=/app/node_modules,target=/tmp/root-node_modules \
+    node -e ' \
+      const fs = require("node:fs"); \
+      const path = require("node:path"); \
+      const lock = JSON.parse(fs.readFileSync("/tmp/package-lock.json", "utf8")).packages; \
+      const queue = ["hono", "@hono/node-server", "web-push", "ipaddr.js", "undici", "zod", "fast-xml-parser"]; \
+      const seen = new Set(); \
+      while (queue.length) { \
+        const name = queue.pop(); \
+        if (seen.has(name)) continue; \
+        seen.add(name); \
+        const meta = lock["node_modules/" + name]; \
+        if (!meta) throw new Error("Missing locked package: " + name); \
+        for (const dep of Object.keys(meta.dependencies || {})) queue.push(dep); \
+      } \
+      fs.mkdirSync("/server-deps/node_modules", { recursive: true }); \
+      for (const name of seen) { \
+        const src = path.join("/tmp/root-node_modules", name); \
+        const dest = path.join("/server-deps/node_modules", name); \
+        fs.mkdirSync(path.dirname(dest), { recursive: true }); \
+        fs.cpSync(src, dest, { recursive: true }); \
+      } \
+    '
 
 FROM node:24.15-alpine AS runtime
 WORKDIR /app

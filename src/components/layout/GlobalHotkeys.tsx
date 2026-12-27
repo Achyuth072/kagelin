@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useHotkeys } from "@/lib/hooks/useHotkeys";
 import { useRouter, usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useTaskActions } from "@/components/TaskActionsProvider";

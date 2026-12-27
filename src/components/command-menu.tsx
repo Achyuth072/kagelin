@@ -61,7 +61,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useSidebar } from "@/components/ui/sidebar";
 import { SignOutConfirmation } from "@/components/auth/SignOutConfirmation";
 import { DayCutDialog } from "@/components/tasks/DayCutDialog";
-import { useDocumentPiP } from "@/lib/hooks/useDocumentPiP";
+import { useOptionalPiP } from "@/components/providers/PiPProvider";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useUiStore } from "@/lib/store/uiStore";
 import {
@@ -331,7 +331,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { openSheet: openCompletedSheet } = useCompletedTasks();
   const { user, signOut, isGuestMode } = useAuth();
   const { toggleSidebar } = useSidebar();
-  const { openPiP, closePiP, isPiPActive } = useDocumentPiP();
+  const pip = useOptionalPiP();
+  const isPiPActive = pip?.isPiPActive ?? false;
+  const openPiP = pip?.openPiP ?? (async () => null);
+  const closePiP = pip?.closePiP ?? (() => {});
   const isMobile = useMediaQuery("(max-width: 640px)");
   const setShortcutsHelpOpen = useUiStore(
     (state) => state.setShortcutsHelpOpen,
@@ -944,7 +947,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         </div>
                         {parsedQuickEvent &&
                           parsedQuickEvent.tokens.length > 0 && (
-                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                            <div className="flex items-center gap-1 flex-wrap pl-7.5">
                               {parsedQuickEvent.tokens.map((token) => (
                                 <span
                                   key={token.key}
@@ -978,7 +981,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         </div>
                         {parsedQuickHabit &&
                           parsedQuickHabit.tokens.length > 0 && (
-                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                            <div className="flex items-center gap-1 flex-wrap pl-7.5">
                               {parsedQuickHabit.tokens.map((token) => (
                                 <span
                                   key={token.key}
@@ -1065,7 +1068,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         </div>
                         {parsedQuickCapture &&
                           parsedQuickCapture.tokens.length > 0 && (
-                            <div className="flex items-center gap-1 flex-wrap pl-[30px]">
+                            <div className="flex items-center gap-1 flex-wrap pl-7.5">
                               {parsedQuickCapture.tokens.map((token) => (
                                 <TokenPreviewChip
                                   key={token.key}
@@ -1692,8 +1695,8 @@ function TokenPreviewChip({
         className={
           isLink
             ? isBulk
-              ? "max-w-[160px] truncate"
-              : "max-w-[200px] truncate"
+              ? "max-w-40 truncate"
+              : "max-w-50 truncate"
             : undefined
         }
       >

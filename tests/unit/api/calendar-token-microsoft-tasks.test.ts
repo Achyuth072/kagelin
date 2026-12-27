@@ -60,6 +60,7 @@ describe("GET /api/calendar/token (microsoft_tasks ephemeral OAuth token pull)",
     );
 
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
     const body = (await res.json()) as {
       access_token?: string;
       expires_at?: number;

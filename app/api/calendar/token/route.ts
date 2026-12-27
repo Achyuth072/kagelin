@@ -23,10 +23,13 @@ export async function GET(request: Request) {
     }
     // Delete cookie immediately upon consumption (transient one-time pull)
     cookieStore.delete(cookieName);
-    return NextResponse.json({
-      access_token: tempToken,
-      expires_at: Date.now() + 3600 * 1000,
-    });
+    return NextResponse.json(
+      {
+        access_token: tempToken,
+        expires_at: Date.now() + 3600 * 1000,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   let token;
@@ -46,8 +49,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ disconnected: true }, { status: 401 });
   }
 
-  return NextResponse.json({
-    access_token: token.accessToken,
-    expires_at: token.expiresAt,
-  });
+  return NextResponse.json(
+    {
+      access_token: token.accessToken,
+      expires_at: token.expiresAt,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

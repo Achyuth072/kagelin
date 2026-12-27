@@ -50,7 +50,7 @@ export async function displayNotification(
   } = options ?? {};
 
   const key = encrypted || encryptedTitle ? await loadKeyOrNull() : null;
-  const userId = key ? await keyStore.loadUserId() : null;
+  const userId = key ? await keyStore.loadUserId({ fresh: true }) : null;
   const legacyRefused = !!userId && (await keyChainMark.load(userId)).sealedV2;
   const resolve = (copy: EncryptedNotificationBody, role: "title" | "body") =>
     resolveEncryptedField(
@@ -127,7 +127,7 @@ export function sourceBinding(
 
 async function loadKeyOrNull(): Promise<Keyring | null> {
   try {
-    return await keyStore.loadKeyring();
+    return await keyStore.loadKeyring(undefined, { fresh: true });
   } catch (err) {
     console.warn("[notifications] Could not load the content key", err);
     return null;

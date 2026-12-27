@@ -30,6 +30,13 @@ export class InvalidJsonError extends Error {
   }
 }
 
+export class PayloadTooLargeError extends Error {
+  constructor() {
+    super("Request body too large");
+    this.name = "PayloadTooLargeError";
+  }
+}
+
 export function apiError(
   status: number,
   code: string,
@@ -80,9 +87,27 @@ export function handleRepoMutationError(err: unknown): Response | null {
   return null;
 }
 
-export async function readJsonBody(request: Request): Promise<unknown> {
+export const MAX_JSON_BODY_BYTES = 5 * 1024 * 1024;
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes = MAX_JSON_BODY_BYTES,
+): Promise<unknown> {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new PayloadTooLargeError();
+  }
+  let text: string;
   try {
-    return await request.json();
+    text = await request.text();
+  } catch {
+    throw new InvalidJsonError();
+  }
+  if (Buffer.byteLength(text, "utf8") > maxBytes) {
+    throw new PayloadTooLargeError();
+  }
+  try {
+    return JSON.parse(text);
   } catch {
     throw new InvalidJsonError();
   }

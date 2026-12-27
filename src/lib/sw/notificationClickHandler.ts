@@ -135,9 +135,22 @@ async function postAction(
   }
 }
 
+export function sanitizeNotificationPath(raw: unknown): string {
+  if (
+    typeof raw === "string" &&
+    raw.startsWith("/") &&
+    !raw.startsWith("//") &&
+    !raw.startsWith("/\\") &&
+    !/[\u0000-\u001f\u007f]/.test(raw)
+  ) {
+    return raw;
+  }
+  return "/";
+}
+
 function notificationUrl(data: NotificationData | undefined): string {
   if (data?.habitId) return habitPath(data.habitId);
-  return data?.url || "/";
+  return sanitizeNotificationPath(data?.url);
 }
 
 function matchWindows(deps: NotificationClickDeps) {

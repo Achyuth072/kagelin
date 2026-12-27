@@ -77,7 +77,9 @@ export function useHeatmapData(): UseHeatmapDataReturn {
       {};
 
     rawData.focusLogs.forEach((log) => {
-      const dateStr = log.start_time.split("T")[0];
+      const d = new Date(log.start_time);
+      if (Number.isNaN(d.getTime())) return;
+      const dateStr = format(d, "yyyy-MM-dd");
       if (!dailyStats[dateStr]) {
         dailyStats[dateStr] = { focusSeconds: 0, tasks: 0 };
       }
@@ -86,7 +88,9 @@ export function useHeatmapData(): UseHeatmapDataReturn {
 
     rawData.tasks.forEach((task) => {
       if (!task.completed_at) return;
-      const dateStr = task.completed_at.split("T")[0];
+      const d = new Date(task.completed_at);
+      if (Number.isNaN(d.getTime())) return;
+      const dateStr = format(d, "yyyy-MM-dd");
       if (!dailyStats[dateStr]) {
         dailyStats[dateStr] = { focusSeconds: 0, tasks: 0 };
       }

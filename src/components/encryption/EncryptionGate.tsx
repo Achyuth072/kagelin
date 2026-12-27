@@ -8,7 +8,10 @@ import { useAuth } from "@/components/AuthProvider";
 import { restoreAndResumeParkedQueue } from "@/lib/sync/parked-queue";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
-import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
+import {
+  useEncryptionGate,
+  type EncryptionGateStatus,
+} from "@/lib/hooks/useEncryptionGate";
 import { LoaderOverlay } from "@/components/ui/loader-overlay";
 
 const gateScreenLoading = () => <LoaderOverlay message="Loading..." />;
@@ -58,6 +61,13 @@ interface EncryptionGateActions {
 const EncryptionGateContext = createContext<EncryptionGateActions | undefined>(
   undefined,
 );
+
+const EncryptionGateStatusContext =
+  createContext<EncryptionGateStatus>("not-applicable");
+
+export function useEncryptionGateStatus(): EncryptionGateStatus {
+  return useContext(EncryptionGateStatusContext);
+}
 
 export function useEncryptionGateActions(): EncryptionGateActions {
   const ctx = useContext(EncryptionGateContext);
@@ -173,17 +183,19 @@ export function EncryptionGate({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <EncryptionGateContext.Provider
-      value={{ lock, beginReseal, holdForRecoveryCode }}
-    >
-      {children}
-      {resealDue && (
-        <ResealIndicator
-          key={resealRun}
-          userId={user.id}
-          onComplete={() => finishReseal(resealRun)}
-        />
-      )}
-    </EncryptionGateContext.Provider>
+    <EncryptionGateStatusContext.Provider value={status}>
+      <EncryptionGateContext.Provider
+        value={{ lock, beginReseal, holdForRecoveryCode }}
+      >
+        {children}
+        {resealDue && (
+          <ResealIndicator
+            key={resealRun}
+            userId={user.id}
+            onComplete={() => finishReseal(resealRun)}
+          />
+        )}
+      </EncryptionGateContext.Provider>
+    </EncryptionGateStatusContext.Provider>
   );
 }

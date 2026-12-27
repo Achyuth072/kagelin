@@ -1,4 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
+import {
+  assertSafePushEndpointResolved,
+  SsrfBlockedError,
+} from "@/lib/webdav/ssrf-guard";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -27,6 +31,15 @@ export async function POST(request: Request) {
         { error: "Subscription endpoint is required" },
         { status: 400 },
       );
+    }
+
+    try {
+      await assertSafePushEndpointResolved(endpoint);
+    } catch (err) {
+      if (err instanceof SsrfBlockedError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
     }
 
     const { error } = await supabase.from("push_subscriptions").upsert(

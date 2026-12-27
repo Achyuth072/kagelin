@@ -1,5 +1,26 @@
-import ical, { ICalCalendar, ICalEventData } from "ical-generator";
+import ICAL from "ical.js";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
+
+function toAllDayIcalTime(date: Date): ICAL.Time {
+  return ICAL.Time.fromData({
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth() + 1,
+    day: date.getUTCDate(),
+    isDate: true,
+  });
+}
+
+function sanitizeSingleLine(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+function normalizeIcalText(value: string): string {
+  return value.replace(/\r\n?/g, "\n");
+}
+
+function isValidDate(date: Date): boolean {
+  return date instanceof Date && Number.isFinite(date.getTime());
+}
 
 /**
  * Generate RFC 5545 compliant ICS content from CalendarEventUI array
@@ -8,37 +29,65 @@ export function generateICS(
   events: CalendarEventUI[],
   calendarName: string = "Kagelin Calendar",
 ): string {
-  const calendar: ICalCalendar = ical({
-    name: calendarName,
-  });
+  const calendar = new ICAL.Component(["vcalendar", [], []]);
+  calendar.addPropertyWithValue("version", "2.0");
+  calendar.addPropertyWithValue("prodid", "-//Kagelin//Calendar//EN");
+  calendar.addPropertyWithValue(
+    "x-wr-calname",
+    sanitizeSingleLine(calendarName) || "Kagelin Calendar",
+  );
 
-  // Set Product ID
-  calendar.prodId({
-    company: "Kagelin",
-    product: "Calendar",
-    language: "EN",
-  });
+  const stamp = ICAL.Time.fromJSDate(new Date(), true);
 
   for (const event of events) {
-    // Skip archived events
     if (event.isArchived) continue;
+    if (!isValidDate(event.start) || !isValidDate(event.end)) continue;
 
-    const eventData: ICalEventData = {
-      id: event.id,
-      start: event.start,
-      end: event.end,
-      summary: event.title ?? undefined,
-      description: event.description || undefined,
-      location: event.location || undefined,
-      allDay: event.allDay,
-    };
+    const vevent = new ICAL.Component("vevent");
+    vevent.addPropertyWithValue("uid", sanitizeSingleLine(event.id));
+    vevent.addPropertyWithValue("dtstamp", stamp);
 
-    // Add category if present
-    if (event.category) {
-      eventData.categories = [{ name: event.category }];
+    if (event.allDay) {
+      const lastDay = new Date(
+        Math.max(event.end.getTime() - 1, event.start.getTime()),
+      );
+      const endTime = toAllDayIcalTime(lastDay);
+      endTime.adjust(1, 0, 0, 0);
+      vevent.addPropertyWithValue("dtstart", toAllDayIcalTime(event.start));
+      vevent.addPropertyWithValue("dtend", endTime);
+    } else {
+      const safeEnd =
+        event.end.getTime() < event.start.getTime() ? event.start : event.end;
+      vevent.addPropertyWithValue(
+        "dtstart",
+        ICAL.Time.fromJSDate(event.start, true),
+      );
+      vevent.addPropertyWithValue("dtend", ICAL.Time.fromJSDate(safeEnd, true));
     }
 
-    calendar.createEvent(eventData);
+    if (event.title != null) {
+      vevent.addPropertyWithValue("summary", normalizeIcalText(event.title));
+    }
+    if (event.description) {
+      vevent.addPropertyWithValue(
+        "description",
+        normalizeIcalText(event.description),
+      );
+    }
+    if (event.location) {
+      vevent.addPropertyWithValue(
+        "location",
+        normalizeIcalText(event.location),
+      );
+    }
+    if (event.category) {
+      vevent.addPropertyWithValue(
+        "categories",
+        sanitizeSingleLine(event.category),
+      );
+    }
+
+    calendar.addSubcomponent(vevent);
   }
 
   return calendar.toString();
@@ -61,5 +110,5 @@ export function downloadICS(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

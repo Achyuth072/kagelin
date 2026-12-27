@@ -236,6 +236,25 @@ describe("handleNotificationClick — body tap", () => {
     expect(deps.openWindow).toHaveBeenCalledWith("/");
   });
 
+  it("rejects protocol-relative, backslash, and control-char redirect URLs", async () => {
+    for (const bad of [
+      "//evil.example.com",
+      "/\\evil.example.com",
+      "https://evil.example.com",
+      "/tasks\nSet-Cookie: a=b",
+    ]) {
+      const deps = makeDeps({
+        clients: {
+          matchAll: vi.fn().mockResolvedValue([]),
+        } as unknown as Clients,
+      });
+
+      await handleNotificationClick("", { url: bad }, undefined, deps);
+
+      expect(deps.openWindow).toHaveBeenCalledWith("/");
+    }
+  });
+
   it("waits for the new window to open before resolving", async () => {
     let opened = false;
     const deps = makeDeps({

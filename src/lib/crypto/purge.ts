@@ -1,12 +1,16 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { rawIcsCache } from "@/lib/caldav/raw-ics-cache";
 import { keyStore } from "@/lib/crypto/keyStore";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { purgePersistedQueryCache } from "@/lib/query-cache-purge";
+import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
+import { useTaskEditorDrafts } from "@/lib/store/taskEditorDrafts";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import {
   clearLastSessionUserId,
   parkedQueueStore,
 } from "@/lib/sync/parked-queue";
+import { clearConnectionCooldowns, clearTokenCache } from "@/lib/sync/run-sync";
 
 // Notifications in the OS tray retain decrypted plaintext until dismissed or closed.
 async function closeDisplayedNotifications(): Promise<void> {
@@ -25,10 +29,15 @@ export async function purgeDeviceContent(
   options?: { preserveParkedQueue?: boolean },
 ): Promise<void> {
   const preserveParkedQueue = options?.preserveParkedQueue ?? false;
+  clearTokenCache();
+  clearConnectionCooldowns();
+  useLocationHistoryStore.getState().clear();
+  useTaskEditorDrafts.getState().clear();
   const tasks: Promise<unknown>[] = [
     keyStore.clear(),
     purgePersistedQueryCache(queryClient),
     conflictCopyStore.clear(),
+    rawIcsCache.clear(),
     closeDisplayedNotifications(),
   ];
 

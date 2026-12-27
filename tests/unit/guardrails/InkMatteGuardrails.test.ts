@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { ESLint } from "eslint";
-import { execSync } from "child_process";
 import path from "path";
 
 describe("Ink & Matte Guardrails", () => {
@@ -146,89 +145,67 @@ export const BadMotion = () => <motion.div />;`,
     expect(restrictedMessages.some((m) => m.includes("LazyMotion"))).toBe(true);
   });
 
-  it("ast-grep flags eager motion imports", () => {
-    const badCode = 'import { motion } from "motion/react";';
-    const rulePath = path.join(rootDir, ".ast-grep/rules/no-eager-motion.yml");
-
-    expect(() => {
-      execSync(`npx ast-grep scan -r ${rulePath} --stdin`, {
-        input: badCode,
-        cwd: rootDir,
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    }).toThrow();
-  });
-
-  it("ast-grep flags unguarded animate-pulse without motion-reduce:animate-none", () => {
-    const badCode = '<div className="h-4 w-4 animate-pulse" />';
-    const rulePath = path.join(
-      rootDir,
-      ".ast-grep/rules/no-unguarded-animate-pulse.yml",
+  it("ESLint flags unguarded animate-pulse without motion-reduce:animate-none", async () => {
+    const eslint = new ESLint();
+    const [badResult] = await eslint.lintText(
+      `export const BadPulse = () => <div className="h-4 w-4 animate-pulse" />;`,
+      { filePath: path.join(rootDir, "src/components/BadPulse.tsx") },
     );
 
-    expect(() => {
-      execSync(`npx ast-grep scan -r ${rulePath} --stdin`, {
-        input: badCode,
-        cwd: rootDir,
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    }).toThrow();
+    const badErrors = badResult.messages.filter(
+      (m) =>
+        m.ruleId === "local/no-unguarded-animate-pulse" && m.severity === 2,
+    );
+    expect(badErrors).toHaveLength(1);
 
-    // Guarded pulse should pass
-    const goodCode =
-      '<div className="h-4 w-4 animate-pulse motion-reduce:animate-none" />';
-    const output = execSync(`npx ast-grep scan -r ${rulePath} --stdin`, {
-      input: goodCode,
-      cwd: rootDir,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    expect(output).not.toContain("error");
+    const [goodResult] = await eslint.lintText(
+      `export const GoodPulse = () => (
+  <div className="h-4 w-4 animate-pulse motion-reduce:animate-none" />
+);`,
+      { filePath: path.join(rootDir, "src/components/GoodPulse.tsx") },
+    );
+    expect(
+      goodResult.messages.filter(
+        (m) => m.ruleId === "local/no-unguarded-animate-pulse",
+      ),
+    ).toHaveLength(0);
   });
 
-  it('ast-grep flags raw <input type="number">', () => {
-    const badCode = '<input type="number" min={1} max={10} />';
-    const rulePath = path.join(
-      rootDir,
-      ".ast-grep/rules/no-raw-number-input.yml",
+  it('ESLint flags raw <input type="number">', async () => {
+    const eslint = new ESLint();
+    const [badResult] = await eslint.lintText(
+      `export const BadNumber = () => <input type="number" min={1} max={10} />;`,
+      { filePath: path.join(rootDir, "src/components/BadNumber.tsx") },
     );
 
-    expect(() => {
-      execSync(`npx ast-grep scan -r ${rulePath} --stdin`, {
-        input: badCode,
-        cwd: rootDir,
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    }).toThrow();
+    const badErrors = badResult.messages.filter(
+      (m) => m.ruleId === "local/no-raw-number-input" && m.severity === 2,
+    );
+    expect(badErrors).toHaveLength(1);
   });
 
-  it("ast-grep flags Lucide icons with non-2.25 strokeWidth", () => {
-    const badCode = '<Sparkles className="h-4 w-4" strokeWidth={2} />';
-    const rulePath = path.join(
-      rootDir,
-      ".ast-grep/rules/lucide-stroke-width.yml",
+  it("ESLint warns on direct supabase.from() calls in components", async () => {
+    const eslint = new ESLint();
+    const [badResult] = await eslint.lintText(
+      `export const load = (supabase: { from: (t: string) => unknown }) =>
+  supabase.from("tasks");`,
+      { filePath: path.join(rootDir, "src/components/BadSupabase.ts") },
     );
 
-    expect(() => {
-      execSync(`npx ast-grep scan -r ${rulePath} --stdin`, {
-        input: badCode,
-        cwd: rootDir,
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    }).toThrow();
+    const warnings = badResult.messages.filter(
+      (m) => m.ruleId === "local/no-direct-supabase-from" && m.severity === 1,
+    );
+    expect(warnings).toHaveLength(1);
 
-    // strokeWidth={2.25} should pass
-    const goodCode = '<Sparkles className="h-4 w-4" strokeWidth={2.25} />';
-    const output = execSync(`npx ast-grep scan -r ${rulePath} --stdin`, {
-      input: goodCode,
-      cwd: rootDir,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    expect(output).not.toContain("error");
+    const [apiResult] = await eslint.lintText(
+      `export const load = (supabase: { from: (t: string) => unknown }) =>
+  supabase.from("tasks");`,
+      { filePath: path.join(rootDir, "app/api/tasks/route.ts") },
+    );
+    expect(
+      apiResult.messages.filter(
+        (m) => m.ruleId === "local/no-direct-supabase-from",
+      ),
+    ).toHaveLength(0);
   });
 });

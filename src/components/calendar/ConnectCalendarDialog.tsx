@@ -119,7 +119,9 @@ export function ConnectCalendarDialog({
     setPickerCalendars([]);
     try {
       const [discoverRes, configuredRes] = await Promise.all([
-        fetch(`/api/calendar/discover?provider=${provider}`),
+        fetch(
+          `/api/calendar/discover?provider=${encodeURIComponent(provider)}`,
+        ),
         fetch(`/api/calendar/calendars`),
       ]);
       if (!discoverRes.ok) {
@@ -178,8 +180,7 @@ export function ConnectCalendarDialog({
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const connected = params.get("connected");
-    if (!connected || CALDAV_PROVIDERS.includes(connected as CalendarProvider))
-      return;
+    if (connected !== "google" && connected !== "outlook") return;
 
     notify.success(`${capitalize(connected)} Calendar connected`);
     queryClient.invalidateQueries({

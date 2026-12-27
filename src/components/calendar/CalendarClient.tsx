@@ -32,6 +32,7 @@ import { useTask } from "@/lib/hooks/useTasks";
 import { useHabits } from "@/lib/hooks/useHabits";
 import { useUpdateTask } from "@/lib/hooks/useTaskMutations";
 import { HOUR_HEIGHT } from "@/lib/calendar/grid-constants";
+import { formatOAuthError } from "@/lib/auth/auth-routes";
 import {
   computeSnappedDropDate,
   scheduleTaskTimeblock,
@@ -296,7 +297,9 @@ export function CalendarClient() {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get("oauth_error");
     if (oauthError) {
-      notify.error(`Calendar connection failed: ${oauthError}`);
+      notify.error(
+        `Calendar connection failed: ${formatOAuthError(oauthError)}`,
+      );
       window.history.replaceState({}, "", "/calendar");
     }
   }, []);
@@ -441,7 +444,7 @@ export function CalendarClient() {
   };
 
   return (
-    <div className="flex flex-col h-[var(--mobile-page-height)] md:h-dvh">
+    <div className="flex flex-col h-(--mobile-page-height) md:h-dvh">
       <CalendarReconnectBanner />
       <CalendarToolbar
         events={events}
@@ -466,7 +469,7 @@ export function CalendarClient() {
               className={cn(
                 "h-full overflow-hidden shrink-0 transition-[width,opacity] duration-150 motion-reduce:transition-none",
                 isTaskRailOpen
-                  ? "w-[260px] opacity-100 pointer-events-auto"
+                  ? "w-65 opacity-100 pointer-events-auto"
                   : "w-0 opacity-0 pointer-events-none",
               )}
               style={{ transitionTimingFunction: "var(--ease-fast)" }}
@@ -492,7 +495,7 @@ export function CalendarClient() {
               className={cn(
                 "h-full overflow-hidden shrink-0 z-10 transition-[width,opacity,transform] duration-150 motion-reduce:transition-none",
                 isInspectorOpen
-                  ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 py-3 pr-3 pl-2 pointer-events-auto"
+                  ? "w-95 2xl:w-110 opacity-100 translate-x-0 py-3 pr-3 pl-2 pointer-events-auto"
                   : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
               )}
               style={{ transitionTimingFunction: "var(--ease-fast)" }}
@@ -506,7 +509,7 @@ export function CalendarClient() {
         </div>
         <DragOverlay dropAnimation={null}>
           {activeDraggedTask ? (
-            <div className="w-[220px] rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-medium text-foreground shadow-sm pointer-events-none">
+            <div className="w-55 rounded-lg border border-border bg-card px-2.5 py-2 text-xs font-medium text-foreground shadow-sm pointer-events-none">
               <span className="line-clamp-2 leading-snug">
                 {activeDraggedTask.content || "Untitled task"}
               </span>

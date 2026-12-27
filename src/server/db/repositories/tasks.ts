@@ -649,6 +649,11 @@ export function createTasksRepo(db: DatabaseSync) {
           "reminder_days",
           "google_event_id",
           "google_etag",
+          "remote_calendar_id",
+          "remote_id",
+          "etag",
+          "ics_uid",
+          "sync_state",
         ] as const;
 
         for (const key of scalarKeys) {
@@ -1061,7 +1066,7 @@ export function createTasksRepo(db: DatabaseSync) {
               userId,
               (row.project_id as string | null) ?? null,
               (row.parent_id as string | null) ?? null,
-              (row.content as string | null) ?? null,
+              (row.content as string | null) ?? "",
               (row.description as string | null) ?? null,
               Number(row.priority ?? 4),
               (row.due_date as string | null) ?? null,

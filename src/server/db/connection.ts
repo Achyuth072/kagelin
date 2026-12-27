@@ -128,7 +128,7 @@ export async function runMigrations(
     if (dbSize > 0) {
       const backupDir =
         options.backupDir ?? path.join(path.dirname(options.dbPath), "backups");
-      fs.mkdirSync(backupDir, { recursive: true });
+      fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
       assertSufficientDiskSpace(options.dbPath, backupDir);
       const targetVersion = pending[0].version;
       const snapshotPath = path.join(
@@ -136,6 +136,11 @@ export async function runMigrations(
         `pre-migrate-v${targetVersion}.db`,
       );
       await sqlite.backup(db, snapshotPath, { rate: 100 });
+      try {
+        fs.chmodSync(snapshotPath, 0o600);
+      } catch {
+        // Ignore on filesystems without POSIX chmod support.
+      }
       pruneOldBackups(backupDir, MAX_PRE_MIGRATE_BACKUPS);
     }
   }
@@ -187,6 +192,13 @@ export async function openDatabase(
   }
 
   const db = new DatabaseSync(dbPath);
+  if (isFileDb) {
+    try {
+      fs.chmodSync(dbPath, 0o600);
+    } catch {
+      // Ignore on filesystems without POSIX chmod support.
+    }
+  }
   const journalRow = db.prepare("PRAGMA journal_mode = WAL").get() as
     { journal_mode?: string } | undefined;
   const walMode = journalRow?.journal_mode ?? "unknown";

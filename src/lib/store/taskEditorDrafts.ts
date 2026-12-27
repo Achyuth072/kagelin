@@ -11,6 +11,7 @@ interface TaskEditorDraftsState {
   drafts: Record<string, TaskFormValues>;
   saveDraft: (taskId: string, values: TaskFormValues) => void;
   popDraft: (taskId: string) => TaskFormValues | undefined;
+  clear: () => void;
 }
 
 export const useTaskEditorDrafts = create<TaskEditorDraftsState>(
@@ -30,5 +31,6 @@ export const useTaskEditorDrafts = create<TaskEditorDraftsState>(
       }
       return values;
     },
+    clear: () => set({ drafts: {} }),
   }),
 );

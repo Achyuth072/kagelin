@@ -69,7 +69,10 @@ export function mapTodoistRowsToKagelin(
 
     if (row.type === "task") {
       const tempId = crypto.randomUUID();
-      const indent = row.indent || 1;
+      const rawIndent = Number.isFinite(row.indent)
+        ? Math.trunc(row.indent)
+        : 1;
+      const indent = Math.min(Math.max(rawIndent, 1), 10);
       const rawContent = row.content.trim();
 
       const priority: 1 | 2 | 3 | 4 = row.priority ?? 4;
@@ -81,9 +84,7 @@ export function mapTodoistRowsToKagelin(
       });
 
       // Clear deeper hierarchy entries
-      for (let i = indent; i < stack.length; i++) {
-        stack[i] = null;
-      }
+      stack.length = Math.min(stack.length, indent);
 
       const rootNode = stack[1] ?? null;
 

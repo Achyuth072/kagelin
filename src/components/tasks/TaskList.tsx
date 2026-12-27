@@ -49,7 +49,7 @@ import { useUiStore } from "@/lib/store/uiStore";
 import { notify } from "@/lib/notify";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useHotkeys } from "@/lib/hooks/useHotkeys";
 import { useTaskViewData, getBoardColumns } from "@/lib/hooks/useTaskViewData";
 import { TaskListView } from "./TaskListView";
 import { BatchTriageBar } from "./BatchTriageBar";

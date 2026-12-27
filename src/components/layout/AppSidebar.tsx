@@ -49,7 +49,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { useEncryptionGate } from "@/lib/hooks/useEncryptionGate";
+import { useEncryptionGateStatus } from "@/components/encryption/EncryptionGate";
 import { useIsOnline } from "@/lib/hooks/useIsOnline";
 import { usePendingMutationCount } from "@/lib/hooks/usePendingMutationCount";
 import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
@@ -189,7 +189,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
   const setArchivedProjectsOpen = useUiStore((s) => s.setArchivedProjectsOpen);
 
   const { isGuestMode } = useAuth();
-  const { status: encryptionStatus } = useEncryptionGate();
+  const encryptionStatus = useEncryptionGateStatus();
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const isOnline = useIsOnline();
   const pendingMutationCount = usePendingMutationCount();

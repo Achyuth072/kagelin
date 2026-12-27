@@ -32,7 +32,18 @@ export async function createBackupZip(data: BackupData): Promise<Blob> {
   return new Blob([zipData as BlobPart], { type: "application/zip" });
 }
 
+const MAX_BACKUP_JSON_BYTES = 50 * 1024 * 1024;
+
+function isBackupJsonEntry(entryName: string): boolean {
+  if (entryName.includes("__MACOSX/")) return false;
+  const base = entryName.split("/").pop() ?? entryName;
+  return base.toLowerCase() === "backup.json";
+}
+
 export async function parseBackupZip(blob: Blob): Promise<BackupData> {
+  if (blob.size > MAX_BACKUP_JSON_BYTES) {
+    throw new Error("Invalid backup archive: backup.json exceeds size limit");
+  }
   const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as ArrayBuffer);
@@ -46,11 +57,29 @@ export async function parseBackupZip(blob: Blob): Promise<BackupData> {
   }
 
   try {
-    const files = unzipSync(uint8);
+    let foundBackupEntry = false;
+    const files = unzipSync(uint8, {
+      filter(file) {
+        if (foundBackupEntry || !isBackupJsonEntry(file.name)) return false;
+        const effectiveSize = Math.max(file.originalSize, file.size);
+        if (effectiveSize > MAX_BACKUP_JSON_BYTES) {
+          throw new Error(
+            "Invalid backup archive: backup.json exceeds size limit",
+          );
+        }
+        foundBackupEntry = true;
+        return true;
+      },
+    });
 
     let backupJsonRaw: Uint8Array | undefined;
     for (const [name, data] of Object.entries(files)) {
-      if (name.toLowerCase().includes("backup.json") && data.length > 0) {
+      if (isBackupJsonEntry(name) && data.length > 0) {
+        if (data.byteLength > MAX_BACKUP_JSON_BYTES) {
+          throw new Error(
+            "Invalid backup archive: backup.json exceeds size limit",
+          );
+        }
         backupJsonRaw = data;
         break;
       }

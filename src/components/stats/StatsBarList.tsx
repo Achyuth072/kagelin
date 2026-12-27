@@ -62,7 +62,7 @@ export function StatsBarList({
               <div
                 className="h-full rounded-[3px] bg-foreground/70"
                 style={{
-                  width: `${Math.max(item.ratio * 100, 0)}%`,
+                  width: `${Math.min(Math.max(item.ratio * 100, 0), 100)}%`,
                   transition: reduced
                     ? "none"
                     : "width 0.5s var(--ease-seijaku)",

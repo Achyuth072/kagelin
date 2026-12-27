@@ -385,7 +385,10 @@ export async function applyPullMutations(
     try {
       await Promise.all(
         mutations.toArchive.map((id) =>
-          dataAdapter.calendar.updateEvent(id, { is_archived: true }),
+          dataAdapter.calendar.updateEvent(id, {
+            is_archived: true,
+            sync_state: null,
+          }),
         ),
       );
       result.archived += mutations.toArchive.length;

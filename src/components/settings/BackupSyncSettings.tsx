@@ -19,6 +19,7 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { formatOAuthError } from "@/lib/auth/auth-routes";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
@@ -381,7 +382,9 @@ function BackupRemindersCard() {
 export { buildGuestBackupData } from "@/lib/backup/guest-data";
 
 function formatBackupDate(exportedAt: string): string {
-  return format(new Date(exportedAt), "MMM d, yyyy 'at' h:mm a");
+  const date = new Date(exportedAt);
+  if (Number.isNaN(date.getTime())) return "Unknown date";
+  return format(date, "MMM d, yyyy 'at' h:mm a");
 }
 
 export function BackupSyncSettings() {
@@ -405,7 +408,9 @@ export function BackupSyncSettings() {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get("oauth_error");
     if (oauthError) {
-      notify.error(`Task migration connection failed: ${oauthError}`);
+      notify.error(
+        `Task migration connection failed: ${formatOAuthError(oauthError)}`,
+      );
       params.delete("oauth_error");
       const nextSearch = params.toString();
       window.history.replaceState(

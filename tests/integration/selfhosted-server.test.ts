@@ -5,7 +5,22 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import esbuild from "esbuild";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns/promises")>();
+  const lookup = vi.fn(async (hostname: string, options?: unknown) => {
+    if (
+      hostname === "example.com" ||
+      hostname.endsWith(".example.com") ||
+      hostname.endsWith(".example")
+    ) {
+      return [{ address: "93.184.216.34", family: 4 }];
+    }
+    return actual.lookup(hostname, options as never);
+  });
+  return { ...actual, default: { ...actual, lookup }, lookup };
+});
 import {
   openDatabase,
   runMigrations,
@@ -1570,6 +1585,52 @@ describe("Self-Hosted Hono Server Integration", () => {
       });
       expect(pngRes.status).toBe(200);
       expect(pngRes.headers.get("content-encoding")).toBeNull();
+    } finally {
+      fs.rmSync(tmpStaticDir, { recursive: true, force: true });
+    }
+  });
+
+  it("injects a unique per-request CSP nonce into static HTML script tags", async () => {
+    const tmpStaticDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "kagelin-static-nonce-"),
+    );
+    try {
+      fs.writeFileSync(
+        path.join(tmpStaticDir, "index.html"),
+        '<!doctype html><html><body><script src="/_next/static/app.js"></script><script>window.__data = "<script>literal<\\/script>";</script></body></html>',
+        "utf8",
+      );
+
+      const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+      const app = createSelfHostedApp({
+        db: kagelinDb.db,
+        secrets,
+        pushScheduler,
+        staticDir: tmpStaticDir,
+      });
+
+      const res1 = await app.request("http://localhost/");
+      const res2 = await app.request("http://localhost/");
+      const csp1 = res1.headers.get("content-security-policy") ?? "";
+      const csp2 = res2.headers.get("content-security-policy") ?? "";
+
+      const match1 = /'nonce-([^']+)'/.exec(csp1);
+      const match2 = /'nonce-([^']+)'/.exec(csp2);
+      expect(match1).not.toBeNull();
+      expect(match2).not.toBeNull();
+      expect(match1![1]).not.toBe(match2![1]);
+      const scriptSrc =
+        csp1.split("; ").find((d) => d.startsWith("script-src ")) ?? "";
+      expect(scriptSrc).toContain("'strict-dynamic'");
+      expect(scriptSrc).not.toContain("'unsafe-inline'");
+
+      const html1 = await res1.text();
+      expect(html1).toContain(
+        `<script nonce="${match1![1]}" src="/_next/static/app.js"></script>`,
+      );
+      expect(html1).toContain(
+        `<script nonce="${match1![1]}">window.__data = "<script>literal<\\/script>";</script>`,
+      );
     } finally {
       fs.rmSync(tmpStaticDir, { recursive: true, force: true });
     }

@@ -15,6 +15,7 @@ import {
 } from "@/lib/notifications";
 import {
   handleNotificationClick,
+  sanitizeNotificationPath,
   type NotificationData,
 } from "@/lib/sw/notificationClickHandler";
 import { hasWasmMagicBytes } from "@/lib/sw/wasmIntegrity";
@@ -98,13 +99,20 @@ const wasmRoute: RuntimeCaching = {
   }),
 };
 
-const apiV1Route: RuntimeCaching = {
-  matcher: ({ url }) => url.pathname.startsWith("/api/v1/"),
+const isSensitiveApiOrAuth = (pathname: string, request?: Request) =>
+  pathname.startsWith("/api/") ||
+  pathname.startsWith("/auth/") ||
+  pathname.startsWith("/rest/v1/") ||
+  pathname.startsWith("/functions/v1/") ||
+  Boolean(request?.headers.get("authorization"));
+
+const sensitiveApiAndAuthRoute: RuntimeCaching = {
+  matcher: ({ url, request }) => isSensitiveApiOrAuth(url.pathname, request),
   handler: new NetworkOnly(),
 };
 
 const finalCache: RuntimeCaching[] = [
-  apiV1Route,
+  sensitiveApiAndAuthRoute,
   navigationRoute,
   wasmRoute,
   ...patchedCache.filter((e) => {
@@ -115,7 +123,7 @@ const finalCache: RuntimeCaching[] = [
     return !isCatchAll;
   }),
   {
-    matcher: ({ url }) => !url.pathname.startsWith("/api/v1/"),
+    matcher: ({ url, request }) => !isSensitiveApiOrAuth(url.pathname, request),
     method: "GET",
     handler: new NetworkFirst({
       cacheName: "others",
@@ -245,10 +253,11 @@ self.addEventListener("notificationclick", (event) => {
       displayNotification,
       registration: self.registration,
       openWindow: (url: string) => {
+        const safeUrl = sanitizeNotificationPath(url);
         const openUrl =
-          url !== "/" && url.startsWith("/")
-            ? `/?redirect=${encodeURIComponent(url)}`
-            : url;
+          safeUrl !== "/"
+            ? `/?redirect=${encodeURIComponent(safeUrl)}`
+            : safeUrl;
         return self.clients.openWindow?.(openUrl);
       },
     }),

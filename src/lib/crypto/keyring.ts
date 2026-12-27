@@ -10,7 +10,7 @@ export function keyForEnvelope(
   const id = envelopeKeyId(envelope);
   if (id === undefined) return null;
   if (id === keyring.keyId) return keyring.key;
-  return keyring.retired[id] ?? null;
+  return Object.hasOwn(keyring.retired, id) ? keyring.retired[id] : null;
 }
 
 // Envelopes and the keyring carry the key id as text; the key row stores it as an integer.

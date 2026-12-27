@@ -26,7 +26,7 @@ export interface KeyStore {
     userId?: string,
     options?: { fresh?: boolean },
   ): Promise<Keyring | null>;
-  loadUserId(): Promise<string | null>;
+  loadUserId(options?: { fresh?: boolean }): Promise<string | null>;
   save(
     userId: string,
     key: Uint8Array,
@@ -85,16 +85,32 @@ export const keyStore: KeyStore = {
     };
   },
   // The service worker has no session; the key's owner is the user its notifications were sealed for.
-  async loadUserId() {
-    return (await loadRecord())?.userId ?? null;
+  async loadUserId(options) {
+    return (await loadRecord(options?.fresh))?.userId ?? null;
   },
   async save(userId, key, keyId = INITIAL_KEY_ID, retired = {}) {
-    const record: StoredMasterKey = { userId, key, keyId, retired };
+    const retiredCopy = Object.fromEntries(
+      Object.entries(retired).map(([id, k]) => [id, new Uint8Array(k)]),
+    );
+    const record: StoredMasterKey = {
+      userId,
+      key: new Uint8Array(key),
+      keyId,
+      retired: retiredCopy,
+    };
     await set(MASTER_KEY_STORAGE_KEY, record);
     cached = record;
   },
   async clear() {
     await del(MASTER_KEY_STORAGE_KEY);
+    if (cached) {
+      cached.key.fill(0);
+      if (cached.retired) {
+        for (const k of Object.values(cached.retired)) {
+          if (k instanceof Uint8Array) k.fill(0);
+        }
+      }
+    }
     cached = null;
   },
 };

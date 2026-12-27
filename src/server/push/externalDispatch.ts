@@ -216,19 +216,19 @@ export async function dispatchToExternalTarget(
       );
     });
 
-    const response = await Promise.race([
-      fetchFn(
-        target.url,
-        {
-          method: "POST",
-          headers,
-          body: bodyBuffer,
-          signal: controller.signal,
-        },
-        { allowPrivateIps },
-      ),
-      abortPromise,
-    ]);
+    const fetchPromise = fetchFn(
+      target.url,
+      {
+        method: "POST",
+        headers,
+        body: bodyBuffer,
+        signal: controller.signal,
+      },
+      { allowPrivateIps },
+    );
+    fetchPromise.catch(() => {});
+
+    const response = await Promise.race([fetchPromise, abortPromise]);
 
     if (response.ok) {
       return { ok: true, statusCode: response.status };

@@ -127,4 +127,16 @@ describe("contentSecurityPolicyHeader", () => {
 
     expect(value).not.toMatch(/cdn|unpkg|jsdelivr|cdnjs/i);
   });
+
+  it("uses nonce + strict-dynamic without unsafe-inline/unsafe-eval for self-hosted HTML", () => {
+    const scriptSrc = policy({ selfHosted: true, nonce: "test-nonce-123" }).get(
+      "script-src",
+    );
+
+    expect(scriptSrc).toContain("'nonce-test-nonce-123'");
+    expect(scriptSrc).toContain("'strict-dynamic'");
+    expect(scriptSrc).toContain("'wasm-unsafe-eval'");
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
+  });
 });

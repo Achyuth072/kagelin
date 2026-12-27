@@ -71,4 +71,14 @@ describe("Todoist backup ZIP extractor", () => {
 
     expect(() => extractTodoistCsvFiles(zip)).toThrow(/no CSV files/i);
   });
+
+  it("rejects an archive exceeding the 500-entry zip-bomb cap", () => {
+    const files: Record<string, string> = {};
+    for (let i = 0; i < 501; i++) {
+      files[`p${i}.csv`] = WORK_CSV;
+    }
+    const zip = makeZip(files);
+
+    expect(() => extractTodoistCsvFiles(zip)).toThrow(/exceeds size limit/i);
+  });
 });

@@ -15,6 +15,7 @@ import {
 } from "@/components/QueryProvider";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
 import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
+import type { PasswordReauth } from "@/lib/data/types";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
 import { purgeDeviceContent } from "@/lib/crypto/purge";
@@ -68,7 +69,7 @@ type AuthContextType = {
   ) => Promise<{ error: AuthError | null }>;
   updatePassword: (
     password: string,
-    nonce?: string,
+    reauth?: string | PasswordReauth,
   ) => Promise<{ error: AuthError | null }>;
   reauthenticate: () => Promise<{ error: AuthError | null }>;
   linkIdentity: (
@@ -352,10 +353,12 @@ export function AuthProvider({
   );
 
   const updatePassword = useCallback(
-    async (password: string, nonce?: string) => {
+    async (password: string, reauth?: string | PasswordReauth) => {
+      const normalized: PasswordReauth | undefined =
+        typeof reauth === "string" ? { nonce: reauth } : reauth;
       const { error } = await getDataAdapter().auth.updatePassword(
         password,
-        nonce,
+        normalized,
       );
       return { error: error as AuthError | null };
     },

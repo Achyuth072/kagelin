@@ -18,6 +18,8 @@ vi.mock("undici", () => ({
 }));
 
 import {
+  assertSafePushEndpoint,
+  assertSafePushEndpointResolved,
   resolveSafeTarget,
   pinnedLookup,
   ssrfSafeFetch,
@@ -100,6 +102,70 @@ describe("ssrf-guard", () => {
       mockLookup.mockRejectedValue(new Error("ENOTFOUND"));
       await expect(
         resolveSafeTarget("http://does-not-exist.invalid/"),
+      ).rejects.toThrow(SsrfBlockedError);
+    });
+
+    it("rejects when any resolved A/AAAA record is private", async () => {
+      mockLookup.mockResolvedValue([
+        { address: "93.184.216.34", family: 4 },
+        { address: "10.0.0.5", family: 4 },
+      ]);
+      await expect(
+        resolveSafeTarget("https://dual-dns.example.com/"),
+      ).rejects.toThrow(SsrfBlockedError);
+    });
+
+    it("rejects embedded IPv4-in-IPv6 ranges (::/96, NAT64, Teredo, 6to4)", async () => {
+      for (const ip of [
+        "::127.0.0.1",
+        "64:ff9b::127.0.0.1",
+        "2001:0000:4136:e378:8000:63bf:3fff:fdd2",
+        "2002:7f00:0001::1",
+      ]) {
+        mockLookup.mockResolvedValue([{ address: ip, family: 6 }]);
+        await expect(
+          resolveSafeTarget("https://v6.example.com/"),
+        ).rejects.toThrow(SsrfBlockedError);
+      }
+    });
+
+    it("strips trailing FQDN dots before lookup", async () => {
+      mockLookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+      const target = await resolveSafeTarget("https://dav.example.com./");
+      expect(mockLookup).toHaveBeenCalledWith("dav.example.com", { all: true });
+      expect(target.pinnedIp).toBe("93.184.216.34");
+    });
+  });
+
+  describe("assertSafePushEndpoint", () => {
+    it("allows public HTTPS push endpoints", () => {
+      expect(
+        assertSafePushEndpoint("https://fcm.googleapis.com/fcm/send/abc").href,
+      ).toBe("https://fcm.googleapis.com/fcm/send/abc");
+    });
+
+    it("rejects non-HTTPS, credentials, localhost, and private IP literals", () => {
+      for (const bad of [
+        "http://fcm.googleapis.com/fcm/send/abc",
+        "https://user:pass@fcm.googleapis.com/send",
+        "https://localhost/push",
+        "https://internal.local/push",
+        "https://service.internal/push",
+        "https://127.0.0.1/push",
+        "https://[::1]/push",
+        "https://[64:ff9b::127.0.0.1]/push",
+      ]) {
+        expect(() => assertSafePushEndpoint(bad)).toThrow(SsrfBlockedError);
+      }
+    });
+
+    it("resolves and validates all DNS records via assertSafePushEndpointResolved", async () => {
+      mockLookup.mockResolvedValue([
+        { address: "93.184.216.34", family: 4 },
+        { address: "169.254.169.254", family: 4 },
+      ]);
+      await expect(
+        assertSafePushEndpointResolved("https://rebind.example.com/push"),
       ).rejects.toThrow(SsrfBlockedError);
     });
   });

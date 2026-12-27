@@ -11,6 +11,8 @@
  */
 
 import assert from "node:assert/strict";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const BASE = `http://127.0.0.1:${process.env.PORT || 3000}`;
 
@@ -195,6 +197,22 @@ async function main() {
   assert.equal(capsAfter.status, 200);
   assert.equal(capsAfter.body?.setupComplete, true);
   assert.equal(capsAfter.body?.diagnostics?.walMode, "wal");
+
+  // 7. SQLite database integrity check
+  const dataDir = process.env.KAGELIN_DATA_DIR || "/data";
+  const dbPath =
+    process.env.KAGELIN_DB_PATH || path.join(dataDir, "kagelin.db");
+  const checkDb = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const integrityRow = checkDb.prepare("PRAGMA integrity_check").get();
+    assert.equal(
+      integrityRow?.integrity_check,
+      "ok",
+      `Expected PRAGMA integrity_check = ok, got ${JSON.stringify(integrityRow)}`,
+    );
+  } finally {
+    checkDb.close();
+  }
 
   console.log("[docker-smoke] All smoke checks passed.");
 }

@@ -233,6 +233,7 @@ export function HabitCompactList({
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
+      onDragCancel={() => setActiveId(null)}
       accessibility={{ announcements: dndAnnouncements }}
       // WhileDragging avoids idle re-measurement overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}

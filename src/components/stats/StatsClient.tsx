@@ -3,7 +3,6 @@
 import { useDeferredValue, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { NumberFlowGroup } from "@number-flow/react";
 import {
   Target,
   CheckCircle2,
@@ -153,74 +152,66 @@ export function StatsClient() {
           isPeriodLoading={Boolean(isFetching && isPlaceholderData)}
         />
 
-        <NumberFlowGroup>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
-            <MetricCard
-              title="Total Focus"
-              value={`${stats?.totalFocusHours || 0}h`}
-              icon={Clock}
-              trend={hasComparison ? stats?.trends?.focus : undefined}
-              isolate={false}
-              ariaLabel="Inspect focus sessions for this period"
-              onClick={() =>
-                setDrilldownTarget({
-                  kind: "focus-sessions",
-                  title: "Focus sessions",
-                  period: deferredPeriod,
-                })
-              }
-            />
-            <MetricCard
-              title="Sessions"
-              value={stats?.totalSessions?.toString() || "0"}
-              icon={Zap}
-              isolate={false}
-              ariaLabel="Inspect focus sessions for this period"
-              onClick={() =>
-                setDrilldownTarget({
-                  kind: "focus-sessions",
-                  title: "Focus sessions",
-                  period: deferredPeriod,
-                })
-              }
-            />
-            <MetricCard
-              title="Tasks"
-              value={stats?.tasksCompleted?.toString() || "0"}
-              icon={CheckCircle2}
-              trend={hasComparison ? stats?.trends?.tasks : undefined}
-              isolate={false}
-              ariaLabel="Inspect completed tasks for this period"
-              onClick={() =>
-                setDrilldownTarget({
-                  kind: "completed-tasks",
-                  title: "Completed tasks",
-                  period: deferredPeriod,
-                })
-              }
-            />
-            <MetricCard
-              title="Streak"
-              value={`${stats?.currentStreak || 0}d`}
-              icon={Flame}
-              isolate={false}
-            />
-            <MetricCard
-              title="Rate"
-              value={`${stats?.completionRate || 0}%`}
-              icon={Target}
-              trend={hasComparison ? stats?.trends?.rate : undefined}
-              isolate={false}
-            />
-            <MetricCard
-              title="Habits"
-              value={stats?.habitReps?.toString() || "0"}
-              icon={Repeat}
-              trend={hasComparison ? stats?.trends?.habitReps : undefined}
-              isolate={false}
-            />
-          </div>
-        </NumberFlowGroup>
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
+          <MetricCard
+            title="Total Focus"
+            value={`${stats?.totalFocusHours || 0}h`}
+            icon={Clock}
+            trend={hasComparison ? stats?.trends?.focus : undefined}
+            ariaLabel="Inspect focus sessions for this period"
+            onClick={() =>
+              setDrilldownTarget({
+                kind: "focus-sessions",
+                title: "Focus sessions",
+                period: deferredPeriod,
+              })
+            }
+          />
+          <MetricCard
+            title="Sessions"
+            value={stats?.totalSessions?.toString() || "0"}
+            icon={Zap}
+            ariaLabel="Inspect focus sessions for this period"
+            onClick={() =>
+              setDrilldownTarget({
+                kind: "focus-sessions",
+                title: "Focus sessions",
+                period: deferredPeriod,
+              })
+            }
+          />
+          <MetricCard
+            title="Tasks"
+            value={stats?.tasksCompleted?.toString() || "0"}
+            icon={CheckCircle2}
+            trend={hasComparison ? stats?.trends?.tasks : undefined}
+            ariaLabel="Inspect completed tasks for this period"
+            onClick={() =>
+              setDrilldownTarget({
+                kind: "completed-tasks",
+                title: "Completed tasks",
+                period: deferredPeriod,
+              })
+            }
+          />
+          <MetricCard
+            title="Streak"
+            value={`${stats?.currentStreak || 0}d`}
+            icon={Flame}
+          />
+          <MetricCard
+            title="Rate"
+            value={`${stats?.completionRate || 0}%`}
+            icon={Target}
+            trend={hasComparison ? stats?.trends?.rate : undefined}
+          />
+          <MetricCard
+            title="Habits"
+            value={stats?.habitReps?.toString() || "0"}
+            icon={Repeat}
+            trend={hasComparison ? stats?.trends?.habitReps : undefined}
+          />
+        </div>
 
         <div>
           <GoalsCard />

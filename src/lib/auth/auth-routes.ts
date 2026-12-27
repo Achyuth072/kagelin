@@ -29,3 +29,17 @@ export function isOAuthConnectRedirect(
     return params.has("connected") || params.has("oauth_error");
   return false;
 }
+
+export function formatOAuthError(code: string): string {
+  switch (code) {
+    case "access_denied":
+      return "Access was denied by the provider.";
+    case "invalid_state":
+    case "state_mismatch":
+      return "Session expired. Please try connecting again.";
+    case "unauthorized":
+      return "Please sign in and try again.";
+    default:
+      return "Please try connecting again.";
+  }
+}

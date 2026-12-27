@@ -54,7 +54,9 @@ export function AccountSection() {
   } = useAuth();
   const searchParams = useSearchParams();
   const { hasPassword, refetchHasPassword } = useHasPassword();
+  const requiresCurrentPassword = getDeploymentPolicy().isSelfHosted;
 
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export function AccountSection() {
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!password || passwordTooShort) return;
+    if (requiresCurrentPassword && !currentPassword) return;
     const trimmedNonce = nonce.trim();
     if (reauthRequired && !trimmedNonce) return;
 
@@ -139,16 +142,17 @@ export function AccountSection() {
     setPasswordError(null);
 
     try {
-      const { error } = await updatePassword(
-        password,
-        reauthRequired ? trimmedNonce : undefined,
-      );
+      const { error } = await updatePassword(password, {
+        nonce: reauthRequired ? trimmedNonce : undefined,
+        currentPassword: currentPassword || undefined,
+      });
       if (!error) {
         notify.success(
           hasPassword
             ? "Password changed successfully"
             : "Password set successfully",
         );
+        setCurrentPassword("");
         setPassword("");
         setNonce("");
         setReauthRequired(false);
@@ -348,6 +352,19 @@ export function AccountSection() {
         </CardHeader>
         <CardContent className="px-4 pb-5 pt-0">
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
+            {requiresCurrentPassword && (
+              <AuthPasswordField
+                id="account-current-password-input"
+                label="Current Password"
+                labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground"
+                inputClassName="h-11 sm:h-10 bg-background/30 border-border/40 focus:border-brand/50 focus:ring-0 transition-all text-base sm:text-sm"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                disabled={passwordSubmitting}
+                autoComplete="current-password"
+                toggleLabel="current password"
+              />
+            )}
             <AuthPasswordField
               id="account-password-input"
               label="New Password"
@@ -422,6 +439,7 @@ export function AccountSection() {
                 passwordSubmitting ||
                 !password ||
                 passwordTooShort ||
+                (requiresCurrentPassword && !currentPassword) ||
                 (reauthRequired && !nonce.trim())
               }
               className="h-11 sm:h-9 px-4 text-xs font-semibold bg-brand hover:bg-brand/90 text-brand-foreground transition-all"

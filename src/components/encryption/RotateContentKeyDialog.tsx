@@ -103,7 +103,7 @@ export function RotateContentKeyDialog({
       open={open}
       // The recovery code is shown once; closing is only allowed through "Done".
       onOpenChange={(next) => {
-        if (step === "done") return;
+        if (submitting || step === "done") return;
         if (next) onOpenChange(true);
         else close();
       }}

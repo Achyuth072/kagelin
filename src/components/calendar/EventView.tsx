@@ -378,7 +378,7 @@ export function EventView({
   };
 
   const onFormSubmit = (data: CreateEventFormData) => {
-    if (!safeStartDate || !safeEndDate) return;
+    if (isRecurring || !safeStartDate || !safeEndDate) return;
     const clampedEndDate =
       safeEndDate.getTime() < safeStartDate.getTime()
         ? getDefaultEndDate(safeStartDate)
@@ -425,6 +425,7 @@ export function EventView({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
+      if (isRecurring) return;
       handleSubmit(onFormSubmit)();
     }
   };

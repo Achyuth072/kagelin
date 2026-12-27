@@ -103,7 +103,7 @@ describe("TaskInsightsPanel", () => {
 
     // Zero habit heatmap
     expect(
-      container.querySelector(".react-activity-calendar"),
+      container.querySelector('[data-slot="activity-calendar"]'),
     ).not.toBeInTheDocument();
 
     // Discrete completion log entries

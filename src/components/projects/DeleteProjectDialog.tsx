@@ -112,39 +112,50 @@ export function DeleteProjectDialog({
 
   if (!project) return null;
 
-  const handleKeepArchived = async () => {
-    setActiveAction("keep");
-    await archiveProject.mutateAsync({ id: project.id });
-    trigger("success");
+  const runAction = async (
+    action: "keep" | "inbox" | "delete" | "unlink" | "delete_remote",
+    fn: () => Promise<void>,
+  ) => {
+    setActiveAction(action);
+    try {
+      await fn();
+      trigger("success");
+      onOpenChange(false);
+    } catch {
+      // Mutation errors are surfaced by the global mutation cache.
+    } finally {
+      setActiveAction(null);
+    }
   };
 
-  const handleInbox = async () => {
-    setActiveAction("inbox");
-    await moveTasksToInbox.mutateAsync(project.id);
-    await archiveProject.mutateAsync({ id: project.id });
-    trigger("success");
-  };
+  const handleKeepArchived = () =>
+    runAction("keep", async () => {
+      await archiveProject.mutateAsync({ id: project.id });
+    });
 
-  const handleDeleteAll = async () => {
-    setActiveAction("delete");
-    await deleteProjectTasks.mutateAsync(project.id);
-    await hardDeleteProject.mutateAsync(project.id);
-    trigger("success");
-  };
+  const handleInbox = () =>
+    runAction("inbox", async () => {
+      await moveTasksToInbox.mutateAsync(project.id);
+      await archiveProject.mutateAsync({ id: project.id });
+    });
 
-  const handleUnlinkFirst = async () => {
-    setActiveAction("unlink");
-    await unlinkProject.mutateAsync(project.id);
-    await deleteProjectTasks.mutateAsync(project.id);
-    await hardDeleteProject.mutateAsync(project.id);
-    trigger("success");
-  };
+  const handleDeleteAll = () =>
+    runAction("delete", async () => {
+      await deleteProjectTasks.mutateAsync(project.id);
+      await hardDeleteProject.mutateAsync(project.id);
+    });
 
-  const handleDeleteRemoteTasks = async () => {
-    setActiveAction("delete_remote");
-    await deleteProjectWithRemoteTasks.mutateAsync(project.id);
-    trigger("success");
-  };
+  const handleUnlinkFirst = () =>
+    runAction("unlink", async () => {
+      await unlinkProject.mutateAsync(project.id);
+      await deleteProjectTasks.mutateAsync(project.id);
+      await hardDeleteProject.mutateAsync(project.id);
+    });
+
+  const handleDeleteRemoteTasks = () =>
+    runAction("delete_remote", async () => {
+      await deleteProjectWithRemoteTasks.mutateAsync(project.id);
+    });
 
   const description = isBoundToCalDav
     ? `"${project.name ?? UNREADABLE_LABEL}" is synced with a CalDAV task list. Unlink first to preserve remote tasks, or delete remote tasks on the server.`
