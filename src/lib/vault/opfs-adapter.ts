@@ -212,21 +212,30 @@ export class OpfsVaultAdapter implements NoteVaultAdapter {
     fileName: string,
     path: string,
     bytes: Uint8Array,
+    removeOnError = false,
   ): Promise<VaultFileMeta> {
     assertCreateWritablePrototype();
     try {
       const handle = await parent.getFileHandle(fileName, { create: true });
       if (typeof handle.createWritable !== "function") {
+        if (removeOnError) {
+          await parent.removeEntry(fileName).catch(() => undefined);
+        }
         throw new VaultUnavailableError(
           "OPFS createWritable() is not supported in this browser",
         );
       }
-      const writable = await handle.createWritable();
+      let writable: FileSystemWritableFileStream | undefined;
       try {
+        writable = await handle.createWritable();
         await writable.write(new Uint8Array(bytes));
         await writable.close();
       } catch (writeErr) {
-        await writable.abort?.().catch(() => undefined);
+        await writable?.abort?.().catch(() => undefined);
+        // Remove the empty entry left by getFileHandle({ create: true }) on new-file failure.
+        if (removeOnError) {
+          await parent.removeEntry(fileName).catch(() => undefined);
+        }
         throw writeErr;
       }
       const file = await handle.getFile();
@@ -317,6 +326,7 @@ export class OpfsVaultAdapter implements NoteVaultAdapter {
         fileName,
         normalized,
         textEncoder.encode(content),
+        existing === null,
       );
     });
   }
@@ -385,6 +395,7 @@ export class OpfsVaultAdapter implements NoteVaultAdapter {
         destFileName,
         to,
         source.bytes,
+        !caseOnlyRename,
       );
       try {
         await source.parent.removeEntry(source.fileName);

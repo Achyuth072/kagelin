@@ -18,7 +18,7 @@ import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import type { PasswordReauth } from "@/lib/data/types";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
-import { purgeDeviceContent } from "@/lib/crypto/purge";
+import { purgeDeviceContent, type VaultPurgeMode } from "@/lib/crypto/purge";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import {
   getLastSessionUserId,
@@ -36,6 +36,10 @@ import type {
   AuthError,
   UserIdentity,
 } from "@supabase/supabase-js";
+
+type SignOutOptions = {
+  vaultPurgeMode?: VaultPurgeMode;
+};
 
 type AuthContextType = {
   user: User | null;
@@ -79,8 +83,10 @@ type AuthContextType = {
     identity: UserIdentity,
   ) => Promise<{ error: AuthError | null }>;
   signInAsGuest: () => void;
-  signOut: () => Promise<void>;
-  signOutAllDevices: () => Promise<{ error: AuthError | null }>;
+  signOut: (options?: SignOutOptions) => Promise<void>;
+  signOutAllDevices: (
+    options?: SignOutOptions,
+  ) => Promise<{ error: AuthError | null }>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -410,52 +416,74 @@ export function AuthProvider({
     setIsGuestMode(true);
   }, []);
 
-  const purgeDeviceContentSafely = useCallback(async () => {
-    try {
-      await purgeDeviceContent(queryClient);
-    } catch (err) {
-      // A purge failure must not strand the user: the session has already ended.
-      void recordDiagnosticError(err);
-    }
-  }, [queryClient]);
-
-  const signOut = useCallback(async () => {
-    if (isGuestMode) {
-      // Guest data is the user's only copy — never purged.
-      clearGuestFlag();
-      resetTelemetryConsent();
-      clearTelemetryQueue();
-      setUser(null);
-      setIsGuestMode(false);
-    } else {
-      explicitSignOutRef.current = true;
+  const purgeDeviceContentSafely = useCallback(
+    async (opts?: {
+      userId?: string | null;
+      vaultPurgeMode?: VaultPurgeMode;
+    }) => {
       try {
-        await getDataAdapter().auth.signOut({ scope: "local" });
-        await purgeDeviceContentSafely();
+        await purgeDeviceContent(queryClient, opts);
+      } catch (err) {
+        // A purge failure must not strand the user: the session has already ended.
+        void recordDiagnosticError(err);
+      }
+    },
+    [queryClient],
+  );
+
+  const signOut = useCallback(
+    async (options?: SignOutOptions) => {
+      if (isGuestMode) {
+        // Guest data is the user's only copy — never purged.
+        clearGuestFlag();
         resetTelemetryConsent();
         clearTelemetryQueue();
+        setUser(null);
+        setIsGuestMode(false);
+      } else {
+        const currentUserId = user?.id ?? null;
+        const vaultPurgeMode = options?.vaultPurgeMode ?? "memory-only";
+        explicitSignOutRef.current = true;
+        try {
+          await getDataAdapter().auth.signOut({ scope: "local" });
+          await purgeDeviceContentSafely({
+            userId: currentUserId,
+            vaultPurgeMode,
+          });
+          resetTelemetryConsent();
+          clearTelemetryQueue();
+        } finally {
+          explicitSignOutRef.current = false;
+        }
+      }
+    },
+    [isGuestMode, user?.id, purgeDeviceContentSafely],
+  );
+
+  const signOutAllDevices = useCallback(
+    async (options?: SignOutOptions) => {
+      const currentUserId = user?.id ?? null;
+      const vaultPurgeMode = options?.vaultPurgeMode ?? "memory-only";
+      explicitSignOutRef.current = true;
+      try {
+        const { error } = await getDataAdapter().auth.signOut({
+          scope: "global",
+        });
+        if (!error) {
+          await purgeDeviceContentSafely({
+            userId: currentUserId,
+            vaultPurgeMode,
+          });
+          resetTelemetryConsent();
+          clearTelemetryQueue();
+        }
+        return { error: error as AuthError | null };
       } finally {
         explicitSignOutRef.current = false;
       }
-    }
-  }, [isGuestMode, purgeDeviceContentSafely]);
-
-  const signOutAllDevices = useCallback(async () => {
-    explicitSignOutRef.current = true;
-    try {
-      const { error } = await getDataAdapter().auth.signOut({
-        scope: "global",
-      });
-      if (!error) {
-        await purgeDeviceContentSafely();
-        resetTelemetryConsent();
-        clearTelemetryQueue();
-      }
-      return { error: error as AuthError | null };
-    } finally {
-      explicitSignOutRef.current = false;
-    }
-  }, [purgeDeviceContentSafely]);
+    },
+    [user?.id, purgeDeviceContentSafely],
+  );
 
   return (
     <AuthContext.Provider

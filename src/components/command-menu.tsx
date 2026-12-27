@@ -1641,8 +1641,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       <SignOutConfirmation
         isOpen={showSignOutConfirm}
         onClose={() => setShowSignOutConfirm(false)}
-        onConfirm={() => {
-          signOut();
+        onConfirm={(options) => {
+          void signOut(options);
           setShowSignOutConfirm(false);
         }}
       />
