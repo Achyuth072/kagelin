@@ -17,6 +17,7 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, **Microsoft To 
   <a href="https://kagelin.app"><strong>Website</strong></a> ·
   <a href="docs/features.md"><strong>Features</strong></a> ·
   <a href="docs/sync-and-offline.md"><strong>Sync & Limits</strong></a> ·
+  <a href="SECURITY.md"><strong>Security</strong></a> ·
   <a href="docs/shortcuts.md"><strong>Shortcuts</strong></a> ·
   <a href="https://www.reddit.com/r/Kagelin/"><strong>r/Kagelin</strong></a>
 </p>
@@ -118,7 +119,7 @@ npm run dev
 
 Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md) — all PRs target `dev`, not `main`.
 
-Bug reports and feature requests go in [GitHub Issues](../../issues); questions and feedback in [GitHub Discussions](../../discussions) or [r/Kagelin](https://www.reddit.com/r/Kagelin/).
+Bug reports and feature requests go in [GitHub Issues](../../issues); questions and feedback in [GitHub Discussions](../../discussions) or [r/Kagelin](https://www.reddit.com/r/Kagelin/). Please report security vulnerabilities privately via [SECURITY.md](SECURITY.md) instead of opening public issues.
 
 ## License
 
