@@ -11,7 +11,7 @@ import {
   isToday,
 } from "date-fns";
 import { useMemo, memo } from "react";
-import { Check } from "lucide-react";
+import { BookOpen, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import {
@@ -31,8 +31,10 @@ import {
 interface MonthViewProps {
   currentDate: Date;
   events: CalendarEvent[];
+  savedDailyNoteDates?: ReadonlySet<string>;
   onDateClick?: (date: Date) => void;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
   className?: string;
   "data-testid"?: string;
@@ -40,24 +42,30 @@ interface MonthViewProps {
 
 interface MonthDayCellProps {
   day: Date;
+  dayKey: string;
   dayEvents: CalendarEvent[];
   isCurrentMonth: boolean;
   isCurrentDay: boolean;
   isCompact?: boolean;
+  hasDailyNote?: boolean;
   onDateClick?: (date: Date) => void;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
 }
 
 const MonthDayCell = memo(
   ({
     day,
+    dayKey,
     dayEvents,
     isCurrentMonth,
     isCurrentDay,
     isCompact,
+    hasDailyNote = false,
     onDateClick,
     onDateNumberClick,
+    onDailyNoteClick,
     onEventClick,
   }: MonthDayCellProps) => {
     const isMobile = useIsMobile();
@@ -112,6 +120,41 @@ const MonthDayCell = memo(
           >
             {format(day, "d")}
           </button>
+          {onDailyNoteClick && (
+            <button
+              type="button"
+              data-calendar-item="true"
+              data-testid={`daily-note-trigger-${dayKey}`}
+              data-daily-note-saved={hasDailyNote ? "true" : "false"}
+              aria-label={
+                hasDailyNote
+                  ? `Open daily note for ${dayKey}`
+                  : `Add daily note for ${dayKey}`
+              }
+              title={hasDailyNote ? "Open daily note" : "Add daily note"}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDailyNoteClick(day);
+              }}
+              className="relative inline-flex h-6 w-6 md:h-7 md:w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <BookOpen
+                aria-hidden="true"
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  hasDailyNote && "text-brand-text",
+                )}
+                strokeWidth={2.25}
+              />
+              {hasDailyNote && (
+                <span
+                  data-testid="daily-note-saved-dot"
+                  aria-hidden="true"
+                  className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-brand shrink-0"
+                />
+              )}
+            </button>
+          )}
         </div>
 
         <div className="flex-1 min-h-0 relative z-10 flex flex-col">
@@ -193,8 +236,10 @@ const MonthView = memo(
   ({
     currentDate,
     events,
+    savedDailyNoteDates,
     onDateClick,
     onDateNumberClick,
+    onDailyNoteClick,
     onEventClick,
     className,
     "data-testid": testId,
@@ -261,19 +306,25 @@ const MonthView = memo(
           )}
           style={{ gridTemplateRows: `repeat(${numWeeks}, 1fr)` }}
         >
-          {days.map((day) => (
-            <MonthDayCell
-              key={format(day, "yyyy-MM-dd")}
-              day={day}
-              dayEvents={eventsByDay.get(format(day, "yyyy-MM-dd")) || []}
-              isCurrentMonth={isSameMonth(day, currentDate)}
-              isCurrentDay={isToday(day)}
-              isCompact={numWeeks === 6}
-              onDateClick={onDateClick}
-              onDateNumberClick={onDateNumberClick}
-              onEventClick={onEventClick}
-            />
-          ))}
+          {days.map((day) => {
+            const dayKey = format(day, "yyyy-MM-dd");
+            return (
+              <MonthDayCell
+                key={dayKey}
+                day={day}
+                dayKey={dayKey}
+                dayEvents={eventsByDay.get(dayKey) || []}
+                isCurrentMonth={isSameMonth(day, currentDate)}
+                isCurrentDay={isToday(day)}
+                isCompact={numWeeks === 6}
+                hasDailyNote={Boolean(savedDailyNoteDates?.has(dayKey))}
+                onDateClick={onDateClick}
+                onDateNumberClick={onDateNumberClick}
+                onDailyNoteClick={onDailyNoteClick}
+                onEventClick={onEventClick}
+              />
+            );
+          })}
         </div>
       </div>
     );

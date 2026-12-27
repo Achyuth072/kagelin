@@ -19,7 +19,9 @@ interface TimeGridProps {
   daysToShow: number | "auto";
   events: CalendarEvent[];
   dragPreview?: TimeblockDragPreview | null;
+  savedDailyNoteDates?: ReadonlySet<string>;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
   className?: string;
   "data-testid"?: string;
@@ -30,7 +32,9 @@ export function TimeGrid({
   daysToShow,
   events,
   dragPreview,
+  savedDailyNoteDates,
   onDateNumberClick,
+  onDailyNoteClick,
   onEventClick,
   className,
   "data-testid": testId,
@@ -107,7 +111,9 @@ export function TimeGrid({
                 columnWidth={columnWidth}
                 dragPreview={columnDragPreview}
                 className="min-w-0"
+                hasDailyNote={Boolean(savedDailyNoteDates?.has(columnDateKey))}
                 onDateNumberClick={onDateNumberClick}
+                onDailyNoteClick={onDailyNoteClick}
                 onEventClick={onEventClick}
               />
             );

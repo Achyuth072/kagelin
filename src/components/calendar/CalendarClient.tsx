@@ -43,6 +43,15 @@ import {
   CalendarInspectorPanel,
   type CalendarInspectorItem,
 } from "@/components/calendar/CalendarInspectorPanel";
+import { NoteView } from "@/components/notes/NoteView";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { dailyNotePath } from "@/lib/vault/paths";
+import { useOptionalVault } from "@/lib/vault/provider";
 import { isScrollbarClick } from "@/lib/utils/dom";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
@@ -87,7 +96,8 @@ const CALENDAR_DISMISS_IGNORE_SELECTOR = [
 type InspectorSelection =
   | { kind: "event"; event: CalendarEventUI }
   | { kind: "task"; taskId: string }
-  | { kind: "habit"; habitId: string; date?: string };
+  | { kind: "habit"; habitId: string; date?: string }
+  | { kind: "daily-note"; date: string };
 
 export interface TimeblockDragPreview {
   dateKey: string;
@@ -103,6 +113,8 @@ export function CalendarClient() {
   const isDockedWide = useMediaQuery("(min-width: 1280px)");
   const isAnyModalOpen = useIsAnyModalOpen();
   const { formatTime } = useTimeFormat();
+  const vault = useOptionalVault();
+  const savedDailyNoteDates = vault?.savedDailyNoteDates;
   const calendarTaskRailOpen = useUiStore(
     (state) => state.calendarTaskRailOpen,
   );
@@ -231,7 +243,9 @@ export function CalendarClient() {
           ? { kind: "task", task: fullTask }
           : selection.kind === "habit" && fullHabit
             ? { kind: "habit", habit: fullHabit, date: selection.date }
-            : null;
+            : selection.kind === "daily-note"
+              ? { kind: "daily-note", date: selection.date }
+              : null;
 
   const isInspectorOpen = Boolean(isDockedWide && selection);
   const [preservedItem, setPreservedItem] =
@@ -249,6 +263,8 @@ export function CalendarClient() {
         habit: fullHabit,
         date: selection.date,
       });
+    } else if (selection.kind === "daily-note") {
+      setPreservedItem({ kind: "daily-note", date: selection.date });
     }
   }, [isDockedWide, selection, resolvedEvent, fullTask, fullHabit]);
 
@@ -263,10 +279,19 @@ export function CalendarClient() {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || isAnyModalOpen) return;
+      const target =
+        e.target instanceof Element
+          ? e.target
+          : document.activeElement instanceof Element
+            ? document.activeElement
+            : null;
       if (
         document.querySelector(
-          '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]',
-        )
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [data-radix-popper-content-wrapper]',
+        ) ||
+        target?.tagName === "TEXTAREA" ||
+        document.activeElement?.tagName === "TEXTAREA" ||
+        target?.closest('[role="listbox"]')
       ) {
         return;
       }
@@ -329,6 +354,10 @@ export function CalendarClient() {
     [setDate, setView],
   );
 
+  const handleDailyNoteClick = useCallback((date: Date) => {
+    setSelection({ kind: "daily-note", date: format(date, "yyyy-MM-dd") });
+  }, []);
+
   const handleEventClick = useCallback(
     (event: CalendarEventUI) => {
       if (event.category === "task") {
@@ -372,7 +401,9 @@ export function CalendarClient() {
             daysToShow={1}
             events={events}
             dragPreview={dragPreview}
+            savedDailyNoteDates={savedDailyNoteDates}
             onDateNumberClick={handleDateNumberClick}
+            onDailyNoteClick={handleDailyNoteClick}
             onEventClick={handleEventClick}
           />
         );
@@ -384,7 +415,9 @@ export function CalendarClient() {
             daysToShow="auto"
             events={events}
             dragPreview={dragPreview}
+            savedDailyNoteDates={savedDailyNoteDates}
             onDateNumberClick={handleDateNumberClick}
+            onDailyNoteClick={handleDailyNoteClick}
             onEventClick={handleEventClick}
           />
         );
@@ -396,7 +429,9 @@ export function CalendarClient() {
             daysToShow={4}
             events={events}
             dragPreview={dragPreview}
+            savedDailyNoteDates={savedDailyNoteDates}
             onDateNumberClick={handleDateNumberClick}
+            onDailyNoteClick={handleDailyNoteClick}
             onEventClick={handleEventClick}
           />
         );
@@ -405,7 +440,9 @@ export function CalendarClient() {
         return isMobile ? (
           <MobileWeekGrid
             events={events}
+            savedDailyNoteDates={savedDailyNoteDates}
             onDateNumberClick={handleDateNumberClick}
+            onDailyNoteClick={handleDailyNoteClick}
             onEventClick={handleEventClick}
           />
         ) : (
@@ -414,7 +451,9 @@ export function CalendarClient() {
             daysToShow={7}
             events={events}
             dragPreview={dragPreview}
+            savedDailyNoteDates={savedDailyNoteDates}
             onDateNumberClick={handleDateNumberClick}
+            onDailyNoteClick={handleDailyNoteClick}
             onEventClick={handleEventClick}
           />
         );
@@ -435,8 +474,10 @@ export function CalendarClient() {
           <MonthView
             currentDate={currentDate}
             events={events}
+            savedDailyNoteDates={savedDailyNoteDates}
             onDateClick={handleDateClick}
             onDateNumberClick={handleDateNumberClick}
+            onDailyNoteClick={handleDailyNoteClick}
             onEventClick={handleEventClick}
           />
         );
@@ -530,6 +571,46 @@ export function CalendarClient() {
         initialTab="insights"
         entryDate={selectedHabitDate}
       />
+      <Drawer
+        open={!isDockedWide && selection?.kind === "daily-note"}
+        onOpenChange={(open) => {
+          if (!open) setSelection(null);
+        }}
+      >
+        <DrawerContent className="p-0 overflow-hidden h-[90dvh] max-h-[90dvh] flex flex-col">
+          <DrawerTitle className="sr-only">
+            Daily Note {selection?.kind === "daily-note" ? selection.date : ""}
+          </DrawerTitle>
+          <DrawerDescription className="sr-only">
+            Daily reflection note and activity ledger for{" "}
+            {selection?.kind === "daily-note" ? selection.date : ""}
+          </DrawerDescription>
+          {selection?.kind === "daily-note" && (
+            <div
+              data-testid="daily-note-drawer"
+              className="flex-1 min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
+            >
+              <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-border/60">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-brand-text">
+                    Daily Note
+                  </p>
+                  <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                    {selection.date}
+                  </p>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-4 py-3">
+                <NoteView
+                  path={dailyNotePath(selection.date)}
+                  dailyDate={selection.date}
+                  placeholder="Write your daily note…"
+                />
+              </div>
+            </div>
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
