@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.60.3",
+    "date": "2026-12-27",
+    "channel": "stable",
+    "sections": {
+      "Improved": [
+        "Lighter number displays, heatmaps, shortcuts, and calendar export",
+        "Stricter self-hosted security, CSP nonces, and encrypted tokens",
+        "Hardened import zip limits, XML parsing, and HTML sanitization"
+      ],
+      "Fixed": [
+        "CalDAV sync, discovery, restore links, and delete handling",
+        "Local-vs-UTC date bugs in habits, board columns, and heatmaps",
+        "Picture-in-Picture, Magic Link captcha, and drag-and-drop glitches",
+        "Block notification open redirects and unsafe push/proxy requests",
+        "OAuth token cache scoping and spoofed sign-in error messages",
+        "Bad user timezones no longer block daily briefing notifications",
+        "Allow crawlers on noindex pages with canonical legal links"
+      ]
+    }
+  },
+  {
     "version": "1.60.2",
     "date": "2026-12-24",
     "channel": "stable",
@@ -806,20 +827,6 @@
         "Suppress focus rings on tabs and touch devices",
         "Adjust mobile settings tabs for narrow screens",
         "Add sliding pill animation to mobile settings tabs"
-      ]
-    }
-  },
-  {
-    "version": "1.53.0-preview.1",
-    "date": "2026-11-25",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Polish stats and habit insights charts to ink and matte specification",
-        "Task quick-add NLP chips, rapid entry, and matte cleanup"
-      ],
-      "Improved": [
-        "Lazy-load HabitScoreChart and HabitSheet to prevent recharts leak"
       ]
     }
   }
