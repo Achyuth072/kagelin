@@ -12,7 +12,14 @@ vi.mock("idb-keyval", () => ({
   }),
 }));
 
-import { purgeDeviceContent } from "@/lib/crypto/purge";
+import {
+  purgeDeviceContent,
+  registerVaultPurgeListener,
+} from "@/lib/crypto/purge";
+import {
+  dailyDatesCacheKey,
+  saveSavedDailyNoteDates,
+} from "@/lib/vault/daily-dates-cache";
 import { keyStore } from "@/lib/crypto/keyStore";
 import {
   CONFLICT_COPIES_IDB_KEY,
@@ -165,6 +172,100 @@ describe("purgeDeviceContent", () => {
     expect(idbStore.has(PARKED_QUEUE_IDB_KEY)).toBe(false);
     expect(localStorage.getItem(LAST_SESSION_USER_ID_KEY)).toBeNull();
     expect(recordDiagnosticError).toHaveBeenCalledWith(swError);
+
+    vi.unstubAllGlobals();
+  });
+
+  it("invokes registered vault purge listeners synchronously before async cleanup and supports unsubscribe", async () => {
+    const events: string[] = [];
+    const listener = vi.fn(() => events.push("listener"));
+    const unsubscribed = vi.fn(() => events.push("unsubscribed"));
+    const disposeActive = registerVaultPurgeListener(listener);
+    const disposeInactive = registerVaultPurgeListener(unsubscribed);
+    disposeInactive();
+
+    const throwing = vi.fn(() => {
+      events.push("throwing");
+      throw new Error("editor cleanup failed");
+    });
+    const disposeThrowing = registerVaultPurgeListener(throwing);
+
+    const purgePromise = purgeDeviceContent(new QueryClient());
+    // Must execute synchronously before the returned promise resolves.
+    expect(events).toEqual(["listener", "throwing"]);
+
+    await purgePromise;
+    expect(unsubscribed).not.toHaveBeenCalled();
+    expect(recordDiagnosticError).toHaveBeenCalledTimes(1);
+
+    disposeActive();
+    disposeThrowing();
+  });
+
+  it("clears daily-dates-cache and preserves OPFS by default (memory-only)", async () => {
+    await saveSavedDailyNoteDates("account:user-b", ["2026-12-26"]);
+    // Also seed an unindexed entry for the explicit userId passed to purgeDeviceContent.
+    idbStore.set(dailyDatesCacheKey("account:user-a"), ["2026-12-27"]);
+
+    const getDirectory = vi.fn();
+    vi.stubGlobal("navigator", {
+      storage: { getDirectory },
+    });
+
+    await purgeDeviceContent(new QueryClient(), { userId: "user-a" });
+
+    expect(idbStore.has(dailyDatesCacheKey("account:user-a"))).toBe(false);
+    expect(idbStore.has(dailyDatesCacheKey("account:user-b"))).toBe(false);
+    expect(getDirectory).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+  });
+
+  it("deletes OPFS vault/accounts/<userId>/ only when vaultPurgeMode is delete-opfs with a valid userId", async () => {
+    const removeEntry = vi.fn().mockResolvedValue(undefined);
+    const accountsDir = { removeEntry };
+    const vaultDir = {
+      getDirectoryHandle: vi.fn().mockResolvedValue(accountsDir),
+    };
+    const rootDir = {
+      getDirectoryHandle: vi.fn().mockResolvedValue(vaultDir),
+    };
+    const getDirectory = vi.fn().mockResolvedValue(rootDir);
+    vi.stubGlobal("navigator", { storage: { getDirectory } });
+
+    await purgeDeviceContent(new QueryClient(), {
+      vaultPurgeMode: "delete-opfs",
+      userId: null,
+    });
+    expect(getDirectory).not.toHaveBeenCalled();
+
+    await purgeDeviceContent(new QueryClient(), {
+      vaultPurgeMode: "delete-opfs",
+      userId: "user-a",
+    });
+
+    expect(rootDir.getDirectoryHandle).toHaveBeenCalledWith("vault", {
+      create: false,
+    });
+    expect(vaultDir.getDirectoryHandle).toHaveBeenCalledWith("accounts", {
+      create: false,
+    });
+    expect(removeEntry).toHaveBeenCalledWith("user-a", { recursive: true });
+
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects traversal userId when vaultPurgeMode is delete-opfs without touching OPFS", async () => {
+    const getDirectory = vi.fn();
+    vi.stubGlobal("navigator", { storage: { getDirectory } });
+
+    await purgeDeviceContent(new QueryClient(), {
+      vaultPurgeMode: "delete-opfs",
+      userId: "../guest",
+    });
+
+    expect(getDirectory).not.toHaveBeenCalled();
+    expect(recordDiagnosticError).toHaveBeenCalledTimes(1);
 
     vi.unstubAllGlobals();
   });

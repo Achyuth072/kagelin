@@ -36,6 +36,7 @@ import { downloadICS } from "@/lib/utils/ics-generator";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useIsOnline } from "@/lib/hooks/useIsOnline";
 import { usePendingMutationCount } from "@/lib/hooks/usePendingMutationCount";
+import { useOptionalVault } from "@/lib/vault/provider";
 import { notify } from "@/lib/notify";
 
 interface OwnershipInspectorDialogProps {
@@ -110,7 +111,7 @@ function getCryptoMeta(
   if (encryptionStatus === "needs-unlock") {
     return {
       label: "Encrypted content",
-      status: "Vault locked",
+      status: "Account locked",
       statusClass: "font-mono text-xs text-brand shrink-0",
     };
   }
@@ -138,7 +139,12 @@ export function OwnershipInspectorDialog({
   const isOnline = useIsOnline();
   const pendingCount = usePendingMutationCount();
   const queryClient = useQueryClient();
+  const vault = useOptionalVault();
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
+  const [vaultFootprint, setVaultFootprint] = useState<{
+    count: number;
+    bytes: number;
+  } | null>(null);
   const [lastBackupRaw, setLastBackupRaw] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>({
     tasks: [],
@@ -176,6 +182,22 @@ export function OwnershipInspectorDialog({
         : null,
     );
     setCacheBytes(null);
+    setVaultFootprint(null);
+
+    if (vault?.status === "ready" && vault.adapter) {
+      vault.adapter
+        .listFiles()
+        .then((files) => {
+          if (cancelled) return;
+          setVaultFootprint({
+            count: files.length,
+            bytes: files.reduce((sum, file) => sum + file.sizeBytes, 0),
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setVaultFootprint(null);
+        });
+    }
 
     idbGet("REACT_QUERY_OFFLINE_CACHE")
       .then((cached) => {
@@ -194,7 +216,7 @@ export function OwnershipInspectorDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, isGuestMode, queryClient]);
+  }, [open, isGuestMode, queryClient, vault?.adapter, vault?.status]);
 
   const handleCopyToday = async () => {
     const copied = await copyTodayAsMarkdown(snapshot.tasks);
@@ -236,6 +258,12 @@ export function OwnershipInspectorDialog({
       ? `${pendingCount} queued (offline)`
       : "Offline (0 queued)"
     : `${pendingCount} syncing`;
+  const vaultFootprintLabel =
+    vault?.status === "unavailable"
+      ? "Unavailable"
+      : vaultFootprint === null
+        ? "—"
+        : `${vaultFootprint.count} ${vaultFootprint.count === 1 ? "file" : "files"} (${formatCacheSize(vaultFootprint.bytes)})`;
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -305,6 +333,13 @@ export function OwnershipInspectorDialog({
                     {formatCacheSize(cacheBytes)}
                   </div>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                <span className="text-muted-foreground">Local Vault</span>
+                <span className="font-mono text-foreground text-right tabular-nums">
+                  {vaultFootprintLabel}
+                </span>
               </div>
 
               <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">

@@ -8,6 +8,8 @@ import {
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OwnershipInspectorDialog } from "@/components/layout/OwnershipInspectorDialog";
+import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
+import type { NoteVaultAdapter } from "@/lib/vault/types";
 import { mockStore } from "@/lib/mock/mock-store";
 import { notify } from "@/lib/notify";
 import type { Task } from "@/lib/types/task";
@@ -148,16 +150,26 @@ describe("OwnershipInspectorDialog", () => {
     onOpenChange?: (open: boolean) => void;
     encryptionStatus?:
       "unlocked" | "needs-unlock" | "needs-setup" | "not-applicable";
+    vaultContext?: VaultContextValue;
   }) {
+    const dialog = (
+      <OwnershipInspectorDialog
+        open={props?.open ?? true}
+        onOpenChange={props?.onOpenChange ?? vi.fn()}
+        encryptionStatus={props?.encryptionStatus ?? "unlocked"}
+      />
+    );
     let renderResult: ReturnType<typeof render>;
     await act(async () => {
       renderResult = render(
         <QueryClientProvider client={queryClient}>
-          <OwnershipInspectorDialog
-            open={props?.open ?? true}
-            onOpenChange={props?.onOpenChange ?? vi.fn()}
-            encryptionStatus={props?.encryptionStatus ?? "unlocked"}
-          />
+          {props?.vaultContext ? (
+            <VaultContext.Provider value={props.vaultContext}>
+              {dialog}
+            </VaultContext.Provider>
+          ) : (
+            dialog
+          )}
         </QueryClientProvider>,
       );
     });
@@ -201,6 +213,91 @@ describe("OwnershipInspectorDialog", () => {
           "Task titles, notes, steps, habit names, event titles & descriptions",
         ),
       ).toBeInTheDocument();
+    });
+
+    it("labels needs-unlock E2EE status as 'Account locked' instead of 'Vault locked'", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: false });
+
+      await renderDialog({ encryptionStatus: "needs-unlock" });
+
+      expect(screen.getByText("Account locked")).toBeInTheDocument();
+      expect(screen.queryByText("Vault locked")).not.toBeInTheDocument();
+    });
+
+    it("reports local Vault storage footprint from VaultContext", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: true });
+      vi.spyOn(mockStore, "getTasks").mockReturnValue([]);
+      vi.spyOn(mockStore, "getHabits").mockReturnValue([]);
+      vi.spyOn(mockStore, "getEvents").mockReturnValue([]);
+
+      const mockAdapter: NoteVaultAdapter = {
+        capabilities: {
+          kind: "opfs",
+          userOwnedDisk: false,
+          cloudSynced: false,
+          requiresPermissionReverify: false,
+        },
+        listFiles: vi.fn().mockResolvedValue([
+          {
+            path: "Journal/2026/2026-12-27.md",
+            kind: "note",
+            version: "abc",
+            sizeBytes: 2048,
+            updatedAt: "2026-12-27T10:00:00Z",
+          },
+          {
+            path: "Notes/ideas.md",
+            kind: "note",
+            version: "def",
+            sizeBytes: 1024,
+            updatedAt: "2026-12-27T10:00:00Z",
+          },
+        ]),
+        readFile: vi.fn(),
+        writeFile: vi.fn(),
+        deleteFile: vi.fn(),
+        moveFile: vi.fn(),
+      };
+
+      await renderDialog({
+        encryptionStatus: "not-applicable",
+        vaultContext: {
+          adapter: mockAdapter,
+          status: "ready",
+          ownerScope: "guest",
+          savedDailyNoteDates: new Set(["2026-12-27"]),
+          markDailyNoteDate: vi.fn(),
+          replaceSavedDailyNoteDates: vi.fn(),
+          registerPurgeListener: () => () => undefined,
+        },
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText("2 files (3 KB)")).toBeInTheDocument();
+      });
+    });
+
+    it("shows 'Unavailable' for local Vault when VaultContext status is unavailable", async () => {
+      mockUseAuth.mockReturnValue({ isGuestMode: true });
+      vi.spyOn(mockStore, "getTasks").mockReturnValue([]);
+      vi.spyOn(mockStore, "getHabits").mockReturnValue([]);
+      vi.spyOn(mockStore, "getEvents").mockReturnValue([]);
+
+      await renderDialog({
+        encryptionStatus: "not-applicable",
+        vaultContext: {
+          adapter: null,
+          status: "unavailable",
+          ownerScope: "guest",
+          savedDailyNoteDates: new Set(),
+          markDailyNoteDate: vi.fn(),
+          replaceSavedDailyNoteDates: vi.fn(),
+          registerPurgeListener: () => () => undefined,
+        },
+      });
+
+      expect(screen.getByText("Local Vault")).toBeInTheDocument();
+      expect(screen.getByText("Unavailable")).toBeInTheDocument();
     });
   });
 

@@ -39,6 +39,7 @@ import { LoaderOverlay } from "@/components/ui/loader-overlay";
 import { MigrationStuckBanner } from "@/components/onboarding/MigrationStuckBanner";
 import { SelfHostedBanners } from "@/components/SelfHostedBanners";
 import { EncryptionGate } from "@/components/encryption/EncryptionGate";
+import { VaultProvider } from "@/lib/vault/provider";
 
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/lib/store/uiStore";
@@ -528,7 +529,9 @@ export default function AppShell({ children }: AppShellProps) {
               <>{children}</>
             ) : (
               <EncryptionGate>
-                <AppShellContent>{children}</AppShellContent>
+                <VaultProvider>
+                  <AppShellContent>{children}</AppShellContent>
+                </VaultProvider>
               </EncryptionGate>
             )}
           </PiPProvider>
