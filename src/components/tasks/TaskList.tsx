@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckSquare, Plus } from "lucide-react";
+import { CheckSquare, Plus, X } from "lucide-react";
 import {
   useState,
   useMemo,
@@ -28,6 +28,15 @@ import { useProjects } from "@/lib/hooks/useProjects";
 import TaskSheet from "./TaskSheet";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 import { TasksDayContextRail } from "./TasksDayContextRail";
+import { NoteView } from "@/components/notes/NoteView";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { dailyNotePath } from "@/lib/vault/paths";
+import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { isScrollbarClick } from "@/lib/utils/dom";
@@ -144,13 +153,62 @@ const DISMISS_IGNORE_SELECTOR = [
   "a[href]",
 ].join(", ");
 
+function DailyNoteInspectorContent({
+  date,
+  onClose,
+  showClose = true,
+}: {
+  date: string;
+  onClose: () => void;
+  showClose?: boolean;
+}) {
+  return (
+    <div
+      data-testid="daily-note-inspector"
+      className="flex h-full min-h-0 flex-col bg-card"
+    >
+      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-border/60">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-brand-text">
+            Daily Note
+          </p>
+          <p className="font-mono text-xs tabular-nums text-muted-foreground">
+            {date}
+          </p>
+        </div>
+        {showClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150"
+            aria-label="Close daily note"
+          >
+            <X className="h-5 w-5 opacity-80" strokeWidth={2.25} />
+          </button>
+        )}
+      </div>
+      <div className="flex flex-1 min-h-0 flex-col overflow-y-auto px-4 py-3">
+        <NoteView
+          path={dailyNotePath(date)}
+          dailyDate={date}
+          placeholder="Write your daily note…"
+        />
+      </div>
+    </div>
+  );
+}
+
 function InspectorCardShell({
   task,
   onClose,
+  dailyNoteDate,
+  onCloseDailyNote,
   shadowClass = "shadow-sm",
 }: {
   task: Task | null;
   onClose: () => void;
+  dailyNoteDate?: string | null;
+  onCloseDailyNote?: () => void;
   shadowClass?: string;
 }) {
   return (
@@ -160,7 +218,14 @@ function InspectorCardShell({
         shadowClass,
       )}
     >
-      {task && <TaskDetailPanel task={task} onClose={onClose} />}
+      {dailyNoteDate && onCloseDailyNote ? (
+        <DailyNoteInspectorContent
+          date={dailyNoteDate}
+          onClose={onCloseDailyNote}
+        />
+      ) : (
+        task && <TaskDetailPanel task={task} onClose={onClose} />
+      )}
     </div>
   );
 }
@@ -252,6 +317,12 @@ function TaskListBase({
   const isDesktop = useUiStore((state) => state.isDesktop);
   const selectedTaskId = useUiStore((state) => state.selectedTaskId);
   const setSelectedTaskId = useUiStore((state) => state.setSelectedTaskId);
+  const activeDailyNoteDate = useUiStore((state) => state.activeDailyNoteDate);
+  const setActiveDailyNoteDate = useUiStore(
+    (state) => state.setActiveDailyNoteDate,
+  );
+  const isDailyNoteOpen = Boolean(activeDailyNoteDate) && !onTaskSelect;
+  const isInspectorOpen = Boolean(selectedTask) || isDailyNoteOpen;
   const hasYankedTask = useUiStore((state) => !!state.yankedTaskId);
   const { openAddTask } = useTaskActions();
   const { trigger: triggerHaptic } = useHaptic();
@@ -275,8 +346,25 @@ function TaskListBase({
     projects: projectsData,
   });
 
+  useEffect(() => {
+    if (isDailyNoteOpen) {
+      setSelectedTask(null);
+    }
+  }, [isDailyNoteOpen]);
+
+  const handleCloseDailyNote = useCallback(() => {
+    triggerHaptic("tick");
+    setActiveDailyNoteDate(null);
+    scrollContainerRef.current?.focus({ preventScroll: true });
+  }, [triggerHaptic, setActiveDailyNoteDate]);
+
+  useBackNavigation(isDailyNoteOpen && !isDesktopInspector, () => {
+    setActiveDailyNoteDate(null);
+  });
+
   const isAnyModalOpen =
-    useIsAnyModalOpen() || (!!selectedTask && !isDesktopInspector);
+    useIsAnyModalOpen() ||
+    ((!!selectedTask || isDailyNoteOpen) && !isDesktopInspector);
 
   const dnd = useTaskDnd({
     presentation: processedTasks,
@@ -466,6 +554,7 @@ function TaskListBase({
       if (onTaskSelect) {
         onTaskSelect(task);
       } else {
+        setActiveDailyNoteDate(null);
         setSelectedTask(task);
         if (isDesktopInspector) {
           scrollContainerRef.current?.focus({ preventScroll: true });
@@ -474,6 +563,7 @@ function TaskListBase({
     },
     [
       onTaskSelect,
+      setActiveDailyNoteDate,
       isDesktopInspector,
       isAnyModalOpen,
       viewMode,
@@ -738,6 +828,7 @@ function TaskListBase({
       if (!task) return;
 
       if (isDesktopInspector) {
+        setActiveDailyNoteDate(null);
         if (selectedTask?.id !== task.id) {
           setSelectedTask(task);
         }
@@ -885,6 +976,9 @@ function TaskListBase({
       }
       setKeyboardSelectedId(null);
       setSelectedTask(null);
+      if (isDailyNoteOpen) {
+        setActiveDailyNoteDate(null);
+      }
       // Clear yanked task on Escape so GlobalHotkeys 'p' is not suppressed.
       if (hasYankedTask) useUiStore.getState().setYankedTaskId(null);
     },
@@ -894,13 +988,22 @@ function TaskListBase({
         (selectedIds.size > 0 ||
           hasSelection ||
           hasYankedTask ||
-          !!selectedTask),
+          !!selectedTask ||
+          isDailyNoteOpen),
     },
   );
 
   const handleInspectorKeyDownCapture = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === "Escape") {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.closest('[role="listbox"]') ||
+            (target.tagName === "TEXTAREA" && target.id !== TASK_TITLE_EDIT_ID))
+        ) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         scrollContainerRef.current?.focus({ preventScroll: true });
@@ -1064,6 +1167,34 @@ function TaskListBase({
     );
   }
 
+  const dailyNoteDrawer = (
+    <Drawer
+      open={isDailyNoteOpen && !isDesktopInspector}
+      onOpenChange={(open) => {
+        if (!open) setActiveDailyNoteDate(null);
+      }}
+    >
+      <DrawerContent className="p-0 overflow-hidden h-[90dvh] max-h-[90dvh] flex flex-col">
+        <DrawerTitle className="sr-only">
+          Daily Note {activeDailyNoteDate ?? ""}
+        </DrawerTitle>
+        <DrawerDescription className="sr-only">
+          Daily reflection note and activity ledger for{" "}
+          {activeDailyNoteDate ?? ""}
+        </DrawerDescription>
+        {activeDailyNoteDate && (
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
+            <DailyNoteInspectorContent
+              date={activeDailyNoteDate}
+              onClose={handleCloseDailyNote}
+              showClose={false}
+            />
+          </div>
+        )}
+      </DrawerContent>
+    </Drawer>
+  );
+
   if (
     processedTasks.active.length === 0 &&
     (processedTasks.morning?.length ?? 0) === 0 &&
@@ -1072,22 +1203,42 @@ function TaskListBase({
     processedTasks.completed.length === 0
   ) {
     return (
-      <div className="px-4 md:px-6 max-md:flex max-md:h-full max-md:flex-col max-md:justify-center">
-        <EmptyState
-          className="max-md:py-8"
-          icon={CheckSquare}
-          description="Write down what you need to do. Add a date or a project when it helps."
-          action={{
-            label: "Add task",
-            onClick: () => {
-              triggerHaptic("toggle");
-              openAddTask();
-            },
-            icon: Plus,
-            shortcut: "N",
-          }}
-        />
-      </div>
+      <>
+        <div className="flex h-full w-full overflow-hidden">
+          <div className="flex-1 min-w-0 px-4 md:px-6 max-md:flex max-md:h-full max-md:flex-col max-md:justify-center">
+            <EmptyState
+              className="max-md:py-8"
+              icon={CheckSquare}
+              description="Write down what you need to do. Add a date or a project when it helps."
+              action={{
+                label: "Add task",
+                onClick: () => {
+                  triggerHaptic("toggle");
+                  openAddTask();
+                },
+                icon: Plus,
+                shortcut: "N",
+              }}
+            />
+          </div>
+          {isDesktopInspector && isDailyNoteOpen && (
+            <div
+              data-testid="docked-task-inspector"
+              data-task-inspector="true"
+              className="h-full w-[380px] 2xl:w-[440px] shrink-0 overflow-hidden pt-2 pr-4 md:pr-6 pb-8 pl-2"
+              onKeyDownCapture={handleInspectorKeyDownCapture}
+            >
+              <InspectorCardShell
+                task={null}
+                onClose={handleCloseDetail}
+                dailyNoteDate={activeDailyNoteDate}
+                onCloseDailyNote={handleCloseDailyNote}
+              />
+            </div>
+          )}
+        </div>
+        {dailyNoteDrawer}
+      </>
     );
   }
 
@@ -1147,7 +1298,7 @@ function TaskListBase({
                 isDndActive={dnd.isDragging}
                 isDndDisabled={isAnyModalOpen}
                 onScroll={handleContainerScroll}
-                hasOverlayDrawer={isBoardOverlay && !!selectedTask}
+                hasOverlayDrawer={isBoardOverlay && isInspectorOpen}
                 onAddTask={() => openAddTask()}
               />
             ) : (
@@ -1178,10 +1329,10 @@ function TaskListBase({
           {isDockedSplit && !quietChrome && (
             <div className="relative h-full w-[380px] 2xl:w-[440px] shrink-0 overflow-hidden">
               <div
-                aria-hidden={Boolean(selectedTask)}
+                aria-hidden={isInspectorOpen}
                 className={cn(
                   "absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none",
-                  selectedTask
+                  isInspectorOpen
                     ? "opacity-0 pointer-events-none"
                     : "opacity-100 pointer-events-auto",
                 )}
@@ -1198,7 +1349,7 @@ function TaskListBase({
                 data-task-inspector="true"
                 className={cn(
                   "absolute inset-0 h-full overflow-hidden z-10 transition-[opacity,transform] duration-150 motion-reduce:transition-none",
-                  selectedTask
+                  isInspectorOpen
                     ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
                     : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
                 )}
@@ -1206,8 +1357,10 @@ function TaskListBase({
                 onKeyDownCapture={handleInspectorKeyDownCapture}
               >
                 <InspectorCardShell
-                  task={activeInspectorTask}
+                  task={isDailyNoteOpen ? null : activeInspectorTask}
                   onClose={handleCloseDetail}
+                  dailyNoteDate={isDailyNoteOpen ? activeDailyNoteDate : null}
+                  onCloseDailyNote={handleCloseDailyNote}
                 />
               </div>
             </div>
@@ -1219,7 +1372,7 @@ function TaskListBase({
               data-task-inspector="true"
               className={cn(
                 "h-full overflow-hidden shrink-0 z-10 transition-[width,opacity,transform] duration-150 motion-reduce:transition-none",
-                selectedTask
+                isInspectorOpen
                   ? "w-[380px] 2xl:w-[440px] opacity-100 translate-x-0 pt-2 pr-4 md:pr-6 pb-8 pl-2 pointer-events-auto"
                   : "w-0 opacity-0 translate-x-2 p-0 pointer-events-none",
               )}
@@ -1227,8 +1380,10 @@ function TaskListBase({
               onKeyDownCapture={handleInspectorKeyDownCapture}
             >
               <InspectorCardShell
-                task={activeInspectorTask}
+                task={isDailyNoteOpen ? null : activeInspectorTask}
                 onClose={handleCloseDetail}
+                dailyNoteDate={isDailyNoteOpen ? activeDailyNoteDate : null}
+                onCloseDailyNote={handleCloseDailyNote}
               />
             </div>
           )}
@@ -1246,7 +1401,7 @@ function TaskListBase({
               data-task-inspector="true"
               className={cn(
                 "absolute right-0 top-0 bottom-0 z-30 w-[440px] pt-2 pr-4 md:pr-6 pb-8 pl-0 transition-[transform,opacity] duration-200 motion-reduce:transition-none pointer-events-auto",
-                selectedTask
+                isInspectorOpen
                   ? "translate-x-0 opacity-100"
                   : "translate-x-full opacity-0 pointer-events-none",
               )}
@@ -1254,8 +1409,10 @@ function TaskListBase({
               onKeyDownCapture={handleInspectorKeyDownCapture}
             >
               <InspectorCardShell
-                task={activeInspectorTask}
+                task={isDailyNoteOpen ? null : activeInspectorTask}
                 onClose={handleCloseDetail}
+                dailyNoteDate={isDailyNoteOpen ? activeDailyNoteDate : null}
+                onCloseDailyNote={handleCloseDailyNote}
                 shadowClass="shadow-sm"
               />
             </div>
@@ -1285,6 +1442,8 @@ function TaskListBase({
         onClose={() => setSelectedTask(null)}
         initialTask={selectedTask}
       />
+
+      {dailyNoteDrawer}
 
       {viewMode === "list" && selectedIds.size > 0 && (
         <BatchTriageBar

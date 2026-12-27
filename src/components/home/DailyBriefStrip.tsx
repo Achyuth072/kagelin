@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QueryClientContext } from "@tanstack/react-query";
 import {
+  BookOpen,
   Calendar,
   CheckCircle2,
   Repeat,
@@ -12,7 +13,7 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { isBefore, isSameDay, parseISO } from "date-fns";
+import { format, isBefore, isSameDay, parseISO } from "date-fns";
 import { useTasks } from "@/lib/hooks/useTasks";
 import { useHabits, type HabitWithEntries } from "@/lib/hooks/useHabits";
 import { selectHabitsToday } from "@/lib/utils/habits-today";
@@ -44,7 +45,9 @@ import { useCurrentTime } from "@/lib/hooks/useCurrentTime";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useUiStore } from "@/lib/store/uiStore";
 import { useHaptic } from "@/lib/hooks/useHaptic";
+import { useOptionalVault } from "@/lib/vault/provider";
 import { isSelfHostedMode } from "@/lib/data";
+import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 
@@ -125,10 +128,18 @@ function DailyBriefStripView({
   useBackNavigation(habitsOpen && isMobile, () => setHabitsOpen(false));
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
+  const activeDailyNoteDate = useUiStore((state) => state.activeDailyNoteDate);
+  const setActiveDailyNoteDate = useUiStore(
+    (state) => state.setActiveDailyNoteDate,
+  );
   const todayLimit = useUiStore((state) => state.todayLimit);
   const dailyCapacityHours = useUiStore((state) => state.dailyCapacityHours);
+  const vault = useOptionalVault();
   const now = useCurrentTime(60_000);
   const { formatTime } = useTimeFormat();
+  const todayKey = format(now, "yyyy-MM-dd");
+  const hasTodayNote = Boolean(vault?.savedDailyNoteDates.has(todayKey));
+  const isDailyNoteOpen = activeDailyNoteDate === todayKey;
 
   const lingeringCount = getLingeringTasks(tasks, now).length;
   const { doneCount: habitsDone, totalCount: habitsTotal } = selectHabitsToday(
@@ -206,6 +217,32 @@ function DailyBriefStripView({
                 </span>
               )}
             </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={isDailyNoteOpen}
+          onClick={() => {
+            trigger("toggle");
+            setActiveDailyNoteDate(isDailyNoteOpen ? null : todayKey);
+          }}
+          className={cn(
+            PILL_CLASS,
+            isDailyNoteOpen && "bg-accent border-border-strong",
+          )}
+        >
+          <BookOpen
+            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+            strokeWidth={2.25}
+          />
+          <span>Daily Note</span>
+          {hasTodayNote && (
+            <span
+              data-testid="daily-note-saved-dot"
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-brand shrink-0"
+            />
           )}
         </button>
 

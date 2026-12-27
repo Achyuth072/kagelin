@@ -354,6 +354,8 @@ describe("TaskList drop race condition (residual snap-back)", () => {
         threeStrikePrompt: null,
         openThreeStrikePrompt: vi.fn(),
         closeThreeStrikePrompt: vi.fn(),
+        activeDailyNoteDate: null,
+        setActiveDailyNoteDate: vi.fn(),
       }),
     );
   });

@@ -139,6 +139,9 @@ interface UiState {
   dayCutOpen: boolean;
   setDayCutOpen: (open: boolean) => void;
 
+  activeDailyNoteDate: string | null;
+  setActiveDailyNoteDate: (date: string | null) => void;
+
   threeStrikePrompt: {
     taskId: string;
     postponeCount: number;
@@ -347,6 +350,9 @@ export const useUiStore = create<UiState>()(
       dayCutOpen: false,
       setDayCutOpen: (open) => set({ dayCutOpen: open }),
 
+      activeDailyNoteDate: null,
+      setActiveDailyNoteDate: (date) => set({ activeDailyNoteDate: date }),
+
       threeStrikePrompt: null,
       openThreeStrikePrompt: (prompt) => set({ threeStrikePrompt: prompt }),
       closeThreeStrikePrompt: () => set({ threeStrikePrompt: null }),
@@ -466,6 +472,8 @@ export const useUiStore = create<UiState>()(
           setConflictReviewOpen: _setConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
           setDayCutOpen: _setDayCutOpen,
+          activeDailyNoteDate: _activeDailyNoteDate,
+          setActiveDailyNoteDate: _setActiveDailyNoteDate,
           threeStrikePrompt: _threeStrikePrompt,
           openThreeStrikePrompt: _openThreeStrikePrompt,
           closeThreeStrikePrompt: _closeThreeStrikePrompt,
@@ -502,6 +510,7 @@ export const useUiStore = create<UiState>()(
           isArchivedProjectsOpen: _isArchivedProjectsOpen,
           isConflictReviewOpen: _isConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
+          activeDailyNoteDate: _activeDailyNoteDate,
           threeStrikePrompt: _threeStrikePrompt,
           isChangelogOpen: _isChangelogOpen,
           quietChrome: _quietChrome,

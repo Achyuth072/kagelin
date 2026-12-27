@@ -332,6 +332,8 @@ describe("TaskBoard — cross-group snap-back regression", () => {
         threeStrikePrompt: null,
         openThreeStrikePrompt: vi.fn(),
         closeThreeStrikePrompt: vi.fn(),
+        activeDailyNoteDate: null,
+        setActiveDailyNoteDate: vi.fn(),
       }),
     );
   });

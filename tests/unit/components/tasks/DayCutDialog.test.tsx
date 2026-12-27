@@ -1,9 +1,11 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { addDays, format } from "date-fns";
 import { DayCutDialog } from "@/components/tasks/DayCutDialog";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { notify } from "@/lib/notify";
+import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
+import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
 import type { Project, Task } from "@/lib/types/task";
 import type { HabitWithEntries } from "@/lib/types/habit";
 
@@ -469,5 +471,84 @@ describe("DayCutDialog (Close the Day 3-step ritual)", () => {
       do_date: tomorrowStr,
       day_order: -1,
     });
+  });
+
+  it("keeps daily reflection collapsed by default and saves directly to today's Daily Note when expanded", async () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const expectedPath = `Journal/${todayStr.slice(0, 4)}/${todayStr}.md`;
+    const writeFile = vi.fn(
+      async (path: string, content: string): Promise<VaultFileMeta> => ({
+        path,
+        kind: "note",
+        version: "v1",
+        sizeBytes: content.length,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+    const adapter: NoteVaultAdapter = {
+      capabilities: {
+        kind: "opfs",
+        userOwnedDisk: false,
+        cloudSynced: false,
+        requiresPermissionReverify: false,
+      },
+      listFiles: vi.fn(async () => []),
+      readFile: vi.fn(async () => null),
+      writeFile,
+      deleteFile: vi.fn(async () => undefined),
+      moveFile: vi.fn(
+        async (_from: string, to: string): Promise<VaultFileMeta> => ({
+          path: to,
+          kind: "note",
+          version: "v-moved",
+          sizeBytes: 0,
+          updatedAt: new Date().toISOString(),
+        }),
+      ),
+    };
+    const markDailyNoteDate = vi.fn();
+    const vaultValue: VaultContextValue = {
+      adapter,
+      status: "ready",
+      ownerScope: "guest",
+      savedDailyNoteDates: new Set(),
+      markDailyNoteDate,
+      replaceSavedDailyNoteDates: vi.fn(),
+      registerPurgeListener: vi.fn(() => () => undefined),
+    };
+
+    render(
+      <VaultContext.Provider value={vaultValue}>
+        <DayCutDialog open={true} onOpenChange={vi.fn()} />
+      </VaultContext.Provider>,
+    );
+
+    const toggle = screen.getByRole("button", {
+      name: /Add a daily reflection/i,
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("textbox", { name: /note editor/i }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    const editor = await screen.findByRole("textbox", { name: /note editor/i });
+    fireEvent.change(editor, {
+      target: { value: "Calm progress today." },
+    });
+    // Pressing Enter inside the reflection textarea must not advance Step 1 -> Step 2
+    fireEvent.keyDown(editor, { key: "Enter" });
+    expect(screen.getByText("CLOSE THE DAY · STEP 1 OF 3")).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(writeFile).toHaveBeenCalledWith(
+        expectedPath,
+        "Calm progress today.",
+        { expectedVersion: undefined },
+      );
+    });
+    expect(markDailyNoteDate).toHaveBeenCalledWith(todayStr, true);
   });
 });

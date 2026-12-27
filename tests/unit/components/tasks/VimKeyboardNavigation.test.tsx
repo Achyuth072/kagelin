@@ -24,6 +24,8 @@ const uiState = vi.hoisted(() => ({
   isDesktop: true,
   selectedTaskId: null as string | null,
   setSelectedTaskId: vi.fn(),
+  activeDailyNoteDate: null as string | null,
+  setActiveDailyNoteDate: vi.fn(),
   sortBy: "custom" as const,
   setSortBy: vi.fn(),
   customSortEnteredViaDrag: false,
