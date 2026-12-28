@@ -16,7 +16,7 @@ import {
   clearDailyDatesCache,
   getVaultOwnerScope,
 } from "@/lib/vault/daily-dates-cache";
-import { VaultInvalidPathError } from "@/lib/vault/types";
+import { removeOpfsVault } from "@/lib/vault/opfs-adapter";
 
 export type VaultPurgeMode = "memory-only" | "delete-opfs";
 
@@ -26,7 +26,6 @@ export interface PurgeDeviceContentOptions {
   userId?: string | null;
 }
 
-const VALID_OWNER_ID_RE = /^[^/\\\x00-\x1f\x7f]+$/;
 const vaultPurgeListeners = new Set<() => void>();
 
 export function registerVaultPurgeListener(fn: () => void): () => void {
@@ -36,35 +35,13 @@ export function registerVaultPurgeListener(fn: () => void): () => void {
   };
 }
 
-function isNotFoundError(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    (err as { name?: unknown }).name === "NotFoundError"
-  );
-}
-
-async function removeOpfsAccountVault(userId: string): Promise<void> {
-  const id = userId.trim();
-  if (!id || id === "." || id.includes("..") || !VALID_OWNER_ID_RE.test(id)) {
-    throw new VaultInvalidPathError(`Invalid vault owner ID: ${userId}`);
-  }
-  if (
-    typeof navigator === "undefined" ||
-    typeof navigator.storage?.getDirectory !== "function"
-  ) {
-    return;
-  }
-  try {
-    const root = await navigator.storage.getDirectory();
-    const vaultDir = await root.getDirectoryHandle("vault", { create: false });
-    const accountsDir = await vaultDir.getDirectoryHandle("accounts", {
-      create: false,
-    });
-    await accountsDir.removeEntry(id, { recursive: true });
-  } catch (err) {
-    if (isNotFoundError(err)) return;
-    throw err;
+export function notifyVaultPurgeListeners(): void {
+  for (const listener of vaultPurgeListeners) {
+    try {
+      listener();
+    } catch (err) {
+      void recordDiagnosticError(err);
+    }
   }
 }
 
@@ -85,13 +62,7 @@ export async function purgeDeviceContent(
   options?: PurgeDeviceContentOptions,
 ): Promise<void> {
   // Run synchronously before any async cleanup so active editors abort pending autosave timers.
-  for (const listener of vaultPurgeListeners) {
-    try {
-      listener();
-    } catch (err) {
-      void recordDiagnosticError(err);
-    }
-  }
+  notifyVaultPurgeListeners();
 
   const preserveParkedQueue = options?.preserveParkedQueue ?? false;
   const vaultPurgeMode = options?.vaultPurgeMode ?? "memory-only";
@@ -116,7 +87,7 @@ export async function purgeDeviceContent(
   }
 
   if (vaultPurgeMode === "delete-opfs" && userId !== null) {
-    tasks.push(removeOpfsAccountVault(userId));
+    tasks.push(removeOpfsVault({ kind: "account", userId }));
   }
 
   if (!preserveParkedQueue) {

@@ -17,7 +17,11 @@ import {
   saveSavedDailyNoteDates,
   updateSavedDailyNoteDate,
 } from "./daily-dates-cache";
-import { OpfsVaultAdapter, type VaultOwner } from "./opfs-adapter";
+import {
+  OpfsVaultAdapter,
+  isOpfsAvailable,
+  type VaultOwner,
+} from "./opfs-adapter";
 import { VaultUnavailableError, type NoteVaultAdapter } from "./types";
 
 export type VaultStatus = "ready" | "unavailable";
@@ -36,27 +40,11 @@ const EMPTY_DATE_SET: ReadonlySet<string> = new Set();
 
 export const VaultContext = createContext<VaultContextValue | null>(null);
 
-function isOpfsSurfaceAvailable(): boolean {
-  if (
-    typeof navigator === "undefined" ||
-    typeof navigator.storage?.getDirectory !== "function"
-  ) {
-    return false;
-  }
-  if (
-    typeof FileSystemFileHandle !== "undefined" &&
-    typeof FileSystemFileHandle.prototype?.createWritable !== "function"
-  ) {
-    return false;
-  }
-  return true;
-}
-
 function createOpfsAdapterSafely(owner: VaultOwner): {
   adapter: NoteVaultAdapter | null;
   status: VaultStatus;
 } {
-  if (!isOpfsSurfaceAvailable()) {
+  if (!isOpfsAvailable()) {
     return { adapter: null, status: "unavailable" };
   }
   try {

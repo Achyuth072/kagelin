@@ -19,7 +19,7 @@ const LINK_PREFETCH =
     ? undefined
     : true;
 
-const DAILY_NOTE_PATH_RE = /^Journal\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/;
+import { parseDailyNoteDate } from "@/lib/vault/paths";
 
 const SAVE_STATE_LABEL: Record<NoteSaveState, string> = {
   idle: "Not saved yet",
@@ -79,8 +79,7 @@ export function NoteView({
     registerPurgeListener,
   } = useVault();
 
-  const resolvedDailyDate =
-    dailyDate ?? DAILY_NOTE_PATH_RE.exec(path)?.[1] ?? null;
+  const resolvedDailyDate = dailyDate ?? parseDailyNoteDate(path);
   const resolvedStartDate = ledgerStartDate ?? resolvedDailyDate;
   const resolvedEndDate = ledgerEndDate ?? resolvedStartDate;
 

@@ -24,6 +24,7 @@ vi.mock("@/lib/supabase/client", () => ({
 
 vi.mock("@/lib/crypto/purge", () => ({
   purgeDeviceContent: vi.fn().mockResolvedValue(undefined),
+  notifyVaultPurgeListeners: vi.fn(),
 }));
 
 vi.mock("@/lib/sync/parked-queue", async () => {

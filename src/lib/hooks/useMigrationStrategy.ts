@@ -17,30 +17,24 @@ import {
 import {
   clearDailyDatesCache,
   getVaultOwnerScope,
+  loadSavedDailyNoteDates,
+  saveSavedDailyNoteDates,
 } from "@/lib/vault/daily-dates-cache";
-import { OpfsVaultAdapter } from "@/lib/vault/opfs-adapter";
-import { foldVaultPath, normalizeVaultPath } from "@/lib/vault/paths";
+import {
+  OpfsVaultAdapter,
+  isOpfsAvailable,
+  removeOpfsVault,
+} from "@/lib/vault/opfs-adapter";
+import {
+  appendPathSuffix,
+  foldVaultPath,
+  parseDailyNoteDate,
+} from "@/lib/vault/paths";
 import pkg from "../../../package.json";
 
 // Stuck-retry UI threshold only; never gates step execution.
 const FAILURE_COUNT_KEY = "kanso_migration_failure_count";
 const STUCK_AFTER_FAILURES = 2;
-
-function isOpfsAvailable(): boolean {
-  if (
-    typeof navigator === "undefined" ||
-    typeof navigator.storage?.getDirectory !== "function"
-  ) {
-    return false;
-  }
-  if (
-    typeof FileSystemFileHandle !== "undefined" &&
-    typeof FileSystemFileHandle.prototype?.createWritable !== "function"
-  ) {
-    return false;
-  }
-  return true;
-}
 
 async function hasGuestVaultFiles(): Promise<boolean> {
   if (!isOpfsAvailable()) return false;
@@ -53,37 +47,11 @@ async function hasGuestVaultFiles(): Promise<boolean> {
 }
 
 function buildMigratedPath(path: string, dateSuffix: string): string {
-  const slashIdx = path.lastIndexOf("/");
-  const dir = path.slice(0, slashIdx + 1);
-  const file = path.slice(slashIdx + 1);
-  const dotIdx = file.lastIndexOf(".");
-  const stem = dotIdx > 0 ? file.slice(0, dotIdx) : file;
-  const ext = dotIdx > 0 ? file.slice(dotIdx) : "";
-  return normalizeVaultPath(`${dir}${stem} (migrated ${dateSuffix})${ext}`);
+  return appendPathSuffix(path, ` (migrated ${dateSuffix})`);
 }
 
 function migratedCandidatePath(basePath: string, suffix: number): string {
-  if (suffix === 1) return basePath;
-  const slashIdx = basePath.lastIndexOf("/");
-  const dir = basePath.slice(0, slashIdx + 1);
-  const file = basePath.slice(slashIdx + 1);
-  const dotIdx = file.lastIndexOf(".");
-  const stem = dotIdx > 0 ? file.slice(0, dotIdx) : file;
-  const ext = dotIdx > 0 ? file.slice(dotIdx) : "";
-  return normalizeVaultPath(`${dir}${stem}-${suffix}${ext}`);
-}
-
-async function removeEmptyGuestVaultDir(): Promise<void> {
-  if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
-    return;
-  }
-  try {
-    const root = await navigator.storage.getDirectory();
-    const vaultDir = await root.getDirectoryHandle("vault", { create: false });
-    await vaultDir.removeEntry("guest", { recursive: true });
-  } catch {
-    // Non-fatal: individual files were already removed via OpfsVaultAdapter.
-  }
+  return suffix === 1 ? basePath : appendPathSuffix(basePath, `-${suffix}`);
 }
 
 async function migrateGuestVault(userId: string): Promise<number> {
@@ -142,8 +110,22 @@ async function migrateGuestVault(userId: string): Promise<number> {
   for (const guestMeta of guestFiles) {
     await guestVault.deleteFile(guestMeta.path);
   }
-  await removeEmptyGuestVaultDir();
+  await removeOpfsVault({ kind: "guest" }).catch(() => {});
   await clearDailyDatesCache(getVaultOwnerScope({ kind: "guest" }));
+
+  // Seed the target account's daily-dates-cache so migrated Daily Notes
+  // show ink dots on /calendar and Home without requiring OPFS boot reads.
+  const accountScope = getVaultOwnerScope({ kind: "account", userId });
+  const migratedDailyDates = new Set(
+    await loadSavedDailyNoteDates(accountScope),
+  );
+  for (const meta of existingByFoldedPath.values()) {
+    const dailyDate = parseDailyNoteDate(meta.path);
+    if (dailyDate) migratedDailyDates.add(dailyDate);
+  }
+  if (migratedDailyDates.size > 0) {
+    await saveSavedDailyNoteDates(accountScope, migratedDailyDates);
+  }
   return guestFiles.length;
 }
 

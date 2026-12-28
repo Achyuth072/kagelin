@@ -43,14 +43,7 @@ import {
   CalendarInspectorPanel,
   type CalendarInspectorItem,
 } from "@/components/calendar/CalendarInspectorPanel";
-import { NoteView } from "@/components/notes/NoteView";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerTitle,
-} from "@/components/ui/drawer";
-import { dailyNotePath } from "@/lib/vault/paths";
+import { DailyNoteDrawer } from "@/components/notes/DailyNoteInspector";
 import { useOptionalVault } from "@/lib/vault/provider";
 import { isScrollbarClick } from "@/lib/utils/dom";
 import { cn } from "@/lib/utils";
@@ -571,46 +564,11 @@ export function CalendarClient() {
         initialTab="insights"
         entryDate={selectedHabitDate}
       />
-      <Drawer
+      <DailyNoteDrawer
+        date={selection?.kind === "daily-note" ? selection.date : null}
         open={!isDockedWide && selection?.kind === "daily-note"}
-        onOpenChange={(open) => {
-          if (!open) setSelection(null);
-        }}
-      >
-        <DrawerContent className="p-0 overflow-hidden h-[90dvh] max-h-[90dvh] flex flex-col">
-          <DrawerTitle className="sr-only">
-            Daily Note {selection?.kind === "daily-note" ? selection.date : ""}
-          </DrawerTitle>
-          <DrawerDescription className="sr-only">
-            Daily reflection note and activity ledger for{" "}
-            {selection?.kind === "daily-note" ? selection.date : ""}
-          </DrawerDescription>
-          {selection?.kind === "daily-note" && (
-            <div
-              data-testid="daily-note-drawer"
-              className="flex-1 min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
-            >
-              <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-border/60">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-brand-text">
-                    Daily Note
-                  </p>
-                  <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {selection.date}
-                  </p>
-                </div>
-              </div>
-              <div className="flex-1 min-h-0 flex flex-col overflow-y-auto px-4 py-3">
-                <NoteView
-                  path={dailyNotePath(selection.date)}
-                  dailyDate={selection.date}
-                  placeholder="Write your daily note…"
-                />
-              </div>
-            </div>
-          )}
-        </DrawerContent>
-      </Drawer>
+        onClose={() => setSelection(null)}
+      />
     </div>
   );
 }

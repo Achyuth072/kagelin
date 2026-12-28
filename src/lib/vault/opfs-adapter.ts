@@ -66,6 +66,42 @@ function assertOwnerSegments(owner: VaultOwner): {
   return { segments: ["vault", "accounts", id], key: `account:${id}` };
 }
 
+export function isOpfsAvailable(): boolean {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.storage?.getDirectory !== "function"
+  ) {
+    return false;
+  }
+  if (
+    typeof FileSystemFileHandle !== "undefined" &&
+    typeof FileSystemFileHandle.prototype?.createWritable !== "function"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export async function removeOpfsVault(owner: VaultOwner): Promise<void> {
+  const { segments } = assertOwnerSegments(owner);
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.storage?.getDirectory !== "function"
+  ) {
+    return;
+  }
+  try {
+    let dir = await navigator.storage.getDirectory();
+    for (let i = 0; i < segments.length - 1; i += 1) {
+      dir = await dir.getDirectoryHandle(segments[i], { create: false });
+    }
+    await dir.removeEntry(segments[segments.length - 1], { recursive: true });
+  } catch (err) {
+    if (isDomError(err, "NotFoundError")) return;
+    throw err;
+  }
+}
+
 function assertCreateWritablePrototype(): void {
   if (
     typeof FileSystemFileHandle !== "undefined" &&
@@ -390,12 +426,41 @@ export class OpfsVaultAdapter implements NoteVaultAdapter {
           );
         }
       }
+      if (caseOnlyRename) {
+        // Remove source before writing destination so case-insensitive OPFS
+        // backends (macOS/Windows) don't delete the newly written entry.
+        try {
+          await source.parent.removeEntry(source.fileName);
+        } catch (err) {
+          if (!isDomError(err, "NotFoundError")) mapOpfsError(err);
+        }
+        try {
+          return await this.writeBytes(
+            destParent,
+            destFileName,
+            to,
+            source.bytes,
+            false,
+          );
+        } catch (err) {
+          // Best-effort rollback of source if destination write fails.
+          await this.writeBytes(
+            source.parent,
+            source.fileName,
+            from,
+            source.bytes,
+            false,
+          ).catch(() => {});
+          throw err;
+        }
+      }
+
       const movedMeta = await this.writeBytes(
         destParent,
         destFileName,
         to,
         source.bytes,
-        !caseOnlyRename,
+        true,
       );
       try {
         await source.parent.removeEntry(source.fileName);

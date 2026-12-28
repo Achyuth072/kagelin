@@ -18,7 +18,16 @@ import { getDataAdapter, isSelfHostedMode } from "@/lib/data";
 import type { PasswordReauth } from "@/lib/data/types";
 import { EMAIL_CONFIRMED_PATH } from "@/lib/auth/auth-routes";
 import { sanitizeNextPath } from "@/lib/auth/safe-redirect";
-import { purgeDeviceContent, type VaultPurgeMode } from "@/lib/crypto/purge";
+import {
+  notifyVaultPurgeListeners,
+  purgeDeviceContent,
+  type VaultPurgeMode,
+} from "@/lib/crypto/purge";
+import {
+  clearDailyDatesCache,
+  getVaultOwnerScope,
+} from "@/lib/vault/daily-dates-cache";
+import { removeOpfsVault } from "@/lib/vault/opfs-adapter";
 import { conflictCopyStore } from "@/lib/sync/conflict-copies";
 import {
   getLastSessionUserId,
@@ -434,7 +443,17 @@ export function AuthProvider({
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
       if (isGuestMode) {
-        // Guest data is the user's only copy — never purged.
+        // Abort active note editor autosave timers before exiting Guest mode.
+        notifyVaultPurgeListeners();
+        const vaultPurgeMode = options?.vaultPurgeMode ?? "memory-only";
+        await clearDailyDatesCache(getVaultOwnerScope({ kind: "guest" })).catch(
+          () => {},
+        );
+        if (vaultPurgeMode === "delete-opfs") {
+          await removeOpfsVault({ kind: "guest" }).catch((err) => {
+            void recordDiagnosticError(err);
+          });
+        }
         clearGuestFlag();
         resetTelemetryConsent();
         clearTelemetryQueue();

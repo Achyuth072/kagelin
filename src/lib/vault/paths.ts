@@ -5,6 +5,7 @@ const ALLOWED_ROOTS = new Set(["Journal", "Notes", "assets"]);
 const INVALID_CHARS_RE = /[\x00-\x1f\x7f<>:"|?*\\]/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^\d{4}-\d{2}$/;
+const DAILY_NOTE_PATH_RE = /^Journal\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/;
 
 export function normalizeVaultPath(rawPath: string): string {
   const normalized = rawPath.normalize("NFC");
@@ -53,6 +54,21 @@ export function dailyNotePath(date: string): string {
     throw new VaultInvalidPathError(`Invalid daily note date: ${date}`);
   }
   return normalizeVaultPath(`Journal/${date.slice(0, 4)}/${date}.md`);
+}
+
+export function parseDailyNoteDate(path: string): string | null {
+  const match = DAILY_NOTE_PATH_RE.exec(path);
+  return match ? match[1] : null;
+}
+
+export function appendPathSuffix(path: string, suffix: string): string {
+  const slashIdx = path.lastIndexOf("/");
+  const dir = path.slice(0, slashIdx + 1);
+  const file = path.slice(slashIdx + 1);
+  const dotIdx = file.lastIndexOf(".");
+  const stem = dotIdx > 0 ? file.slice(0, dotIdx) : file;
+  const ext = dotIdx > 0 ? file.slice(dotIdx) : "";
+  return normalizeVaultPath(`${dir}${stem}${suffix}${ext}`);
 }
 
 export function weeklyNotePath(weekStartDate: string): string {

@@ -20,7 +20,8 @@ import {
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
 import { notify } from "@/lib/notify";
-import { useVault } from "@/lib/vault/provider";
+import { useOptionalVault } from "@/lib/vault/provider";
+import { parseDailyNoteDate } from "@/lib/vault/paths";
 import {
   exportVaultZip,
   importVaultZip,
@@ -30,7 +31,10 @@ import {
 const SAFARI_NOTICE_DISMISSED_KEY = "kanso_vault_safari_notice_dismissed";
 
 export function VaultBackupCard() {
-  const { adapter, status, refreshDailyDates } = useVault();
+  const vault = useOptionalVault();
+  const adapter = vault?.adapter ?? null;
+  const status = vault?.status ?? "unavailable";
+  const replaceSavedDailyNoteDates = vault?.replaceSavedDailyNoteDates;
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [noticeDismissed, setNoticeDismissed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -92,7 +96,11 @@ export function VaultBackupCard() {
     setIsImporting(true);
     try {
       const result = await importVaultZip(adapter, file, mode);
-      await refreshDailyDates();
+      const allFiles = await adapter.listFiles();
+      const dailyDates = allFiles
+        .map((f) => parseDailyNoteDate(f.path))
+        .filter((d): d is string => d !== null);
+      replaceSavedDailyNoteDates?.(dailyDates);
       notify.success(
         mode === "replace"
           ? `Replaced Vault (${result.imported} imported, ${result.deleted} removed)`
