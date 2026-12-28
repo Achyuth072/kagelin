@@ -26,9 +26,10 @@ vi.mock("@/lib/vault/provider", () => ({
 }));
 
 const mockNotifyError = vi.fn();
+const mockNotifySuccess = vi.fn();
 vi.mock("@/lib/notify", () => ({
   notify: {
-    success: vi.fn(),
+    success: (...args: unknown[]) => mockNotifySuccess(...args),
     error: (...args: unknown[]) => mockNotifyError(...args),
   },
 }));
@@ -316,6 +317,90 @@ describe("CommandMenu Notes commands", () => {
       expect(mockNotifyError).toHaveBeenCalledWith(
         "Local note storage is unavailable",
       );
+    });
+  });
+
+  it("filters notes with n: prefix, hides fallback task create, and opens selected note", async () => {
+    mockListFiles.mockResolvedValue([
+      {
+        path: "Notes/project-alpha.md",
+        kind: "note",
+        version: "v1",
+        sizeBytes: 42,
+        updatedAt: "2026-12-28T10:00:00.000Z",
+      },
+      {
+        path: "Journal/2026/2026-12-28.md",
+        kind: "note",
+        version: "v1",
+        sizeBytes: 12,
+        updatedAt: "2026-12-28T09:00:00.000Z",
+      },
+    ]);
+    const onOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "n: alpha" } });
+
+    await waitFor(() => {
+      expect(screen.getByText("project-alpha")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Create task:/)).not.toBeInTheDocument();
+
+    const item = screen.getByText("project-alpha").closest("[cmdk-item]")!;
+    fireEvent.click(item);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => {
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/notes?path=${encodeURIComponent("Notes/project-alpha.md")}`,
+      );
+    });
+  });
+
+  it("creates a standalone note immediately on >n <title> without navigating away", async () => {
+    const onOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: ">n Meeting Notes" } });
+
+    const item = screen.getByText("Create note:").closest("[cmdk-item]")!;
+    fireEvent.click(item);
+
+    await waitFor(() => {
+      expect(mockWriteFile).toHaveBeenCalledWith(
+        "Notes/meeting-notes.md",
+        expect.stringContaining("title: Meeting Notes"),
+        { ifNoneMatch: true },
+      );
+    });
+    expect(mockNotifySuccess).toHaveBeenCalledWith("Note created");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it("opens deferred /notes?new=1 draft when submitting empty >n", async () => {
+    const onOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: ">n " } });
+
+    const item = screen.getByText("Create note:").closest("[cmdk-item]")!;
+    fireEvent.click(item);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(mockWriteFile).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => {
+      expect(mockRouterPush).toHaveBeenCalledWith("/notes?new=1");
     });
   });
 });
