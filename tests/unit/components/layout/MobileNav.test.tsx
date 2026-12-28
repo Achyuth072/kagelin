@@ -1,15 +1,24 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import React from "react";
 import { MobileNav } from "@/components/layout/MobileNav";
 
 const mockUsePathname = vi.fn(() => "/");
+const mockPush = vi.fn();
 const mockOpenAddTask = vi.fn();
 const mockOpenAddHabit = vi.fn();
 const mockOpenCreateEvent = vi.fn();
+const mockCreateStandaloneNote = vi.fn();
+const mockNotifyError = vi.fn();
+const mockVaultAdapter = { kind: "opfs" };
+const mockUseOptionalVault = vi.fn(() => ({
+  adapter: mockVaultAdapter,
+  status: "ready",
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockUsePathname(),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 vi.mock("next/link", () => ({
@@ -44,10 +53,32 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
   useHaptic: () => ({ trigger: vi.fn(), isPhone: false }),
 }));
 
+vi.mock("@/lib/vault/provider", () => ({
+  useOptionalVault: () => mockUseOptionalVault(),
+}));
+
+vi.mock("@/lib/vault/standalone", () => ({
+  createStandaloneNote: (...args: unknown[]) =>
+    mockCreateStandaloneNote(...args),
+}));
+
+vi.mock("@/lib/notify", () => ({
+  notify: {
+    error: (...args: unknown[]) => mockNotifyError(...args),
+  },
+}));
+
 describe("MobileNav", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUsePathname.mockReturnValue("/");
+    mockUseOptionalVault.mockReturnValue({
+      adapter: mockVaultAdapter,
+      status: "ready",
+    });
+    mockCreateStandaloneNote.mockResolvedValue({
+      meta: { path: "notes/2026-12-28-untitled.md" },
+    });
   });
 
   it("renders 4 core tabs and a centered contextual add action", () => {
@@ -73,7 +104,7 @@ describe("MobileNav", () => {
     );
   });
 
-  it("triggers the route-appropriate create action on tap", () => {
+  it("triggers the route-appropriate create action on tap", async () => {
     mockUsePathname.mockReturnValue("/");
     const { rerender } = render(<MobileNav />);
     fireEvent.click(screen.getByTestId("mobile-add-action"));
@@ -97,6 +128,20 @@ describe("MobileNav", () => {
     fireEvent.click(screen.getByTestId("mobile-add-action"));
     expect(mockOpenCreateEvent).toHaveBeenCalledTimes(1);
 
+    mockUsePathname.mockReturnValue("/notes");
+    rerender(<MobileNav />);
+    expect(screen.getByTestId("mobile-add-action")).toHaveAttribute(
+      "aria-label",
+      "New note",
+    );
+    fireEvent.click(screen.getByTestId("mobile-add-action"));
+    await waitFor(() => {
+      expect(mockCreateStandaloneNote).toHaveBeenCalledWith(mockVaultAdapter);
+      expect(mockPush).toHaveBeenCalledWith(
+        "/notes?path=notes%2F2026-12-28-untitled.md",
+      );
+    });
+
     mockUsePathname.mockReturnValue("/stats");
     rerender(<MobileNav />);
     const statsAddButton = screen.getByTestId("mobile-add-action");
@@ -111,9 +156,11 @@ describe("MobileNav", () => {
     const taskOption = screen.getByRole("button", { name: "New task" });
     const habitOption = screen.getByRole("button", { name: "New habit" });
     const eventOption = screen.getByRole("button", { name: "New event" });
+    const noteOption = screen.getByRole("button", { name: "New note" });
     expect(taskOption.className).toContain("min-h-11");
     expect(habitOption.className).toContain("min-h-11");
     expect(eventOption.className).toContain("min-h-11");
+    expect(noteOption.className).toContain("min-h-11");
 
     fireEvent.click(habitOption);
     expect(mockOpenAddHabit).toHaveBeenCalledTimes(2);
@@ -122,6 +169,12 @@ describe("MobileNav", () => {
     fireEvent.click(statsAddButton);
     fireEvent.click(screen.getByRole("button", { name: "New event" }));
     expect(mockOpenCreateEvent).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(statsAddButton);
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
+    await waitFor(() => {
+      expect(mockCreateStandaloneNote).toHaveBeenCalledTimes(2);
+    });
 
     fireEvent.click(statsAddButton);
     fireEvent.click(screen.getByRole("button", { name: "New task" }));

@@ -180,7 +180,7 @@ export function NotesList({
               size="sm"
               disabled={isCreating}
               onClick={onCreateNote}
-              className="h-10 md:h-8 gap-1.5 rounded-lg bg-brand px-2.5 text-xs font-semibold text-brand-foreground hover:bg-brand/90"
+              className="hidden md:inline-flex h-10 md:h-8 gap-1.5 rounded-lg bg-brand px-2.5 text-xs font-semibold text-brand-foreground hover:bg-brand/90"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden strokeWidth={2.25} />
               New Note

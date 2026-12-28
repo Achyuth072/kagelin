@@ -2,13 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { CheckSquare, Layers, Calendar, BarChart3, Plus } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  CheckSquare,
+  Layers,
+  Calendar,
+  BarChart3,
+  FileText,
+  Plus,
+} from "lucide-react";
 import { useTaskActions } from "@/components/TaskActionsProvider";
 import { useHabitActions } from "@/components/habits/HabitActionsProvider";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { isSelfHostedMode } from "@/lib/data";
+import { notify } from "@/lib/notify";
+import { useOptionalVault } from "@/lib/vault/provider";
+import { createStandaloneNote } from "@/lib/vault/standalone";
 import {
   Popover,
   PopoverContent,
@@ -33,27 +43,53 @@ const rightNavItems = [
 
 export function MobileNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const { trigger, isPhone } = useHaptic();
   const { openAddTask } = useTaskActions();
   const { openAddHabit } = useHabitActions();
   const { openCreateEvent } = useCalendarStore();
+  const vault = useOptionalVault();
 
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  const handleCreateNote = async () => {
+    const adapter = vault?.adapter;
+    if (!adapter || vault.status !== "ready") {
+      notify.error("Local note storage is unavailable");
+      return;
+    }
+    try {
+      const { meta } = await createStandaloneNote(adapter);
+      router.push(`/notes?path=${encodeURIComponent(meta.path)}`);
+    } catch (err) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to create note",
+      );
+    }
+  };
+
   const isHabitsPage = pathname === "/habits";
   const isCalendarPage = pathname === "/calendar";
+  const isNotesPage = pathname === "/notes" || pathname.startsWith("/notes/");
   const isStatsPage = pathname === "/stats";
 
   const addAction = isHabitsPage
     ? { label: "New habit", onTrigger: () => openAddHabit() }
     : isCalendarPage
       ? { label: "New event", onTrigger: () => openCreateEvent() }
-      : { label: "New task", onTrigger: () => openAddTask() };
+      : isNotesPage
+        ? { label: "New note", onTrigger: () => void handleCreateNote() }
+        : { label: "New task", onTrigger: () => openAddTask() };
 
   const quickPickerItems = [
     { label: "New task", icon: CheckSquare, onTrigger: () => openAddTask() },
     { label: "New habit", icon: Layers, onTrigger: () => openAddHabit() },
     { label: "New event", icon: Calendar, onTrigger: () => openCreateEvent() },
+    {
+      label: "New note",
+      icon: FileText,
+      onTrigger: () => void handleCreateNote(),
+    },
   ];
 
   const addButtonClass = cn(
