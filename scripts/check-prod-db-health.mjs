@@ -51,7 +51,18 @@ function parseArgs(argv) {
 }
 
 function runSupabaseQuery(remote, sql) {
-  const args = ["db", "query", `--remote=${remote}`, "--read-only", sql];
+  // Force --agent=no -o json so output is a deterministic JSON array in both CI and local shells.
+  const args = [
+    "db",
+    "query",
+    "--agent",
+    "no",
+    "-o",
+    "json",
+    `--remote=${remote}`,
+    "--read-only",
+    sql,
+  ];
   let stdout;
   try {
     stdout = execFileSync("supabase", args, {
@@ -69,16 +80,16 @@ function runSupabaseQuery(remote, sql) {
     }
   }
 
-  const start = stdout.indexOf("{");
-  const end = stdout.lastIndexOf("}");
+  const start = stdout.indexOf("[");
+  const end = stdout.lastIndexOf("]");
   if (start === -1 || end === -1 || end < start) {
     throw new Error(`Unexpected supabase db query output:\n${stdout}`);
   }
   const parsed = JSON.parse(stdout.slice(start, end + 1));
-  if (!Array.isArray(parsed.rows)) {
-    throw new Error(`Missing rows in query output:\n${stdout}`);
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Missing rows array in query output:\n${stdout}`);
   }
-  return parsed.rows;
+  return parsed;
 }
 
 function sleep(ms) {
