@@ -830,4 +830,90 @@ describe("NotesWorkspace", () => {
     );
     expect(adapter.writeFile).not.toHaveBeenCalled();
   });
+
+  it("refreshes the notes list when vaultRevision increments (e.g. after >n quick capture)", async () => {
+    const { adapter, store } = makeMemoryAdapter();
+    const { rerender, vault } = renderWorkspace(adapter, { vaultRevision: 0 });
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalledTimes(1));
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^notes$/i }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    await waitFor(() =>
+      expect(screen.getByText("No standalone notes yet")).toBeInTheDocument(),
+    );
+
+    // Simulate external write from CommandMenu >n quick capture
+    store.set("Notes/browser-check-note.md", {
+      content: serializeFrontmatter(
+        { id: "note-1", title: "Browser Check Note" },
+        "",
+      ),
+      version: "v1",
+    });
+
+    rerender(
+      <VaultContext.Provider value={{ ...vault, vaultRevision: 1 }}>
+        <NotesWorkspace />
+      </VaultContext.Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Browser Check Note")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText("No standalone notes yet"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the body editor when pressing Enter on a standalone draft title without re-focusing title", async () => {
+    const { adapter, store } = makeMemoryAdapter();
+    mockSearchParams = new URLSearchParams({ new: "1" });
+    const { rerender, vault } = renderWorkspace(adapter);
+
+    const titleInput = (await screen.findByRole("textbox", {
+      name: /note title/i,
+    })) as HTMLInputElement;
+    const editor = await screen.findByRole("textbox", {
+      name: /note editor/i,
+    });
+    titleInput.focus();
+    expect(titleInput).toHaveFocus();
+
+    fireEvent.change(titleInput, { target: { value: "Self-Hosted Plan" } });
+    fireEvent.keyDown(titleInput, { key: "Enter" });
+
+    // Wait for async draft creation while URL is still ?new=1
+    await waitFor(() =>
+      expect(store.has("Notes/self-hosted-plan.md")).toBe(true),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Focus must be on the body editor, NOT stolen back to the title input
+    expect(editor).toHaveFocus();
+    expect(titleInput).not.toHaveFocus();
+
+    // Simulate async router.replace settling to ?path=Notes/self-hosted-plan.md
+    mockSearchParams = new URLSearchParams({
+      path: "Notes/self-hosted-plan.md",
+    });
+    rerender(
+      <VaultContext.Provider value={vault}>
+        <NotesWorkspace />
+      </VaultContext.Provider>,
+    );
+
+    const promotedEditor = await screen.findByRole("textbox", {
+      name: /note editor/i,
+    });
+    await waitFor(() => expect(promotedEditor).toHaveFocus());
+
+    const created = parseFrontmatter(
+      store.get("Notes/self-hosted-plan.md")!.content,
+    );
+    expect(created.frontmatter.title).toBe("Self-Hosted Plan");
+  });
 });

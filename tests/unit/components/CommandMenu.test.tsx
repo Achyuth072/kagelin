@@ -19,7 +19,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const mockListFiles = vi.fn();
+const mockReadFile = vi.fn();
 const mockWriteFile = vi.fn();
+const mockNotifyVaultChanged = vi.fn();
 const mockUseOptionalVault = vi.fn();
 vi.mock("@/lib/vault/provider", () => ({
   useOptionalVault: () => mockUseOptionalVault(),
@@ -227,6 +229,7 @@ describe("CommandMenu Notes commands", () => {
     vi.clearAllMocks();
     window.history.replaceState(null, "");
     mockListFiles.mockResolvedValue([]);
+    mockReadFile.mockResolvedValue(null);
     mockWriteFile.mockImplementation(async (path: string) => ({
       path,
       kind: "note",
@@ -236,9 +239,12 @@ describe("CommandMenu Notes commands", () => {
     }));
     mockUseOptionalVault.mockReturnValue({
       status: "ready",
+      vaultRevision: 0,
+      notifyVaultChanged: mockNotifyVaultChanged,
       adapter: {
         capabilities: { userOwnedDisk: false, cloudSynced: false },
         listFiles: mockListFiles,
+        readFile: mockReadFile,
         writeFile: mockWriteFile,
       },
     });
@@ -380,8 +386,68 @@ describe("CommandMenu Notes commands", () => {
       );
     });
     expect(mockNotifySuccess).toHaveBeenCalledWith("Note created");
+    expect(mockNotifyVaultChanged).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it("matches n: search with spaces against frontmatter human title and refreshes on vaultRevision", async () => {
+    mockListFiles.mockResolvedValue([
+      {
+        path: "Notes/browser-check-note.md",
+        kind: "note",
+        version: "v1",
+        sizeBytes: 64,
+        updatedAt: "2026-12-28T10:00:00.000Z",
+      },
+    ]);
+    mockReadFile.mockResolvedValue({
+      meta: {
+        path: "Notes/browser-check-note.md",
+        kind: "note",
+        version: "v1",
+        sizeBytes: 64,
+        updatedAt: "2026-12-28T10:00:00.000Z",
+      },
+      content: "---\nid: note-1\ntitle: Browser Check Note\n---\n",
+    });
+
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <CommandMenu open={true} onOpenChange={onOpenChange} />,
+    );
+
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "n: Browser Check" } });
+
+    await waitFor(() => {
+      expect(screen.getByText("Browser Check Note")).toBeInTheDocument();
+    });
+
+    // Also still matches hyphenated slug query
+    fireEvent.change(input, { target: { value: "n: browser-check" } });
+    await waitFor(() => {
+      expect(screen.getByText("Browser Check Note")).toBeInTheDocument();
+    });
+
+    // Refreshes listFiles when vaultRevision increments while menu stays open
+    const callsBefore = mockListFiles.mock.calls.length;
+    mockUseOptionalVault.mockReturnValue({
+      status: "ready",
+      vaultRevision: 1,
+      notifyVaultChanged: mockNotifyVaultChanged,
+      adapter: {
+        capabilities: { userOwnedDisk: false, cloudSynced: false },
+        listFiles: mockListFiles,
+        readFile: mockReadFile,
+        writeFile: mockWriteFile,
+      },
+    });
+    rerender(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    await waitFor(() => {
+      expect(mockListFiles.mock.calls.length).toBeGreaterThan(callsBefore);
+    });
   });
 
   it("opens deferred /notes?new=1 draft when submitting empty >n", async () => {

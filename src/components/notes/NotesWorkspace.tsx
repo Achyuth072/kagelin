@@ -92,6 +92,7 @@ export function NotesWorkspace() {
     markDailyNoteDate,
     replaceSavedDailyNoteDates,
     registerPurgeListener,
+    vaultRevision,
   } = vault;
 
   const [files, setFiles] = useState<VaultFileMeta[]>([]);
@@ -176,7 +177,7 @@ export function NotesWorkspace() {
       searchIndex.clear();
       attemptedVersionsRef.current.clear();
     };
-  }, [adapter, status, ownerScope]);
+  }, [adapter, status, ownerScope, vaultRevision]);
 
   useEffect(() => {
     return registerPurgeListener(() => {

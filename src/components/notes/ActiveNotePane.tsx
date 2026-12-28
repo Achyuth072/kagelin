@@ -64,6 +64,7 @@ export function ActiveNotePane({
 }: ActiveNotePaneProps) {
   const isStandalone = descriptor.category === "notes";
   const [suppressEditorAutoFocus] = useState(focusTitle);
+  const [focusBodyAfterEnter, setFocusBodyAfterEnter] = useState(false);
   const [titleDraft, setTitleDraft] = useState(isDraft ? "" : descriptor.title);
   const [noteId, setNoteId] = useState<string | undefined>(undefined);
   const [metaReady, setMetaReady] = useState(!isStandalone || isDraft);
@@ -72,6 +73,8 @@ export function ActiveNotePane({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const editorContainerRef = useRef<HTMLDivElement>(null);
+  const didFocusTitleRef = useRef(false);
   const metaReadyRef = useRef(!isStandalone || isDraft);
   const persistedPathRef = useRef<string | null>(
     isDraft ? null : descriptor.path,
@@ -88,19 +91,22 @@ export function ActiveNotePane({
   const localPurgeListenersRef = useRef(new Set<() => void>());
   const onSavedRef = useRef(onSaved);
   const onDraftCreatedRef = useRef(onDraftCreated);
+  const onTitleFocusedRef = useRef(onTitleFocused);
   useEffect(() => {
     onSavedRef.current = onSaved;
     onDraftCreatedRef.current = onDraftCreated;
+    onTitleFocusedRef.current = onTitleFocused;
     existingPathsRef.current = existingPaths;
   });
 
   useEffect(() => {
-    if (focusTitle && metaReady && isStandalone) {
+    if (focusTitle && metaReady && isStandalone && !didFocusTitleRef.current) {
+      didFocusTitleRef.current = true;
       titleInputRef.current?.focus();
       titleInputRef.current?.select();
-      onTitleFocused();
+      onTitleFocusedRef.current();
     }
-  }, [focusTitle, metaReady, isStandalone, onTitleFocused]);
+  }, [focusTitle, metaReady, isStandalone]);
 
   const flushTitle = useCallback(() => {
     if (titleTimerRef.current !== null) {
@@ -359,8 +365,17 @@ export function ActiveNotePane({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
+                      setFocusBodyAfterEnter(true);
                       flushTitle();
-                      e.currentTarget.blur();
+                      const textarea =
+                        editorContainerRef.current?.querySelector<HTMLTextAreaElement>(
+                          'textarea[aria-label="Note editor"]',
+                        );
+                      if (textarea) {
+                        textarea.focus();
+                      } else {
+                        e.currentTarget.blur();
+                      }
                     }
                   }}
                   className="w-full border-0 border-b border-border/60 bg-transparent pb-0.5 text-lg font-semibold tracking-tight text-foreground placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:outline-none"
@@ -420,7 +435,10 @@ export function ActiveNotePane({
           </div>
         </header>
 
-        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
+        <div
+          ref={editorContainerRef}
+          className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4"
+        >
           {descriptor.ledgerRange && (
             <div className="xl:hidden">
               <DayLedgerPanel
@@ -439,7 +457,10 @@ export function ActiveNotePane({
               deleteOnEmpty={descriptor.category !== "notes"}
               showLedger={false}
               showOpenInNotes={false}
-              autoFocus={autoFocusEditor && !suppressEditorAutoFocus}
+              autoFocus={
+                focusBodyAfterEnter ||
+                (autoFocusEditor && !suppressEditorAutoFocus)
+              }
               placeholder={
                 descriptor.dailyDate
                   ? "Write your daily note…"

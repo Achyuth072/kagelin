@@ -36,6 +36,8 @@ export interface VaultContextValue {
   markDailyNoteDate: (date: string, exists: boolean) => void;
   replaceSavedDailyNoteDates: (dates: Iterable<string>) => void;
   registerPurgeListener: (fn: () => void) => () => void;
+  vaultRevision?: number;
+  notifyVaultChanged?: () => void;
 }
 
 const EMPTY_DATE_SET: ReadonlySet<string> = new Set();
@@ -73,6 +75,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     : isSelfHostedMode() && owner.kind === "account"
       ? { adapter: new RestVaultAdapter(), status: "ready" as const }
       : createOpfsAdapterSafely(owner);
+
+  const [vaultRevision, setVaultRevision] = useState(0);
+  const notifyVaultChanged = useCallback(() => {
+    setVaultRevision((prev) => prev + 1);
+  }, []);
 
   const [cacheState, setCacheState] = useState<{
     scope: string | null;
@@ -157,6 +164,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         markDailyNoteDate,
         replaceSavedDailyNoteDates,
         registerPurgeListener: registerVaultPurgeListener,
+        vaultRevision,
+        notifyVaultChanged,
       }}
     >
       {children}

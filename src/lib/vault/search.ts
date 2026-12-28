@@ -84,10 +84,12 @@ export function matchVaultMetadata(
   for (const file of files) {
     if (!isSearchableNote(file)) continue;
     const stem = deriveTitleFromPath(file.path);
+    const normalizedStem = stem.replace(/[-_]+/g, " ").toLowerCase();
     const title = titles?.[file.path]?.trim() || stem;
     if (
       title.toLowerCase().includes(needle) ||
       stem.toLowerCase().includes(needle) ||
+      normalizedStem.includes(needle) ||
       file.path.toLowerCase().includes(needle)
     ) {
       hits.push({

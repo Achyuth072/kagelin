@@ -75,6 +75,16 @@ describe("vault search", () => {
     expect(matchVaultMetadata(files, "   ", titles)).toEqual([]);
   });
 
+  it("matches space-separated queries against hyphenated filename stems", () => {
+    const files = [
+      makeMeta("Notes/browser-check-note.md", "v1", "2026-12-28T10:00:00.000Z"),
+    ];
+
+    const hits = matchVaultMetadata(files, "Browser Check");
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.path).toBe("Notes/browser-check-note.md");
+  });
+
   it("extracts a compact snippet centered around the first match", () => {
     const body =
       "Intro text that is fairly long so we can confirm ellipsis trimming works properly around our special keyword lighthouse in the middle of the paragraph followed by trailing context that should be clipped.";

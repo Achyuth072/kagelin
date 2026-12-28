@@ -110,6 +110,7 @@ import {
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { dailyNotePath } from "@/lib/vault/paths";
+import { parseFrontmatter } from "@/lib/vault/frontmatter";
 import { useOptionalVault } from "@/lib/vault/provider";
 import { matchVaultMetadata } from "@/lib/vault/search";
 import { createStandaloneNote } from "@/lib/vault/standalone";
@@ -202,6 +203,9 @@ function CommandSearchResults({
   const events = useCalendarEventsList();
   const vault = useOptionalVault();
   const [vaultFiles, setVaultFiles] = React.useState<VaultFileMeta[]>([]);
+  const [noteTitleByPath, setNoteTitleByPath] = React.useState<
+    Record<string, string>
+  >({});
 
   React.useEffect(() => {
     const adapter = vault?.adapter;
@@ -210,7 +214,37 @@ function CommandSearchResults({
     void adapter
       .listFiles()
       .then((listed) => {
-        if (!cancelled) setVaultFiles(listed);
+        if (cancelled) return;
+        setVaultFiles(listed);
+        // Hydrate standalone frontmatter titles locally; skip on remote REST adapters
+        // that provide server-side search to avoid N+1 GET requests.
+        if (adapter.search || typeof adapter.readFile !== "function") return;
+        const standalone = listed
+          .filter(
+            (f) =>
+              f.kind === "note" &&
+              f.path.startsWith("Notes/") &&
+              f.path.endsWith(".md"),
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          .slice(0, 50);
+        if (standalone.length === 0) return;
+        void Promise.all(
+          standalone.map(async (file) => {
+            const res = await adapter.readFile(file.path).catch(() => null);
+            const title = res
+              ? parseFrontmatter(res.content).frontmatter.title?.trim()
+              : undefined;
+            return title ? ([file.path, title] as const) : null;
+          }),
+        ).then((entries) => {
+          if (cancelled) return;
+          const next: Record<string, string> = {};
+          for (const entry of entries) {
+            if (entry) next[entry[0]] = entry[1];
+          }
+          setNoteTitleByPath(next);
+        });
       })
       .catch(() => {
         if (!cancelled) setVaultFiles([]);
@@ -218,7 +252,7 @@ function CommandSearchResults({
     return () => {
       cancelled = true;
     };
-  }, [vault?.adapter, vault?.status]);
+  }, [vault?.adapter, vault?.status, vault?.vaultRevision]);
 
   const trimmed = search.trim();
   const lower = trimmed.toLowerCase();
@@ -265,7 +299,11 @@ function CommandSearchResults({
 
   const noteTitles: Record<string, string> = {};
   for (const file of vaultFiles) {
-    const desc = parseNoteDescriptor(file.path);
+    const hydratedTitle = noteTitleByPath[file.path];
+    const desc = parseNoteDescriptor(
+      file.path,
+      hydratedTitle ? { title: hydratedTitle } : undefined,
+    );
     if (desc) noteTitles[file.path] = desc.title;
   }
 
@@ -358,21 +396,38 @@ function CommandSearchResults({
     </CommandItem>
   ));
 
-  const noteItems = filteredNotes.map((note) => (
-    <CommandItem
-      key={note.path}
-      value={`note-${note.path} ${note.title}`}
-      keywords={[note.title, note.path, `n:${note.title}`, `n: ${note.title}`]}
-      onSelect={() =>
-        runCommand(() => {
-          router.push(`/notes?path=${encodeURIComponent(note.path)}`);
-        })
-      }
-    >
-      <FileText strokeWidth={2.25} />
-      <span>{note.title}</span>
-    </CommandItem>
-  ));
+  const noteItems = filteredNotes.map((note) => {
+    const stem = note.path
+      .slice(note.path.lastIndexOf("/") + 1)
+      .replace(/\.md$/i, "");
+    const spacedStem = stem.replace(/[-_]+/g, " ");
+    return (
+      <CommandItem
+        key={note.path}
+        value={`note-${note.path} ${note.title}`}
+        keywords={[
+          note.title,
+          note.path,
+          stem,
+          spacedStem,
+          `n:${note.title}`,
+          `n: ${note.title}`,
+          `n:${stem}`,
+          `n: ${stem}`,
+          `n:${spacedStem}`,
+          `n: ${spacedStem}`,
+        ]}
+        onSelect={() =>
+          runCommand(() => {
+            router.push(`/notes?path=${encodeURIComponent(note.path)}`);
+          })
+        }
+      >
+        <FileText strokeWidth={2.25} />
+        <span>{note.title}</span>
+      </CommandItem>
+    );
+  });
 
   if (search.length === 0) return null;
 
@@ -530,6 +585,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     }
     try {
       await createStandaloneNote(adapter, undefined, cleanTitle, "");
+      vault.notifyVaultChanged?.();
       notify.success("Note created");
       if (keepOpen) {
         setSearch(">n ");
