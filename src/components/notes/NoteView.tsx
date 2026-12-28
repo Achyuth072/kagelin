@@ -39,6 +39,7 @@ export interface NoteViewProps {
   deleteOnEmpty?: boolean;
   showLedger?: boolean;
   ledgerDefaultOpen?: boolean;
+  ledgerPlacement?: "top" | "bottom";
   showOpenInNotes?: boolean;
   openInNotesHref?: string;
   placeholder?: string;
@@ -65,6 +66,7 @@ export function NoteView({
   deleteOnEmpty,
   showLedger = true,
   ledgerDefaultOpen = false,
+  ledgerPlacement = "top",
   showOpenInNotes = true,
   openInNotesHref,
   placeholder,
@@ -153,15 +155,18 @@ export function NoteView({
       ? editorStatus.errorMessage
       : SAVE_STATE_LABEL[editorStatus.saveState];
 
+  const ledger =
+    showLedger && resolvedStartDate && resolvedEndDate ? (
+      <DayLedgerPanel
+        startDate={resolvedStartDate}
+        endDate={resolvedEndDate}
+        defaultOpen={ledgerDefaultOpen}
+      />
+    ) : null;
+
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-3", className)}>
-      {showLedger && resolvedStartDate && resolvedEndDate && (
-        <DayLedgerPanel
-          startDate={resolvedStartDate}
-          endDate={resolvedEndDate}
-          defaultOpen={ledgerDefaultOpen}
-        />
-      )}
+      {ledgerPlacement === "top" && ledger}
 
       {!currentLoaded ? (
         <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border/60 bg-card text-xs text-muted-foreground">
@@ -191,6 +196,8 @@ export function NoteView({
           registerPurgeListener={registerPurgeListener}
         />
       )}
+
+      {ledgerPlacement === "bottom" && ledger}
 
       <footer
         data-testid="note-footer"

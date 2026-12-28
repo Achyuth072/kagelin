@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckSquare, Plus, X } from "lucide-react";
+import { CheckSquare, Plus } from "lucide-react";
 import {
   useState,
   useMemo,
@@ -28,15 +28,10 @@ import { useProjects } from "@/lib/hooks/useProjects";
 import TaskSheet from "./TaskSheet";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 import { TasksDayContextRail } from "./TasksDayContextRail";
-import { NoteView } from "@/components/notes/NoteView";
 import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerTitle,
-} from "@/components/ui/drawer";
-import { dailyNotePath } from "@/lib/vault/paths";
-import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
+  DailyNoteDrawer,
+  DailyNoteInspectorContent,
+} from "@/components/notes/DailyNoteInspector";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { isScrollbarClick } from "@/lib/utils/dom";
@@ -152,51 +147,6 @@ const DISMISS_IGNORE_SELECTOR = [
   ".group\\/item",
   "a[href]",
 ].join(", ");
-
-function DailyNoteInspectorContent({
-  date,
-  onClose,
-  showClose = true,
-}: {
-  date: string;
-  onClose: () => void;
-  showClose?: boolean;
-}) {
-  return (
-    <div
-      data-testid="daily-note-inspector"
-      className="flex h-full min-h-0 flex-col bg-card"
-    >
-      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-border/60">
-        <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-wider font-semibold text-brand-text">
-            Daily Note
-          </p>
-          <p className="font-mono text-xs tabular-nums text-muted-foreground">
-            {date}
-          </p>
-        </div>
-        {showClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150"
-            aria-label="Close daily note"
-          >
-            <X className="h-5 w-5 opacity-80" strokeWidth={2.25} />
-          </button>
-        )}
-      </div>
-      <div className="flex flex-1 min-h-0 flex-col overflow-y-auto px-4 py-3">
-        <NoteView
-          path={dailyNotePath(date)}
-          dailyDate={date}
-          placeholder="Write your daily note…"
-        />
-      </div>
-    </div>
-  );
-}
 
 function InspectorCardShell({
   task,
@@ -357,10 +307,6 @@ function TaskListBase({
     setActiveDailyNoteDate(null);
     scrollContainerRef.current?.focus({ preventScroll: true });
   }, [triggerHaptic, setActiveDailyNoteDate]);
-
-  useBackNavigation(isDailyNoteOpen && !isDesktopInspector, () => {
-    setActiveDailyNoteDate(null);
-  });
 
   const isAnyModalOpen =
     useIsAnyModalOpen() ||
@@ -1168,31 +1114,11 @@ function TaskListBase({
   }
 
   const dailyNoteDrawer = (
-    <Drawer
+    <DailyNoteDrawer
+      date={activeDailyNoteDate}
       open={isDailyNoteOpen && !isDesktopInspector}
-      onOpenChange={(open) => {
-        if (!open) setActiveDailyNoteDate(null);
-      }}
-    >
-      <DrawerContent className="p-0 overflow-hidden h-[90dvh] max-h-[90dvh] flex flex-col">
-        <DrawerTitle className="sr-only">
-          Daily Note {activeDailyNoteDate ?? ""}
-        </DrawerTitle>
-        <DrawerDescription className="sr-only">
-          Daily reflection note and activity ledger for{" "}
-          {activeDailyNoteDate ?? ""}
-        </DrawerDescription>
-        {activeDailyNoteDate && (
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
-            <DailyNoteInspectorContent
-              date={activeDailyNoteDate}
-              onClose={handleCloseDailyNote}
-              showClose={false}
-            />
-          </div>
-        )}
-      </DrawerContent>
-    </Drawer>
+      onClose={() => setActiveDailyNoteDate(null)}
+    />
   );
 
   if (
