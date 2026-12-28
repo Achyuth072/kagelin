@@ -607,4 +607,61 @@ describe("NotesWorkspace", () => {
         originalCloseWatcher;
     }
   });
+
+  it("shows a dismissible local storage notice for unsynced OPFS vaults and hides it for synced/disk vaults", async () => {
+    localStorage.removeItem("kanso_notes_local_notice_dismissed");
+    const { adapter } = makeMemoryAdapter();
+
+    const { unmount } = renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+    const notice = screen.getByTestId("notes-local-storage-notice");
+    expect(notice).toHaveTextContent(
+      /guest notes are stored in this browser only/i,
+    );
+    expect(notice).not.toHaveTextContent(/do not sync to the cloud yet/i);
+    expect(
+      screen.getByRole("link", { name: /back up in settings/i }),
+    ).toHaveAttribute("href", "/settings");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /dismiss local storage notice/i }),
+    );
+    expect(
+      screen.queryByTestId("notes-local-storage-notice"),
+    ).not.toBeInTheDocument();
+    expect(localStorage.getItem("kanso_notes_local_notice_dismissed")).toBe(
+      "true",
+    );
+
+    unmount();
+    localStorage.removeItem("kanso_notes_local_notice_dismissed");
+
+    const { unmount: unmountAccount } = renderWorkspace(adapter, {
+      ownerScope: "account:user-1",
+    });
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+    expect(screen.getByTestId("notes-local-storage-notice")).toHaveTextContent(
+      /do not sync to the cloud yet/i,
+    );
+
+    unmountAccount();
+    localStorage.removeItem("kanso_notes_local_notice_dismissed");
+
+    const { adapter: selfHostedAdapter } = makeMemoryAdapter();
+    Object.defineProperty(selfHostedAdapter, "capabilities", {
+      value: {
+        kind: "rest",
+        userOwnedDisk: true,
+        cloudSynced: true,
+        requiresPermissionReverify: false,
+      },
+    });
+
+    renderWorkspace(selfHostedAdapter);
+    await waitFor(() => expect(selfHostedAdapter.listFiles).toHaveBeenCalled());
+    expect(
+      screen.queryByTestId("notes-local-storage-notice"),
+    ).not.toBeInTheDocument();
+  });
 });

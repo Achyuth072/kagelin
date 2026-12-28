@@ -10,12 +10,19 @@ const VAULT_REMINDER_SESSION_KEY = "kanso_vault_backup_prompted";
 const VAULT_REMINDER_SINCE_KEY = "kanso_vault_backup_reminder_since";
 const DEFAULT_REMINDER_INTERVAL_DAYS = 7;
 
+export interface VaultBackupReminderOptions {
+  // Reuses caller's loaded list to avoid a duplicate OPFS scan on mount.
+  hasFiles?: boolean;
+}
+
 export function useVaultBackupReminder(
   intervalDays: number = DEFAULT_REMINDER_INTERVAL_DAYS,
+  options?: VaultBackupReminderOptions,
 ): void {
   const { adapter, status } = useVault();
   const { shouldPrompt: isTelemetryPrompting } = useTelemetryConsent();
   const hasPrompted = useRef(false);
+  const callerHasFiles = options?.hasFiles;
 
   useEffect(() => {
     if (status !== "ready" || !adapter) return;
@@ -25,6 +32,7 @@ export function useVaultBackupReminder(
     ) {
       return;
     }
+    if (callerHasFiles === false) return;
     if (isTelemetryPrompting) return;
     if (hasPrompted.current) return;
     if (
@@ -39,8 +47,10 @@ export function useVaultBackupReminder(
 
     void (async () => {
       try {
-        const files = await adapter.listFiles();
-        if (cancelled || files.length === 0) return;
+        if (callerHasFiles === undefined) {
+          const files = await adapter.listFiles();
+          if (cancelled || files.length === 0) return;
+        }
 
         const lastExportRaw = localStorage.getItem(VAULT_LAST_EXPORT_DATE_KEY);
         let since = lastExportRaw ? new Date(lastExportRaw) : null;
@@ -94,5 +104,5 @@ export function useVaultBackupReminder(
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [adapter, status, isTelemetryPrompting, intervalDays]);
+  }, [adapter, status, isTelemetryPrompting, intervalDays, callerHasFiles]);
 }

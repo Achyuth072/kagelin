@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
+import { AlertTriangle, X } from "lucide-react";
 import { ActiveNotePane } from "@/components/notes/ActiveNotePane";
 import {
   NotesList,
@@ -12,8 +14,11 @@ import {
   type ParsedNoteDescriptor,
 } from "@/components/notes/NotesList";
 import { VaultUnavailableNotice } from "@/components/notes/VaultUnavailableNotice";
+import { Button } from "@/components/ui/button";
+import { isSelfHostedMode } from "@/lib/data";
 import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
+import { useVaultBackupReminder } from "@/lib/hooks/useVaultBackupReminder";
 import { cn } from "@/lib/utils";
 import {
   parseFrontmatter,
@@ -37,6 +42,11 @@ import type { VaultFileMeta, VaultSearchHit } from "@/lib/vault/types";
 const SERVER_SEARCH_DEBOUNCE_MS = 150;
 const MAX_EAGER_FRONTMATTER = 40;
 const FRONTMATTER_CHUNK_SIZE = 8;
+const LOCAL_STORAGE_NOTICE_DISMISSED_KEY = "kanso_notes_local_notice_dismissed";
+const LINK_PREFETCH =
+  isSelfHostedMode() || process.env.NEXT_PUBLIC_IS_CAPACITOR === "true"
+    ? undefined
+    : true;
 
 function safeDescriptorFromQuery(
   rawPath: string | null,
@@ -56,6 +66,16 @@ export function NotesWorkspace() {
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
   const vault = useVault();
+  const [storageNoticeDismissed, setStorageNoticeDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return (
+        localStorage.getItem(LOCAL_STORAGE_NOTICE_DISMISSED_KEY) === "true"
+      );
+    } catch {
+      return false;
+    }
+  });
   const {
     adapter,
     status,
@@ -70,6 +90,9 @@ export function NotesWorkspace() {
     {},
   );
   const [isLoadingList, setIsLoadingList] = useState(true);
+  useVaultBackupReminder(undefined, {
+    hasFiles: !isLoadingList && files.length > 0,
+  });
   const [listError, setListError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [focusTitlePath, setFocusTitlePath] = useState<string | null>(null);
@@ -468,73 +491,128 @@ export function NotesWorkspace() {
     );
   }
 
+  const showLocalStorageNotice =
+    status === "ready" &&
+    !adapter.capabilities.userOwnedDisk &&
+    !adapter.capabilities.cloudSynced &&
+    !storageNoticeDismissed;
+
+  const dismissStorageNotice = () => {
+    setStorageNoticeDismissed(true);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_NOTICE_DISMISSED_KEY, "true");
+    } catch {
+      // Private browsing may reject localStorage writes.
+    }
+  };
+
   return (
     <div
       data-testid="notes-workspace"
-      className="flex h-[var(--mobile-page-height)] md:h-dvh overflow-hidden bg-background"
+      className="flex h-[var(--mobile-page-height)] md:h-dvh flex-col overflow-hidden bg-background"
     >
-      <div
-        className={cn(
-          "h-full min-h-0 w-full md:w-72 md:shrink-0 md:border-r md:border-border/70",
-          activeDescriptor ? "hidden md:block" : "block",
-        )}
-      >
-        {listError && (
-          <div
-            role="alert"
-            className="m-2 rounded-lg border border-warning-surface-border bg-warning-surface px-3 py-2 text-xs text-warning-surface-foreground"
-          >
-            {listError}
-          </div>
-        )}
-        <NotesList
-          files={files}
-          frontmatterByPath={frontmatterByPath}
-          category={category}
-          onCategoryChange={setCategory}
-          selectedPath={activeDescriptor?.path ?? null}
-          onSelectPath={handleSelectPath}
-          onOpenToday={handleOpenToday}
-          onOpenWeekly={handleOpenWeekly}
-          onOpenMonthly={handleOpenMonthly}
-          onCreateNote={() => void handleCreateNote()}
-          searchQuery={searchQuery}
-          onSearchQueryChange={setSearchQuery}
-          onSearchFocus={handleSearchFocus}
-          searchResults={searchResults}
-          isSearching={isSearching}
-          isCreating={isCreating}
-          isLoading={isLoadingList}
-        />
-      </div>
-      <div
-        className={cn(
-          "h-full min-h-0 min-w-0 flex-1",
-          activeDescriptor ? "flex" : "hidden md:flex",
-        )}
-      >
-        {activeDescriptor ? (
-          <ActiveNotePane
-            key={`${ownerScope ?? "none"}:${activeDescriptor.path}`}
-            descriptor={activeDescriptor}
-            vault={vault}
-            adapter={adapter}
-            focusTitle={focusTitlePath === activeDescriptor.path}
-            onTitleFocused={() => setFocusTitlePath(null)}
-            onSaved={handleNoteSaved}
-            onDeleted={handleNoteDeleted}
-            onBackMobile={() => navigateToPath(null)}
-            canDelete={files.some((f) => f.path === activeDescriptor.path)}
-          />
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-            <p className="text-sm font-medium">Select a note or open Today</p>
-            <p className="max-w-xs text-xs text-muted-foreground">
-              Daily notes pair with your Day Ledger. Standalone notes stay local
-              as Markdown files.
+      {showLocalStorageNotice && (
+        <div
+          role="status"
+          data-testid="notes-local-storage-notice"
+          className="flex shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-secondary px-3 py-2 text-xs text-muted-foreground"
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            <AlertTriangle
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive"
+              strokeWidth={2.25}
+              aria-hidden="true"
+            />
+            <p className="leading-snug">
+              {ownerScope === "guest"
+                ? "Guest notes are stored in this browser only. Clearing browser data will erase them."
+                : "Notes are stored in this browser only and do not sync to the cloud yet. Clearing browser data will erase them."}{" "}
+              <Link
+                href="/settings"
+                prefetch={LINK_PREFETCH}
+                className="font-medium text-foreground underline underline-offset-4 hover:text-brand"
+              >
+                Back up in Settings
+              </Link>
+              .
             </p>
           </div>
-        )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0"
+            aria-label="Dismiss local storage notice"
+            onClick={dismissStorageNotice}
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={2.25} />
+          </Button>
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div
+          className={cn(
+            "h-full min-h-0 w-full md:w-72 md:shrink-0 md:border-r md:border-border/70",
+            activeDescriptor ? "hidden md:block" : "block",
+          )}
+        >
+          {listError && (
+            <div
+              role="alert"
+              className="m-2 rounded-lg border border-warning-surface-border bg-warning-surface px-3 py-2 text-xs text-warning-surface-foreground"
+            >
+              {listError}
+            </div>
+          )}
+          <NotesList
+            files={files}
+            frontmatterByPath={frontmatterByPath}
+            category={category}
+            onCategoryChange={setCategory}
+            selectedPath={activeDescriptor?.path ?? null}
+            onSelectPath={handleSelectPath}
+            onOpenToday={handleOpenToday}
+            onOpenWeekly={handleOpenWeekly}
+            onOpenMonthly={handleOpenMonthly}
+            onCreateNote={() => void handleCreateNote()}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            onSearchFocus={handleSearchFocus}
+            searchResults={searchResults}
+            isSearching={isSearching}
+            isCreating={isCreating}
+            isLoading={isLoadingList}
+          />
+        </div>
+        <div
+          className={cn(
+            "h-full min-h-0 min-w-0 flex-1",
+            activeDescriptor ? "flex" : "hidden md:flex",
+          )}
+        >
+          {activeDescriptor ? (
+            <ActiveNotePane
+              key={`${ownerScope ?? "none"}:${activeDescriptor.path}`}
+              descriptor={activeDescriptor}
+              vault={vault}
+              adapter={adapter}
+              focusTitle={focusTitlePath === activeDescriptor.path}
+              onTitleFocused={() => setFocusTitlePath(null)}
+              onSaved={handleNoteSaved}
+              onDeleted={handleNoteDeleted}
+              onBackMobile={() => navigateToPath(null)}
+              canDelete={files.some((f) => f.path === activeDescriptor.path)}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+              <p className="text-sm font-medium">Select a note or open Today</p>
+              <p className="max-w-xs text-xs text-muted-foreground">
+                Daily notes pair with your Day Ledger. Standalone notes stay
+                local as Markdown files.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

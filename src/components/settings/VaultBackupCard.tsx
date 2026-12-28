@@ -163,7 +163,7 @@ export function VaultBackupCard() {
           >
             <div className="flex gap-2">
               <AlertTriangle
-                className="h-4 w-4 shrink-0 mt-0.5 text-brand"
+                className="h-4 w-4 shrink-0 mt-0.5 text-destructive"
                 strokeWidth={2.25}
               />
               <p>
