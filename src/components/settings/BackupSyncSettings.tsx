@@ -87,6 +87,7 @@ import { getDataAdapter } from "@/lib/data";
 import { getDeploymentPolicy } from "@/lib/data/policy";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { AppMigrationDialog } from "./AppMigrationDialog";
+import { VaultBackupCard } from "./VaultBackupCard";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
 
 // Registered accounts with E2EE enabled have a content passphrase (EncryptionGate).
@@ -801,6 +802,7 @@ export function BackupSyncSettings() {
                 </button>
               </div>
             </Card>
+            <VaultBackupCard />
             {isGuestMode && <BackupRemindersCard />}
           </div>
         </TabsContent>
