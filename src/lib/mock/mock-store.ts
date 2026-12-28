@@ -673,6 +673,7 @@ class MockStore {
         ...tasks.map((t) => t.id),
         ...projects.map((p) => p.id),
         ...events.map((e) => e.id),
+        ...labels.map((l) => l.id),
       ],
     };
   }
@@ -1379,8 +1380,11 @@ class MockStore {
   }
 
   // See CONTEXT.md → Guest showcase content → Demo mode.
+  // Labels have no individual delete action in Guest mode, so exclude them from
+  // the "any seeded item remaining" check while still tracking them in seed_ids.
   isInDemoMode(): boolean {
-    return (this.data.seed_ids ?? []).length > 0;
+    const labelIds = new Set((this.data.labels ?? []).map((l) => l.id));
+    return (this.data.seed_ids ?? []).some((id) => !labelIds.has(id));
   }
 
   private unmarkSeedId(id: string): void {
@@ -1442,9 +1446,7 @@ export function stripDemoData(data: GuestData): GuestData {
     ),
     events: (data.events ?? []).filter((e) => !demoIds.has(e.id)),
     labels: (data.labels ?? []).filter(
-      (l) =>
-        (!demoIds.has(l.id) && !l.id.startsWith("demo-label-")) ||
-        keptLabelIds.has(l.id),
+      (l) => !demoIds.has(l.id) || keptLabelIds.has(l.id),
     ),
     task_labels,
     // Follow the parent, not the id list — else a log could outlive its task and land in real stats.

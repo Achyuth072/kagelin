@@ -108,6 +108,27 @@ export function ActiveNotePane({
     }
   }, [focusTitle, metaReady, isStandalone]);
 
+  const persistDraft = useCallback(
+    async (title: string, body: string): Promise<VaultFileMeta | null> => {
+      const created = await createStandaloneNote(
+        adapter,
+        existingPathsRef.current,
+        title || "Untitled",
+        body,
+      );
+      if (purgedRef.current) return null;
+      persistedPathRef.current = created.meta.path;
+      fmRef.current = created.frontmatter;
+      sharedVersionRef.current = created.meta.version;
+      editorVersionRef.current = created.meta.version;
+      setNoteId(created.frontmatter.id);
+      onSavedRef.current(created.meta, created.frontmatter, created.content);
+      onDraftCreatedRef.current?.(created.meta.path);
+      return created.meta;
+    },
+    [adapter],
+  );
+
   const flushTitle = useCallback(() => {
     if (titleTimerRef.current !== null) {
       clearTimeout(titleTimerRef.current);
@@ -127,20 +148,7 @@ export function ActiveNotePane({
       if (!persistedPathRef.current) {
         const title = fmRef.current.title?.trim() ?? "";
         if (!title && bodyRef.current.trim().length === 0) return;
-        const created = await createStandaloneNote(
-          adapter,
-          existingPathsRef.current,
-          title || "Untitled",
-          bodyRef.current,
-        );
-        if (purgedRef.current) return;
-        persistedPathRef.current = created.meta.path;
-        fmRef.current = created.frontmatter;
-        sharedVersionRef.current = created.meta.version;
-        editorVersionRef.current = created.meta.version;
-        setNoteId(created.frontmatter.id);
-        onSavedRef.current(created.meta, created.frontmatter, created.content);
-        onDraftCreatedRef.current?.(created.meta.path);
+        await persistDraft(title, bodyRef.current);
         return;
       }
       const nextFm: NoteFrontmatter = {
@@ -161,7 +169,7 @@ export function ActiveNotePane({
       onSavedRef.current(meta, nextFm, serialized);
     });
     saveChainRef.current = task.catch(() => undefined);
-  }, [adapter, isStandalone]);
+  }, [adapter, isStandalone, persistDraft]);
 
   useEffect(() => {
     const unsub = vault.registerPurgeListener(() => {
@@ -220,25 +228,26 @@ export function ActiveNotePane({
         const run = async () => {
           bodyRef.current = body;
           if (!persistedPathRef.current) {
-            const title = fmRef.current.title?.trim() || "Untitled";
-            const created = await createStandaloneNote(
-              adapter,
-              existingPathsRef.current,
-              title,
-              body,
+            const title = fmRef.current.title?.trim() ?? "";
+            if (!title && body.trim().length === 0) {
+              return {
+                path,
+                kind: "note" as const,
+                sizeBytes: 0,
+                updatedAt: new Date().toISOString(),
+                version: sharedVersionRef.current ?? "",
+              };
+            }
+            const meta = await persistDraft(title, body);
+            return (
+              meta ?? {
+                path,
+                kind: "note" as const,
+                sizeBytes: 0,
+                updatedAt: new Date().toISOString(),
+                version: sharedVersionRef.current ?? "",
+              }
             );
-            persistedPathRef.current = created.meta.path;
-            fmRef.current = created.frontmatter;
-            sharedVersionRef.current = created.meta.version;
-            editorVersionRef.current = created.meta.version;
-            setNoteId(created.frontmatter.id);
-            onSavedRef.current(
-              created.meta,
-              created.frontmatter,
-              created.content,
-            );
-            onDraftCreatedRef.current?.(created.meta.path);
-            return created.meta;
           }
           const nextFm: NoteFrontmatter = {
             ...fmRef.current,

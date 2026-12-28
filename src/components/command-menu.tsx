@@ -206,6 +206,9 @@ function CommandSearchResults({
   const [noteTitleByPath, setNoteTitleByPath] = React.useState<
     Record<string, string>
   >({});
+  const [remoteNoteHits, setRemoteNoteHits] = React.useState<
+    Array<{ path: string; title: string }>
+  >([]);
 
   React.useEffect(() => {
     const adapter = vault?.adapter;
@@ -263,6 +266,47 @@ function CommandSearchResults({
   const hasTypePrefix = isTaskOnly || isHabitOnly || isEventOnly || isNoteOnly;
   const rawTerm = hasTypePrefix ? trimmed.slice(2).trim() : trimmed;
   const searchTerm = rawTerm.toLowerCase();
+
+  React.useEffect(() => {
+    const adapter = vault?.adapter;
+    if (
+      !adapter?.search ||
+      vault?.status !== "ready" ||
+      !rawTerm ||
+      isTaskOnly ||
+      isHabitOnly ||
+      isEventOnly
+    ) {
+      setRemoteNoteHits([]);
+      return;
+    }
+    let cancelled = false;
+    void adapter
+      .search(rawTerm)
+      .then((hits) => {
+        if (cancelled) return;
+        setRemoteNoteHits(
+          hits.slice(0, MAX_SEARCH_RESULTS_PER_GROUP).map((hit) => ({
+            path: hit.path,
+            title: hit.title,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteNoteHits([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    vault?.adapter,
+    vault?.status,
+    vault?.vaultRevision,
+    rawTerm,
+    isTaskOnly,
+    isHabitOnly,
+    isEventOnly,
+  ]);
 
   const filteredTasks =
     isHabitOnly || isEventOnly || isNoteOnly
@@ -323,9 +367,25 @@ function CommandSearchResults({
               path: file.path,
               title: noteTitles[file.path] || file.path,
             }))
-        : matchVaultMetadata(vaultFiles, rawTerm, noteTitles)
-            .slice(0, MAX_SEARCH_RESULTS_PER_GROUP)
-            .map((hit) => ({ path: hit.path, title: hit.title }));
+        : (() => {
+            const localHits = matchVaultMetadata(
+              vaultFiles,
+              rawTerm,
+              noteTitles,
+            ).map((hit) => ({ path: hit.path, title: hit.title }));
+            if (remoteNoteHits.length === 0) {
+              return localHits.slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
+            }
+            const seen = new Set(localHits.map((h) => h.path));
+            const merged = [...localHits];
+            for (const hit of remoteNoteHits) {
+              if (!seen.has(hit.path)) {
+                seen.add(hit.path);
+                merged.push(hit);
+              }
+            }
+            return merged.slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
+          })();
 
   const taskItems = filteredTasks.map((task) => (
     <CommandItem

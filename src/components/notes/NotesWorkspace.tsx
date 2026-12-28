@@ -443,6 +443,17 @@ export function NotesWorkspace() {
     router.replace("/notes?new=1", { scroll: false });
   };
 
+  const draftPromotedSettledRef = useRef(false);
+  useEffect(() => {
+    if (!isDraftNew && promotedDraft) {
+      draftPromotedSettledRef.current = true;
+    } else if (isDraftNew && draftPromotedSettledRef.current) {
+      draftPromotedSettledRef.current = false;
+      setPromotedDraft(null);
+      setDraftSeq((n) => n + 1);
+    }
+  }, [isDraftNew, promotedDraft]);
+
   const handleDraftCreated = (createdPath: string) => {
     setPromotedDraft({ path: createdPath, key: `draft-${draftSeq}` });
     navigateToPath(createdPath);
@@ -532,7 +543,7 @@ export function NotesWorkspace() {
               <Link
                 href="/settings"
                 prefetch={LINK_PREFETCH}
-                className="font-medium text-foreground underline underline-offset-4 hover:text-brand"
+                className="font-medium text-foreground underline underline-offset-4 hover:text-brand-text"
               >
                 Back up in Settings
               </Link>
@@ -543,7 +554,7 @@ export function NotesWorkspace() {
             type="button"
             variant="ghost"
             size="icon"
-            className="h-6 w-6 shrink-0"
+            className="h-11 w-11 shrink-0 md:h-6 md:w-6"
             aria-label="Dismiss local storage notice"
             onClick={dismissStorageNotice}
           >
