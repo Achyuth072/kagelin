@@ -12,6 +12,8 @@ import {
   type ParsedNoteDescriptor,
 } from "@/components/notes/NotesList";
 import { VaultUnavailableNotice } from "@/components/notes/VaultUnavailableNotice";
+import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
+import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import {
   parseFrontmatter,
@@ -52,6 +54,7 @@ function safeDescriptorFromQuery(
 export function NotesWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const isMobile = useIsMobile();
   const vault = useVault();
   const {
     adapter,
@@ -367,6 +370,10 @@ export function NotesWorkspace() {
       path ? `/notes?path=${encodeURIComponent(path)}` : "/notes",
       { scroll: false },
     );
+
+  useBackNavigation(isMobile && activeDescriptor !== null, () => {
+    navigateToPath(null);
+  });
 
   const handleOpenToday = () => {
     setCategory("daily");

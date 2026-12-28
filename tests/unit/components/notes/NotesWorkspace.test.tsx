@@ -549,4 +549,62 @@ describe("NotesWorkspace", () => {
     expect(await adapter.readFile("Notes/my-note.md")).toBeNull();
     expect(mockReplace).toHaveBeenCalledWith("/notes", { scroll: false });
   });
+
+  it("closes an open note on mobile predictive back without leaving /notes", async () => {
+    const { adapter } = makeMemoryAdapter({
+      "Notes/my-note.md": "---\nid: abc12345\ntitle: My Note\n---\n\nBody text",
+    });
+
+    const originalMatchMedia = window.matchMedia;
+    const originalCloseWatcher = (window as Window & { CloseWatcher?: unknown })
+      .CloseWatcher;
+
+    let closeListeners: Array<() => void> = [];
+    class FakeCloseWatcher extends EventTarget {
+      addEventListener(
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+      ) {
+        if (type === "close" && typeof listener === "function") {
+          closeListeners.push(listener as () => void);
+        }
+        super.addEventListener(type, listener);
+      }
+      destroy() {
+        closeListeners = [];
+      }
+      close() {}
+      requestClose() {}
+    }
+
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    (window as Window & { CloseWatcher?: unknown }).CloseWatcher =
+      FakeCloseWatcher;
+
+    try {
+      mockSearchParams = new URLSearchParams({ path: "Notes/my-note.md" });
+      renderWorkspace(adapter);
+      await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+      expect(closeListeners.length).toBeGreaterThan(0);
+      act(() => {
+        closeListeners.forEach((fn) => fn());
+      });
+
+      expect(mockReplace).toHaveBeenCalledWith("/notes", { scroll: false });
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      (window as Window & { CloseWatcher?: unknown }).CloseWatcher =
+        originalCloseWatcher;
+    }
+  });
 });
