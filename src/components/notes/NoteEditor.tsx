@@ -49,8 +49,8 @@ export interface NoteEditorProps {
 const AUTOSAVE_MS = 500;
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]+/g;
-const INLINE_RE =
-  /(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|\[([^\]]+)\]\(([^)]+)\))/g;
+const INLINE_RE_SOURCE =
+  "(`[^`]+`|\\*\\*[^*]+\\*\\*|~~[^~]+~~|\\*[^*]+\\*|\\[([^\\]]+)\\]\\(([^)]+)\\))";
 
 export function countWords(text: string): number {
   const trimmed = text.trim();
@@ -72,9 +72,10 @@ function renderInline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let k = 0;
-  INLINE_RE.lastIndex = 0;
+  // Local regex per call: recursive bold/italic/strikethrough must not reset an outer lastIndex.
+  const re = new RegExp(INLINE_RE_SOURCE, "g");
   let m: RegExpExecArray | null;
-  while ((m = INLINE_RE.exec(text)) !== null) {
+  while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push(...parseLinkTokens(text.slice(last, m.index)));
     const tok = m[0];
     if (m[2] !== undefined && m[3] !== undefined) {

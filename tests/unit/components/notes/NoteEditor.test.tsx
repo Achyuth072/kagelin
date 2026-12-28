@@ -364,4 +364,23 @@ describe("NoteEditor", () => {
       screen.queryByText(/external change detected/i),
     ).not.toBeInTheDocument();
   });
+
+  it("renders inline bold, italic, and strikethrough Markdown without infinite recursion", () => {
+    const adapter = makeAdapter();
+
+    render(
+      <NoteEditor
+        path="Journal/2026/2026-12-27.md"
+        initialContent="# Heading\n\nSaved from **Home** with *emphasis* and ~~old~~"
+        defaultMode="preview"
+        adapter={adapter}
+      />,
+    );
+
+    const preview = screen.getByTestId("note-preview");
+    expect(preview.querySelector("h1")).toHaveTextContent("Heading");
+    expect(preview.querySelector("strong")).toHaveTextContent("Home");
+    expect(preview.querySelector("em")).toHaveTextContent("emphasis");
+    expect(preview.querySelector("del")).toHaveTextContent("old");
+  });
 });
