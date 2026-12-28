@@ -97,7 +97,7 @@ const MonthDayCell = memo(
           }
         }}
         className={cn(
-          "relative p-0.5 pb-0.5 md:p-2 md:pb-1 flex flex-col h-full min-h-16 md:min-h-21",
+          "group relative p-0.5 pb-0.5 md:p-2 md:pb-1 flex flex-col h-full min-h-16 md:min-h-21",
           "cursor-pointer transition-colors overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:z-20",
           isCompact && "p-0.5 md:p-1 md:pb-0.5",
           !isCurrentMonth && "bg-secondary/50",
@@ -121,12 +121,16 @@ const MonthDayCell = memo(
           >
             {format(day, "d")}
           </button>
-          {onDailyNoteClick && (
+          {onDailyNoteClick && (!isMobile || hasDailyNote) && (
             <DailyNoteTriggerButton
               dateKey={dayKey}
               hasDailyNote={hasDailyNote}
               onClick={() => onDailyNoteClick(day)}
-              className="relative"
+              className={cn(
+                "relative",
+                !hasDailyNote &&
+                  "hidden md:inline-flex md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
+              )}
             />
           )}
         </div>

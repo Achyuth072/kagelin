@@ -145,4 +145,46 @@ describe("MonthView Mobile Visibility", () => {
     expect(overflow).toBeTruthy();
     expect(overflow?.textContent).toBe("+2");
   });
+
+  it("hides empty daily note triggers on mobile while keeping saved note triggers visible", () => {
+    (useIsMobile as any).mockReturnValue(true);
+
+    const may2024 = new Date(2024, 4, 1);
+    const savedDates = new Set(["2024-05-15"]);
+
+    render(
+      <MonthView
+        currentDate={may2024}
+        events={[]}
+        savedDailyNoteDates={savedDates}
+        onDailyNoteClick={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("daily-note-trigger-2024-05-15")).toBeTruthy();
+    expect(screen.queryByTestId("daily-note-trigger-2024-05-16")).toBeNull();
+  });
+
+  it("renders empty daily note triggers with hover/focus reveal on desktop", () => {
+    (useIsMobile as any).mockReturnValue(false);
+
+    const may2024 = new Date(2024, 4, 1);
+    const savedDates = new Set(["2024-05-15"]);
+
+    render(
+      <MonthView
+        currentDate={may2024}
+        events={[]}
+        savedDailyNoteDates={savedDates}
+        onDailyNoteClick={vi.fn()}
+      />,
+    );
+
+    const savedTrigger = screen.getByTestId("daily-note-trigger-2024-05-15");
+    const emptyTrigger = screen.getByTestId("daily-note-trigger-2024-05-16");
+
+    expect(savedTrigger.className).not.toContain("md:opacity-0");
+    expect(emptyTrigger.className).toContain("md:opacity-0");
+    expect(emptyTrigger.className).toContain("md:group-hover:opacity-100");
+  });
 });
