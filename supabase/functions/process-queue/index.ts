@@ -38,7 +38,11 @@ interface Subscription {
 serve(async (req: Request) => {
   try {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const unauthorized = requireServiceRole(req, serviceRoleKey);
+    const unauthorized = requireServiceRole(
+      req,
+      serviceRoleKey,
+      Deno.env.get("SUPABASE_SECRET_KEYS"),
+    );
     if (unauthorized) return unauthorized;
 
     const supabaseAdmin = createClient(

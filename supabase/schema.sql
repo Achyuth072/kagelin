@@ -431,7 +431,8 @@ BEGIN
     url := v_url || '/functions/v1/' || p_function,
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || v_key
+      'Authorization', 'Bearer ' || v_key,
+      'apikey', v_key
     ),
     body := '{}'::jsonb,
     timeout_milliseconds := 60000

@@ -55,3 +55,6 @@ jobs:
           aws s3 cp backup.tar.gz.gpg "s3://$R2_BUCKET/$KEY" \
             --endpoint-url "$R2_ENDPOINT"
           echo "Uploaded s3://$R2_BUCKET/$KEY"
+
+      - name: Check prod cron, pg_net edge responses, and notification queue
+        run: node scripts/check-prod-db-health.mjs --remote "$PROJECT_ID"

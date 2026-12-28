@@ -8,20 +8,69 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+export function parseSecretKeys(raw: string | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      return [];
+    }
+    return Object.values(parsed as Record<string, unknown>).filter(
+      (value): value is string => typeof value === "string" && value.length > 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function isServiceRoleAuthorized(
   authHeader: string | null,
   serviceRoleKey: string,
+  extraSecretKeys: readonly string[] = [],
+  apiKeyHeader: string | null = null,
 ): boolean {
-  if (!serviceRoleKey || !authHeader) return false;
-  return timingSafeEqual(authHeader, `Bearer ${serviceRoleKey}`);
+  const allowedKeys = [serviceRoleKey, ...extraSecretKeys].filter(
+    (key) => key.length > 0,
+  );
+  if (allowedKeys.length === 0) return false;
+
+  const candidates: string[] = [];
+  if (authHeader?.startsWith("Bearer ")) {
+    const token = authHeader.slice(7);
+    if (token.length > 0) candidates.push(token);
+  }
+  if (apiKeyHeader && apiKeyHeader.length > 0) {
+    candidates.push(apiKeyHeader);
+  }
+  if (candidates.length === 0) return false;
+
+  let matched = false;
+  for (const candidate of candidates) {
+    for (const allowedKey of allowedKeys) {
+      if (timingSafeEqual(candidate, allowedKey)) {
+        matched = true;
+      }
+    }
+  }
+  return matched;
 }
 
 export function requireServiceRole(
   req: Request,
   serviceRoleKey: string,
+  secretKeysJson?: string,
 ): Response | null {
   if (
-    !isServiceRoleAuthorized(req.headers.get("Authorization"), serviceRoleKey)
+    !isServiceRoleAuthorized(
+      req.headers.get("Authorization"),
+      serviceRoleKey,
+      parseSecretKeys(secretKeysJson),
+      req.headers.get("apikey"),
+    )
   ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       headers: { "Content-Type": "application/json" },

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const DELIVERY_WINDOW_MS = 30 * 60 * 1000;
+const STALLED_PENDING_GRACE_MS = 5 * 60 * 1000;
 const DEGRADED_FAILED_THRESHOLD = 3;
 
 const DB_UNREACHABLE_RESPONSE = {
@@ -31,16 +32,16 @@ async function countByStatus(
 async function countOverduePending(
   admin: AdminClient,
   windowStart: string,
-  nowIso: string,
+  stalledBeforeIso: string,
 ): Promise<number> {
   const { count, error } = await admin
     .from("notification_queue")
     .select("id", { count: "exact", head: true })
     .eq("status", "pending")
     .gte("scheduled_at", windowStart)
-    // COALESCE(next_attempt_at, scheduled_at) <= now()
+    // COALESCE(next_attempt_at, scheduled_at) <= now() - grace
     .or(
-      `next_attempt_at.lte.${nowIso},and(next_attempt_at.is.null,scheduled_at.lte.${nowIso})`,
+      `next_attempt_at.lte.${stalledBeforeIso},and(next_attempt_at.is.null,scheduled_at.lte.${stalledBeforeIso})`,
     );
 
   if (error) throw error;
@@ -54,12 +55,14 @@ async function getNotificationHealth() {
   const windowStart = new Date(
     now.getTime() - DELIVERY_WINDOW_MS,
   ).toISOString();
-  const nowIso = now.toISOString();
+  const stalledBeforeIso = new Date(
+    now.getTime() - STALLED_PENDING_GRACE_MS,
+  ).toISOString();
 
   const [sent, failed, pending] = await Promise.all([
     countByStatus(admin, "sent", windowStart),
     countByStatus(admin, "failed", windowStart),
-    countOverduePending(admin, windowStart, nowIso),
+    countOverduePending(admin, windowStart, stalledBeforeIso),
   ]);
 
   return { sent, failed, pending };
@@ -85,7 +88,8 @@ export async function GET() {
 
   const status =
     notifications.sent === 0 &&
-    notifications.failed >= DEGRADED_FAILED_THRESHOLD
+    (notifications.failed >= DEGRADED_FAILED_THRESHOLD ||
+      notifications.pending > 0)
       ? "degraded"
       : "ok";
 

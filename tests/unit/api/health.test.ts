@@ -93,6 +93,18 @@ describe("GET /api/health", () => {
     });
   });
 
+  it("returns 200 degraded when pending notifications stall with zero deliveries", async () => {
+    h.counts = { sent: 0, failed: 0, pending: 2 };
+
+    const res = await GET();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      status: "degraded",
+      notifications: { sent: 0, failed: 0, pending: 2 },
+    });
+  });
+
   it("returns 503 when a notification_queue query errors", async () => {
     h.adminError = { message: "permission denied" };
 

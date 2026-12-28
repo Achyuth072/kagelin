@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   isAllowedPushEndpoint,
   isServiceRoleAuthorized,
+  parseSecretKeys,
+  requireServiceRole,
   timingSafeEqual,
 } from "../../supabase/functions/_shared/auth";
 import { readdirSync, readFileSync } from "fs";
@@ -379,6 +381,7 @@ describe("daily-briefing", () => {
 
   it("requires constant-time service-role bearer auth without wildcard CORS", () => {
     expect(dailyBriefing).toContain("requireServiceRole(");
+    expect(dailyBriefing).toContain('Deno.env.get("SUPABASE_SECRET_KEYS")');
     expect(dailyBriefing).not.toContain("Access-Control-Allow-Origin");
     expect(dailyBriefing).not.toContain('req.method === "OPTIONS"');
   });
@@ -393,8 +396,15 @@ describe("process-queue", () => {
 
   it("requires constant-time service-role bearer auth without wildcard CORS", () => {
     expect(processQueue).toContain("requireServiceRole(");
+    expect(processQueue).toContain('Deno.env.get("SUPABASE_SECRET_KEYS")');
     expect(processQueue).not.toContain("Access-Control-Allow-Origin");
     expect(processQueue).not.toContain('req.method === "OPTIONS"');
+  });
+
+  it("sends both Authorization and apikey headers from invoke_edge_function", () => {
+    const body = functionBody(schemaSql, "public.invoke_edge_function");
+    expect(body).toContain("'Authorization', 'Bearer ' || v_key");
+    expect(body).toContain("'apikey', v_key");
   });
 
   it("validates push endpoints before calling webpush.sendNotification", () => {
@@ -413,6 +423,77 @@ describe("edge function shared auth & push endpoint guard", () => {
     expect(isServiceRoleAuthorized("Bearer wrong", "secret")).toBe(false);
     expect(isServiceRoleAuthorized(null, "secret")).toBe(false);
     expect(isServiceRoleAuthorized("Bearer ", "")).toBe(false);
+  });
+
+  it("parses SUPABASE_SECRET_KEYS JSON dictionary safely", () => {
+    expect(
+      parseSecretKeys(
+        JSON.stringify({
+          default: "sb_secret_primary",
+          rotated: "sb_secret_secondary",
+          empty: "",
+          nonString: 123,
+        }),
+      ),
+    ).toEqual(["sb_secret_primary", "sb_secret_secondary"]);
+    expect(parseSecretKeys(undefined)).toEqual([]);
+    expect(parseSecretKeys("")).toEqual([]);
+    expect(parseSecretKeys("not-json")).toEqual([]);
+    expect(parseSecretKeys("[]")).toEqual([]);
+    expect(parseSecretKeys("null")).toEqual([]);
+  });
+
+  it("accepts Supabase sb_secret_ keys via apikey or Authorization Bearer", () => {
+    const secretKeysJson = JSON.stringify({ default: "sb_secret_prod_123" });
+    const legacyJwt = "eyJ.legacy.service_role";
+
+    // Gateway may rewrite Authorization when sb_api_key_compatibility=minted.
+    const reqWithMintedJwtAndApiKey = new Request("https://example.com", {
+      headers: {
+        Authorization: "Bearer eyJ.gateway.minted_jwt",
+        apikey: "sb_secret_prod_123",
+      },
+    });
+    expect(
+      requireServiceRole(reqWithMintedJwtAndApiKey, legacyJwt, secretKeysJson),
+    ).toBeNull();
+
+    const reqWithBearerSecret = new Request("https://example.com", {
+      headers: {
+        Authorization: "Bearer sb_secret_prod_123",
+      },
+    });
+    expect(
+      requireServiceRole(reqWithBearerSecret, legacyJwt, secretKeysJson),
+    ).toBeNull();
+
+    const reqWithLegacyJwt = new Request("https://example.com", {
+      headers: {
+        Authorization: `Bearer ${legacyJwt}`,
+      },
+    });
+    expect(
+      requireServiceRole(reqWithLegacyJwt, legacyJwt, secretKeysJson),
+    ).toBeNull();
+
+    const rejectedHeaders: Record<string, string>[] = [
+      { Authorization: "Bearer eyJ.user.jwt" },
+      { apikey: "sb_publishable_public_key" },
+      {
+        Authorization: "Bearer eyJ.user.jwt",
+        apikey: "sb_publishable_public_key",
+      },
+      { apikey: "sb_secret_wrong" },
+      {},
+    ];
+    for (const headers of rejectedHeaders) {
+      const res = requireServiceRole(
+        new Request("https://example.com", { headers }),
+        legacyJwt,
+        secretKeysJson,
+      );
+      expect(res?.status).toBe(401);
+    }
   });
 
   it("allows major web push providers including fcm.googleapis.com", () => {
