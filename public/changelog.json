@@ -1,5 +1,30 @@
 [
   {
+    "version": "1.61.0-preview.3",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add >n quick capture and n: note search to command menu",
+        "Add Shift+N note shortcut, fix Ctrl/Cmd+B conflict, and update docs",
+        "Add desktop close button to active note pane",
+        "Auto-focus note editor on desktop while preserving title focus and mobile behavior",
+        "Add mobile-compatible markdown formatting toolbar to NoteEditor",
+        "Add Notes tutorial step and demo labels to guest demo data",
+        "Add local storage notice and wire backup reminder in NotesWorkspace"
+      ],
+      "Fixed": [
+        "Refresh notes on >n capture, search human titles on n:, and focus body on title Enter",
+        "Defer standalone note creation until user types",
+        "Make mobile bottom nav add button create notes on /notes",
+        "Improve tablet and landscape layouts for notes, focus, and sidebar",
+        "Hide empty daily note triggers on mobile month view",
+        "Close open note on mobile predictive back gesture",
+        "Align notes and journal components with DESIGN.md and mobile ergonomics"
+      ]
+    }
+  },
+  {
     "version": "1.61.0-preview.2",
     "date": "2026-12-28",
     "channel": "preview",
@@ -809,17 +834,6 @@
         "Serialized offline mutation queue to prevent sync conflicts",
         "Preserved local dates across midnight during offline logging",
         "Reset telemetry consent prompt on sign-out for shared devices"
-      ]
-    }
-  },
-  {
-    "version": "1.54.0-preview.1",
-    "date": "2026-11-26",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Reset telemetry consent prompt on sign-out for shared devices (#166)",
-        "Serialize offline mutation replay and preserve local dates across midnight"
       ]
     }
   }
