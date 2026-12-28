@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.61.0-preview.0",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add calendar Daily Note triggers and inspector",
+        "Add Home and Close the Day Daily Note entry points",
+        "Add Markdown NoteEditor and shared NoteView",
+        "Add Day Ledger selector, capacity rollup, useDayLedger, and DayLedgerPanel",
+        "Add streaming Vault ZIP export/import, backup reminder, and settings card",
+        "Add sign-out vault confirmation and guest vault migration",
+        "Add VaultProvider, daily-dates-cache, and lock/purge safety",
+        "Add vault core contract, helpers, and OPFS adapter"
+      ],
+      "Fixed": [
+        "Harden guest vault sign-out, migration cache, case-only moves, and mobile drawer back-nav",
+        "Force JSON output and post-deploy wait window in prod health check",
+        "Accept SUPABASE_SECRET_KEYS in edge auth and add prod cron health checks"
+      ]
+    }
+  },
+  {
     "version": "1.60.3",
     "date": "2026-12-27",
     "channel": "stable",
@@ -815,18 +837,6 @@
       "Fixed": [
         "Suppress unwanted focus rings on tabs and touch devices",
         "Prevent command menu placeholder truncation on mobile"
-      ]
-    }
-  },
-  {
-    "version": "1.53.0-preview.2",
-    "date": "2026-11-25",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Suppress focus rings on tabs and touch devices",
-        "Adjust mobile settings tabs for narrow screens",
-        "Add sliding pill animation to mobile settings tabs"
       ]
     }
   }
