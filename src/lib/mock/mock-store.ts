@@ -616,6 +616,48 @@ class MockStore {
       "An event, not a task: it lives on the Calendar.",
     );
 
+    const labels: Label[] = [
+      {
+        id: "demo-label-deep-work",
+        user_id: "guest",
+        name: "deep-work",
+        color: "#4B6CB7",
+        created_at: nowIso,
+      },
+      {
+        id: "demo-label-quick-win",
+        user_id: "guest",
+        name: "quick-win",
+        color: "#839B82",
+        created_at: nowIso,
+      },
+      {
+        id: "demo-label-errands",
+        user_id: "guest",
+        name: "errands",
+        color: "#B56C5A",
+        created_at: nowIso,
+      },
+    ];
+
+    const taskLabels: TaskLabel[] = [];
+    const tagDemoTask = (content: string, labelId: string) => {
+      const match = tasks.find(
+        (t) =>
+          t.content === content && t.project_id === DEMO_TUTORIAL_PROJECT_ID,
+      );
+      if (match) {
+        taskLabels.push({
+          task_id: match.id,
+          label_id: labelId,
+          created_at: nowIso,
+        });
+      }
+    };
+    tagDemoTask("Focus on this task", "demo-label-deep-work");
+    tagDemoTask("Add a task (N or +)", "demo-label-quick-win");
+    tagDemoTask("Call the dentist", "demo-label-errands");
+
     return {
       tasks,
       projects,
@@ -623,6 +665,8 @@ class MockStore {
       habit_entries: entries,
       focus_logs: logs,
       events,
+      labels,
+      task_labels: taskLabels,
       lastUpdated: nowIso,
       seed_ids: [
         ...habits.map((h) => h.id),
@@ -1383,6 +1427,10 @@ export function stripDemoData(data: GuestData): GuestData {
   const habits = (data.habits ?? []).filter((h) => !demoIds.has(h.id));
   const keptTaskIds = new Set(tasks.map((t) => t.id));
   const keptHabitIds = new Set(habits.map((h) => h.id));
+  const task_labels = (data.task_labels ?? []).filter((tl) =>
+    keptTaskIds.has(tl.task_id),
+  );
+  const keptLabelIds = new Set(task_labels.map((tl) => tl.label_id));
 
   return {
     ...data,
@@ -1393,6 +1441,12 @@ export function stripDemoData(data: GuestData): GuestData {
       (p) => !demoIds.has(p.id) || tasks.some((t) => t.project_id === p.id),
     ),
     events: (data.events ?? []).filter((e) => !demoIds.has(e.id)),
+    labels: (data.labels ?? []).filter(
+      (l) =>
+        (!demoIds.has(l.id) && !l.id.startsWith("demo-label-")) ||
+        keptLabelIds.has(l.id),
+    ),
+    task_labels,
     // Follow the parent, not the id list — else a log could outlive its task and land in real stats.
     habit_entries: (data.habit_entries ?? []).filter((e) =>
       keptHabitIds.has(e.habit_id),
