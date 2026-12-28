@@ -614,7 +614,7 @@ export function NotesWorkspace() {
               onDraftCreated={handleDraftCreated}
               onSaved={handleNoteSaved}
               onDeleted={handleNoteDeleted}
-              onBackMobile={() => navigateToPath(null)}
+              onClose={() => navigateToPath(null)}
               canDelete={
                 !isDraftNew &&
                 files.some((f) => f.path === activeDescriptor.path)

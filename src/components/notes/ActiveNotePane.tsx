@@ -6,6 +6,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Trash2,
+  X,
 } from "lucide-react";
 import { DayLedgerPanel } from "@/components/notes/DayLedgerPanel";
 import { NoteView } from "@/components/notes/NoteView";
@@ -42,7 +43,7 @@ export interface ActiveNotePaneProps {
     rawContent?: string,
   ) => void;
   onDeleted: (path: string) => void;
-  onBackMobile: () => void;
+  onClose: () => void;
   canDelete?: boolean;
 }
 
@@ -58,7 +59,7 @@ export function ActiveNotePane({
   onDraftCreated,
   onSaved,
   onDeleted,
-  onBackMobile,
+  onClose,
   canDelete = false,
 }: ActiveNotePaneProps) {
   const isStandalone = descriptor.category === "notes";
@@ -294,7 +295,7 @@ export function ActiveNotePane({
       await adapter.deleteFile(targetPath);
       notify.success("Note deleted");
       onDeleted(targetPath);
-      onBackMobile();
+      onClose();
     } catch (err) {
       purgedRef.current = false;
       notify.error(
@@ -335,7 +336,7 @@ export function ActiveNotePane({
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
-              onClick={onBackMobile}
+              onClick={onClose}
               aria-label="Back to notes list"
               className="md:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -408,6 +409,14 @@ export function ActiveNotePane({
                 )}
               </button>
             )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close note"
+              className="hidden md:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" aria-hidden strokeWidth={2.25} />
+            </button>
           </div>
         </header>
 

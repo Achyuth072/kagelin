@@ -810,4 +810,24 @@ describe("NotesWorkspace", () => {
       });
     }
   });
+
+  it("closes an active note or unsaved draft via the desktop close button without writing a file", async () => {
+    const { adapter } = makeMemoryAdapter();
+    mockSearchParams = new URLSearchParams({ new: "1" });
+
+    renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+    const closeButton = await screen.findByRole("button", {
+      name: /close note/i,
+    });
+    expect(closeButton).toHaveClass("hidden", "md:inline-flex");
+
+    fireEvent.click(closeButton);
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith("/notes", { scroll: false }),
+    );
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+  });
 });
