@@ -111,6 +111,5 @@ and privacy invariants together:
   Web users without File System Access API or Cloud Vault Sync should be
   nudged to install Kagelin to the Home Screen and export Vault ZIPs
   periodically until native Tauri/Capacitor shells ship.
-- **No spec or code yet.** This ADR locks domain vocabulary and architectural
-  boundaries ahead of any implementation spec for `/notes`, `NoteVaultAdapter`,
-  or Premium object-storage sync.
+- **v1 shipped; see [`docs/notes-and-vault.md`](../notes-and-vault.md)** for the
+  current tier-by-tier storage behavior, limits, and deferred v2 capabilities.

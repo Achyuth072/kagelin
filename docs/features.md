@@ -1,6 +1,6 @@
 # Features
 
-Full feature reference for [Kagelin](../README.md). For offline queue guarantees, E2EE conflict behavior, and known limits, see [Sync & Offline: Limits and Known Gaps](sync-and-offline.md).
+Full feature reference for [Kagelin](../README.md). For offline queue guarantees, E2EE conflict behavior, and known limits, see [Sync & Offline: Limits and Known Gaps](sync-and-offline.md). For how local-first Markdown Notes are stored across tiers, see [Notes & Local-First Vault](notes-and-vault.md).
 
 ## Tasks & Organization
 
@@ -33,6 +33,12 @@ Full feature reference for [Kagelin](../README.md). For offline queue guarantees
   - **Google Calendar & Microsoft Outlook:** Per-calendar selection, primary write target, read-only secondary calendars, and independent per-provider reconnect/disconnect.
   - **CalDAV (`VEVENT` & `VTODO`):** Two-way sync via an authenticated, SSRF-guarded BFF proxy (`/api/caldav/*`) with 5 provider presets, 1-to-1 bound projects for `VTODO`, ETag (`If-Match`) conflict detection, and read-only quarantine for remote recurring `VTODO`s (`RRULE`). See [ADR 0028](adr/0028-caldav-bff-proxy-and-vtodo-sync.md).
 - **ICS portability & reminders:** RFC 5545 `.ics` import/export with large-file confirmation and re-import deduplication, plus per-event reminder lead times.
+
+## Notes & Journal (`/notes`)
+
+- **Local-first Markdown Vault:** Daily Notes (`DAY-YYYY-MM-DD`), Weekly/Monthly Periodic Notes, and standalone Notes stored as standard `.md` files in browser OPFS (Guest & Registered Free) or directly on disk under `<KAGELIN_DATA_DIR>/vault/` (Self-Hosted). See [Notes & Local-First Vault](notes-and-vault.md).
+- **Deterministic Day Ledger:** Every Daily and Periodic Note renders a read-only summary of completed and postponed tasks, logged wins, habit entries, timed calendar events, and focus minutes, with zero duplicated rows and zero AI.
+- **Triad entry points & Vault ZIP portability:** Open today's Daily Note in one tap from the Today Bar, Close the Day Step 1, or `/calendar` date headers, and export or import your entire Vault as a streaming `.zip` of `.md` files.
 
 ## Data Ownership, Encryption & Offline
 
