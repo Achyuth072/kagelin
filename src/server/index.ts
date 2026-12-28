@@ -38,6 +38,7 @@ export async function startServer() {
     pushScheduler,
     walMode: database.walMode,
     staticDir,
+    vaultDir: path.join(dataDir, "vault"),
     resetPasswordEnvActive,
   });
 

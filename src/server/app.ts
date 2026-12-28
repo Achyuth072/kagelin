@@ -37,6 +37,7 @@ import { createCalendarRoutes } from "./routes/calendar";
 import { createFocusRoutes } from "./routes/focus";
 import { createProfileRoutes } from "./routes/profile";
 import { createCalDavRoutes } from "./routes/caldav";
+import { createNoteRoutes } from "./routes/notes";
 import pkg from "../../package.json";
 
 export interface SelfHostedAppOptions {
@@ -46,6 +47,7 @@ export interface SelfHostedAppOptions {
   walMode?: string;
   version?: string;
   staticDir?: string;
+  vaultDir?: string;
   trustProxy?: boolean;
   resetPasswordEnvActive?: boolean;
   pushDispatcher?: PushDispatcher;
@@ -247,6 +249,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     walMode = "wal",
     version = pkg.version,
     staticDir,
+    vaultDir,
     trustProxy = process.env.KAGELIN_TRUST_PROXY === "true",
     resetPasswordEnvActive = Boolean(
       process.env.KAGELIN_RESET_OWNER_PASSWORD?.trim(),
@@ -271,6 +274,8 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     db,
     secrets,
     trustProxy,
+    vaultDir:
+      vaultDir ?? path.join(process.env.KAGELIN_DATA_DIR ?? "/data", "vault"),
     pushDispatcher,
     externalPushFetch,
     tasksRepo,
@@ -366,6 +371,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   app.route("/api/v1", createFocusRoutes(deps));
   app.route("/api/v1", createProfileRoutes(deps));
   app.route("/api/v1/caldav", createCalDavRoutes(deps));
+  app.route("/api/v1/notes", createNoteRoutes(deps));
 
   // Static UI fallback (when staticDir is provided, e.g. out/ in Docker)
   if (staticDir) {
