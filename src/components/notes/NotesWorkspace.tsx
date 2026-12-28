@@ -3,55 +3,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format } from "date-fns";
-import {
-  ArrowLeft,
-  HardDrive,
-  PanelRightClose,
-  PanelRightOpen,
-} from "lucide-react";
-import { DayLedgerPanel } from "@/components/notes/DayLedgerPanel";
-import { NoteView } from "@/components/notes/NoteView";
+import { ActiveNotePane } from "@/components/notes/ActiveNotePane";
 import {
   NotesList,
-  formatNoteBadge,
   parseNoteDescriptor,
   type FrontmatterCache,
   type NoteCategory,
   type ParsedNoteDescriptor,
 } from "@/components/notes/NotesList";
+import { VaultUnavailableNotice } from "@/components/notes/VaultUnavailableNotice";
 import { cn } from "@/lib/utils";
 import {
   parseFrontmatter,
-  serializeFrontmatter,
   type NoteFrontmatter,
 } from "@/lib/vault/frontmatter";
 import {
   dailyNotePath,
   normalizeVaultPath,
-  notePath,
   parseDailyNoteDate,
-  resolveCollisionPath,
-  slugifyNoteTitle,
 } from "@/lib/vault/paths";
 import { monthlyPeriodicNote, weeklyPeriodicNote } from "@/lib/vault/periodic";
-import {
-  VaultContext,
-  useVault,
-  type VaultContextValue,
-} from "@/lib/vault/provider";
+import { useVault } from "@/lib/vault/provider";
 import {
   VaultSearchIndex,
   matchVaultMetadata,
   mergeSearchHits,
 } from "@/lib/vault/search";
-import type {
-  NoteVaultAdapter,
-  VaultFileMeta,
-  VaultSearchHit,
-} from "@/lib/vault/types";
+import { createStandaloneNote } from "@/lib/vault/standalone";
+import type { VaultFileMeta, VaultSearchHit } from "@/lib/vault/types";
 
-const TITLE_AUTOSAVE_MS = 400;
 const SERVER_SEARCH_DEBOUNCE_MS = 150;
+const MAX_EAGER_FRONTMATTER = 40;
+const FRONTMATTER_CHUNK_SIZE = 8;
 
 function safeDescriptorFromQuery(
   rawPath: string | null,
@@ -64,293 +47,6 @@ function safeDescriptorFromQuery(
   } catch {
     return null;
   }
-}
-
-interface ActiveNotePaneProps {
-  descriptor: ParsedNoteDescriptor;
-  vault: VaultContextValue;
-  adapter: NoteVaultAdapter;
-  focusTitle: boolean;
-  onTitleFocused: () => void;
-  onSaved: (
-    meta: VaultFileMeta,
-    fm?: NoteFrontmatter,
-    rawContent?: string,
-  ) => void;
-  onDeleted: (path: string) => void;
-  onBackMobile: () => void;
-}
-
-function ActiveNotePane({
-  descriptor,
-  vault,
-  adapter,
-  focusTitle,
-  onTitleFocused,
-  onSaved,
-  onDeleted,
-  onBackMobile,
-}: ActiveNotePaneProps) {
-  const isStandalone = descriptor.category === "notes";
-  const [titleDraft, setTitleDraft] = useState(descriptor.title);
-  const [noteId, setNoteId] = useState<string | undefined>(undefined);
-  const [metaReady, setMetaReady] = useState(!isStandalone);
-  const [ledgerOpen, setLedgerOpen] = useState(true);
-
-  const titleInputRef = useRef<HTMLInputElement>(null);
-  const fmRef = useRef<NoteFrontmatter>({});
-  const bodyRef = useRef("");
-  const sharedVersionRef = useRef<string | undefined>(undefined);
-  const editorVersionRef = useRef<string | undefined>(undefined);
-  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
-  const titleDirtyRef = useRef(false);
-  const titleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const purgedRef = useRef(false);
-  const onSavedRef = useRef(onSaved);
-  useEffect(() => {
-    onSavedRef.current = onSaved;
-  });
-
-  useEffect(() => {
-    if (focusTitle && metaReady && isStandalone) {
-      titleInputRef.current?.focus();
-      titleInputRef.current?.select();
-      onTitleFocused();
-    }
-  }, [focusTitle, metaReady, isStandalone, onTitleFocused]);
-
-  const flushTitle = useCallback(() => {
-    if (titleTimerRef.current !== null) {
-      clearTimeout(titleTimerRef.current);
-      titleTimerRef.current = null;
-    }
-    if (!isStandalone || purgedRef.current || !titleDirtyRef.current) return;
-    titleDirtyRef.current = false;
-    const nextFm: NoteFrontmatter = {
-      ...fmRef.current,
-      updated_at: new Date().toISOString(),
-    };
-    fmRef.current = nextFm;
-    const task = saveChainRef.current.then(async () => {
-      if (purgedRef.current) return;
-      const serialized = serializeFrontmatter(nextFm, bodyRef.current);
-      const meta = await adapter.writeFile(descriptor.path, serialized, {
-        expectedVersion: sharedVersionRef.current,
-      });
-      if (purgedRef.current) return;
-      sharedVersionRef.current = meta.version;
-      onSavedRef.current(meta, nextFm, serialized);
-    });
-    saveChainRef.current = task.catch(() => undefined);
-  }, [adapter, descriptor.path, isStandalone]);
-
-  useEffect(() => {
-    const unsub = vault.registerPurgeListener(() => {
-      purgedRef.current = true;
-      titleDirtyRef.current = false;
-      if (titleTimerRef.current !== null) {
-        clearTimeout(titleTimerRef.current);
-        titleTimerRef.current = null;
-      }
-    });
-    return () => {
-      unsub();
-      flushTitle();
-    };
-  }, [vault, flushTitle]);
-
-  const editorAdapter = useMemo<NoteVaultAdapter>(() => {
-    if (!isStandalone) return adapter;
-    return {
-      ...adapter,
-      async readFile(path) {
-        const res = await adapter.readFile(path);
-        if (!res) {
-          setMetaReady(true);
-          return null;
-        }
-        const parsed = parseFrontmatter(res.content);
-        const ownTitleUpdate =
-          res.meta.version === sharedVersionRef.current &&
-          editorVersionRef.current !== undefined;
-        if (!ownTitleUpdate) {
-          fmRef.current = parsed.frontmatter;
-          bodyRef.current = parsed.body;
-          sharedVersionRef.current = res.meta.version;
-          editorVersionRef.current = res.meta.version;
-          setTitleDraft(parsed.frontmatter.title ?? "");
-          setNoteId(parsed.frontmatter.id);
-          setMetaReady(true);
-        }
-        return {
-          meta: ownTitleUpdate
-            ? { ...res.meta, version: editorVersionRef.current! }
-            : res.meta,
-          content: parsed.body,
-        };
-      },
-      async writeFile(path, body, opts) {
-        const run = async () => {
-          const nextFm: NoteFrontmatter = {
-            ...fmRef.current,
-            updated_at: new Date().toISOString(),
-          };
-          fmRef.current = nextFm;
-          bodyRef.current = body;
-          const serialized = serializeFrontmatter(nextFm, body);
-          const meta = await adapter.writeFile(path, serialized, {
-            expectedVersion: sharedVersionRef.current ?? opts?.expectedVersion,
-            ifNoneMatch: opts?.ifNoneMatch,
-          });
-          sharedVersionRef.current = meta.version;
-          editorVersionRef.current = meta.version;
-          onSavedRef.current(meta, nextFm, serialized);
-          return meta;
-        };
-        const p = saveChainRef.current.then(run, run);
-        saveChainRef.current = p.catch(() => undefined);
-        return p;
-      },
-    };
-  }, [adapter, isStandalone]);
-
-  const scopedVault = useMemo<VaultContextValue>(
-    () => (isStandalone ? { ...vault, adapter: editorAdapter } : vault),
-    [vault, editorAdapter, isStandalone],
-  );
-
-  const handleTitleChange = (value: string) => {
-    setTitleDraft(value);
-    fmRef.current = { ...fmRef.current, title: value.trim() || "Untitled" };
-    titleDirtyRef.current = true;
-    if (titleTimerRef.current !== null) clearTimeout(titleTimerRef.current);
-    titleTimerRef.current = setTimeout(flushTitle, TITLE_AUTOSAVE_MS);
-  };
-
-  const badge = isStandalone
-    ? formatNoteBadge("notes", noteId)
-    : descriptor.badge;
-
-  return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden">
-      <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <header className="shrink-0 flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <button
-              type="button"
-              onClick={onBackMobile}
-              aria-label="Back to notes list"
-              className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden strokeWidth={2.25} />
-            </button>
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-[10px] uppercase tracking-wider tabular-nums text-muted-foreground">
-                {badge}
-              </p>
-              {isStandalone ? (
-                <input
-                  ref={titleInputRef}
-                  type="text"
-                  aria-label="Note title"
-                  placeholder="Untitled"
-                  value={titleDraft}
-                  onChange={(e) => handleTitleChange(e.target.value)}
-                  onBlur={flushTitle}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      flushTitle();
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  className="w-full border-0 bg-transparent p-0 text-lg font-semibold tracking-tight text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
-                />
-              ) : (
-                <h2 className="truncate text-lg font-semibold tracking-tight">
-                  {descriptor.title}
-                </h2>
-              )}
-            </div>
-          </div>
-          {descriptor.ledgerRange && (
-            <button
-              type="button"
-              onClick={() => setLedgerOpen((prev) => !prev)}
-              aria-expanded={ledgerOpen}
-              aria-label={
-                ledgerOpen ? "Collapse Day Ledger" : "Show Day Ledger"
-              }
-              className="hidden md:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {ledgerOpen ? (
-                <PanelRightClose
-                  className="h-4 w-4"
-                  aria-hidden
-                  strokeWidth={2.25}
-                />
-              ) : (
-                <PanelRightOpen
-                  className="h-4 w-4"
-                  aria-hidden
-                  strokeWidth={2.25}
-                />
-              )}
-            </button>
-          )}
-        </header>
-
-        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
-          {descriptor.ledgerRange && (
-            <div className="md:hidden">
-              <DayLedgerPanel
-                startDate={descriptor.ledgerRange.startDate}
-                endDate={descriptor.ledgerRange.endDate}
-                defaultOpen={false}
-              />
-            </div>
-          )}
-          <VaultContext.Provider value={scopedVault}>
-            <NoteView
-              path={descriptor.path}
-              dailyDate={descriptor.dailyDate ?? undefined}
-              ledgerStartDate={descriptor.ledgerRange?.startDate}
-              ledgerEndDate={descriptor.ledgerRange?.endDate}
-              deleteOnEmpty={descriptor.category !== "notes"}
-              showLedger={false}
-              showOpenInNotes={false}
-              placeholder={
-                descriptor.dailyDate
-                  ? "Write your daily note…"
-                  : descriptor.category === "periodic"
-                    ? "Write your periodic review…"
-                    : "Start writing…"
-              }
-              onSaved={(meta, content) => {
-                if (isStandalone) bodyRef.current = content;
-                else onSaved(meta, undefined, content);
-              }}
-              onDeleted={onDeleted}
-            />
-          </VaultContext.Provider>
-        </div>
-      </section>
-
-      {descriptor.ledgerRange && ledgerOpen && (
-        <aside
-          aria-label="Day Ledger sidebar"
-          data-testid="notes-ledger-rail"
-          className="hidden md:flex h-full min-h-0 w-80 shrink-0 flex-col overflow-y-auto border-l border-border/70 bg-background p-3"
-        >
-          <DayLedgerPanel
-            startDate={descriptor.ledgerRange.startDate}
-            endDate={descriptor.ledgerRange.endDate}
-            defaultOpen
-          />
-        </aside>
-      )}
-    </div>
-  );
 }
 
 export function NotesWorkspace() {
@@ -438,6 +134,7 @@ export function NotesWorkspace() {
       hydrationAbortRef.current?.abort();
       hydrationAbortRef.current = null;
       searchIndex.clear();
+      attemptedVersionsRef.current.clear();
     };
   }, [adapter, status, ownerScope]);
 
@@ -446,6 +143,7 @@ export function NotesWorkspace() {
       hydrationAbortRef.current?.abort();
       hydrationAbortRef.current = null;
       searchIndexRef.current.clear();
+      attemptedVersionsRef.current.clear();
       setFiles([]);
       setFrontmatterByPath({});
       setFocusTitlePath(null);
@@ -597,41 +295,61 @@ export function NotesWorkspace() {
   const attemptedVersionsRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!adapter || status !== "ready") return;
-    const targets = files.filter((file) => {
+    // On remote adapters (Self-Hosted REST), never eagerly GET every Notes/*.md
+    // file for list metadata; only hydrate the active note if needed.
+    const candidates = files.filter((file) => {
       if (!file.path.startsWith("Notes/")) return false;
-      if (category !== "notes" && activeDescriptor?.path !== file.path)
+      if (adapter.search) {
+        if (activeDescriptor?.path !== file.path) return false;
+      } else if (category !== "notes" && activeDescriptor?.path !== file.path) {
         return false;
+      }
       return (
         frontmatterByPath[file.path]?.version !== file.version &&
         attemptedVersionsRef.current.get(file.path) !== file.version
       );
     });
-    if (targets.length === 0) return;
-    for (const file of targets)
+    if (candidates.length === 0) return;
+
+    const targets = candidates
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, MAX_EAGER_FRONTMATTER);
+    for (const file of targets) {
       attemptedVersionsRef.current.set(file.path, file.version);
+    }
+
     let cancelled = false;
-    Promise.all(
-      targets.map(async (file) => {
-        const res = await adapter.readFile(file.path).catch(() => null);
-        return res
-          ? {
-              path: file.path,
-              version: res.meta.version,
-              data: parseFrontmatter(res.content).frontmatter,
+    void (async () => {
+      for (
+        let i = 0;
+        i < targets.length && !cancelled;
+        i += FRONTMATTER_CHUNK_SIZE
+      ) {
+        const chunk = targets.slice(i, i + FRONTMATTER_CHUNK_SIZE);
+        const entries = await Promise.all(
+          chunk.map(async (file) => {
+            const res = await adapter.readFile(file.path).catch(() => null);
+            return res
+              ? {
+                  path: file.path,
+                  version: res.meta.version,
+                  data: parseFrontmatter(res.content).frontmatter,
+                }
+              : null;
+          }),
+        );
+        if (cancelled) return;
+        setFrontmatterByPath((prev) => {
+          const next = { ...prev };
+          for (const entry of entries) {
+            if (entry) {
+              next[entry.path] = { version: entry.version, data: entry.data };
             }
-          : null;
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      setFrontmatterByPath((prev) => {
-        const next = { ...prev };
-        for (const entry of entries) {
-          if (entry)
-            next[entry.path] = { version: entry.version, data: entry.data };
-        }
-        return next;
-      });
-    });
+          }
+          return next;
+        });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -675,27 +393,16 @@ export function NotesWorkspace() {
     if (!adapter || isCreating) return;
     setIsCreating(true);
     try {
-      const targetPath = resolveCollisionPath(
-        notePath(slugifyNoteTitle("Untitled")),
+      const { meta, frontmatter, content } = await createStandaloneNote(
+        adapter,
         files.map((f) => f.path),
       );
-      const now = new Date().toISOString();
-      const fm: NoteFrontmatter = {
-        id: crypto.randomUUID(),
-        title: "Untitled",
-        created_at: now,
-        updated_at: now,
-      };
-      const serialized = serializeFrontmatter(fm, "");
-      const meta = await adapter.writeFile(targetPath, serialized, {
-        ifNoneMatch: true,
-      });
-      searchIndexRef.current.update(meta, serialized, fm.title);
+      searchIndexRef.current.update(meta, content, frontmatter.title);
       setSearchIndexVersion((v) => v + 1);
       setFiles((prev) => [...prev.filter((f) => f.path !== meta.path), meta]);
       setFrontmatterByPath((prev) => ({
         ...prev,
-        [meta.path]: { version: meta.version, data: fm },
+        [meta.path]: { version: meta.version, data: frontmatter },
       }));
       setCategory("notes");
       setFocusTitlePath(meta.path);
@@ -749,25 +456,7 @@ export function NotesWorkspace() {
   if (status === "unavailable" || !adapter) {
     return (
       <div className="flex h-[var(--mobile-page-height)] md:h-dvh items-center justify-center bg-background p-6">
-        <div
-          role="status"
-          data-testid="vault-unavailable-notice"
-          className="flex max-w-md flex-col items-start gap-2 rounded-xl border border-border bg-card p-5 text-sm"
-        >
-          <div className="flex items-center gap-2 font-medium">
-            <HardDrive
-              className="h-4 w-4 text-muted-foreground"
-              aria-hidden
-              strokeWidth={2.25}
-            />
-            <span>Local note storage is unavailable</span>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Notes are stored locally as Markdown files in this browser. Private
-            browsing or older browsers (such as Safari before 18.4) may disable
-            OPFS storage.
-          </p>
-        </div>
+        <VaultUnavailableNotice className="max-w-md p-5" />
       </div>
     );
   }
@@ -828,6 +517,7 @@ export function NotesWorkspace() {
             onSaved={handleNoteSaved}
             onDeleted={handleNoteDeleted}
             onBackMobile={() => navigateToPath(null)}
+            canDelete={files.some((f) => f.path === activeDescriptor.path)}
           />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">

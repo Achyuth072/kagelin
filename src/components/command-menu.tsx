@@ -109,16 +109,8 @@ import {
   useDeleteTask,
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
-import {
-  serializeFrontmatter,
-  type NoteFrontmatter,
-} from "@/lib/vault/frontmatter";
-import {
-  dailyNotePath,
-  notePath,
-  resolveCollisionPath,
-  slugifyNoteTitle,
-} from "@/lib/vault/paths";
+import { dailyNotePath } from "@/lib/vault/paths";
+import { createStandaloneNote } from "@/lib/vault/standalone";
 import { useOptionalVault } from "@/lib/vault/provider";
 
 interface CommandMenuProps {
@@ -445,23 +437,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       return;
     }
     try {
-      const existing = await adapter.listFiles();
-      const targetPath = resolveCollisionPath(
-        notePath(slugifyNoteTitle("Untitled")),
-        existing.map((f) => f.path),
-      );
-      const now = new Date().toISOString();
-      const fm: NoteFrontmatter = {
-        id: crypto.randomUUID(),
-        title: "Untitled",
-        created_at: now,
-        updated_at: now,
-      };
-      const meta = await adapter.writeFile(
-        targetPath,
-        serializeFrontmatter(fm, ""),
-        { ifNoneMatch: true },
-      );
+      const { meta } = await createStandaloneNote(adapter);
       router.push(`/notes?path=${encodeURIComponent(meta.path)}`);
     } catch (err) {
       notify.error(

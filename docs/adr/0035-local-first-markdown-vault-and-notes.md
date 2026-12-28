@@ -2,8 +2,9 @@
 
 Kagelin adds journaling and note-taking as a unified, zero-AI, local-first
 Markdown **Vault** at `/notes` — uniting **Daily Notes** (`DAY-YYYY-MM-DD`),
-**Periodic Notes** (`WEEK-YYYY-Www`, `MONTH-YYYY-MM`), and standalone **Notes**
-(`NOTE-XXXX`) — rather than bolting on a disconnected cloud-only journal table.
+**Periodic Notes** (`WEEK-YYYY-MM-DD`, `MONTH-YYYY-MM`), and standalone
+**Notes** (`NOTE-XXXX`) — rather than bolting on a disconnected cloud-only
+journal table.
 
 We make five coupled choices that bind the product model, storage boundaries,
 and privacy invariants together:
@@ -18,9 +19,11 @@ and privacy invariants together:
    rows are duplicated and untouched days write no file. Daily Notes open 1-tap
    from the Today Bar (`DailyBriefStrip`), **Close the Day** Step 1
    (`DayCutDialog`), `/calendar` date headers (desktop Dual-Sheet Inspector /
-   mobile Drawer), and `/notes`. On mobile, `Notes` replaces `Stats` in the 4th
-   bottom slot of `MobileNav` (keeping the 5-slot budget intact and moving
-   `Stats` to the header/drawer).
+   mobile Drawer), and `/notes`. In v1, `MobileNav` keeps its existing 5 bottom
+   slots intact (`Stats` remains in slot 4 to preserve mobile muscle memory);
+   `/notes` is accessible from the mobile sidebar drawer and `Header` overflow
+   menu, while Daily Notes have 1-tap entry points on Home, Close the Day, and
+   Calendar. Swapping `Stats` ↔ `Notes` in `MobileNav` is deferred to v2.
 2. **Obsidian-style local `.md` files via `NoteVaultAdapter`, not IndexedDB blobs.**
    Notes and local attachments (`assets/`) live behind a `NoteVaultAdapter`
    storing real Markdown files across shells: native user-chosen folders on
@@ -78,11 +81,12 @@ and privacy invariants together:
   poorly aligned with upcoming Tauri and Capacitor native shells, and vulnerable
   to browser storage eviction on Safari without a real file-based export/sync
   path.
-- **Keep `Stats` in `MobileNav` and bury Notes in an overflow menu, or add a 6th slot.**
-  Rejected: a 6-slot bottom bar crowds mobile touch targets, while burying
-  Notes in an overflow menu contradicts making daily journaling a first-class
-  peer to Tasks, Habits, and Calendar; `Stats` is checked periodically and fits
-  cleanly in the top header/drawer.
+- **Add a 6th slot to `MobileNav`, or swap `Stats` ↔ `Notes` in v1.**
+  Rejected for v1: a 6-slot bottom bar crowds mobile touch targets, while
+  evicting `Stats` before Notes proves adoption disrupts mobile muscle memory
+  and diverges from desktop keeping `Stats` at shortcut `4`. v1 preserves
+  `MobileNav` and surfaces `/notes` in the mobile drawer and `Header` menu
+  alongside 1-tap Daily Note triggers on Home, Close the Day, and Calendar.
 - **Encrypted CRDT (Yjs/Automerge) sync for Premium Cloud Vault Sync.**
   Rejected: breaks plain `.md` files on disk (requiring opaque binary state logs
   or a fragile bidirectional Markdown bridge) and adds substantial storage and

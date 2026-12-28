@@ -36,8 +36,13 @@ import {
 import { useUiStore } from "@/lib/store/uiStore";
 import { SyncIndicator } from "@/components/ui/SyncIndicator";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { isSelfHostedMode } from "@/lib/data";
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.0.0";
+const LINK_PREFETCH =
+  isSelfHostedMode() || process.env.NEXT_PUBLIC_IS_CAPACITOR === "true"
+    ? undefined
+    : true;
 
 const HeaderTimer = React.memo(function HeaderTimer() {
   const remainingSeconds = useTimerStore((s) => s.state.remainingSeconds);
@@ -182,7 +187,11 @@ export const Header = React.memo(function Header({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/notes" onClick={() => trigger("toggle")}>
+                <Link
+                  href="/notes"
+                  prefetch={LINK_PREFETCH}
+                  onClick={() => trigger("toggle")}
+                >
                   <FileText
                     className="h-4 w-4 mr-2 text-foreground/70"
                     strokeWidth={2.25}

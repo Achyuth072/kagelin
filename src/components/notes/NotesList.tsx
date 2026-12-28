@@ -46,14 +46,10 @@ function fmt(dateStr: string, pattern: string): string {
 }
 
 export function formatNoteBadge(
-  category: NoteCategory,
+  category: "daily" | "notes",
   idOrDate?: string,
-  kind?: "weekly" | "monthly",
 ): string {
   if (category === "daily") return `DAY-${idOrDate ?? ""}`;
-  if (category === "periodic") {
-    return `${kind === "monthly" ? "MONTH" : "WEEK"}-${idOrDate ?? ""}`;
-  }
   const short = idOrDate?.trim().slice(0, 4).toUpperCase();
   return short ? `NOTE-${short}` : "NOTE";
 }

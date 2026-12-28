@@ -502,4 +502,51 @@ describe("NotesWorkspace", () => {
     expect(screen.getByText(/remote secret phrase/i)).toBeInTheDocument();
     expect(adapter.readFile).not.toHaveBeenCalled();
   });
+
+  it("hides Delete for unsaved Daily Notes and deletes saved notes after confirmation", async () => {
+    const { adapter } = makeMemoryAdapter({
+      "Notes/my-note.md":
+        "---\nid: abc12345\ntitle: My Note\ncreated_at: 2026-12-27T12:00:00.000Z\nupdated_at: 2026-12-27T12:00:00.000Z\n---\n\nBody text",
+    });
+
+    mockSearchParams = new URLSearchParams({
+      path: "Journal/2026/2026-12-27.md",
+    });
+    const { rerender } = renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+    expect(
+      screen.queryByRole("button", { name: /delete note/i }),
+    ).not.toBeInTheDocument();
+
+    mockSearchParams = new URLSearchParams({ path: "Notes/my-note.md" });
+    rerender(
+      <VaultContext.Provider
+        value={{
+          adapter,
+          status: "ready",
+          ownerScope: "guest",
+          savedDailyNoteDates: new Set<string>(),
+          markDailyNoteDate: vi.fn(),
+          replaceSavedDailyNoteDates: vi.fn(),
+          registerPurgeListener: () => () => {},
+        }}
+      >
+        <NotesWorkspace />
+      </VaultContext.Provider>,
+    );
+
+    const deleteBtn = await screen.findByRole("button", {
+      name: /delete note/i,
+    });
+    fireEvent.click(deleteBtn);
+
+    const confirmBtn = await screen.findByRole("button", { name: /^delete$/i });
+    fireEvent.click(confirmBtn);
+
+    await waitFor(() =>
+      expect(adapter.deleteFile).toHaveBeenCalledWith("Notes/my-note.md"),
+    );
+    expect(await adapter.readFile("Notes/my-note.md")).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith("/notes", { scroll: false });
+  });
 });
