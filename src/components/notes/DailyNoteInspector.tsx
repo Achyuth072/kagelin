@@ -15,6 +15,7 @@ interface DailyNoteInspectorContentProps {
   date: string;
   onClose?: () => void;
   closeDisabled?: boolean;
+  autoFocus?: boolean;
   testId?: string;
 }
 
@@ -22,6 +23,7 @@ export function DailyNoteInspectorContent({
   date,
   onClose,
   closeDisabled = false,
+  autoFocus = true,
   testId = "daily-note-inspector",
 }: DailyNoteInspectorContentProps) {
   return (
@@ -54,6 +56,7 @@ export function DailyNoteInspectorContent({
         <NoteView
           path={dailyNotePath(date)}
           dailyDate={date}
+          autoFocus={autoFocus}
           placeholder="Write your daily note…"
         />
       </div>
@@ -84,7 +87,11 @@ export function DailyNoteDrawer({ date, open, onClose }: DailyNoteDrawerProps) {
         </DrawerDescription>
         {date && (
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
-            <DailyNoteInspectorContent date={date} testId="daily-note-drawer" />
+            <DailyNoteInspectorContent
+              date={date}
+              autoFocus={false}
+              testId="daily-note-drawer"
+            />
           </div>
         )}
       </DrawerContent>

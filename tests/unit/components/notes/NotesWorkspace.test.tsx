@@ -664,4 +664,115 @@ describe("NotesWorkspace", () => {
       screen.queryByTestId("notes-local-storage-notice"),
     ).not.toBeInTheDocument();
   });
+
+  it("auto-focuses the note editor on desktop when opening an existing note, but not on mobile", async () => {
+    const todayPath = "Journal/2026/2026-12-27.md";
+    const { adapter } = makeMemoryAdapter({
+      [todayPath]: "Existing daily note content",
+    });
+
+    const originalMatchMedia = window.matchMedia;
+    const mockMatchMedia = (matchesMobile: boolean) => {
+      Object.defineProperty(window, "matchMedia", {
+        writable: true,
+        configurable: true,
+        value: vi.fn().mockImplementation((query: string) => ({
+          matches:
+            (matchesMobile && query.includes("max-width: 767px")) ||
+            (!matchesMobile && query.includes("pointer: fine")),
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      });
+    };
+
+    try {
+      // Desktop: auto-focuses editor on open
+      mockMatchMedia(false);
+      mockSearchParams = new URLSearchParams(
+        `path=${encodeURIComponent(todayPath)}`,
+      );
+      const { unmount } = renderWorkspace(adapter);
+
+      const desktopEditor = await screen.findByRole("textbox", {
+        name: /note editor/i,
+      });
+      await waitFor(() => expect(desktopEditor).toHaveFocus());
+      unmount();
+
+      // Mobile: does NOT auto-focus editor on open
+      mockMatchMedia(true);
+      renderWorkspace(adapter);
+
+      const mobileEditor = await screen.findByRole("textbox", {
+        name: /note editor/i,
+      });
+      expect(mobileEditor).not.toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
+  it("focuses the title input instead of the note body when creating a new standalone note on desktop", async () => {
+    const { adapter } = makeMemoryAdapter();
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("pointer: fine"),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    try {
+      const { rerender, vault } = renderWorkspace(adapter);
+      await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+      fireEvent.click(screen.getByRole("button", { name: /new note/i }));
+      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+
+      mockSearchParams = new URLSearchParams({ path: "Notes/untitled.md" });
+      rerender(
+        <VaultContext.Provider value={vault}>
+          <NotesWorkspace />
+        </VaultContext.Provider>,
+      );
+
+      const titleInput = await screen.findByRole("textbox", {
+        name: /note title/i,
+      });
+      const editor = await screen.findByRole("textbox", {
+        name: /note editor/i,
+      });
+      await waitFor(() => expect(titleInput).toHaveFocus());
+      // Flush any subsequent effects after onTitleFocused() clears focusTitle
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(titleInput).toHaveFocus();
+      expect(editor).not.toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "matchMedia", {
+        writable: true,
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
 });

@@ -30,6 +30,7 @@ export interface ActiveNotePaneProps {
   vault: VaultContextValue;
   adapter: NoteVaultAdapter;
   focusTitle: boolean;
+  autoFocusEditor?: boolean;
   onTitleFocused: () => void;
   onSaved: (
     meta: VaultFileMeta,
@@ -46,6 +47,7 @@ export function ActiveNotePane({
   vault,
   adapter,
   focusTitle,
+  autoFocusEditor = false,
   onTitleFocused,
   onSaved,
   onDeleted,
@@ -53,6 +55,7 @@ export function ActiveNotePane({
   canDelete = false,
 }: ActiveNotePaneProps) {
   const isStandalone = descriptor.category === "notes";
+  const [suppressEditorAutoFocus] = useState(focusTitle);
   const [titleDraft, setTitleDraft] = useState(descriptor.title);
   const [noteId, setNoteId] = useState<string | undefined>(undefined);
   const [metaReady, setMetaReady] = useState(!isStandalone);
@@ -347,6 +350,7 @@ export function ActiveNotePane({
               deleteOnEmpty={descriptor.category !== "notes"}
               showLedger={false}
               showOpenInNotes={false}
+              autoFocus={autoFocusEditor && !suppressEditorAutoFocus}
               placeholder={
                 descriptor.dailyDate
                   ? "Write your daily note…"

@@ -323,6 +323,7 @@ export function NoteEditor({
   const [hasConflict, setHasConflict] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const didAutoFocusRef = useRef(false);
   const selectionRef = useRef<{ start: number; end: number } | null>(null);
   const contentRef = useRef(initialContent);
   const versionRef = useRef<string | undefined>(initialVersion);
@@ -357,6 +358,13 @@ export function NoteEditor({
       errorMessage: null,
     });
   }, [initialContent, initialVersion]);
+
+  useEffect(() => {
+    if (autoFocus && mode === "edit" && !didAutoFocusRef.current) {
+      didAutoFocusRef.current = true;
+      textareaRef.current?.focus();
+    }
+  }, [autoFocus, mode]);
 
   useLayoutEffect(() => {
     const sel = selectionRef.current;

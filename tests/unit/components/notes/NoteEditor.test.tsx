@@ -478,4 +478,32 @@ describe("NoteEditor", () => {
       screen.getByRole("toolbar", { name: /markdown formatting/i }),
     ).toBeInTheDocument();
   });
+
+  it("focuses the textarea on mount only when autoFocus is true", () => {
+    const adapter = makeAdapter();
+    const { unmount } = render(
+      <NoteEditor
+        path="Journal/2026/2026-12-27.md"
+        initialContent="Hello"
+        initialVersion="v1"
+        adapter={adapter}
+        autoFocus
+      />,
+    );
+    expect(screen.getByRole("textbox", { name: /note editor/i })).toHaveFocus();
+    unmount();
+
+    render(
+      <NoteEditor
+        path="Journal/2026/2026-12-27.md"
+        initialContent="Hello"
+        initialVersion="v1"
+        adapter={adapter}
+        autoFocus={false}
+      />,
+    );
+    expect(
+      screen.getByRole("textbox", { name: /note editor/i }),
+    ).not.toHaveFocus();
+  });
 });

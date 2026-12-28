@@ -597,6 +597,7 @@ export function NotesWorkspace() {
               vault={vault}
               adapter={adapter}
               focusTitle={focusTitlePath === activeDescriptor.path}
+              autoFocusEditor={!isMobile}
               onTitleFocused={() => setFocusTitlePath(null)}
               onSaved={handleNoteSaved}
               onDeleted={handleNoteDeleted}
