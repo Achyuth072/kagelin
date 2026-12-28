@@ -19,6 +19,7 @@ export async function createStandaloneNote(
   adapter: NoteVaultAdapter,
   existingPaths?: readonly string[],
   title = "Untitled",
+  body = "",
 ): Promise<CreatedStandaloneNote> {
   const paths =
     existingPaths ?? (await adapter.listFiles()).map((file) => file.path);
@@ -33,7 +34,7 @@ export async function createStandaloneNote(
     created_at: now,
     updated_at: now,
   };
-  const content = serializeFrontmatter(frontmatter, "");
+  const content = serializeFrontmatter(frontmatter, body);
   const meta = await adapter.writeFile(targetPath, content, {
     ifNoneMatch: true,
   });

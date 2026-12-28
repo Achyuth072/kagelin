@@ -36,8 +36,17 @@ import {
   matchVaultMetadata,
   mergeSearchHits,
 } from "@/lib/vault/search";
-import { createStandaloneNote } from "@/lib/vault/standalone";
 import type { VaultFileMeta, VaultSearchHit } from "@/lib/vault/types";
+
+const DRAFT_NOTE_PATH = "__draft__";
+const DRAFT_NOTE_DESCRIPTOR: ParsedNoteDescriptor = {
+  path: DRAFT_NOTE_PATH,
+  category: "notes",
+  title: "",
+  badge: "NOTE-NEW",
+  dailyDate: null,
+  ledgerRange: null,
+};
 
 const SERVER_SEARCH_DEBOUNCE_MS = 150;
 const MAX_EAGER_FRONTMATTER = 40;
@@ -94,7 +103,11 @@ export function NotesWorkspace() {
     hasFiles: !isLoadingList && files.length > 0,
   });
   const [listError, setListError] = useState<string | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
+  const [draftSeq, setDraftSeq] = useState(0);
+  const [promotedDraft, setPromotedDraft] = useState<{
+    path: string;
+    key: string;
+  } | null>(null);
   const [focusTitlePath, setFocusTitlePath] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchIndexVersion, setSearchIndexVersion] = useState(0);
@@ -115,10 +128,11 @@ export function NotesWorkspace() {
   const scopeKey = `${ownerScope ?? "none"}`;
   const trimmedQuery = searchQuery.trim();
 
-  const activeDescriptor = safeDescriptorFromQuery(
-    searchParams.get("path"),
-    frontmatterByPath,
-  );
+  const isDraftNew =
+    searchParams.get("new") === "1" && !searchParams.get("path");
+  const activeDescriptor = isDraftNew
+    ? DRAFT_NOTE_DESCRIPTOR
+    : safeDescriptorFromQuery(searchParams.get("path"), frontmatterByPath);
   const [category, setCategory] = useState<NoteCategory>(
     () => activeDescriptor?.category ?? "daily",
   );
@@ -419,31 +433,18 @@ export function NotesWorkspace() {
     navigateToPath(path);
   };
 
-  const handleCreateNote = async () => {
-    if (!adapter || isCreating) return;
-    setIsCreating(true);
-    try {
-      const { meta, frontmatter, content } = await createStandaloneNote(
-        adapter,
-        files.map((f) => f.path),
-      );
-      searchIndexRef.current.update(meta, content, frontmatter.title);
-      setSearchIndexVersion((v) => v + 1);
-      setFiles((prev) => [...prev.filter((f) => f.path !== meta.path), meta]);
-      setFrontmatterByPath((prev) => ({
-        ...prev,
-        [meta.path]: { version: meta.version, data: frontmatter },
-      }));
-      setCategory("notes");
-      setFocusTitlePath(meta.path);
-      navigateToPath(meta.path);
-    } catch (err) {
-      setListError(
-        err instanceof Error ? err.message : "Failed to create note",
-      );
-    } finally {
-      setIsCreating(false);
-    }
+  const handleCreateNote = () => {
+    if (!adapter) return;
+    setCategory("notes");
+    setPromotedDraft(null);
+    setDraftSeq((n) => n + 1);
+    setFocusTitlePath(DRAFT_NOTE_PATH);
+    router.replace("/notes?new=1", { scroll: false });
+  };
+
+  const handleDraftCreated = (createdPath: string) => {
+    setPromotedDraft({ path: createdPath, key: `draft-${draftSeq}` });
+    navigateToPath(createdPath);
   };
 
   const handleNoteSaved = (
@@ -569,18 +570,18 @@ export function NotesWorkspace() {
             frontmatterByPath={frontmatterByPath}
             category={category}
             onCategoryChange={setCategory}
-            selectedPath={activeDescriptor?.path ?? null}
+            selectedPath={isDraftNew ? null : (activeDescriptor?.path ?? null)}
             onSelectPath={handleSelectPath}
             onOpenToday={handleOpenToday}
             onOpenWeekly={handleOpenWeekly}
             onOpenMonthly={handleOpenMonthly}
-            onCreateNote={() => void handleCreateNote()}
+            onCreateNote={handleCreateNote}
             searchQuery={searchQuery}
             onSearchQueryChange={setSearchQuery}
             onSearchFocus={handleSearchFocus}
             searchResults={searchResults}
             isSearching={isSearching}
-            isCreating={isCreating}
+            isCreating={false}
             isLoading={isLoadingList}
           />
         </div>
@@ -592,17 +593,32 @@ export function NotesWorkspace() {
         >
           {activeDescriptor ? (
             <ActiveNotePane
-              key={`${ownerScope ?? "none"}:${activeDescriptor.path}`}
+              key={
+                isDraftNew
+                  ? `${ownerScope ?? "none"}:draft-${draftSeq}`
+                  : promotedDraft &&
+                      activeDescriptor.path === promotedDraft.path
+                    ? `${ownerScope ?? "none"}:${promotedDraft.key}`
+                    : `${ownerScope ?? "none"}:${activeDescriptor.path}`
+              }
               descriptor={activeDescriptor}
               vault={vault}
               adapter={adapter}
-              focusTitle={focusTitlePath === activeDescriptor.path}
+              isDraft={isDraftNew}
+              existingPaths={files.map((f) => f.path)}
+              focusTitle={
+                isDraftNew || focusTitlePath === activeDescriptor.path
+              }
               autoFocusEditor={!isMobile}
               onTitleFocused={() => setFocusTitlePath(null)}
+              onDraftCreated={handleDraftCreated}
               onSaved={handleNoteSaved}
               onDeleted={handleNoteDeleted}
               onBackMobile={() => navigateToPath(null)}
-              canDelete={files.some((f) => f.path === activeDescriptor.path)}
+              canDelete={
+                !isDraftNew &&
+                files.some((f) => f.path === activeDescriptor.path)
+              }
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">

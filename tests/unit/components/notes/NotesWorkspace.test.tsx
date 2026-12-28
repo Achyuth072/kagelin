@@ -254,8 +254,8 @@ describe("NotesWorkspace", () => {
     expect(adapter.writeFile).not.toHaveBeenCalled();
   });
 
-  it("creates standalone Notes with frontmatter id and -2 collision suffixing", async () => {
-    const { adapter, store } = makeMemoryAdapter({
+  it("opens an unsaved draft on + New Note without writing a file until the user types", async () => {
+    const { adapter } = makeMemoryAdapter({
       "Notes/untitled.md": serializeFrontmatter(
         { id: "11111111-1111-4000-8000-000000000000", title: "Untitled" },
         "Existing",
@@ -267,13 +267,42 @@ describe("NotesWorkspace", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /new note/i }));
 
-    await waitFor(() => {
-      expect(adapter.writeFile).toHaveBeenCalledWith(
-        "Notes/untitled-2.md",
-        expect.stringContaining("id: "),
-        { ifNoneMatch: true },
-      );
+    expect(mockReplace).toHaveBeenCalledWith("/notes?new=1", { scroll: false });
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("materializes a standalone draft with frontmatter id and -2 collision suffixing only after typing", async () => {
+    vi.useFakeTimers();
+    const { adapter, store } = makeMemoryAdapter({
+      "Notes/untitled.md": serializeFrontmatter(
+        { id: "11111111-1111-4000-8000-000000000000", title: "Untitled" },
+        "Existing",
+      ),
     });
+    mockSearchParams = new URLSearchParams({ new: "1" });
+
+    renderWorkspace(adapter);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+
+    const bodyEditor = screen.getByRole("textbox", { name: /note editor/i });
+    fireEvent.change(bodyEditor, { target: { value: "First thought" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(adapter.writeFile).toHaveBeenCalledWith(
+      "Notes/untitled-2.md",
+      expect.stringContaining("id: "),
+      { ifNoneMatch: true },
+    );
     expect(mockReplace).toHaveBeenCalledWith(
       `/notes?path=${encodeURIComponent("Notes/untitled-2.md")}`,
       { scroll: false },
@@ -281,6 +310,8 @@ describe("NotesWorkspace", () => {
     const created = parseFrontmatter(store.get("Notes/untitled-2.md")!.content);
     expect(created.frontmatter.id).toBeTruthy();
     expect(created.frontmatter.title).toBe("Untitled");
+    expect(created.body).toBe("First thought");
+    vi.useRealTimers();
   });
 
   it("edits standalone Note title in an unboxed input without YAML leakage or conflicts", async () => {
@@ -745,9 +776,13 @@ describe("NotesWorkspace", () => {
       await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
 
       fireEvent.click(screen.getByRole("button", { name: /new note/i }));
-      await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith("/notes?new=1", {
+          scroll: false,
+        }),
+      );
 
-      mockSearchParams = new URLSearchParams({ path: "Notes/untitled.md" });
+      mockSearchParams = new URLSearchParams({ new: "1" });
       rerender(
         <VaultContext.Provider value={vault}>
           <NotesWorkspace />

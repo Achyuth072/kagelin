@@ -18,7 +18,6 @@ import { useHaptic } from "@/lib/hooks/useHaptic";
 import { isSelfHostedMode } from "@/lib/data";
 import { notify } from "@/lib/notify";
 import { useOptionalVault } from "@/lib/vault/provider";
-import { createStandaloneNote } from "@/lib/vault/standalone";
 import {
   Popover,
   PopoverContent,
@@ -52,20 +51,13 @@ export function MobileNav() {
 
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const handleCreateNote = async () => {
+  const handleCreateNote = () => {
     const adapter = vault?.adapter;
     if (!adapter || vault.status !== "ready") {
       notify.error("Local note storage is unavailable");
       return;
     }
-    try {
-      const { meta } = await createStandaloneNote(adapter);
-      router.push(`/notes?path=${encodeURIComponent(meta.path)}`);
-    } catch (err) {
-      notify.error(
-        err instanceof Error ? err.message : "Failed to create note",
-      );
-    }
+    router.push("/notes?new=1");
   };
 
   const isHabitsPage = pathname === "/habits";
@@ -78,7 +70,7 @@ export function MobileNav() {
     : isCalendarPage
       ? { label: "New event", onTrigger: () => openCreateEvent() }
       : isNotesPage
-        ? { label: "New note", onTrigger: () => void handleCreateNote() }
+        ? { label: "New note", onTrigger: () => handleCreateNote() }
         : { label: "New task", onTrigger: () => openAddTask() };
 
   const quickPickerItems = [
@@ -88,7 +80,7 @@ export function MobileNav() {
     {
       label: "New note",
       icon: FileText,
-      onTrigger: () => void handleCreateNote(),
+      onTrigger: () => handleCreateNote(),
     },
   ];
 

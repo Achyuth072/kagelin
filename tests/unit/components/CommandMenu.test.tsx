@@ -281,16 +281,7 @@ describe("CommandMenu Notes commands", () => {
     });
   });
 
-  it("creates a collision-safe standalone note and navigates to it when selecting New Note", async () => {
-    mockListFiles.mockResolvedValue([
-      {
-        path: "Notes/untitled.md",
-        kind: "note",
-        version: "v1",
-        updatedAt: "2026-12-28T00:00:00.000Z",
-        size: 10,
-      },
-    ]);
+  it("opens an unsaved standalone note draft without writing a file when selecting New Note", async () => {
     const onOpenChange = vi.fn();
     render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
 
@@ -302,14 +293,8 @@ describe("CommandMenu Notes commands", () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await waitFor(() => {
-      expect(mockWriteFile).toHaveBeenCalledWith(
-        "Notes/untitled-2.md",
-        expect.stringContaining("title: Untitled"),
-        { ifNoneMatch: true },
-      );
-      expect(mockRouterPush).toHaveBeenCalledWith(
-        `/notes?path=${encodeURIComponent("Notes/untitled-2.md")}`,
-      );
+      expect(mockWriteFile).not.toHaveBeenCalled();
+      expect(mockRouterPush).toHaveBeenCalledWith("/notes?new=1");
     });
   });
 

@@ -110,7 +110,6 @@ import {
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
 import { dailyNotePath } from "@/lib/vault/paths";
-import { createStandaloneNote } from "@/lib/vault/standalone";
 import { useOptionalVault } from "@/lib/vault/provider";
 
 interface CommandMenuProps {
@@ -430,20 +429,13 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     onOpenChange(false);
   };
 
-  const handleCreateNewNote = async () => {
+  const handleCreateNewNote = () => {
     const adapter = vault?.adapter;
     if (!adapter || vault.status !== "ready") {
       notify.error("Local note storage is unavailable");
       return;
     }
-    try {
-      const { meta } = await createStandaloneNote(adapter);
-      router.push(`/notes?path=${encodeURIComponent(meta.path)}`);
-    } catch (err) {
-      notify.error(
-        err instanceof Error ? err.message : "Failed to create note",
-      );
-    }
+    router.push("/notes?new=1");
   };
 
   const handleSearchChange = (value: string) => {

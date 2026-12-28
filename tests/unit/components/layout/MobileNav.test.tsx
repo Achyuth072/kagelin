@@ -136,10 +136,8 @@ describe("MobileNav", () => {
     );
     fireEvent.click(screen.getByTestId("mobile-add-action"));
     await waitFor(() => {
-      expect(mockCreateStandaloneNote).toHaveBeenCalledWith(mockVaultAdapter);
-      expect(mockPush).toHaveBeenCalledWith(
-        "/notes?path=notes%2F2026-12-28-untitled.md",
-      );
+      expect(mockCreateStandaloneNote).not.toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith("/notes?new=1");
     });
 
     mockUsePathname.mockReturnValue("/stats");
@@ -173,7 +171,9 @@ describe("MobileNav", () => {
     fireEvent.click(statsAddButton);
     fireEvent.click(screen.getByRole("button", { name: "New note" }));
     await waitFor(() => {
-      expect(mockCreateStandaloneNote).toHaveBeenCalledTimes(2);
+      expect(mockCreateStandaloneNote).not.toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledTimes(2);
+      expect(mockPush).toHaveBeenLastCalledWith("/notes?new=1");
     });
 
     fireEvent.click(statsAddButton);

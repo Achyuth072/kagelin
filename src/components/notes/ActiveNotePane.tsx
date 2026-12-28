@@ -21,6 +21,7 @@ import {
   type NoteFrontmatter,
 } from "@/lib/vault/frontmatter";
 import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
+import { createStandaloneNote } from "@/lib/vault/standalone";
 import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
 
 const TITLE_AUTOSAVE_MS = 400;
@@ -29,9 +30,12 @@ export interface ActiveNotePaneProps {
   descriptor: ParsedNoteDescriptor;
   vault: VaultContextValue;
   adapter: NoteVaultAdapter;
+  isDraft?: boolean;
+  existingPaths?: readonly string[];
   focusTitle: boolean;
   autoFocusEditor?: boolean;
   onTitleFocused: () => void;
+  onDraftCreated?: (path: string) => void;
   onSaved: (
     meta: VaultFileMeta,
     fm?: NoteFrontmatter,
@@ -46,9 +50,12 @@ export function ActiveNotePane({
   descriptor,
   vault,
   adapter,
+  isDraft = false,
+  existingPaths,
   focusTitle,
   autoFocusEditor = false,
   onTitleFocused,
+  onDraftCreated,
   onSaved,
   onDeleted,
   onBackMobile,
@@ -56,15 +63,19 @@ export function ActiveNotePane({
 }: ActiveNotePaneProps) {
   const isStandalone = descriptor.category === "notes";
   const [suppressEditorAutoFocus] = useState(focusTitle);
-  const [titleDraft, setTitleDraft] = useState(descriptor.title);
+  const [titleDraft, setTitleDraft] = useState(isDraft ? "" : descriptor.title);
   const [noteId, setNoteId] = useState<string | undefined>(undefined);
-  const [metaReady, setMetaReady] = useState(!isStandalone);
+  const [metaReady, setMetaReady] = useState(!isStandalone || isDraft);
   const [ledgerOpen, setLedgerOpen] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const metaReadyRef = useRef(!isStandalone);
+  const metaReadyRef = useRef(!isStandalone || isDraft);
+  const persistedPathRef = useRef<string | null>(
+    isDraft ? null : descriptor.path,
+  );
+  const existingPathsRef = useRef(existingPaths);
   const fmRef = useRef<NoteFrontmatter>({});
   const bodyRef = useRef("");
   const sharedVersionRef = useRef<string | undefined>(undefined);
@@ -75,8 +86,11 @@ export function ActiveNotePane({
   const purgedRef = useRef(false);
   const localPurgeListenersRef = useRef(new Set<() => void>());
   const onSavedRef = useRef(onSaved);
+  const onDraftCreatedRef = useRef(onDraftCreated);
   useEffect(() => {
     onSavedRef.current = onSaved;
+    onDraftCreatedRef.current = onDraftCreated;
+    existingPathsRef.current = existingPaths;
   });
 
   useEffect(() => {
@@ -101,23 +115,46 @@ export function ActiveNotePane({
       return;
     }
     titleDirtyRef.current = false;
-    const nextFm: NoteFrontmatter = {
-      ...fmRef.current,
-      updated_at: new Date().toISOString(),
-    };
-    fmRef.current = nextFm;
     const task = saveChainRef.current.then(async () => {
       if (purgedRef.current) return;
+      if (!persistedPathRef.current) {
+        const title = fmRef.current.title?.trim() ?? "";
+        if (!title && bodyRef.current.trim().length === 0) return;
+        const created = await createStandaloneNote(
+          adapter,
+          existingPathsRef.current,
+          title || "Untitled",
+          bodyRef.current,
+        );
+        if (purgedRef.current) return;
+        persistedPathRef.current = created.meta.path;
+        fmRef.current = created.frontmatter;
+        sharedVersionRef.current = created.meta.version;
+        editorVersionRef.current = created.meta.version;
+        setNoteId(created.frontmatter.id);
+        onSavedRef.current(created.meta, created.frontmatter, created.content);
+        onDraftCreatedRef.current?.(created.meta.path);
+        return;
+      }
+      const nextFm: NoteFrontmatter = {
+        ...fmRef.current,
+        updated_at: new Date().toISOString(),
+      };
+      fmRef.current = nextFm;
       const serialized = serializeFrontmatter(nextFm, bodyRef.current);
-      const meta = await adapter.writeFile(descriptor.path, serialized, {
-        expectedVersion: sharedVersionRef.current,
-      });
+      const meta = await adapter.writeFile(
+        persistedPathRef.current,
+        serialized,
+        {
+          expectedVersion: sharedVersionRef.current,
+        },
+      );
       if (purgedRef.current) return;
       sharedVersionRef.current = meta.version;
       onSavedRef.current(meta, nextFm, serialized);
     });
     saveChainRef.current = task.catch(() => undefined);
-  }, [adapter, descriptor.path, isStandalone]);
+  }, [adapter, isStandalone]);
 
   useEffect(() => {
     const unsub = vault.registerPurgeListener(() => {
@@ -139,7 +176,13 @@ export function ActiveNotePane({
     return {
       ...adapter,
       async readFile(path) {
-        const res = await adapter.readFile(path);
+        const targetPath = persistedPathRef.current;
+        if (!targetPath) {
+          metaReadyRef.current = true;
+          setMetaReady(true);
+          return null;
+        }
+        const res = await adapter.readFile(targetPath ?? path);
         if (!res) {
           metaReadyRef.current = true;
           setMetaReady(true);
@@ -168,17 +211,43 @@ export function ActiveNotePane({
       },
       async writeFile(path, body, opts) {
         const run = async () => {
+          bodyRef.current = body;
+          if (!persistedPathRef.current) {
+            const title = fmRef.current.title?.trim() || "Untitled";
+            const created = await createStandaloneNote(
+              adapter,
+              existingPathsRef.current,
+              title,
+              body,
+            );
+            persistedPathRef.current = created.meta.path;
+            fmRef.current = created.frontmatter;
+            sharedVersionRef.current = created.meta.version;
+            editorVersionRef.current = created.meta.version;
+            setNoteId(created.frontmatter.id);
+            onSavedRef.current(
+              created.meta,
+              created.frontmatter,
+              created.content,
+            );
+            onDraftCreatedRef.current?.(created.meta.path);
+            return created.meta;
+          }
           const nextFm: NoteFrontmatter = {
             ...fmRef.current,
             updated_at: new Date().toISOString(),
           };
           fmRef.current = nextFm;
-          bodyRef.current = body;
           const serialized = serializeFrontmatter(nextFm, body);
-          const meta = await adapter.writeFile(path, serialized, {
-            expectedVersion: sharedVersionRef.current ?? opts?.expectedVersion,
-            ifNoneMatch: opts?.ifNoneMatch,
-          });
+          const meta = await adapter.writeFile(
+            persistedPathRef.current ?? path,
+            serialized,
+            {
+              expectedVersion:
+                sharedVersionRef.current ?? opts?.expectedVersion,
+              ifNoneMatch: opts?.ifNoneMatch,
+            },
+          );
           sharedVersionRef.current = meta.version;
           editorVersionRef.current = meta.version;
           onSavedRef.current(meta, nextFm, serialized);
@@ -221,9 +290,10 @@ export function ActiveNotePane({
     }
     try {
       await saveChainRef.current;
-      await adapter.deleteFile(descriptor.path);
+      const targetPath = persistedPathRef.current ?? descriptor.path;
+      await adapter.deleteFile(targetPath);
       notify.success("Note deleted");
-      onDeleted(descriptor.path);
+      onDeleted(targetPath);
       onBackMobile();
     } catch (err) {
       purgedRef.current = false;
@@ -238,7 +308,17 @@ export function ActiveNotePane({
   const handleTitleChange = (value: string) => {
     if (!metaReadyRef.current) return;
     setTitleDraft(value);
-    fmRef.current = { ...fmRef.current, title: value.trim() || "Untitled" };
+    const trimmed = value.trim();
+    if (!persistedPathRef.current && !trimmed) {
+      fmRef.current = { ...fmRef.current, title: "" };
+      titleDirtyRef.current = false;
+      if (titleTimerRef.current !== null) {
+        clearTimeout(titleTimerRef.current);
+        titleTimerRef.current = null;
+      }
+      return;
+    }
+    fmRef.current = { ...fmRef.current, title: trimmed || "Untitled" };
     titleDirtyRef.current = true;
     if (titleTimerRef.current !== null) clearTimeout(titleTimerRef.current);
     titleTimerRef.current = setTimeout(flushTitle, TITLE_AUTOSAVE_MS);
