@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { registerVaultPurgeListener } from "@/lib/crypto/purge";
+import { isSelfHostedMode } from "@/lib/data";
 import {
   DAILY_NOTE_DATE_RE,
   getVaultOwnerScope,
@@ -22,6 +23,7 @@ import {
   isOpfsAvailable,
   type VaultOwner,
 } from "./opfs-adapter";
+import { RestVaultAdapter } from "./rest-adapter";
 import { VaultUnavailableError, type NoteVaultAdapter } from "./types";
 
 export type VaultStatus = "ready" | "unavailable";
@@ -66,9 +68,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       : null;
   const ownerScope = owner ? getVaultOwnerScope(owner) : null;
 
-  const { adapter, status } = owner
-    ? createOpfsAdapterSafely(owner)
-    : { adapter: null, status: "unavailable" as const };
+  const { adapter, status } = !owner
+    ? { adapter: null, status: "unavailable" as const }
+    : isSelfHostedMode() && owner.kind === "account"
+      ? { adapter: new RestVaultAdapter(), status: "ready" as const }
+      : createOpfsAdapterSafely(owner);
 
   const [cacheState, setCacheState] = useState<{
     scope: string | null;

@@ -1,10 +1,21 @@
+// @vitest-environment node
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpfsVaultAdapter } from "@/lib/vault/opfs-adapter";
+import { RestVaultAdapter } from "@/lib/vault/rest-adapter";
 import {
   VaultConflictError,
   VaultInvalidPathError,
+  VaultQuotaError,
   type NoteVaultAdapter,
 } from "@/lib/vault/types";
+import { createSelfHostedApp } from "@/server/app";
+import { resetAuthRateLimitForTesting } from "@/server/auth/password";
+import { loadOrCreateSecrets } from "@/server/auth/secrets";
+import { openDatabase } from "@/server/db/connection";
+import { createPushScheduler } from "@/server/scheduler/pushScheduler";
 
 interface MockFileNode {
   kind: "file";
@@ -293,4 +304,161 @@ describeVaultAdapterContract("OpfsVaultAdapter", async () => {
       vi.unstubAllGlobals();
     },
   };
+});
+
+async function createSelfHostedVaultFixture() {
+  resetAuthRateLimitForTesting();
+  const tmpRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), "kagelin-rest-vault-contract-"),
+  );
+  const vaultDir = path.join(tmpRoot, "vault");
+  const kagelinDb = await openDatabase({
+    dbPath: ":memory:",
+    skipCheckpointTimer: true,
+  });
+  const secrets = loadOrCreateSecrets(":memory:");
+  const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+  const app = createSelfHostedApp({
+    db: kagelinDb.db,
+    secrets,
+    pushScheduler,
+    walMode: kagelinDb.walMode,
+    vaultDir,
+  });
+
+  const setupRes = await app.request("http://localhost/api/v1/auth/setup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: "owner@example.com",
+      password: "super-secure-password",
+    }),
+  });
+  expect(setupRes.status).toBe(201);
+  const cookie = setupRes.headers.get("set-cookie")!.split(";")[0];
+
+  const seenCredentials: Array<RequestCredentials | undefined> = [];
+  const fetchImpl: typeof fetch = async (input, init) => {
+    seenCredentials.push(init?.credentials);
+    const headers = new Headers(init?.headers);
+    headers.set("Cookie", cookie);
+    headers.set("Origin", "http://localhost");
+    const rawUrl =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+    const url = rawUrl.startsWith("http")
+      ? rawUrl
+      : `http://localhost${rawUrl}`;
+    return app.request(url, { ...init, headers });
+  };
+
+  return {
+    adapter: new RestVaultAdapter(fetchImpl),
+    vaultDir,
+    seenCredentials,
+    cleanup: async () => {
+      kagelinDb.close();
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    },
+  };
+}
+
+describeVaultAdapterContract("RestVaultAdapter", async () => {
+  const fixture = await createSelfHostedVaultFixture();
+  return {
+    adapter: fixture.adapter,
+    cleanup: fixture.cleanup,
+  };
+});
+
+describe("RestVaultAdapter self-hosted specifics", () => {
+  let cleanup: (() => Promise<void>) | undefined;
+
+  afterEach(async () => {
+    await cleanup?.();
+    cleanup = undefined;
+  });
+
+  it("exposes rest capabilities with cloudSynced=true and sends credentials: include on every request", async () => {
+    const fixture = await createSelfHostedVaultFixture();
+    cleanup = fixture.cleanup;
+    const { adapter, seenCredentials } = fixture;
+
+    expect(adapter.capabilities).toEqual({
+      kind: "rest",
+      userOwnedDisk: false,
+      cloudSynced: true,
+      requiresPermissionReverify: false,
+    });
+
+    await adapter.listFiles();
+    const meta = await adapter.writeFile("Notes/hello.md", "hi");
+    await adapter.readFile("Notes/hello.md");
+    await adapter.search("hi");
+    await adapter.moveFile("Notes/hello.md", "Notes/world.md", {
+      expectedVersion: meta.version,
+    });
+    await adapter.deleteFile("Notes/world.md", {
+      expectedVersion: meta.version,
+    });
+
+    expect(seenCredentials.length).toBeGreaterThanOrEqual(6);
+    expect(seenCredentials.every((c) => c === "include")).toBe(true);
+  });
+
+  it("detects external on-disk edits via 412 VaultConflictError and surfaces currentVersion", async () => {
+    const fixture = await createSelfHostedVaultFixture();
+    cleanup = fixture.cleanup;
+    const { adapter, vaultDir } = fixture;
+
+    const initial = await adapter.writeFile("Notes/shared.md", "v1");
+    fs.writeFileSync(
+      path.join(vaultDir, "Notes", "shared.md"),
+      "external edit",
+      "utf8",
+    );
+
+    const err = await adapter
+      .writeFile("Notes/shared.md", "stale write", {
+        expectedVersion: initial.version,
+      })
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(VaultConflictError);
+    const conflict = err as VaultConflictError;
+    expect(conflict.currentVersion).toMatch(/^[0-9a-f]{64}$/);
+    expect(conflict.currentVersion).not.toBe(initial.version);
+  });
+
+  it("maps 400 to VaultInvalidPathError, 413 to VaultQuotaError, and delegates search to /api/v1/notes/search", async () => {
+    const fixture = await createSelfHostedVaultFixture();
+    cleanup = fixture.cleanup;
+    const { adapter } = fixture;
+
+    await expect(
+      adapter.writeFile("Notes/big.md", "x".repeat(1024 * 1024 + 10)),
+    ).rejects.toThrow(VaultQuotaError);
+
+    const badAssetAdapter = new RestVaultAdapter(async () =>
+      Response.json(
+        { error: { code: "INVALID_PATH", message: "bad path" } },
+        { status: 400 },
+      ),
+    );
+    await expect(badAssetAdapter.listFiles()).rejects.toThrow(
+      VaultInvalidPathError,
+    );
+
+    await adapter.writeFile(
+      "Notes/roadmap.md",
+      "---\ntitle: Vault Plan\n---\nRest adapter contract parity.",
+    );
+    const hits = await adapter.search("contract parity");
+    expect(hits).toHaveLength(1);
+    expect(hits[0].path).toBe("Notes/roadmap.md");
+    expect(hits[0].title).toBe("Vault Plan");
+  });
 });
