@@ -343,7 +343,8 @@ function AppShellContent({ children }: AppShellProps) {
     hideMobileNav ||
     pathname === "/" ||
     pathname === "/calendar" ||
-    pathname === "/habits";
+    pathname === "/habits" ||
+    pathname === "/notes";
   const hasTopBanner = useActiveBanner() !== null;
 
   // Must run inside EncryptionGate so converting guests set a passphrase
@@ -374,6 +375,7 @@ function AppShellContent({ children }: AppShellProps) {
       "/stats",
       "/focus",
       "/settings",
+      "/notes",
     ];
     const PREFETCH_COOLDOWN_MS = 5 * 60 * 1000;
     let lastPrefetchAt = 0;

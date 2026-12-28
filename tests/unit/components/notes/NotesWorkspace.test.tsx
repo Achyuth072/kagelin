@@ -1,0 +1,367 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { format } from "date-fns";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NotesWorkspace } from "@/components/notes/NotesWorkspace";
+import {
+  parseFrontmatter,
+  serializeFrontmatter,
+} from "@/lib/vault/frontmatter";
+import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
+import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
+
+const mockReplace = vi.fn();
+let mockSearchParams = new URLSearchParams();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: mockReplace,
+    push: vi.fn(),
+    back: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  useSearchParams: () => mockSearchParams,
+}));
+
+vi.mock("@/lib/data", () => ({
+  isSelfHostedMode: () => false,
+}));
+
+vi.mock("@/components/notes/DayLedgerPanel", () => ({
+  DayLedgerPanel: ({
+    startDate,
+    endDate,
+  }: {
+    startDate: string;
+    endDate?: string;
+  }) => (
+    <div data-testid="mock-day-ledger">
+      Ledger {startDate}..{endDate ?? startDate}
+    </div>
+  ),
+}));
+
+function makeMemoryAdapter(initial: Record<string, string> = {}) {
+  const store = new Map<string, { content: string; version: string }>();
+  let seq = 0;
+
+  for (const [path, content] of Object.entries(initial)) {
+    seq += 1;
+    store.set(path, { content, version: `v${seq}` });
+  }
+
+  const metaFor = (
+    path: string,
+    content: string,
+    version: string,
+  ): VaultFileMeta => ({
+    path,
+    kind: path.startsWith("assets/") ? "asset" : "note",
+    version,
+    sizeBytes: new TextEncoder().encode(content).byteLength,
+    updatedAt: "2026-12-27T12:00:00.000Z",
+  });
+
+  const adapter: NoteVaultAdapter = {
+    capabilities: {
+      kind: "opfs",
+      userOwnedDisk: false,
+      cloudSynced: false,
+      requiresPermissionReverify: false,
+    },
+    listFiles: vi.fn(async () =>
+      Array.from(store.entries()).map(([path, entry]) =>
+        metaFor(path, entry.content, entry.version),
+      ),
+    ),
+    readFile: vi.fn(async (path) => {
+      const entry = store.get(path);
+      if (!entry) return null;
+      return {
+        meta: metaFor(path, entry.content, entry.version),
+        content: entry.content,
+      };
+    }),
+    writeFile: vi.fn(async (path, content, opts) => {
+      const existing = store.get(path);
+      if (opts?.ifNoneMatch && existing) {
+        throw new Error(`Already exists: ${path}`);
+      }
+      if (
+        opts?.expectedVersion !== undefined &&
+        existing?.version !== opts.expectedVersion
+      ) {
+        throw new Error(
+          `Version mismatch for ${path}: expected ${opts.expectedVersion}, got ${existing?.version}`,
+        );
+      }
+      seq += 1;
+      const version = `v${seq}`;
+      store.set(path, { content, version });
+      return metaFor(path, content, version);
+    }),
+    deleteFile: vi.fn(async (path) => {
+      store.delete(path);
+    }),
+    moveFile: vi.fn(async (from, to) => {
+      const entry = store.get(from);
+      if (!entry) throw new Error(`Missing ${from}`);
+      store.delete(from);
+      store.set(to, entry);
+      return metaFor(to, entry.content, entry.version);
+    }),
+  };
+
+  return { adapter, store };
+}
+
+function renderWorkspace(
+  adapter: NoteVaultAdapter | null,
+  overrides: Partial<VaultContextValue> = {},
+) {
+  const vault: VaultContextValue = {
+    adapter,
+    status: adapter ? "ready" : "unavailable",
+    ownerScope: "guest",
+    savedDailyNoteDates: new Set(),
+    markDailyNoteDate: vi.fn(),
+    replaceSavedDailyNoteDates: vi.fn(),
+    registerPurgeListener: vi.fn(() => () => undefined),
+    ...overrides,
+  };
+  return {
+    vault,
+    ...render(
+      <VaultContext.Provider value={vault}>
+        <NotesWorkspace />
+      </VaultContext.Provider>,
+    ),
+  };
+}
+
+describe("NotesWorkspace", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSearchParams = new URLSearchParams();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders a calm fallback notice when local vault storage is unavailable", () => {
+    renderWorkspace(null);
+
+    const notice = screen.getByTestId("vault-unavailable-notice");
+    expect(notice).toBeInTheDocument();
+    expect(notice).toHaveAttribute("role", "status");
+    expect(notice).toHaveTextContent(/local note storage is unavailable/i);
+  });
+
+  it("reconciles daily-dates-cache against listFiles() on mount", async () => {
+    const { adapter } = makeMemoryAdapter({
+      "Journal/2026/2026-12-26.md": "Yesterday",
+      "Journal/2026/2026-12-27.md": "Today",
+      "Journal/Weekly/2026-12-27.md": "Week review",
+      "Notes/idea.md": serializeFrontmatter(
+        { id: "ab12cd34-0000-4000-8000-000000000000", title: "Idea" },
+        "Body",
+      ),
+    });
+    const { vault } = renderWorkspace(adapter);
+
+    await waitFor(() => {
+      expect(vault.replaceSavedDailyNoteDates).toHaveBeenCalledWith([
+        "2026-12-26",
+        "2026-12-27",
+      ]);
+    });
+  });
+
+  it("does not overwrite daily-dates-cache when listFiles() fails", async () => {
+    const { adapter } = makeMemoryAdapter();
+    vi.mocked(adapter.listFiles).mockRejectedValueOnce(new Error("Read error"));
+    const { vault } = renderWorkspace(adapter);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Read error");
+    expect(vault.replaceSavedDailyNoteDates).not.toHaveBeenCalled();
+  });
+
+  it("filters Daily, Periodic, and Notes with font-mono badges and empty states", async () => {
+    const { adapter } = makeMemoryAdapter({
+      "Journal/2026/2026-12-27.md": "Daily note",
+      "Journal/Weekly/2026-12-27.md": "Weekly note",
+      "Journal/Monthly/2026-12.md": "Monthly note",
+      "Notes/roadmap.md": serializeFrontmatter(
+        { id: "deadbeef-1111-4000-8000-000000000000", title: "Roadmap" },
+        "Steps",
+      ),
+    });
+
+    renderWorkspace(adapter);
+
+    expect(await screen.findByText("DAY-2026-12-27")).toBeInTheDocument();
+    expect(screen.queryByText("WEEK-2026-12-27")).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Periodic" }));
+    expect(await screen.findByText("WEEK-2026-12-27")).toBeInTheDocument();
+    expect(screen.getByText("MONTH-2026-12")).toBeInTheDocument();
+    expect(screen.queryByText("DAY-2026-12-27")).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Notes" }));
+    expect(await screen.findByText("NOTE-DEAD")).toBeInTheDocument();
+    expect(screen.getByText("Roadmap")).toBeInTheDocument();
+  });
+
+  it("shows empty states when a category has no notes", async () => {
+    const { adapter } = makeMemoryAdapter();
+    renderWorkspace(adapter);
+
+    expect(await screen.findByTestId("notes-empty-state")).toHaveTextContent(
+      /no daily notes yet/i,
+    );
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Periodic" }));
+    expect(screen.getByTestId("notes-empty-state")).toHaveTextContent(
+      /no periodic notes yet/i,
+    );
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Notes" }));
+    expect(screen.getByTestId("notes-empty-state")).toHaveTextContent(
+      /no standalone notes yet/i,
+    );
+  });
+
+  it("opens Today's Daily Note via query param without creating an empty file", async () => {
+    const { adapter } = makeMemoryAdapter();
+    const today = format(new Date(), "yyyy-MM-dd");
+
+    renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: /today/i }));
+
+    expect(mockReplace).toHaveBeenCalledWith(
+      `/notes?path=${encodeURIComponent(`Journal/${today.slice(0, 4)}/${today}.md`)}`,
+      { scroll: false },
+    );
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("creates standalone Notes with frontmatter id and -2 collision suffixing", async () => {
+    const { adapter, store } = makeMemoryAdapter({
+      "Notes/untitled.md": serializeFrontmatter(
+        { id: "11111111-1111-4000-8000-000000000000", title: "Untitled" },
+        "Existing",
+      ),
+    });
+
+    renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: /new note/i }));
+
+    await waitFor(() => {
+      expect(adapter.writeFile).toHaveBeenCalledWith(
+        "Notes/untitled-2.md",
+        expect.stringContaining("id: "),
+        { ifNoneMatch: true },
+      );
+    });
+    expect(mockReplace).toHaveBeenCalledWith(
+      `/notes?path=${encodeURIComponent("Notes/untitled-2.md")}`,
+      { scroll: false },
+    );
+    const created = parseFrontmatter(store.get("Notes/untitled-2.md")!.content);
+    expect(created.frontmatter.id).toBeTruthy();
+    expect(created.frontmatter.title).toBe("Untitled");
+  });
+
+  it("edits standalone Note title in an unboxed input without YAML leakage or conflicts", async () => {
+    vi.useFakeTimers();
+    const path = "Notes/sketch.md";
+    const { adapter, store } = makeMemoryAdapter({
+      [path]: serializeFrontmatter(
+        {
+          id: "cafe0000-0000-4000-8000-000000000000",
+          title: "Initial",
+          created_at: "2026-12-27T10:00:00.000Z",
+        },
+        "Body paragraph",
+      ),
+    });
+    mockSearchParams = new URLSearchParams({ path });
+
+    renderWorkspace(adapter);
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const titleInput = screen.getByRole("textbox", { name: /note title/i });
+    const bodyEditor = screen.getByRole("textbox", { name: /note editor/i });
+
+    expect(titleInput).toHaveValue("Initial");
+    expect(bodyEditor).toHaveValue("Body paragraph");
+    expect(screen.queryByTestId("notes-ledger-rail")).not.toBeInTheDocument();
+
+    fireEvent.change(titleInput, { target: { value: "Renamed Note" } });
+    fireEvent.change(bodyEditor, { target: { value: "Updated body" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const saved = parseFrontmatter(store.get(path)!.content);
+    expect(saved.frontmatter.id).toBe("cafe0000-0000-4000-8000-000000000000");
+    expect(saved.frontmatter.title).toBe("Renamed Note");
+    expect(saved.body).toBe("Updated body");
+    expect(
+      screen.queryByTestId("note-conflict-banner"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders a collapsible right-hand DayLedgerPanel for Daily Notes and supports mobile back", async () => {
+    const path = "Journal/2026/2026-12-27.md";
+    const { adapter } = makeMemoryAdapter({
+      [path]: "Walked in the park",
+    });
+    mockSearchParams = new URLSearchParams({ path });
+
+    renderWorkspace(adapter);
+
+    const rail = await screen.findByTestId("notes-ledger-rail");
+    expect(rail).toHaveTextContent("Ledger 2026-12-27..2026-12-27");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /collapse day ledger/i }),
+    );
+    expect(screen.queryByTestId("notes-ledger-rail")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /show day ledger/i }));
+    expect(screen.getByTestId("notes-ledger-rail")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /back to notes list/i }),
+    );
+    expect(mockReplace).toHaveBeenCalledWith("/notes", { scroll: false });
+  });
+
+  it("ignores invalid traversal query paths without calling readFile", async () => {
+    const { adapter } = makeMemoryAdapter();
+    mockSearchParams = new URLSearchParams({ path: "../etc/passwd" });
+
+    renderWorkspace(adapter);
+
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+    expect(adapter.readFile).not.toHaveBeenCalled();
+  });
+});

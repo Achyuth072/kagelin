@@ -157,6 +157,7 @@ describe("updateSession guest cookie route scoping", () => {
     "/",
     "/calendar",
     "/habits/abc",
+    "/notes",
     "/focus",
     "/settings",
     "/share",

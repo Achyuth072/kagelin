@@ -5,6 +5,7 @@ const GUEST_ROUTE_PREFIXES = [
   "/calendar",
   "/focus",
   "/habits",
+  "/notes",
   "/settings",
   "/share",
   "/stats",
