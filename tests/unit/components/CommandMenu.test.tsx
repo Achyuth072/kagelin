@@ -1,6 +1,115 @@
-import { render, screen } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { Command, CommandItem, CommandList } from "@/components/ui/command";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { format } from "date-fns";
+import { CommandMenu } from "@/components/command-menu";
+import { dailyNotePath } from "@/lib/vault/paths";
+
+const mockRouterPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockRouterPush }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const mockListFiles = vi.fn();
+const mockWriteFile = vi.fn();
+const mockUseOptionalVault = vi.fn();
+vi.mock("@/lib/vault/provider", () => ({
+  useOptionalVault: () => mockUseOptionalVault(),
+}));
+
+const mockNotifyError = vi.fn();
+vi.mock("@/lib/notify", () => ({
+  notify: {
+    success: vi.fn(),
+    error: (...args: unknown[]) => mockNotifyError(...args),
+  },
+}));
+
+vi.mock("@/lib/hooks/useTaskMutations", () => ({
+  useCreateTask: () => ({ mutate: vi.fn() }),
+  useCreateTasks: () => ({ mutate: vi.fn() }),
+  useToggleTask: () => ({ mutate: vi.fn() }),
+  useUpdateTask: () => ({ mutate: vi.fn() }),
+  useDeleteTask: () => ({ mutate: vi.fn() }),
+}));
+
+vi.mock("@/lib/hooks/useProjects", () => ({
+  useProjects: () => ({ data: [] }),
+}));
+
+vi.mock("@/lib/hooks/useLabels", () => ({
+  useLabels: () => ({ data: [] }),
+  useAttachTaskLabels: () => ({ mutate: vi.fn() }),
+}));
+
+vi.mock("@/lib/hooks/useTasks", () => ({
+  useTasks: () => ({ data: [] }),
+}));
+
+vi.mock("@/lib/hooks/useHabits", () => ({
+  useHabits: () => ({ data: [] }),
+}));
+
+vi.mock("@/lib/hooks/useCalendarEventsList", () => ({
+  useCalendarEventsList: () => [],
+}));
+
+vi.mock("@/lib/hooks/useCalendarEventMutations", () => ({
+  useCreateCalendarEvent: () => ({ mutate: vi.fn() }),
+}));
+
+vi.mock("@/lib/hooks/useHabitMutations", () => ({
+  useCreateHabit: () => ({ mutate: vi.fn() }),
+}));
+
+vi.mock("@/lib/hooks/useAddMeetKagelin", () => ({
+  useAddMeetKagelin: () => ({ addAndOpen: vi.fn() }),
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
+}));
+
+vi.mock("@/components/AuthProvider", () => ({
+  useAuth: () => ({
+    user: { id: "user-1" },
+    signOut: vi.fn(),
+    isGuestMode: false,
+  }),
+}));
+
+vi.mock("@/components/TaskActionsProvider", () => ({
+  useTaskActions: () => ({ openAddTask: vi.fn() }),
+}));
+
+vi.mock("@/components/ProjectActionsProvider", () => ({
+  useProjectActions: () => ({ openCreateProject: vi.fn() }),
+}));
+
+vi.mock("@/components/habits/HabitActionsProvider", () => ({
+  useHabitActions: () => ({ openAddHabit: vi.fn(), openEditHabit: vi.fn() }),
+}));
+
+vi.mock("@/components/CompletedTasksProvider", () => ({
+  useCompletedTasks: () => ({ openSheet: vi.fn() }),
+}));
+
+vi.mock("@/components/ui/sidebar", () => ({
+  useSidebar: () => ({ toggleSidebar: vi.fn() }),
+}));
+
+vi.mock("@/lib/calendar/store", () => ({
+  useCalendarStore: () => ({ openCreateEvent: vi.fn(), setDate: vi.fn() }),
+}));
 
 // Mock ResizeObserver and scrollIntoView for cmdk
 global.ResizeObserver = class ResizeObserver {
@@ -109,5 +218,119 @@ describe("Command Menu Styles", () => {
     expect(className).not.toContain(
       "data-[selected=true]:text-brand-foreground",
     );
+  });
+});
+
+describe("CommandMenu Notes commands", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.history.replaceState(null, "");
+    mockListFiles.mockResolvedValue([]);
+    mockWriteFile.mockImplementation(async (path: string) => ({
+      path,
+      kind: "note",
+      version: "v1",
+      updatedAt: "2026-12-28T00:00:00.000Z",
+      size: 0,
+    }));
+    mockUseOptionalVault.mockReturnValue({
+      status: "ready",
+      adapter: {
+        capabilities: { userOwnedDisk: false, cloudSynced: false },
+        listFiles: mockListFiles,
+        writeFile: mockWriteFile,
+      },
+    });
+  });
+
+  it("navigates to /notes when selecting Go to Notes", async () => {
+    const onOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    const item = screen.getByText("Go to Notes").closest("[cmdk-item]")!;
+    expect(item).toHaveTextContent("7");
+    fireEvent.click(item);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => {
+      expect(mockRouterPush).toHaveBeenCalledWith("/notes");
+    });
+  });
+
+  it("navigates to today's daily note path when selecting Open Today's Daily Note", async () => {
+    const onOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    const item = screen
+      .getByText("Open Today's Daily Note")
+      .closest("[cmdk-item]")!;
+    fireEvent.click(item);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    const expectedPath = dailyNotePath(format(new Date(), "yyyy-MM-dd"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => {
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/notes?path=${encodeURIComponent(expectedPath)}`,
+      );
+    });
+  });
+
+  it("creates a collision-safe standalone note and navigates to it when selecting New Note", async () => {
+    mockListFiles.mockResolvedValue([
+      {
+        path: "Notes/untitled.md",
+        kind: "note",
+        version: "v1",
+        updatedAt: "2026-12-28T00:00:00.000Z",
+        size: 10,
+      },
+    ]);
+    const onOpenChange = vi.fn();
+    render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
+
+    const item = screen.getByText("New Note").closest("[cmdk-item]")!;
+    fireEvent.click(item);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => {
+      expect(mockWriteFile).toHaveBeenCalledWith(
+        "Notes/untitled-2.md",
+        expect.stringContaining("title: Untitled"),
+        { ifNoneMatch: true },
+      );
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        `/notes?path=${encodeURIComponent("Notes/untitled-2.md")}`,
+      );
+    });
+  });
+
+  it("shows an error toast when creating a note while local vault storage is unavailable", async () => {
+    mockUseOptionalVault.mockReturnValue({
+      status: "unavailable",
+      adapter: null,
+    });
+    render(<CommandMenu open={true} onOpenChange={vi.fn()} />);
+
+    const item = screen.getByText("New Note").closest("[cmdk-item]")!;
+    fireEvent.click(item);
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    expect(mockWriteFile).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(mockNotifyError).toHaveBeenCalledWith(
+        "Local note storage is unavailable",
+      );
+    });
   });
 });

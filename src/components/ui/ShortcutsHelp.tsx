@@ -46,6 +46,7 @@ const getShortcuts = (
       { keys: ["4"], description: "Go to Stats" },
       { keys: ["5"], description: "Go to Focus" },
       { keys: ["6"], description: "Go to Settings" },
+      { keys: ["7"], description: "Go to Notes" },
       { keys: [platformKey, "b"], description: "Toggle Sidebar" },
       { keys: ["Esc"], description: "Close Focus/Dialogs" },
     ],

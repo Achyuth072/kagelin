@@ -8,7 +8,9 @@ import {
   Search,
   Settings as SettingsIcon,
   Sparkles,
+  FileText,
 } from "lucide-react";
+import Link from "next/link";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import {
@@ -177,6 +179,16 @@ export const Header = React.memo(function Header({
                   strokeWidth={2.25}
                 />
                 Search
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/notes" onClick={() => trigger("toggle")}>
+                  <FileText
+                    className="h-4 w-4 mr-2 text-foreground/70"
+                    strokeWidth={2.25}
+                  />
+                  Notes
+                </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {isTasksPage && (

@@ -4,9 +4,11 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { buildSettingsSectionHref } from "@/lib/settings/sections";
 import { useTheme } from "next-themes";
-import { parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
+  BookOpen,
   CalendarIcon,
+  FileText,
   HomeIcon,
   CheckCircle2,
   ClipboardCopy,
@@ -107,6 +109,17 @@ import {
   useDeleteTask,
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
+import {
+  serializeFrontmatter,
+  type NoteFrontmatter,
+} from "@/lib/vault/frontmatter";
+import {
+  dailyNotePath,
+  notePath,
+  resolveCollisionPath,
+  slugifyNoteTitle,
+} from "@/lib/vault/paths";
+import { useOptionalVault } from "@/lib/vault/provider";
 
 interface CommandMenuProps {
   open: boolean;
@@ -332,6 +345,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { user, signOut, isGuestMode } = useAuth();
   const { toggleSidebar } = useSidebar();
   const pip = useOptionalPiP();
+  const vault = useOptionalVault();
   const isPiPActive = pip?.isPiPActive ?? false;
   const openPiP = pip?.openPiP ?? (async () => null);
   const closePiP = pip?.closePiP ?? (() => {});
@@ -422,6 +436,38 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     setIsLogWinMode(false);
     setSearch("");
     onOpenChange(false);
+  };
+
+  const handleCreateNewNote = async () => {
+    const adapter = vault?.adapter;
+    if (!adapter || vault.status !== "ready") {
+      notify.error("Local note storage is unavailable");
+      return;
+    }
+    try {
+      const existing = await adapter.listFiles();
+      const targetPath = resolveCollisionPath(
+        notePath(slugifyNoteTitle("Untitled")),
+        existing.map((f) => f.path),
+      );
+      const now = new Date().toISOString();
+      const fm: NoteFrontmatter = {
+        id: crypto.randomUUID(),
+        title: "Untitled",
+        created_at: now,
+        updated_at: now,
+      };
+      const meta = await adapter.writeFile(
+        targetPath,
+        serializeFrontmatter(fm, ""),
+        { ifNoneMatch: true },
+      );
+      router.push(`/notes?path=${encodeURIComponent(meta.path)}`);
+    } catch (err) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to create note",
+      );
+    }
   };
 
   const handleSearchChange = (value: string) => {
@@ -1145,6 +1191,35 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <CommandShortcut>P</CommandShortcut>
                   </CommandItem>
                   <CommandItem
+                    keywords={[
+                      "daily note",
+                      "today",
+                      "journal",
+                      "reflection",
+                      "notes",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() => {
+                        const today = format(new Date(), "yyyy-MM-dd");
+                        router.push(
+                          `/notes?path=${encodeURIComponent(dailyNotePath(today))}`,
+                        );
+                      })
+                    }
+                  >
+                    <BookOpen strokeWidth={2.25} />
+                    <span>Open Today&apos;s Daily Note</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["note", "create note", "markdown", "vault"]}
+                    onSelect={() =>
+                      runCommand(() => void handleCreateNewNote())
+                    }
+                  >
+                    <FileText strokeWidth={2.25} />
+                    <span>New Note</span>
+                  </CommandItem>
+                  <CommandItem
                     onSelect={() => runCommand(() => toggleQuietChrome())}
                   >
                     <SlidersHorizontal strokeWidth={2.25} />
@@ -1374,6 +1449,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <LayoutGridIcon strokeWidth={2.25} />
                     <span>Statistics</span>
                     <CommandShortcut>4</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["notes", "vault", "journal", "markdown"]}
+                    onSelect={() => runCommand(() => router.push("/notes"))}
+                  >
+                    <FileText strokeWidth={2.25} />
+                    <span>Go to Notes</span>
+                    <CommandShortcut>7</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
 

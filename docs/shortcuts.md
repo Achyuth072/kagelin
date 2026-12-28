@@ -12,6 +12,7 @@ Keyboard shortcuts for [Kagelin](../README.md). Press `?` (or `Shift+H`) in the 
 | `4`          | Go to Stats         |
 | `5`          | Go to Focus         |
 | `6`          | Go to Settings      |
+| `7`          | Go to Notes         |
 | `Ctrl/Cmd+B` | Toggle sidebar      |
 | `Esc`        | Close focus/dialogs |
 

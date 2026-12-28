@@ -47,6 +47,7 @@ import {
   HardDrive,
   AlertTriangle,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGateStatus } from "@/components/encryption/EncryptionGate";
@@ -117,6 +118,13 @@ const mainNavItems = [
     path: "/stats",
     isAction: false,
     shortcut: "4",
+  },
+  {
+    label: "Notes",
+    icon: FileText,
+    path: "/notes",
+    isAction: false,
+    shortcut: "7",
   },
 ];
 
