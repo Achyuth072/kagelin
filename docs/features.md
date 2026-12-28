@@ -36,9 +36,10 @@ Full feature reference for [Kagelin](../README.md). For offline queue guarantees
 
 ## Notes & Journal (`/notes`)
 
-- **Local-first Markdown Vault:** Daily Notes (`DAY-YYYY-MM-DD`), Weekly/Monthly Periodic Notes, and standalone Notes stored as standard `.md` files in browser OPFS (Guest & Registered Free) or directly on disk under `<KAGELIN_DATA_DIR>/vault/` (Self-Hosted). See [Notes & Local-First Vault](notes-and-vault.md).
+- **Local-first Markdown Vault:** Daily Notes (`DAY-YYYY-MM-DD`), Weekly/Monthly Periodic Notes, and standalone Notes stored as standard `.md` files in browser OPFS (Guest & Registered Free) or directly on disk under `<KAGELIN_DATA_DIR>/vault/` (Self-Hosted). Standalone notes are only created on disk once you start typing. See [Notes & Local-First Vault](notes-and-vault.md).
+- **Markdown editor & toolbar:** Mobile-compatible formatting toolbar (heading cycling, bold, italic, strikethrough, inline code, links, bullet lists, checklists, blockquotes, and indent/outdent), keyboard shortcuts (`Ctrl/Cmd+B`/`I`/`K`, `Tab`/`Shift+Tab`, automatic list continuation), desktop editor auto-focus with a pane close button, and toggleable safe Markdown preview.
 - **Deterministic Day Ledger:** Every Daily and Periodic Note renders a read-only summary of completed and postponed tasks, logged wins, habit entries, timed calendar events, and focus minutes, with zero duplicated rows and zero AI.
-- **Triad entry points & Vault ZIP portability:** Open today's Daily Note in one tap from the Today Bar, Close the Day Step 1, or `/calendar` date headers, and export or import your entire Vault as a streaming `.zip` of `.md` files.
+- **Triad entry points & Vault ZIP portability:** Open today's Daily Note in one tap from the Today Bar, Close the Day Step 1, or `/calendar` date headers, or tap the mobile bottom nav `+` button on `/notes` to start a new note. Unsynced browser vaults show a dismissible local-storage notice and periodic backup reminder directly in `/notes`, and you can export or import your entire Vault as a streaming `.zip` of `.md` files.
 
 ## Data Ownership, Encryption & Offline
 

@@ -141,7 +141,7 @@ const SidebarProvider = React.forwardRef<
           event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
           (event.metaKey || event.ctrlKey)
         ) {
-          if (event.repeat) return;
+          if (event.repeat || event.defaultPrevented) return;
           event.preventDefault();
           toggleSidebar();
         }

@@ -79,6 +79,12 @@ export function GlobalHotkeys({
     options,
   );
 
+  useHotkeys(
+    "shift+n",
+    () => startTransition(() => router.push("/notes?new=1")),
+    options,
+  );
+
   // New Habit (h)
   useHotkeys(
     "h",
