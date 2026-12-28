@@ -254,12 +254,12 @@ export function ActiveNotePane({
               type="button"
               onClick={onBackMobile}
               aria-label="Back to notes list"
-              className="md:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80"
+              className="md:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden strokeWidth={2.25} />
             </button>
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[10px] uppercase tracking-wider tabular-nums text-muted-foreground">
+              <p className="font-mono text-[10px] sm:text-xs font-semibold uppercase tracking-wider tabular-nums text-brand-text">
                 {badge}
               </p>
               {isStandalone ? (
@@ -279,7 +279,7 @@ export function ActiveNotePane({
                       e.currentTarget.blur();
                     }
                   }}
-                  className="w-full border-0 bg-transparent p-0 text-lg font-semibold tracking-tight text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
+                  className="w-full border-0 border-b border-border/60 bg-transparent pb-0.5 text-lg font-semibold tracking-tight text-foreground placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:outline-none"
                 />
               ) : (
                 <h2 className="truncate text-lg font-semibold tracking-tight">
@@ -295,7 +295,7 @@ export function ActiveNotePane({
                 disabled={isDeleting}
                 onClick={() => setDeleteDialogOpen(true)}
                 aria-label="Delete note"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="inline-flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" aria-hidden strokeWidth={2.25} />
               </button>
@@ -328,7 +328,7 @@ export function ActiveNotePane({
           </div>
         </header>
 
-        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
+        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
           {descriptor.ledgerRange && (
             <div className="md:hidden">
               <DayLedgerPanel

@@ -44,7 +44,7 @@ export function DailyNoteInspectorContent({
             disabled={closeDisabled}
             onClick={onClose}
             aria-label="Close daily note"
-            className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none"
+            className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none"
           >
             <X className="h-5 w-5 opacity-80" strokeWidth={2.25} />
           </button>
@@ -77,7 +77,7 @@ export function DailyNoteDrawer({ date, open, onClose }: DailyNoteDrawerProps) {
         if (!nextOpen) onClose();
       }}
     >
-      <DrawerContent className="p-0 overflow-hidden h-[90dvh] max-h-[90dvh] flex flex-col">
+      <DrawerContent className="p-0 overflow-hidden h-[85dvh] max-h-[85dvh] flex flex-col">
         <DrawerTitle className="sr-only">Daily Note {date ?? ""}</DrawerTitle>
         <DrawerDescription className="sr-only">
           Daily reflection note and activity ledger for {date ?? ""}

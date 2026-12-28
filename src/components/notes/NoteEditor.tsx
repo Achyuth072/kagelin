@@ -632,14 +632,14 @@ export function NoteEditor({
             <button
               type="button"
               onClick={handleReload}
-              className="rounded-md border border-warning-surface-border bg-card px-2 py-1 font-medium text-foreground transition-colors hover:bg-secondary/60"
+              className="rounded-md border border-warning-surface-border bg-card px-2.5 py-1.5 sm:px-2 sm:py-1 font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Reload
             </button>
             <button
               type="button"
               onClick={handleKeepLocal}
-              className="rounded-md border border-warning-surface-border bg-card px-2 py-1 font-medium text-foreground transition-colors hover:bg-secondary/60"
+              className="rounded-md border border-warning-surface-border bg-card px-2.5 py-1.5 sm:px-2 sm:py-1 font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Keep my edits
             </button>
@@ -652,7 +652,7 @@ export function NoteEditor({
           type="button"
           onClick={() => setMode(mode === "edit" ? "preview" : "edit")}
           aria-pressed={mode === "preview"}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {mode === "preview" ? (
             <>
@@ -671,7 +671,7 @@ export function NoteEditor({
       {mode === "preview" ? (
         <div
           data-testid="note-preview"
-          className="min-h-48 flex-1 space-y-3 overflow-y-auto rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-[15px] leading-7 text-foreground"
+          className="min-h-48 flex-1 space-y-3 overflow-y-auto rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground"
         >
           {content.trim() ? (
             renderMarkdown(content)

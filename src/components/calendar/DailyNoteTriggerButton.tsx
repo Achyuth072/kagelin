@@ -33,7 +33,7 @@ export function DailyNoteTriggerButton({
         onClick();
       }}
       className={cn(
-        "inline-flex h-6 w-6 md:h-7 md:w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+        "relative inline-flex h-6 w-6 md:h-7 md:w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand",
         className,
       )}
     >
