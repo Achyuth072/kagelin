@@ -6,6 +6,7 @@ import {
   VersionConflictError,
 } from "@/lib/data/errors";
 import { VaultConflictError, VaultInvalidPathError } from "@/lib/vault/types";
+import { VaultPathCollisionError } from "../vault/fs-store";
 import { getClientIp } from "@/lib/rate-limit";
 import {
   getSessionByToken,
@@ -109,13 +110,6 @@ export function parseVaultIfMatchHeader(
   return result;
 }
 
-export class VaultPathCollisionError extends VaultConflictError {
-  constructor(message: string, currentVersion?: string) {
-    super(message, currentVersion);
-    this.name = "VaultPathCollisionError";
-  }
-}
-
 export function handleVaultRouteError(
   err: unknown,
   expectedVersion?: string,
@@ -204,7 +198,7 @@ export interface RouteDeps {
   db: DatabaseSync;
   secrets: ServerSecrets;
   trustProxy: boolean;
-  vaultDir?: string;
+  vaultDir: string;
   pushDispatcher?: PushDispatcher;
   externalPushFetch?: ExternalPushFetch;
   tasksRepo: ReturnType<typeof createTasksRepo>;

@@ -1,5 +1,5 @@
-import path from "node:path";
 import { Hono } from "hono";
+import { readStreamWithCap } from "@/lib/api/handlers/stream";
 import {
   apiError,
   handleVaultRouteError,
@@ -10,6 +10,7 @@ import {
 import {
   assertValidAssetFilename,
   createVaultFsStore,
+  isEnoent,
   isRasterExtension,
   MAX_ASSET_BYTES,
   MAX_NOTE_BYTES,
@@ -36,26 +37,13 @@ async function readStreamWithLimit(
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     throw new VaultPayloadTooLargeError();
   }
-  const reader = request.body?.getReader();
-  if (!reader) return Buffer.alloc(0);
-
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      throw new VaultPayloadTooLargeError();
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks, total);
-}
-
-function isEnoent(err: unknown): boolean {
-  return (err as NodeJS.ErrnoException)?.code === "ENOENT";
+  if (!request.body) return Buffer.alloc(0);
+  const bytes = await readStreamWithCap(
+    request.body,
+    maxBytes,
+    () => new VaultPayloadTooLargeError(),
+  );
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
 function mapVaultError(
@@ -76,8 +64,7 @@ function mapVaultError(
 
 export function createNoteRoutes(deps: RouteDeps): Hono {
   const { requireUser } = deps;
-  const vaultDir = deps.vaultDir ?? path.join(process.cwd(), ".vault");
-  const store = createVaultFsStore(vaultDir);
+  const store = createVaultFsStore(deps.vaultDir);
   const router = new Hono();
 
   router.get("/", async (c) => {
@@ -210,20 +197,20 @@ export function createNoteRoutes(deps: RouteDeps): Hono {
     }
   });
 
+  router.use("/assets/*", async (c, next) => {
+    await next();
+    applyAssetSecurityHeaders(c.res.headers);
+  });
+
   router.get("/assets/:filename", async (c) => {
     const auth = requireUser(c.req.raw);
-    if (auth instanceof Response) {
-      applyAssetSecurityHeaders(auth.headers);
-      return auth;
-    }
+    if (auth instanceof Response) return auth;
     const filename = c.req.param("filename");
     try {
       assertValidAssetFilename(filename);
       const asset = await store.readAsset(filename);
       if (!asset) {
-        const res = apiError(404, "NOT_FOUND", "Asset not found");
-        applyAssetSecurityHeaders(res.headers);
-        return res;
+        return apiError(404, "NOT_FOUND", "Asset not found");
       }
       const headers = new Headers({
         "Content-Type":
@@ -234,61 +221,46 @@ export function createNoteRoutes(deps: RouteDeps): Hono {
       applyAssetSecurityHeaders(headers, asset.ext);
       return new Response(new Uint8Array(asset.data), { status: 200, headers });
     } catch (err) {
-      const res =
-        mapVaultError(err) ??
-        apiError(500, "INTERNAL_ERROR", "Internal server error");
-      applyAssetSecurityHeaders(res.headers);
-      return res;
+      const mapped = mapVaultError(err);
+      if (mapped) return mapped;
+      throw err;
     }
   });
 
   router.put("/assets/:filename", async (c) => {
     const auth = requireUser(c.req.raw);
-    if (auth instanceof Response) {
-      applyAssetSecurityHeaders(auth.headers);
-      return auth;
-    }
+    if (auth instanceof Response) return auth;
     const filename = c.req.param("filename");
     try {
       assertValidAssetFilename(filename);
       const data = await readStreamWithLimit(c.req.raw, MAX_ASSET_BYTES);
       const { meta, created } = await store.writeAsset(filename, data);
-      const headers = new Headers({ ETag: `"${meta.version}"` });
-      applyAssetSecurityHeaders(headers);
-      return Response.json({ meta }, { status: created ? 201 : 200, headers });
+      return Response.json(
+        { meta },
+        { status: created ? 201 : 200, headers: { ETag: `"${meta.version}"` } },
+      );
     } catch (err) {
-      const res =
-        mapVaultError(err) ??
-        apiError(500, "INTERNAL_ERROR", "Internal server error");
-      applyAssetSecurityHeaders(res.headers);
-      return res;
+      const mapped = mapVaultError(err);
+      if (mapped) return mapped;
+      throw err;
     }
   });
 
   router.delete("/assets/:filename", async (c) => {
     const auth = requireUser(c.req.raw);
-    if (auth instanceof Response) {
-      applyAssetSecurityHeaders(auth.headers);
-      return auth;
-    }
+    if (auth instanceof Response) return auth;
     const filename = c.req.param("filename");
     try {
       assertValidAssetFilename(filename);
       const deleted = await store.deleteAsset(filename);
       if (!deleted) {
-        const res = apiError(404, "NOT_FOUND", "Asset not found");
-        applyAssetSecurityHeaders(res.headers);
-        return res;
+        return apiError(404, "NOT_FOUND", "Asset not found");
       }
-      const headers = new Headers();
-      applyAssetSecurityHeaders(headers);
-      return new Response(null, { status: 204, headers });
+      return new Response(null, { status: 204 });
     } catch (err) {
-      const res =
-        mapVaultError(err) ??
-        apiError(500, "INTERNAL_ERROR", "Internal server error");
-      applyAssetSecurityHeaders(res.headers);
-      return res;
+      const mapped = mapVaultError(err);
+      if (mapped) return mapped;
+      throw err;
     }
   });
 

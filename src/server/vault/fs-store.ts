@@ -16,7 +16,6 @@ import {
   type VaultFileRead,
   type VaultSearchHit,
 } from "@/lib/vault/types";
-import { VaultPathCollisionError } from "../routes/shared";
 
 export const MAX_NOTE_BYTES = 1024 * 1024;
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
@@ -32,6 +31,13 @@ export const RASTER_CONTENT_TYPES: Record<string, string> = {
 const VAULT_ROOT_DIRS = ["Journal", "Notes", "assets"] as const;
 const TMP_DIR_NAME = ".tmp";
 const O_NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0;
+
+export class VaultPathCollisionError extends VaultConflictError {
+  constructor(message: string, currentVersion?: string) {
+    super(message, currentVersion);
+    this.name = "VaultPathCollisionError";
+  }
+}
 
 export class VaultPayloadTooLargeError extends Error {
   constructor(message = "Payload too large") {
@@ -87,7 +93,7 @@ interface HashCacheEntry {
   sha256: string;
 }
 
-function isEnoent(err: unknown): boolean {
+export function isEnoent(err: unknown): boolean {
   return (err as NodeJS.ErrnoException)?.code === "ENOENT";
 }
 
@@ -293,10 +299,6 @@ export function createVaultFsStore(vaultDir: string): VaultFsStore {
     stat: fs.Stats,
     data?: Buffer,
   ): string | null {
-    const hit = hashCache.get(vaultPath);
-    if (hit && hit.mtimeMs === stat.mtimeMs && hit.sizeBytes === stat.size) {
-      return hit.sha256;
-    }
     if (data) {
       const digest = sha256Hex(data);
       hashCache.set(vaultPath, {
@@ -305,6 +307,10 @@ export function createVaultFsStore(vaultDir: string): VaultFsStore {
         sha256: digest,
       });
       return digest;
+    }
+    const hit = hashCache.get(vaultPath);
+    if (hit && hit.mtimeMs === stat.mtimeMs && hit.sizeBytes === stat.size) {
+      return hit.sha256;
     }
     return null;
   }
@@ -511,9 +517,7 @@ export function createVaultFsStore(vaultDir: string): VaultFsStore {
       }
     }
 
-    if (!existing) {
-      await assertCaseFoldedUnique(realRoot, vaultPath);
-    }
+    await assertCaseFoldedUnique(realRoot, vaultPath);
 
     await ensureParentDirs(realRoot, vaultPath);
     const meta = await atomicWrite(realRoot, absPath, vaultPath, buf);

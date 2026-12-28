@@ -395,4 +395,85 @@ describe("Self-Hosted Notes Vault API", () => {
     );
     expect(delSvg.status).toBe(204);
   });
+
+  it("rejects HTTP-level path traversal variants on /api/v1/notes/file", async () => {
+    const badPaths = [
+      "../etc/passwd",
+      "%2e%2e/secret.md",
+      "Notes\\..\\secret.md",
+      "/Notes/leading.md",
+      "Notes/null\0byte.md",
+    ];
+    for (const raw of badPaths) {
+      const res = await app.request(
+        `http://localhost/api/v1/notes/file?path=${encodeURIComponent(raw)}`,
+        { headers: authedHeaders() },
+      );
+      expect(res.status, `expected 400 for ${raw}`).toBe(400);
+    }
+  });
+
+  it("rejects SHA-256 prefix mismatch (400) and >10 MB asset uploads (413)", async () => {
+    const wrongHashName = "0000000000000000.png";
+    const mismatchRes = await app.request(
+      `http://localhost/api/v1/notes/assets/${wrongHashName}`,
+      {
+        method: "PUT",
+        headers: authedHeaders(),
+        body: TINY_PNG,
+      },
+    );
+    expect(mismatchRes.status).toBe(400);
+    expect(mismatchRes.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; sandbox",
+    );
+
+    const oversized = Buffer.alloc(10 * 1024 * 1024 + 1, 0x41);
+    const oversizedName = assetNameFor(oversized, "bin");
+    const capRes = await app.request(
+      `http://localhost/api/v1/notes/assets/${oversizedName}`,
+      {
+        method: "PUT",
+        headers: authedHeaders(),
+        body: oversized,
+      },
+    );
+    expect(capRes.status).toBe(413);
+    expect(capRes.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; sandbox",
+    );
+  });
+
+  it("detects same-length external overwrites even with identical mtimeMs", async () => {
+    const createRes = await app.request(
+      "http://localhost/api/v1/notes/file?path=Notes%2Fsame-tick.md",
+      {
+        method: "PUT",
+        headers: authedHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ content: "aaaa" }),
+      },
+    );
+    expect(createRes.status).toBe(201);
+    const { meta: v1 } = (await createRes.json()) as {
+      meta: { version: string };
+    };
+
+    const filePath = path.join(vaultDir, "Notes", "same-tick.md");
+    const origStat = fs.statSync(filePath);
+    fs.writeFileSync(filePath, "bbbb");
+    fs.utimesSync(filePath, origStat.atime, origStat.mtime);
+
+    const staleWrite = await app.request(
+      "http://localhost/api/v1/notes/file?path=Notes%2Fsame-tick.md",
+      {
+        method: "PUT",
+        headers: authedHeaders({
+          "Content-Type": "application/json",
+          "If-Match": `"${v1.version}"`,
+        }),
+        body: JSON.stringify({ content: "cccc" }),
+      },
+    );
+    expect(staleWrite.status).toBe(412);
+  });
 });
