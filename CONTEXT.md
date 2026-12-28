@@ -1201,7 +1201,7 @@ value).
 
 ---
 
-## Notes _(planned — ADR 0035)_
+## Notes
 
 ### Vault
 
