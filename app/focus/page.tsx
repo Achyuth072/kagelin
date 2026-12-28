@@ -289,7 +289,7 @@ export default function FocusPage() {
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center p-6 bg-background relative select-none cursor-default overflow-y-auto",
+        "flex flex-col items-center p-6 [@media(max-height:500px)]:py-3 bg-background relative select-none cursor-default overflow-y-auto",
         isFullscreen && isPhone
           ? "fixed inset-0 z-50 bg-background"
           : "absolute inset-0",
@@ -339,159 +339,187 @@ export default function FocusPage() {
       {!isPiPActive ? (
         <div
           key="timer-content"
-          className="flex flex-col items-center text-center"
+          className="my-auto flex flex-col items-center text-center [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:gap-10 [@media(max-height:500px)]:px-16"
         >
-          <div className="flex items-center justify-center gap-2">
-            <h1 className="type-ui font-medium uppercase tracking-widest text-muted-foreground">
-              {MODE_LABELS[state.mode]}
-            </h1>
-            {isPausedMidSession && (
-              <span className="bg-muted border border-border text-foreground/75 font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-md">
-                PAUSED
-              </span>
-            )}
-          </div>
+          <div className="flex flex-col items-center text-center">
+            <div className="flex items-center justify-center gap-2">
+              <h1 className="type-ui font-medium uppercase tracking-widest text-muted-foreground">
+                {MODE_LABELS[state.mode]}
+              </h1>
+              {isPausedMidSession && (
+                <span className="bg-muted border border-border text-foreground/75 font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-md">
+                  PAUSED
+                </span>
+              )}
+            </div>
 
-          <div className={cn("mt-2", chromeDimCls)}>
-            <FocusSyncIndicator />
-          </div>
+            <div
+              className={cn(
+                "mt-2 [@media(max-height:500px)]:mt-1",
+                chromeDimCls,
+              )}
+            >
+              <FocusSyncIndicator />
+            </div>
 
-          <div className={chromeDimCls}>
-            <FocusTaskPicker />
-            <FocusSubtaskList />
-          </div>
+            <div className={chromeDimCls}>
+              <FocusTaskPicker />
+              <div className="[@media(max-height:500px)]:hidden">
+                <FocusSubtaskList />
+              </div>
+            </div>
 
-          <div
-            role="timer"
-            aria-label={`${MODE_LABELS[state.mode]} timer, ${Math.floor(state.remainingSeconds / 60)} minutes ${state.remainingSeconds % 60} seconds remaining`}
-            className={cn(
-              "text-7xl sm:text-8xl md:text-[10rem] font-extralight font-mono tracking-tighter text-foreground tabular-nums mt-6 leading-none transition-opacity duration-200",
-              isPausedMidSession && "opacity-75",
-            )}
-          >
-            <AnimatedCountdown
-              seconds={state.remainingSeconds}
-              isRunning={state.isRunning}
-            />
-          </div>
+            <div
+              role="timer"
+              aria-label={`${MODE_LABELS[state.mode]} timer, ${Math.floor(state.remainingSeconds / 60)} minutes ${state.remainingSeconds % 60} seconds remaining`}
+              className={cn(
+                "text-7xl sm:text-8xl md:text-[10rem] [@media(max-height:500px)]:text-7xl font-extralight font-mono tracking-tighter text-foreground tabular-nums mt-6 [@media(max-height:500px)]:mt-2 leading-none transition-opacity duration-200",
+                isPausedMidSession && "opacity-75",
+              )}
+            >
+              <AnimatedCountdown
+                seconds={state.remainingSeconds}
+                isRunning={state.isRunning}
+              />
+            </div>
 
-          <div className="w-full max-w-[240px] mt-12 mb-6">
-            <Progress
-              value={progress}
-              className="h-[3px] opacity-100 bg-muted"
-              indicatorClassName={
-                isPausedMidSession ? "bg-muted-foreground" : "bg-brand"
-              }
-            />
-          </div>
-
-          <div className="flex flex-col items-center gap-2 mb-10">
-            <p className="type-ui text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              {state.mode === "focus"
-                ? `Session ${state.completedSessions + 1} of ${
-                    settings.sessionsBeforeLongBreak
-                  }`
-                : state.mode === "longBreak"
-                  ? "Cycle Complete"
-                  : `Break after Session ${state.completedSessions}`}
-            </p>
-
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border">
-              <Target className="h-3 w-3 text-primary" strokeWidth={2.25} />
-              <span className="type-ui text-[10px] font-semibold text-primary">
-                {todaySessionsCount} TODAY
-              </span>
+            <div className="w-full max-w-[240px] mt-12 mb-6 [@media(max-height:500px)]:mt-4 [@media(max-height:500px)]:mb-0">
+              <Progress
+                value={progress}
+                className="h-[3px] opacity-100 bg-muted"
+                indicatorClassName={
+                  isPausedMidSession ? "bg-muted-foreground" : "bg-brand"
+                }
+              />
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <StopSessionButton
-              className={cn(sideControlCls, chromeDimCls)}
-              isPhone={isPhone}
-              onStopExecuted={() => {
-                if (isPiPActive) closePiP();
-              }}
-            />
+          <div className="flex flex-col items-center text-center">
+            <div className="flex flex-col items-center gap-2 mb-10 [@media(max-height:500px)]:mb-4">
+              <p className="type-ui text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                {state.mode === "focus"
+                  ? `Session ${state.completedSessions + 1} of ${
+                      settings.sessionsBeforeLongBreak
+                    }`
+                  : state.mode === "longBreak"
+                    ? "Cycle Complete"
+                    : `Break after Session ${state.completedSessions}`}
+              </p>
 
-            <m.button
-              className={cn(
-                buttonVariants({
-                  variant: state.isRunning ? "outline" : "default",
-                  size: "icon",
-                }),
-                "h-20 w-20 rounded-full transition-seijaku hover:scale-105 active:scale-95 cursor-pointer",
-                state.isRunning
-                  ? "bg-card border border-border-strong text-foreground hover:bg-accent"
-                  : "bg-brand text-brand-foreground hover:bg-brand",
-              )}
-              aria-label={state.isRunning ? "Pause timer" : "Start timer"}
-              onTapStart={() => trigger("thud")}
-              whileTap={!prefersReducedMotion && isPhone ? { scale: 0.95 } : {}}
-              onClick={handlePlayPause}
-            >
-              {state.isRunning ? (
-                <Pause className="h-8 w-8" strokeWidth={2.25} />
-              ) : (
-                <Play className="h-8 w-8 ml-0.5" strokeWidth={2.25} />
-              )}
-            </m.button>
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border">
+                <Target className="h-3 w-3 text-primary" strokeWidth={2.25} />
+                <span className="type-ui text-[10px] font-semibold text-primary">
+                  {todaySessionsCount} TODAY
+                </span>
+              </div>
+            </div>
 
-            <m.button
-              className={cn(sideControlCls, chromeDimCls)}
-              aria-label="Skip session"
-              onTapStart={() => trigger("thud")}
-              whileTap={!prefersReducedMotion && isPhone ? { scale: 0.95 } : {}}
-              onClick={skip}
-            >
-              <SkipForward className="h-5 w-5" strokeWidth={2.25} />
-            </m.button>
+            <div className="flex items-center gap-4">
+              <StopSessionButton
+                className={cn(sideControlCls, chromeDimCls)}
+                isPhone={isPhone}
+                onStopExecuted={() => {
+                  if (isPiPActive) closePiP();
+                }}
+              />
+
+              <m.button
+                className={cn(
+                  buttonVariants({
+                    variant: state.isRunning ? "outline" : "default",
+                    size: "icon",
+                  }),
+                  "h-20 w-20 [@media(max-height:500px)]:h-16 [@media(max-height:500px)]:w-16 rounded-full transition-seijaku hover:scale-105 active:scale-95 cursor-pointer",
+                  state.isRunning
+                    ? "bg-card border border-border-strong text-foreground hover:bg-accent"
+                    : "bg-brand text-brand-foreground hover:bg-brand",
+                )}
+                aria-label={state.isRunning ? "Pause timer" : "Start timer"}
+                onTapStart={() => trigger("thud")}
+                whileTap={
+                  !prefersReducedMotion && isPhone ? { scale: 0.95 } : {}
+                }
+                onClick={handlePlayPause}
+              >
+                {state.isRunning ? (
+                  <Pause
+                    className="h-8 w-8 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6"
+                    strokeWidth={2.25}
+                  />
+                ) : (
+                  <Play
+                    className="h-8 w-8 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:w-6 ml-0.5"
+                    strokeWidth={2.25}
+                  />
+                )}
+              </m.button>
+
+              <m.button
+                className={cn(sideControlCls, chromeDimCls)}
+                aria-label="Skip session"
+                onTapStart={() => trigger("thud")}
+                whileTap={
+                  !prefersReducedMotion && isPhone ? { scale: 0.95 } : {}
+                }
+                onClick={skip}
+              >
+                <SkipForward className="h-5 w-5" strokeWidth={2.25} />
+              </m.button>
+            </div>
+
+            {closurePrompt ? (
+              <SessionClosureCard
+                prompt={closurePrompt}
+                task={closureTask}
+                habit={closureHabit}
+                onMarkTaskDone={(taskId) => {
+                  toggleTask.mutate({
+                    id: taskId,
+                    is_completed: true,
+                  });
+                }}
+                onLogHabitEntry={(habitId, value) => {
+                  markHabitComplete.mutate({
+                    habitId,
+                    date: format(new Date(), "yyyy-MM-dd"),
+                    value,
+                  });
+                }}
+                onStartTimer={start}
+                onDismiss={() => setClosurePrompt(null)}
+              />
+            ) : (
+              <>
+                {!state.isRunning && !isPausedMidSession && (
+                  <p className="hidden md:block [@media(max-height:500px)]:hidden mt-4 font-mono text-[11px] text-muted-foreground">
+                    Space to start
+                  </p>
+                )}
+
+                <div className="flex flex-col items-center [@media(max-height:500px)]:mt-3 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2">
+                  <div className={chromeDimCls}>
+                    <ResetCycleButton
+                      onResetExecuted={() => {
+                        if (isPiPActive) closePiP();
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    className={cn(
+                      "mt-16 [@media(max-height:500px)]:mt-0",
+                      chromeDimCls,
+                    )}
+                  >
+                    <FocusSettingsDialog
+                      open={settingsOpen}
+                      onOpenChange={setSettingsOpen}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-
-          {closurePrompt ? (
-            <SessionClosureCard
-              prompt={closurePrompt}
-              task={closureTask}
-              habit={closureHabit}
-              onMarkTaskDone={(taskId) => {
-                toggleTask.mutate({
-                  id: taskId,
-                  is_completed: true,
-                });
-              }}
-              onLogHabitEntry={(habitId, value) => {
-                markHabitComplete.mutate({
-                  habitId,
-                  date: format(new Date(), "yyyy-MM-dd"),
-                  value,
-                });
-              }}
-              onStartTimer={start}
-              onDismiss={() => setClosurePrompt(null)}
-            />
-          ) : (
-            <>
-              {!state.isRunning && !isPausedMidSession && (
-                <p className="hidden md:block mt-4 font-mono text-[11px] text-muted-foreground">
-                  Space to start
-                </p>
-              )}
-
-              <div className={chromeDimCls}>
-                <ResetCycleButton
-                  onResetExecuted={() => {
-                    if (isPiPActive) closePiP();
-                  }}
-                />
-              </div>
-
-              <div className={cn("mt-16", chromeDimCls)}>
-                <FocusSettingsDialog
-                  open={settingsOpen}
-                  onOpenChange={setSettingsOpen}
-                />
-              </div>
-            </>
-          )}
         </div>
       ) : (
         <div

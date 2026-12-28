@@ -257,7 +257,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
 
   return (
     <>
-      <Sidebar variant="sidebar" collapsible="icon" className="h-screen">
+      <Sidebar variant="sidebar" collapsible="icon" className="h-dvh">
         <SidebarHeader>
           <div className="flex items-center py-2 h-14 pl-0.5">
             <Image

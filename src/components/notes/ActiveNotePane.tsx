@@ -308,7 +308,7 @@ export function ActiveNotePane({
                 aria-label={
                   ledgerOpen ? "Collapse Day Ledger" : "Show Day Ledger"
                 }
-                className="hidden md:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="hidden xl:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {ledgerOpen ? (
                   <PanelRightClose
@@ -330,7 +330,7 @@ export function ActiveNotePane({
 
         <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
           {descriptor.ledgerRange && (
-            <div className="md:hidden">
+            <div className="xl:hidden">
               <DayLedgerPanel
                 startDate={descriptor.ledgerRange.startDate}
                 endDate={descriptor.ledgerRange.endDate}
@@ -368,7 +368,7 @@ export function ActiveNotePane({
         <aside
           aria-label="Day Ledger sidebar"
           data-testid="notes-ledger-rail"
-          className="hidden md:flex h-full min-h-0 w-80 shrink-0 flex-col overflow-y-auto border-l border-border/70 bg-background p-3"
+          className="hidden xl:flex h-full min-h-0 w-80 shrink-0 flex-col overflow-y-auto border-l border-border/70 bg-background p-3"
         >
           <DayLedgerPanel
             startDate={descriptor.ledgerRange.startDate}

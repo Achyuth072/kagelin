@@ -552,7 +552,7 @@ export function NotesWorkspace() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className={cn(
-            "h-full min-h-0 w-full md:w-72 md:shrink-0 md:border-r md:border-border/70",
+            "h-full min-h-0 w-full md:w-64 lg:w-72 md:shrink-0 md:border-r md:border-border/70",
             activeDescriptor ? "hidden md:block" : "block",
           )}
         >
