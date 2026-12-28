@@ -1,13 +1,15 @@
 "use client";
 
-import { addDays, endOfMonth, format, parseISO } from "date-fns";
-import { CalendarDays, FileText, Plus } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { CalendarDays, FileText, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { NoteFrontmatter } from "@/lib/vault/frontmatter";
 import { parseDailyNoteDate } from "@/lib/vault/paths";
-import type { VaultFileMeta } from "@/lib/vault/types";
+import { parsePeriodicNote } from "@/lib/vault/periodic";
+import type { VaultFileMeta, VaultSearchHit } from "@/lib/vault/types";
 
 export type NoteCategory = "daily" | "periodic" | "notes";
 export type FrontmatterCache = Record<
@@ -24,8 +26,6 @@ export interface ParsedNoteDescriptor {
   ledgerRange: { startDate: string; endDate: string } | null;
 }
 
-const WEEKLY_RE = /^Journal\/Weekly\/(\d{4}-\d{2}-\d{2})\.md$/;
-const MONTHLY_RE = /^Journal\/Monthly\/(\d{4}-\d{2})\.md$/;
 const STANDALONE_RE = /^Notes\/(.+)\.md$/;
 
 const EMPTY_COPY: Record<NoteCategory, [string, string]> = {
@@ -73,37 +73,18 @@ export function parseNoteDescriptor(
       ledgerRange: { startDate: dailyDate, endDate: dailyDate },
     };
   }
-  const week = WEEKLY_RE.exec(path);
-  if (week) {
-    const start = parseISO(week[1]);
-    const endDate = Number.isNaN(start.getTime())
-      ? week[1]
-      : format(addDays(start, 6), "yyyy-MM-dd");
+  const periodic = parsePeriodicNote(path);
+  if (periodic) {
     return {
-      path,
+      path: periodic.path,
       category: "periodic",
-      badge: formatNoteBadge("periodic", week[1], "weekly"),
-      title: Number.isNaN(start.getTime())
-        ? week[1]
-        : `${format(start, "MMM d")} – ${fmt(endDate, "MMM d, yyyy")}`,
+      badge: periodic.badge,
+      title: periodic.title,
       dailyDate: null,
-      ledgerRange: { startDate: week[1], endDate },
-    };
-  }
-  const month = MONTHLY_RE.exec(path);
-  if (month) {
-    const startDate = `${month[1]}-01`;
-    const start = parseISO(startDate);
-    const endDate = Number.isNaN(start.getTime())
-      ? startDate
-      : format(endOfMonth(start), "yyyy-MM-dd");
-    return {
-      path,
-      category: "periodic",
-      badge: formatNoteBadge("periodic", month[1], "monthly"),
-      title: fmt(startDate, "MMMM yyyy"),
-      dailyDate: null,
-      ledgerRange: { startDate, endDate },
+      ledgerRange: {
+        startDate: periodic.startDate,
+        endDate: periodic.endDate,
+      },
     };
   }
   const note = STANDALONE_RE.exec(path);
@@ -127,7 +108,14 @@ export interface NotesListProps {
   selectedPath: string | null;
   onSelectPath: (path: string) => void;
   onOpenToday: () => void;
+  onOpenWeekly?: () => void;
+  onOpenMonthly?: () => void;
   onCreateNote: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (next: string) => void;
+  onSearchFocus?: () => void;
+  searchResults?: VaultSearchHit[];
+  isSearching?: boolean;
   isCreating?: boolean;
   isLoading?: boolean;
 }
@@ -140,10 +128,18 @@ export function NotesList({
   selectedPath,
   onSelectPath,
   onOpenToday,
+  onOpenWeekly,
+  onOpenMonthly,
   onCreateNote,
+  searchQuery = "",
+  onSearchQueryChange,
+  onSearchFocus,
+  searchResults = [],
+  isSearching = false,
   isCreating = false,
   isLoading = false,
 }: NotesListProps) {
+  const isSearchActive = searchQuery.trim().length > 0;
   const items = files
     .map((file) => ({
       file,
@@ -216,9 +212,131 @@ export function NotesList({
             </TabsTrigger>
           </TabsList>
         </Tabs>
+        {onSearchQueryChange && (
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+              strokeWidth={2.25}
+            />
+            <Input
+              type="text"
+              role="searchbox"
+              aria-label="Search notes"
+              placeholder="Search notes…"
+              value={searchQuery}
+              onFocus={onSearchFocus}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
+              className="h-8 rounded-lg border-border bg-background pl-8 pr-8 text-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => onSearchQueryChange("")}
+                className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-3 w-3" aria-hidden strokeWidth={2.25} />
+              </button>
+            )}
+          </div>
+        )}
+        {!isSearchActive &&
+          category === "periodic" &&
+          (onOpenWeekly || onOpenMonthly) && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {onOpenWeekly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenWeekly}
+                  className="h-8 rounded-lg border-border bg-secondary px-2 text-xs font-medium text-foreground hover:bg-secondary/80"
+                >
+                  This Week
+                </Button>
+              )}
+              {onOpenMonthly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenMonthly}
+                  className="h-8 rounded-lg border-border bg-secondary px-2 text-xs font-medium text-foreground hover:bg-secondary/80"
+                >
+                  This Month
+                </Button>
+              )}
+            </div>
+          )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {isLoading ? (
+        {isSearchActive ? (
+          <div className="space-y-2">
+            {isSearching && (
+              <p className="px-2 text-[11px] text-muted-foreground">
+                Searching note bodies…
+              </p>
+            )}
+            {searchResults.length === 0 ? (
+              <div
+                data-testid="notes-search-empty"
+                className="flex flex-col items-center gap-1.5 px-4 py-10 text-center"
+              >
+                <Search
+                  className="h-5 w-5 text-muted-foreground/70"
+                  aria-hidden
+                  strokeWidth={2.25}
+                />
+                <p className="text-sm font-medium">No matching notes</p>
+                <p className="text-xs text-muted-foreground">
+                  {isSearching
+                    ? "Still scanning local note bodies…"
+                    : "Try a different keyword or clear search."}
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {searchResults.map((hit) => {
+                  const badge =
+                    parseNoteDescriptor(
+                      hit.path,
+                      frontmatterByPath[hit.path]?.data,
+                    )?.badge ?? "NOTE";
+                  return (
+                    <li key={hit.path}>
+                      <button
+                        type="button"
+                        aria-current={
+                          selectedPath === hit.path ? "page" : undefined
+                        }
+                        onClick={() => onSelectPath(hit.path)}
+                        className={cn(
+                          "flex w-full flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          selectedPath === hit.path
+                            ? "border-border bg-secondary text-foreground"
+                            : "border-transparent hover:bg-secondary/50",
+                        )}
+                      >
+                        <span className="w-full truncate text-sm font-medium">
+                          {hit.title}
+                        </span>
+                        {hit.snippet && (
+                          <span className="line-clamp-2 w-full text-xs text-muted-foreground">
+                            {hit.snippet}
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                          {badge}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : isLoading ? (
           <p className="py-6 text-center text-xs text-muted-foreground">
             Loading notes…
           </p>

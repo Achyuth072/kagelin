@@ -12,6 +12,7 @@ import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "@/lib/vault/frontmatter";
+import { monthlyPeriodicNote, weeklyPeriodicNote } from "@/lib/vault/periodic";
 import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
 import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
 
@@ -362,6 +363,143 @@ describe("NotesWorkspace", () => {
     renderWorkspace(adapter);
 
     await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+    expect(adapter.readFile).not.toHaveBeenCalled();
+  });
+
+  it("opens Weekly and Monthly Periodic Notes from Periodic tab without writing files", async () => {
+    const { adapter } = makeMemoryAdapter();
+    const week = weeklyPeriodicNote(new Date());
+    const month = monthlyPeriodicNote(new Date());
+
+    renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Periodic" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /this week/i }));
+    expect(mockReplace).toHaveBeenCalledWith(
+      `/notes?path=${encodeURIComponent(week.path)}`,
+      { scroll: false },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /this month/i }));
+    expect(mockReplace).toHaveBeenCalledWith(
+      `/notes?path=${encodeURIComponent(month.path)}`,
+      { scroll: false },
+    );
+
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("renders multi-day DayLedgerPanel for Weekly/Monthly notes and writes zero files for whitespace-only input", async () => {
+    vi.useFakeTimers();
+    const path = "Journal/Weekly/2026-12-27.md";
+    const { adapter } = makeMemoryAdapter();
+    mockSearchParams = new URLSearchParams({ path });
+
+    renderWorkspace(adapter);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("WEEK-2026-12-27")).toBeInTheDocument();
+    expect(screen.getByTestId("notes-ledger-rail")).toHaveTextContent(
+      "Ledger 2026-12-27..2027-01-02",
+    );
+
+    const editor = screen.getByRole("textbox", { name: /note editor/i });
+    fireEvent.change(editor, { target: { value: "   \n  " } });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+      await Promise.resolve();
+    });
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+
+    fireEvent.change(editor, { target: { value: "Weekly reflection" } });
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+      await Promise.resolve();
+    });
+    expect(adapter.writeFile).toHaveBeenCalledWith(path, "Weekly reflection", {
+      expectedVersion: undefined,
+    });
+  });
+
+  it("renders exact month span in DayLedgerPanel for Monthly Periodic Notes", async () => {
+    const path = "Journal/Monthly/2026-12.md";
+    const { adapter } = makeMemoryAdapter();
+    mockSearchParams = new URLSearchParams({ path });
+
+    renderWorkspace(adapter);
+
+    expect(await screen.findByText("MONTH-2026-12")).toBeInTheDocument();
+    expect(screen.getByTestId("notes-ledger-rail")).toHaveTextContent(
+      "Ledger 2026-12-01..2026-12-31",
+    );
+    expect(adapter.writeFile).not.toHaveBeenCalled();
+  });
+
+  it("does not read note bodies on mount, hydrates lazily on search focus, and shows snippets", async () => {
+    const { adapter } = makeMemoryAdapter({
+      "Journal/2026/2026-12-26.md": "Visited the harbor lighthouse yesterday",
+      "Journal/2026/2026-12-27.md": "Routine planning session",
+      "Journal/Weekly/2026-12-27.md": "Weekly review summary",
+    });
+
+    renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+    // Never reads note bodies on mount
+    expect(adapter.readFile).not.toHaveBeenCalled();
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: /search notes/i,
+    });
+    // Metadata match works immediately before body hydration finishes
+    fireEvent.change(searchInput, { target: { value: "2026-12-27" } });
+    expect(await screen.findByText("DAY-2026-12-27")).toBeInTheDocument();
+    expect(screen.getByText("WEEK-2026-12-27")).toBeInTheDocument();
+
+    // Focusing search hydrates local bodies lazily and surfaces body snippets
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: "lighthouse" } });
+
+    expect(await screen.findByText("DAY-2026-12-26")).toBeInTheDocument();
+    expect(screen.getByText(/harbor lighthouse/i)).toBeInTheDocument();
+    expect(adapter.readFile).toHaveBeenCalledTimes(3);
+  });
+
+  it("delegates body search to adapter.search() when available without reading all bodies", async () => {
+    const { adapter } = makeMemoryAdapter({
+      "Journal/2026/2026-12-26.md": "Remote secret phrase",
+      "Journal/2026/2026-12-27.md": "Another day",
+    });
+    const serverSearch = vi.fn(async (q: string) =>
+      q === "secret"
+        ? [
+            {
+              path: "Journal/2026/2026-12-26.md",
+              title: "Sat, Dec 26, 2026",
+              snippet: "Remote secret phrase",
+              updatedAt: "2026-12-27T12:00:00.000Z",
+            },
+          ]
+        : [],
+    );
+    adapter.search = serverSearch;
+
+    renderWorkspace(adapter);
+    await waitFor(() => expect(adapter.listFiles).toHaveBeenCalled());
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: /search notes/i,
+    });
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: "secret" } });
+
+    await waitFor(() => expect(serverSearch).toHaveBeenCalledWith("secret"));
+    expect(await screen.findByText("DAY-2026-12-26")).toBeInTheDocument();
+    expect(screen.getByText(/remote secret phrase/i)).toBeInTheDocument();
     expect(adapter.readFile).not.toHaveBeenCalled();
   });
 });

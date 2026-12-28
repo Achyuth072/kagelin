@@ -35,6 +35,7 @@ export interface NoteViewProps {
   dailyDate?: string;
   ledgerStartDate?: string;
   ledgerEndDate?: string;
+  deleteOnEmpty?: boolean;
   showLedger?: boolean;
   ledgerDefaultOpen?: boolean;
   showOpenInNotes?: boolean;
@@ -60,6 +61,7 @@ export function NoteView({
   dailyDate,
   ledgerStartDate,
   ledgerEndDate,
+  deleteOnEmpty,
   showLedger = true,
   ledgerDefaultOpen = false,
   showOpenInNotes = true,
@@ -201,7 +203,7 @@ export function NoteView({
           initialContent={currentLoaded.content}
           initialVersion={currentLoaded.version}
           adapter={adapter}
-          deleteOnEmpty={resolvedDailyDate !== null}
+          deleteOnEmpty={deleteOnEmpty ?? resolvedDailyDate !== null}
           placeholder={placeholder}
           autoFocus={autoFocus}
           className={editorClassName}

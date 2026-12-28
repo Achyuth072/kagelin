@@ -33,14 +33,25 @@ import {
   resolveCollisionPath,
   slugifyNoteTitle,
 } from "@/lib/vault/paths";
+import { monthlyPeriodicNote, weeklyPeriodicNote } from "@/lib/vault/periodic";
 import {
   VaultContext,
   useVault,
   type VaultContextValue,
 } from "@/lib/vault/provider";
-import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
+import {
+  VaultSearchIndex,
+  matchVaultMetadata,
+  mergeSearchHits,
+} from "@/lib/vault/search";
+import type {
+  NoteVaultAdapter,
+  VaultFileMeta,
+  VaultSearchHit,
+} from "@/lib/vault/types";
 
 const TITLE_AUTOSAVE_MS = 400;
+const SERVER_SEARCH_DEBOUNCE_MS = 150;
 
 function safeDescriptorFromQuery(
   rawPath: string | null,
@@ -61,7 +72,11 @@ interface ActiveNotePaneProps {
   adapter: NoteVaultAdapter;
   focusTitle: boolean;
   onTitleFocused: () => void;
-  onSaved: (meta: VaultFileMeta, fm?: NoteFrontmatter) => void;
+  onSaved: (
+    meta: VaultFileMeta,
+    fm?: NoteFrontmatter,
+    rawContent?: string,
+  ) => void;
   onDeleted: (path: string) => void;
   onBackMobile: () => void;
 }
@@ -118,14 +133,13 @@ function ActiveNotePane({
     fmRef.current = nextFm;
     const task = saveChainRef.current.then(async () => {
       if (purgedRef.current) return;
-      const meta = await adapter.writeFile(
-        descriptor.path,
-        serializeFrontmatter(nextFm, bodyRef.current),
-        { expectedVersion: sharedVersionRef.current },
-      );
+      const serialized = serializeFrontmatter(nextFm, bodyRef.current);
+      const meta = await adapter.writeFile(descriptor.path, serialized, {
+        expectedVersion: sharedVersionRef.current,
+      });
       if (purgedRef.current) return;
       sharedVersionRef.current = meta.version;
-      onSavedRef.current(meta, nextFm);
+      onSavedRef.current(meta, nextFm, serialized);
     });
     saveChainRef.current = task.catch(() => undefined);
   }, [adapter, descriptor.path, isStandalone]);
@@ -183,18 +197,14 @@ function ActiveNotePane({
           };
           fmRef.current = nextFm;
           bodyRef.current = body;
-          const meta = await adapter.writeFile(
-            path,
-            serializeFrontmatter(nextFm, body),
-            {
-              expectedVersion:
-                sharedVersionRef.current ?? opts?.expectedVersion,
-              ifNoneMatch: opts?.ifNoneMatch,
-            },
-          );
+          const serialized = serializeFrontmatter(nextFm, body);
+          const meta = await adapter.writeFile(path, serialized, {
+            expectedVersion: sharedVersionRef.current ?? opts?.expectedVersion,
+            ifNoneMatch: opts?.ifNoneMatch,
+          });
           sharedVersionRef.current = meta.version;
           editorVersionRef.current = meta.version;
-          onSavedRef.current(meta, nextFm);
+          onSavedRef.current(meta, nextFm, serialized);
           return meta;
         };
         const p = saveChainRef.current.then(run, run);
@@ -304,16 +314,21 @@ function ActiveNotePane({
             <NoteView
               path={descriptor.path}
               dailyDate={descriptor.dailyDate ?? undefined}
+              ledgerStartDate={descriptor.ledgerRange?.startDate}
+              ledgerEndDate={descriptor.ledgerRange?.endDate}
+              deleteOnEmpty={descriptor.category !== "notes"}
               showLedger={false}
               showOpenInNotes={false}
               placeholder={
                 descriptor.dailyDate
                   ? "Write your daily note…"
-                  : "Start writing…"
+                  : descriptor.category === "periodic"
+                    ? "Write your periodic review…"
+                    : "Start writing…"
               }
               onSaved={(meta, content) => {
                 if (isStandalone) bodyRef.current = content;
-                else onSaved(meta);
+                else onSaved(meta, undefined, content);
               }}
               onDeleted={onDeleted}
             />
@@ -359,6 +374,24 @@ export function NotesWorkspace() {
   const [listError, setListError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [focusTitlePath, setFocusTitlePath] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchIndexVersion, setSearchIndexVersion] = useState(0);
+  const [isIndexingBodies, setIsIndexingBodies] = useState(false);
+  const [searchEngaged, setSearchEngaged] = useState(false);
+  const [localBodyHits, setLocalBodyHits] = useState<{
+    query: string;
+    hits: VaultSearchHit[];
+  } | null>(null);
+  const [serverSearchState, setServerSearchState] = useState<{
+    scope: string;
+    query: string;
+    hits: VaultSearchHit[];
+    loading: boolean;
+  } | null>(null);
+  const searchIndexRef = useRef(new VaultSearchIndex());
+  const hydrationAbortRef = useRef<AbortController | null>(null);
+  const scopeKey = `${ownerScope ?? "none"}`;
+  const trimmedQuery = searchQuery.trim();
 
   const activeDescriptor = safeDescriptorFromQuery(
     searchParams.get("path"),
@@ -375,6 +408,7 @@ export function NotesWorkspace() {
 
   useEffect(() => {
     if (!adapter || status !== "ready") return;
+    const searchIndex = searchIndexRef.current;
     let cancelled = false;
     adapter
       .listFiles()
@@ -382,6 +416,7 @@ export function NotesWorkspace() {
         if (cancelled) return;
         setFiles(listed);
         setListError(null);
+        searchIndex.prune(listed);
         const dailyDates: string[] = [];
         for (const f of listed) {
           const d = parseDailyNoteDate(f.path);
@@ -400,16 +435,164 @@ export function NotesWorkspace() {
       });
     return () => {
       cancelled = true;
+      hydrationAbortRef.current?.abort();
+      hydrationAbortRef.current = null;
+      searchIndex.clear();
     };
   }, [adapter, status, ownerScope]);
 
   useEffect(() => {
     return registerPurgeListener(() => {
+      hydrationAbortRef.current?.abort();
+      hydrationAbortRef.current = null;
+      searchIndexRef.current.clear();
       setFiles([]);
       setFrontmatterByPath({});
       setFocusTitlePath(null);
+      setSearchQuery("");
+      setSearchEngaged(false);
+      setLocalBodyHits(null);
+      setServerSearchState(null);
+      setIsIndexingBodies(false);
     });
   }, [registerPurgeListener]);
+
+  const titlesByPath = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const file of files) {
+      const descriptor = parseNoteDescriptor(
+        file.path,
+        frontmatterByPath[file.path]?.data,
+      );
+      if (descriptor) map[file.path] = descriptor.title;
+    }
+    return map;
+  }, [files, frontmatterByPath]);
+
+  const metadataHits = useMemo(
+    () =>
+      trimmedQuery ? matchVaultMetadata(files, trimmedQuery, titlesByPath) : [],
+    [files, trimmedQuery, titlesByPath],
+  );
+
+  const handleSearchFocus = useCallback(() => {
+    if (!adapter || status !== "ready" || adapter.search) return;
+    setSearchEngaged(true);
+  }, [adapter, status]);
+
+  useEffect(() => {
+    if (!searchEngaged || !adapter || status !== "ready" || adapter.search) {
+      return;
+    }
+    if (files.length === 0 || hydrationAbortRef.current) return;
+    const controller = new AbortController();
+    hydrationAbortRef.current = controller;
+    const frame = setTimeout(() => setIsIndexingBodies(true), 0);
+    void searchIndexRef.current
+      .hydrate(adapter, files, {
+        titles: titlesByPath,
+        signal: controller.signal,
+        onChunk: () => {
+          if (!controller.signal.aborted) setSearchIndexVersion((v) => v + 1);
+        },
+      })
+      .finally(() => {
+        clearTimeout(frame);
+        if (hydrationAbortRef.current === controller) {
+          hydrationAbortRef.current = null;
+          setIsIndexingBodies(false);
+        }
+      });
+  }, [searchEngaged, adapter, status, files, titlesByPath]);
+
+  useEffect(() => {
+    if (!adapter || status !== "ready" || !trimmedQuery) return;
+    if (adapter.search) {
+      const runSearch = adapter.search.bind(adapter);
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        setServerSearchState({
+          scope: scopeKey,
+          query: trimmedQuery,
+          hits: [],
+          loading: true,
+        });
+        void runSearch(trimmedQuery)
+          .then((hits) => {
+            if (!cancelled) {
+              setServerSearchState({
+                scope: scopeKey,
+                query: trimmedQuery,
+                hits,
+                loading: false,
+              });
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setServerSearchState({
+                scope: scopeKey,
+                query: trimmedQuery,
+                hits: [],
+                loading: false,
+              });
+            }
+          });
+      }, SERVER_SEARCH_DEBOUNCE_MS);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }
+
+    const hits = searchIndexRef.current.searchCached(
+      files,
+      trimmedQuery,
+      titlesByPath,
+    );
+    const frame = setTimeout(() => {
+      setLocalBodyHits({ query: trimmedQuery, hits });
+    }, 0);
+    return () => clearTimeout(frame);
+  }, [
+    adapter,
+    status,
+    trimmedQuery,
+    files,
+    titlesByPath,
+    scopeKey,
+    searchIndexVersion,
+  ]);
+
+  const searchResults = useMemo(() => {
+    if (!trimmedQuery) return [];
+    if (adapter?.search) {
+      const serverHits =
+        serverSearchState?.scope === scopeKey &&
+        serverSearchState?.query === trimmedQuery
+          ? serverSearchState.hits
+          : [];
+      return mergeSearchHits(metadataHits, serverHits);
+    }
+    const cached =
+      localBodyHits?.query === trimmedQuery ? localBodyHits.hits : [];
+    return mergeSearchHits(metadataHits, cached);
+  }, [
+    trimmedQuery,
+    adapter,
+    serverSearchState,
+    scopeKey,
+    metadataHits,
+    localBodyHits,
+  ]);
+
+  const isSearching =
+    trimmedQuery.length > 0 &&
+    (adapter?.search
+      ? serverSearchState?.scope === scopeKey &&
+        serverSearchState?.query === trimmedQuery &&
+        serverSearchState.loading
+      : isIndexingBodies);
 
   const attemptedVersionsRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
@@ -472,6 +655,22 @@ export function NotesWorkspace() {
     navigateToPath(dailyNotePath(format(new Date(), "yyyy-MM-dd")));
   };
 
+  const handleOpenWeekly = () => {
+    setCategory("periodic");
+    navigateToPath(weeklyPeriodicNote(new Date()).path);
+  };
+
+  const handleOpenMonthly = () => {
+    setCategory("periodic");
+    navigateToPath(monthlyPeriodicNote(new Date()).path);
+  };
+
+  const handleSelectPath = (path: string) => {
+    const desc = parseNoteDescriptor(path, frontmatterByPath[path]?.data);
+    if (desc && trimmedQuery) setCategory(desc.category);
+    navigateToPath(path);
+  };
+
   const handleCreateNote = async () => {
     if (!adapter || isCreating) return;
     setIsCreating(true);
@@ -487,11 +686,12 @@ export function NotesWorkspace() {
         created_at: now,
         updated_at: now,
       };
-      const meta = await adapter.writeFile(
-        targetPath,
-        serializeFrontmatter(fm, ""),
-        { ifNoneMatch: true },
-      );
+      const serialized = serializeFrontmatter(fm, "");
+      const meta = await adapter.writeFile(targetPath, serialized, {
+        ifNoneMatch: true,
+      });
+      searchIndexRef.current.update(meta, serialized, fm.title);
+      setSearchIndexVersion((v) => v + 1);
       setFiles((prev) => [...prev.filter((f) => f.path !== meta.path), meta]);
       setFrontmatterByPath((prev) => ({
         ...prev,
@@ -509,7 +709,11 @@ export function NotesWorkspace() {
     }
   };
 
-  const handleNoteSaved = (meta: VaultFileMeta, fm?: NoteFrontmatter) => {
+  const handleNoteSaved = (
+    meta: VaultFileMeta,
+    fm?: NoteFrontmatter,
+    rawContent?: string,
+  ) => {
     setFiles((prev) => [...prev.filter((f) => f.path !== meta.path), meta]);
     if (fm) {
       setFrontmatterByPath((prev) => ({
@@ -517,11 +721,21 @@ export function NotesWorkspace() {
         [meta.path]: { version: meta.version, data: fm },
       }));
     }
+    if (rawContent !== undefined) {
+      searchIndexRef.current.update(
+        meta,
+        rawContent,
+        fm?.title ?? titlesByPath[meta.path],
+      );
+      setSearchIndexVersion((v) => v + 1);
+    }
     const d = parseDailyNoteDate(meta.path);
     if (d) markDailyNoteDate(d, true);
   };
 
   const handleNoteDeleted = (deletedPath: string) => {
+    searchIndexRef.current.remove(deletedPath);
+    setSearchIndexVersion((v) => v + 1);
     setFiles((prev) => prev.filter((f) => f.path !== deletedPath));
     setFrontmatterByPath((prev) => {
       const next = { ...prev };
@@ -583,9 +797,16 @@ export function NotesWorkspace() {
           category={category}
           onCategoryChange={setCategory}
           selectedPath={activeDescriptor?.path ?? null}
-          onSelectPath={navigateToPath}
+          onSelectPath={handleSelectPath}
           onOpenToday={handleOpenToday}
+          onOpenWeekly={handleOpenWeekly}
+          onOpenMonthly={handleOpenMonthly}
           onCreateNote={() => void handleCreateNote()}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          onSearchFocus={handleSearchFocus}
+          searchResults={searchResults}
+          isSearching={isSearching}
           isCreating={isCreating}
           isLoading={isLoadingList}
         />
