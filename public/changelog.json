@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.61.0-preview.1",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add weekly/monthly periodic notes and on-demand vault search",
+        "Add Notes navigation, command menu items, and shortcut 7",
+        "Add /notes workspace route and Guest middleware"
+      ],
+      "Fixed": [
+        "Harden notes workspace loading, title editing, note deletion, and shared vault helpers"
+      ]
+    }
+  },
+  {
     "version": "1.61.0-preview.0",
     "date": "2026-12-28",
     "channel": "preview",
@@ -810,33 +825,6 @@
       "Fixed": [
         "Unify vim card selection onto inset matte ring",
         "Critical interaction, accessibility, and instant navigation polish"
-      ]
-    }
-  },
-  {
-    "version": "1.53.0",
-    "date": "2026-11-25",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Natural language date parsing in task quick-add",
-        "Interactive preview chips for detected task dates",
-        "Shift+Enter shortcut for rapid multi-task entry",
-        "Tactile active press feedback on interactive buttons"
-      ],
-      "Improved": [
-        "Smooth sliding indicator pills across all view switchers",
-        "Migrate mobile drawer to Base UI for smoother gestures",
-        "Polished stats charts with monospaced tabular numerals",
-        "Rich popover metric tooltips on focus trend charts",
-        "Lazy-load habit score charts to prevent memory leaks",
-        "Solid opaque calendar event chips for better contrast",
-        "Elevated dark surface contrast and hairline borders",
-        "Calibrated command palette layout and keyboard hints"
-      ],
-      "Fixed": [
-        "Suppress unwanted focus rings on tabs and touch devices",
-        "Prevent command menu placeholder truncation on mobile"
       ]
     }
   }
