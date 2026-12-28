@@ -383,4 +383,99 @@ describe("NoteEditor", () => {
     expect(preview.querySelector("em")).toHaveTextContent("emphasis");
     expect(preview.querySelector("del")).toHaveTextContent("old");
   });
+
+  it("applies markdown formatting via toolbar buttons and hides toolbar in preview mode", () => {
+    const adapter = makeAdapter();
+
+    render(
+      <NoteEditor
+        path="Notes/toolbar.md"
+        initialContent="hello"
+        initialVersion="v1"
+        adapter={adapter}
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", {
+      name: /note editor/i,
+    }) as HTMLTextAreaElement;
+
+    expect(
+      screen.getByRole("toolbar", { name: /markdown formatting/i }),
+    ).toBeInTheDocument();
+
+    // Heading cycles # -> ## -> ### -> plain
+    textarea.setSelectionRange(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Heading" }));
+    expect(textarea.value).toBe("# hello");
+    fireEvent.click(screen.getByRole("button", { name: "Heading" }));
+    expect(textarea.value).toBe("## hello");
+    fireEvent.click(screen.getByRole("button", { name: "Heading" }));
+    expect(textarea.value).toBe("### hello");
+    fireEvent.click(screen.getByRole("button", { name: "Heading" }));
+    expect(textarea.value).toBe("hello");
+
+    // Inline formatting: bold, italic, strikethrough, inline code
+    textarea.setSelectionRange(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    expect(textarea.value).toBe("**hello**");
+
+    fireEvent.change(textarea, { target: { value: "hello" } });
+    textarea.setSelectionRange(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Italic" }));
+    expect(textarea.value).toBe("*hello*");
+
+    fireEvent.change(textarea, { target: { value: "hello" } });
+    textarea.setSelectionRange(0, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Strikethrough" }));
+    expect(textarea.value).toBe("~~hello~~");
+
+    fireEvent.change(textarea, { target: { value: "code" } });
+    textarea.setSelectionRange(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "Inline code" }));
+    expect(textarea.value).toBe("`code`");
+
+    // Link inserts [selected](url) and highlights "url"
+    fireEvent.change(textarea, { target: { value: "docs" } });
+    textarea.setSelectionRange(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "Insert link" }));
+    expect(textarea.value).toBe("[docs](url)");
+    expect(textarea.selectionStart).toBe(7);
+    expect(textarea.selectionEnd).toBe(10);
+
+    // Line prefixes toggle on and off: bullet, checklist, blockquote
+    fireEvent.change(textarea, { target: { value: "item" } });
+    textarea.setSelectionRange(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "Bullet list" }));
+    expect(textarea.value).toBe("- item");
+    fireEvent.click(screen.getByRole("button", { name: "Bullet list" }));
+    expect(textarea.value).toBe("item");
+
+    fireEvent.click(screen.getByRole("button", { name: "Checklist" }));
+    expect(textarea.value).toBe("- [ ] item");
+    fireEvent.click(screen.getByRole("button", { name: "Checklist" }));
+    expect(textarea.value).toBe("item");
+
+    fireEvent.click(screen.getByRole("button", { name: "Blockquote" }));
+    expect(textarea.value).toBe("> item");
+    fireEvent.click(screen.getByRole("button", { name: "Blockquote" }));
+    expect(textarea.value).toBe("item");
+
+    // Indent and outdent
+    textarea.setSelectionRange(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "Indent" }));
+    expect(textarea.value).toBe("  item");
+    fireEvent.click(screen.getByRole("button", { name: "Outdent" }));
+    expect(textarea.value).toBe("item");
+
+    // Toolbar hides in preview mode and returns in edit mode
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    expect(
+      screen.queryByRole("toolbar", { name: /markdown formatting/i }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /edit/i }));
+    expect(
+      screen.getByRole("toolbar", { name: /markdown formatting/i }),
+    ).toBeInTheDocument();
+  });
 });

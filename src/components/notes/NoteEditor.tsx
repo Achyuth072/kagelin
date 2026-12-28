@@ -9,7 +9,28 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { AlertTriangle, Eye, Pencil } from "lucide-react";
+import {
+  AlertTriangle,
+  Bold,
+  Code,
+  Eye,
+  Heading,
+  IndentDecrease,
+  IndentIncrease,
+  Italic,
+  Link2,
+  List,
+  ListTodo,
+  Pencil,
+  Quote,
+  Strikethrough,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  applyMarkdownCommand,
+  applyMarkdownKey,
+  type MarkdownCommand,
+} from "@/components/notes/markdownCommands";
 import { parseLinkTokens } from "@/components/tasks/shared/TaskNotesRow";
 import { cn } from "@/lib/utils";
 import {
@@ -261,96 +282,24 @@ function renderMarkdown(markdown: string): ReactNode[] {
   return blocks;
 }
 
-function applyMarkdownKey(
-  el: HTMLTextAreaElement,
-  e: KeyboardEvent<HTMLTextAreaElement>,
-): { value: string; start: number; end: number } | null {
-  const { value, selectionStart: start, selectionEnd: end } = el;
-  const mod = e.metaKey || e.ctrlKey;
-  if (e.key === "Tab") {
-    const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-    const rawEnd = value.indexOf("\n", end);
-    const blockEnd = rawEnd === -1 ? value.length : rawEnd;
-    if (e.shiftKey) {
-      const lines = value.slice(lineStart, blockEnd).split("\n");
-      let removedFirst = 0;
-      let removedTotal = 0;
-      const next = lines
-        .map((ln, idx) => {
-          const cut = ln.startsWith("  ") ? 2 : ln.startsWith(" ") ? 1 : 0;
-          if (idx === 0) removedFirst = cut;
-          removedTotal += cut;
-          return ln.slice(cut);
-        })
-        .join("\n");
-      return {
-        value: value.slice(0, lineStart) + next + value.slice(blockEnd),
-        start: Math.max(lineStart, start - removedFirst),
-        end: Math.max(lineStart, end - removedTotal),
-      };
-    }
-    if (start === end) {
-      return {
-        value: value.slice(0, start) + "  " + value.slice(end),
-        start: start + 2,
-        end: start + 2,
-      };
-    }
-    const lines = value.slice(lineStart, blockEnd).split("\n");
-    const next = lines.map((ln) => "  " + ln).join("\n");
-    return {
-      value: value.slice(0, lineStart) + next + value.slice(blockEnd),
-      start: start + 2,
-      end: end + lines.length * 2,
-    };
-  }
-  if (mod && ["b", "i", "k"].includes(e.key.toLowerCase())) {
-    const selected = value.slice(start, end);
-    const key = e.key.toLowerCase();
-    if (key === "k") {
-      const label = selected || "text";
-      const inserted = `[${label}](url)`;
-      return {
-        value: value.slice(0, start) + inserted + value.slice(end),
-        start: start + label.length + 3,
-        end: start + label.length + 6,
-      };
-    }
-    const mark = key === "b" ? "**" : "*";
-    return {
-      value: value.slice(0, start) + mark + selected + mark + value.slice(end),
-      start: start + mark.length,
-      end: end + mark.length,
-    };
-  }
-  if (e.key === "Enter" && !mod && !e.shiftKey) {
-    const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-    const before = value.slice(lineStart, start);
-    const chk = /^(\s*[-*+]\s+)\[[ xX]\]\s*(.*)$/.exec(before);
-    const bul = chk ? null : /^(\s*[-*+]\s+)(.*)$/.exec(before);
-    const ord = chk || bul ? null : /^(\s*)(\d+)\.\s+(.*)$/.exec(before);
-    if (!chk && !bul && !ord) return null;
-    const isEmpty = chk ? !chk[2] : bul ? !bul[2] : !ord![3];
-    if (isEmpty) {
-      return {
-        value: value.slice(0, lineStart) + value.slice(start),
-        start: lineStart,
-        end: lineStart,
-      };
-    }
-    const prefix = chk
-      ? `${chk[1]}[ ] `
-      : bul
-        ? bul[1]
-        : `${ord![1]}${Number(ord![2]) + 1}. `;
-    return {
-      value: value.slice(0, start) + "\n" + prefix + value.slice(end),
-      start: start + 1 + prefix.length,
-      end: start + 1 + prefix.length,
-    };
-  }
-  return null;
-}
+const TOOLBAR_ITEMS: {
+  command: MarkdownCommand;
+  label: string;
+  icon: LucideIcon;
+  dividerAfter?: boolean;
+}[] = [
+  { command: "heading", label: "Heading", icon: Heading, dividerAfter: true },
+  { command: "bold", label: "Bold", icon: Bold },
+  { command: "italic", label: "Italic", icon: Italic },
+  { command: "strikethrough", label: "Strikethrough", icon: Strikethrough },
+  { command: "code", label: "Inline code", icon: Code },
+  { command: "link", label: "Insert link", icon: Link2, dividerAfter: true },
+  { command: "bullet", label: "Bullet list", icon: List },
+  { command: "checklist", label: "Checklist", icon: ListTodo },
+  { command: "quote", label: "Blockquote", icon: Quote, dividerAfter: true },
+  { command: "outdent", label: "Outdent", icon: IndentDecrease },
+  { command: "indent", label: "Indent", icon: IndentIncrease },
+];
 
 export function NoteEditor({
   path,
@@ -601,6 +550,21 @@ export function NoteEditor({
     handleChange(result.value);
   };
 
+  const handleToolbarCommand = (command: MarkdownCommand) => {
+    const el = textareaRef.current;
+    const start = el ? el.selectionStart : contentRef.current.length;
+    const end = el ? el.selectionEnd : contentRef.current.length;
+    const result = applyMarkdownCommand(
+      contentRef.current,
+      start,
+      end,
+      command,
+    );
+    selectionRef.current = { start: result.start, end: result.end };
+    handleChange(result.value);
+    el?.focus();
+  };
+
   const handleReload = () => applyRemote(conflictRef.current ?? null);
 
   const handleKeepLocal = () => {
@@ -647,12 +611,48 @@ export function NoteEditor({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex items-center justify-between gap-2">
+        {mode === "edit" ? (
+          <div
+            role="toolbar"
+            aria-label="Markdown formatting"
+            className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-lg border border-border/80 bg-card p-0.5"
+          >
+            {TOOLBAR_ITEMS.map(
+              ({ command, label, icon: Icon, dividerAfter }) => (
+                <div key={command} className="flex shrink-0 items-center">
+                  <button
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleToolbarCommand(command)}
+                    className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-md p-2 sm:p-1.5 text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Icon
+                      className="h-4 w-4 sm:h-3.5 sm:w-3.5"
+                      aria-hidden
+                      strokeWidth={2.25}
+                    />
+                  </button>
+                  {dividerAfter && (
+                    <span
+                      aria-hidden
+                      className="mx-0.5 h-4 w-px shrink-0 bg-border/80"
+                    />
+                  )}
+                </div>
+              ),
+            )}
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
         <button
           type="button"
           onClick={() => setMode(mode === "edit" ? "preview" : "edit")}
           aria-pressed={mode === "preview"}
-          className="inline-flex min-h-[36px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-[44px] sm:min-h-0 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {mode === "preview" ? (
             <>
