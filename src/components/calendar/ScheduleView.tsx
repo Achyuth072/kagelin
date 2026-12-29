@@ -111,7 +111,10 @@ const ScheduleView = memo(
     }
 
     return (
-      <div className={cn("h-full overflow-auto p-6", className)}>
+      <section
+        aria-label="Schedule agenda"
+        className={cn("h-full overflow-auto p-6", className)}
+      >
         <div className="max-w-3xl mx-auto space-y-6">
           {dateRange.map((date) => {
             const dayKey = format(date, "yyyy-MM-dd");
@@ -121,7 +124,8 @@ const ScheduleView = memo(
             return (
               <div key={dayKey} className="space-y-2">
                 {/* Date Header */}
-                <div
+                <h2
+                  aria-current={isToday ? "date" : undefined}
                   className={cn(
                     "sticky top-0 z-10 bg-background",
                     isCompact ? "py-2" : "py-4",
@@ -151,11 +155,12 @@ const ScheduleView = memo(
                       </div>
                     </div>
                   </div>
-                </div>
+                </h2>
 
                 {/* Events for this day */}
-                <div
+                <ul
                   className={cn(
+                    "list-none m-0",
                     isCompact ? "space-y-1.5 pl-2" : "space-y-2 pl-2",
                   )}
                 >
@@ -167,84 +172,89 @@ const ScheduleView = memo(
                       const isHabit = event.category === "habit";
                       const isHabitDone = isHabitBlockDone(event);
                       return (
-                        <div
-                          key={event.id}
-                          data-calendar-item="true"
-                          role={onEventClick ? "button" : undefined}
-                          tabIndex={onEventClick ? 0 : undefined}
-                          onClick={
-                            onEventClick ? () => onEventClick(event) : undefined
-                          }
-                          onKeyDown={
-                            onEventClick
-                              ? (e) => {
-                                  if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    onEventClick(event);
+                        <li key={event.id}>
+                          <div
+                            data-calendar-item="true"
+                            role={onEventClick ? "button" : undefined}
+                            tabIndex={onEventClick ? 0 : undefined}
+                            onClick={
+                              onEventClick
+                                ? () => onEventClick(event)
+                                : undefined
+                            }
+                            onKeyDown={
+                              onEventClick
+                                ? (e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      onEventClick(event);
+                                    }
                                   }
-                                }
-                              : undefined
-                          }
-                          className={cn(
-                            "flex rounded-xl cursor-pointer transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] font-medium",
-                            isCompact ? "gap-3 p-2.5 mb-1.5" : "gap-4 p-4 mb-2",
-                            "border-t border-r border-b border-border hover:border-border-strong text-foreground",
-                          )}
-                          style={getCalendarEventChipStyle({
-                            color: event.color,
-                            isTask,
-                            isHabit,
-                            borderLeftWidth: 3,
-                          })}
-                        >
-                          {/* Time */}
-                          <div className="shrink-0 w-16 sm:w-20 text-sm text-foreground/80">
-                            {event.allDay ? (
-                              "All day"
-                            ) : (
-                              <div className="font-mono tabular-nums">
-                                <div>{formatTime(event.start)}</div>
-                                {event.end && (
-                                  <div className="text-xs">
-                                    {formatTime(event.end)}
-                                  </div>
-                                )}
-                              </div>
+                                : undefined
+                            }
+                            className={cn(
+                              "flex rounded-xl cursor-pointer transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.99] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                              isCompact
+                                ? "gap-3 p-2.5 mb-1.5"
+                                : "gap-4 p-4 mb-2",
+                              "border-t border-r border-b border-border hover:border-border-strong text-foreground",
                             )}
-                          </div>
+                            style={getCalendarEventChipStyle({
+                              color: event.color,
+                              isTask,
+                              isHabit,
+                              borderLeftWidth: 3,
+                            })}
+                          >
+                            {/* Time */}
+                            <div className="shrink-0 w-16 sm:w-20 text-sm text-foreground/80">
+                              {event.allDay ? (
+                                "All day"
+                              ) : (
+                                <div className="font-mono tabular-nums">
+                                  <div>{formatTime(event.start)}</div>
+                                  {event.end && (
+                                    <div className="text-xs">
+                                      {formatTime(event.end)}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
 
-                          <div className="flex-1 min-w-0">
-                            <div
-                              className={cn(
-                                "font-semibold truncate text-foreground flex items-center gap-1.5",
-                                isHabitDone && "line-through opacity-75",
-                              )}
-                            >
-                              {isHabitDone && (
-                                <Check
-                                  className="h-3.5 w-3.5 shrink-0"
-                                  strokeWidth={2.25}
-                                />
-                              )}
-                              <span className="truncate">
-                                <ReadableText text={event.title} />
-                              </span>
+                            <div className="flex-1 min-w-0">
+                              <div
+                                className={cn(
+                                  "font-semibold truncate text-foreground flex items-center gap-1.5",
+                                  isHabitDone && "line-through opacity-75",
+                                )}
+                              >
+                                {isHabitDone && (
+                                  <Check
+                                    className="h-3.5 w-3.5 shrink-0"
+                                    strokeWidth={2.25}
+                                  />
+                                )}
+                                <span className="truncate">
+                                  <ReadableText text={event.title} />
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
+                        </li>
                       );
                     })
                   ) : (
-                    <div className="text-center py-4 text-muted-foreground text-sm">
+                    <li className="text-center py-4 text-muted-foreground text-sm">
                       No events
-                    </div>
+                    </li>
                   )}
-                </div>
+                </ul>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
     );
   },
 );

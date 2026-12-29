@@ -196,7 +196,7 @@ const DrawerContent = React.forwardRef<HTMLDivElement, DrawerContentProps>(
                 return false;
               }
             } else if (openType === "touch" || isTouchPointer()) {
-              return false;
+              return popupRef.current ?? false;
             }
             return popupRef.current ?? true;
           };

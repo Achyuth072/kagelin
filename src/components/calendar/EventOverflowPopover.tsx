@@ -39,6 +39,7 @@ export const EventOverflowPopover = memo(
     const { trigger } = useHaptic();
     const { formatTime } = useTimeFormat();
     const isMobile = useIsMobile();
+    const headingId = `event-overflow-heading-${format(day, "yyyy-MM-dd")}`;
 
     if (remainingEvents.length === 0) return null;
 
@@ -46,12 +47,14 @@ export const EventOverflowPopover = memo(
       <Popover modal={true}>
         <PopoverTrigger asChild>
           <button
+            type="button"
+            aria-label={`+${remainingEvents.length} more ${remainingEvents.length === 1 ? "event" : "events"} on ${format(day, "EEEE, MMMM d")}`}
             onClick={(e) => {
               e.stopPropagation();
               trigger("toggle"); // Toggle haptic
             }}
             className={cn(
-              "text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap",
+              "relative before:absolute before:-inset-2 md:before:hidden text-[10px] md:text-xs font-mono tabular-nums text-muted-foreground px-1 md:px-2 hover:text-foreground transition-colors text-left whitespace-nowrap rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               triggerClassName,
             )}
           >
@@ -60,6 +63,7 @@ export const EventOverflowPopover = memo(
           </button>
         </PopoverTrigger>
         <PopoverContent
+          aria-labelledby={headingId}
           className="w-64 p-3 bg-popover border-border/80"
           align="start"
           collisionPadding={16}
@@ -68,7 +72,10 @@ export const EventOverflowPopover = memo(
           onClick={(e) => e.stopPropagation()}
         >
           <div className="space-y-3">
-            <h4 className="text-xs font-mono tabular-nums font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2">
+            <h4
+              id={headingId}
+              className="text-xs font-mono tabular-nums font-bold text-muted-foreground uppercase tracking-widest border-b border-border pb-2"
+            >
               {format(day, "EEE, MMM d")}
             </h4>
             <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1 scrollbar-hide">

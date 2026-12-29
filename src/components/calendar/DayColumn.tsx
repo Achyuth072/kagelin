@@ -87,13 +87,16 @@ export function DayColumn({
           {format(column.date, "EEE")}
         </div>
         <button
+          type="button"
+          aria-label={format(column.date, "EEEE, MMMM d, yyyy")}
+          aria-current={isToday ? "date" : undefined}
           onClick={(e) => {
             e.stopPropagation();
             onDateNumberClick?.(column.date);
           }}
           className={cn(
             "text-lg md:text-xl font-mono tabular-nums font-bold inline-flex items-center justify-center transition-colors duration-150",
-            "hover:bg-brand/10 rounded-lg w-9 h-9 md:w-11 md:h-11",
+            "hover:bg-brand/10 rounded-lg w-9 h-9 md:w-11 md:h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isToday && "bg-brand text-white shadow-sm hover:bg-brand/90",
           )}
         >
@@ -111,6 +114,8 @@ export function DayColumn({
 
       <div
         ref={setDropRef}
+        role="region"
+        aria-label={format(column.date, "EEEE, MMMM d")}
         data-testid="day-column-dropzone"
         className={cn(
           "relative transition-colors",
