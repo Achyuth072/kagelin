@@ -17,6 +17,7 @@ import { VaultUnavailableNotice } from "@/components/notes/VaultUnavailableNotic
 import { Button } from "@/components/ui/button";
 import { isSelfHostedMode } from "@/lib/data";
 import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useIsMobile } from "@/lib/hooks/useIsMobile";
 import { useVaultBackupReminder } from "@/lib/hooks/useVaultBackupReminder";
 import { cn } from "@/lib/utils";
@@ -74,6 +75,7 @@ export function NotesWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
+  const { trigger } = useHaptic();
   const vault = useVault();
   const [storageNoticeDismissed, setStorageNoticeDismissed] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -414,21 +416,25 @@ export function NotesWorkspace() {
   });
 
   const handleOpenToday = () => {
+    trigger("tick");
     setCategory("daily");
     navigateToPath(dailyNotePath(format(new Date(), "yyyy-MM-dd")));
   };
 
   const handleOpenWeekly = () => {
+    trigger("tick");
     setCategory("periodic");
     navigateToPath(weeklyPeriodicNote(new Date()).path);
   };
 
   const handleOpenMonthly = () => {
+    trigger("tick");
     setCategory("periodic");
     navigateToPath(monthlyPeriodicNote(new Date()).path);
   };
 
   const handleSelectPath = (path: string) => {
+    trigger("tick");
     const desc = parseNoteDescriptor(path, frontmatterByPath[path]?.data);
     if (desc && trimmedQuery) setCategory(desc.category);
     navigateToPath(path);
@@ -436,6 +442,7 @@ export function NotesWorkspace() {
 
   const handleCreateNote = () => {
     if (!adapter) return;
+    trigger("tick");
     setCategory("notes");
     setPromotedDraft(null);
     setDraftSeq((n) => n + 1);
@@ -455,6 +462,7 @@ export function NotesWorkspace() {
   }, [isDraftNew, promotedDraft]);
 
   const handleDraftCreated = (createdPath: string) => {
+    trigger("success");
     setPromotedDraft({ path: createdPath, key: `draft-${draftSeq}` });
     navigateToPath(createdPath);
   };
@@ -511,6 +519,7 @@ export function NotesWorkspace() {
     !storageNoticeDismissed;
 
   const dismissStorageNotice = () => {
+    trigger("tick");
     setStorageNoticeDismissed(true);
     try {
       localStorage.setItem(LOCAL_STORAGE_NOTICE_DISMISSED_KEY, "true");

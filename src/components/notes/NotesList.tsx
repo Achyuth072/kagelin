@@ -5,6 +5,7 @@ import { CalendarDays, FileText, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { cn } from "@/lib/utils";
 import type { NoteFrontmatter } from "@/lib/vault/frontmatter";
 import { parseDailyNoteDate } from "@/lib/vault/paths";
@@ -135,6 +136,7 @@ export function NotesList({
   isCreating = false,
   isLoading = false,
 }: NotesListProps) {
+  const { trigger } = useHaptic();
   const isSearchActive = searchQuery.trim().length > 0;
   const items = files
     .map((file) => ({
@@ -189,7 +191,10 @@ export function NotesList({
         </div>
         <Tabs
           value={category}
-          onValueChange={(v) => onCategoryChange(v as NoteCategory)}
+          onValueChange={(v) => {
+            trigger("toggle");
+            onCategoryChange(v as NoteCategory);
+          }}
         >
           <TabsList
             pillLayoutId="notes-filter-pill"
@@ -229,7 +234,10 @@ export function NotesList({
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => onSearchQueryChange("")}
+                onClick={() => {
+                  trigger("tick");
+                  onSearchQueryChange("");
+                }}
                 className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 md:h-5 md:w-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" aria-hidden strokeWidth={2.25} />

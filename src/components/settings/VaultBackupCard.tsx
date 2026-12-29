@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
 import { useOptionalVault } from "@/lib/vault/provider";
 import { parseDailyNoteDate } from "@/lib/vault/paths";
@@ -31,6 +32,7 @@ import {
 const SAFARI_NOTICE_DISMISSED_KEY = "kanso_vault_safari_notice_dismissed";
 
 export function VaultBackupCard() {
+  const { trigger } = useHaptic();
   const vault = useOptionalVault();
   const adapter = vault?.adapter ?? null;
   const status = vault?.status ?? "unavailable";
@@ -74,9 +76,11 @@ export function VaultBackupCard() {
 
   const handleExport = async () => {
     if (!adapter) return;
+    trigger("tick");
     setIsExporting(true);
     try {
       const { fileCount } = await exportVaultZip(adapter, { download: true });
+      trigger("success");
       notify.success(
         fileCount === 0
           ? "Exported empty Vault ZIP"
@@ -101,6 +105,7 @@ export function VaultBackupCard() {
         .map((f) => parseDailyNoteDate(f.path))
         .filter((d): d is string => d !== null);
       replaceSavedDailyNoteDates?.(dailyDates);
+      trigger("success");
       notify.success(
         mode === "replace"
           ? `Replaced Vault (${result.imported} imported, ${result.deleted} removed)`
@@ -128,6 +133,7 @@ export function VaultBackupCard() {
   };
 
   const dismissNotice = () => {
+    trigger("tick");
     setNoticeDismissed(true);
     if (typeof window !== "undefined") {
       localStorage.setItem(SAFARI_NOTICE_DISMISSED_KEY, "true");
@@ -207,6 +213,7 @@ export function VaultBackupCard() {
             size="sm"
             disabled={status !== "ready" || !adapter || isImporting}
             onClick={() => {
+              trigger("tick");
               setImportMode("merge");
               fileInputRef.current?.click();
             }}
@@ -225,6 +232,7 @@ export function VaultBackupCard() {
             size="sm"
             disabled={status !== "ready" || !adapter || isImporting}
             onClick={() => {
+              trigger("tick");
               setImportMode("replace");
               fileInputRef.current?.click();
             }}
@@ -252,6 +260,7 @@ export function VaultBackupCard() {
         isOpen={pendingReplaceFile !== null}
         onClose={() => setPendingReplaceFile(null)}
         onConfirm={() => {
+          trigger("thud");
           const file = pendingReplaceFile;
           setPendingReplaceFile(null);
           if (file) void runImport(file, "replace");

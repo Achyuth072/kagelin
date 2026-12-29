@@ -32,6 +32,7 @@ import {
   type MarkdownCommand,
 } from "@/components/notes/markdownCommands";
 import { parseLinkTokens } from "@/components/tasks/shared/TaskNotesRow";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { cn } from "@/lib/utils";
 import {
   VaultConflictError,
@@ -320,6 +321,7 @@ export function NoteEditor({
   onContentChange,
   registerPurgeListener,
 }: NoteEditorProps) {
+  const { trigger } = useHaptic();
   const [content, setContent] = useState(initialContent);
   const [mode, setMode] = useState<"edit" | "preview">(defaultMode);
   const [hasConflict, setHasConflict] = useState(false);
@@ -561,6 +563,7 @@ export function NoteEditor({
   };
 
   const handleToolbarCommand = (command: MarkdownCommand) => {
+    trigger("tick");
     const el = textareaRef.current;
     const start = el ? el.selectionStart : contentRef.current.length;
     const end = el ? el.selectionEnd : contentRef.current.length;
@@ -575,9 +578,13 @@ export function NoteEditor({
     el?.focus();
   };
 
-  const handleReload = () => applyRemote(conflictRef.current ?? null);
+  const handleReload = () => {
+    trigger("tick");
+    applyRemote(conflictRef.current ?? null);
+  };
 
   const handleKeepLocal = () => {
+    trigger("thud");
     const remote = conflictRef.current ?? null;
     versionRef.current = remote?.meta.version;
     conflictRef.current = undefined;
@@ -665,7 +672,10 @@ export function NoteEditor({
         )}
         <button
           type="button"
-          onClick={() => setMode(mode === "edit" ? "preview" : "edit")}
+          onClick={() => {
+            trigger("toggle");
+            setMode(mode === "edit" ? "preview" : "edit");
+          }}
           aria-pressed={mode === "preview"}
           className="inline-flex min-h-[44px] sm:min-h-0 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
