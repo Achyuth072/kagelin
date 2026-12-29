@@ -11,7 +11,6 @@ import {
   TouchSensor,
   closestCenter,
   defaultDropAnimationSideEffects,
-  defaultAnnouncements,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -56,10 +55,10 @@ import {
   UNREADABLE_LABEL,
 } from "@/components/encryption/ReadableText";
 
-const dndAnnouncements = {
-  ...defaultAnnouncements,
-  onDragOver: () => undefined,
-};
+import {
+  DND_SCREEN_READER_INSTRUCTIONS,
+  createDndAnnouncements,
+} from "@/lib/utils/dnd-announcements";
 
 // Extends touch target to 44x44px bounding box.
 const touchTargetClasses = {
@@ -698,7 +697,13 @@ export default function SubtaskList({
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
-          accessibility={{ announcements: dndAnnouncements }}
+          accessibility={{
+            screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
+            announcements: createDndAnnouncements({
+              itemNoun: "step",
+              getLabel: (id) => subtasks?.find((s) => s.id === id)?.content,
+            }),
+          }}
           measuring={{
             droppable: { strategy: MeasuringStrategy.WhileDragging },
           }}

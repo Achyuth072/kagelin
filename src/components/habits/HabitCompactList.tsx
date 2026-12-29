@@ -12,7 +12,6 @@ import {
   TouchSensor,
   closestCenter,
   defaultDropAnimationSideEffects,
-  defaultAnnouncements,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -41,11 +40,10 @@ import { HabitCompactRow, HORIZON_STRIP_CLASSES } from "./HabitCompactRow";
 import { SortableHabitCompactRow } from "./SortableHabitCompactRow";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 
-// Suppress dnd-kit per-onDragOver a11y spam; keep start/end/cancel.
-const dndAnnouncements = {
-  ...defaultAnnouncements,
-  onDragOver: () => undefined,
-};
+import {
+  DND_SCREEN_READER_INSTRUCTIONS,
+  createDndAnnouncements,
+} from "@/lib/utils/dnd-announcements";
 
 interface HabitCompactListProps {
   habits: HabitWithEntries[];
@@ -234,7 +232,13 @@ export function HabitCompactList({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
-      accessibility={{ announcements: dndAnnouncements }}
+      accessibility={{
+        screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
+        announcements: createDndAnnouncements({
+          itemNoun: "habit",
+          getLabel: (id) => habits.find((h) => h.id === id)?.name,
+        }),
+      }}
       // WhileDragging avoids idle re-measurement overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
     >

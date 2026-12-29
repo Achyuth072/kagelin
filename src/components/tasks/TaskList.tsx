@@ -16,7 +16,6 @@ import { createPortal } from "react-dom";
 import {
   DragOverlay,
   defaultDropAnimationSideEffects,
-  defaultAnnouncements,
   DndContext,
   MeasuringStrategy,
 } from "@dnd-kit/core";
@@ -115,11 +114,10 @@ export function BoardViewSkeleton() {
   );
 }
 
-// Suppress onDragOver announcements to prevent aria-live thrashing.
-const dndAnnouncements = {
-  ...defaultAnnouncements,
-  onDragOver: () => undefined,
-};
+import {
+  DND_SCREEN_READER_INSTRUCTIONS,
+  createDndAnnouncements,
+} from "@/lib/utils/dnd-announcements";
 
 const VIM_DOUBLE_PRESS_TIMEOUT_MS = 500;
 
@@ -1177,7 +1175,13 @@ function TaskListBase({
         onDragOver={dnd.onDragOver}
         onDragEnd={dnd.onDragEnd}
         onDragCancel={dnd.onDragCancel}
-        accessibility={{ announcements: dndAnnouncements }}
+        accessibility={{
+          screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
+          announcements: createDndAnnouncements({
+            itemNoun: "task",
+            getLabel: (id) => tasks.find((t) => t.id === id)?.content,
+          }),
+        }}
         measuring={{
           droppable: {
             strategy: MeasuringStrategy.WhileDragging,
