@@ -567,7 +567,7 @@ export function NotesWorkspace() {
             aria-label="Dismiss local storage notice"
             onClick={dismissStorageNotice}
           >
-            <X className="h-3.5 w-3.5" strokeWidth={2.25} />
+            <X className="h-3.5 w-3.5" aria-hidden strokeWidth={2.25} />
           </Button>
         </div>
       )}

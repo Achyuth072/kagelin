@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -322,6 +323,7 @@ export function NoteEditor({
   registerPurgeListener,
 }: NoteEditorProps) {
   const { trigger } = useHaptic();
+  const kbdHintId = useId();
   const [content, setContent] = useState(initialContent);
   const [mode, setMode] = useState<"edit" | "preview">(defaultMode);
   const [hasConflict, setHasConflict] = useState(false);
@@ -555,6 +557,12 @@ export function NoteEditor({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.blur();
+      return;
+    }
     const result = applyMarkdownKey(e.currentTarget, e);
     if (!result) return;
     e.preventDefault();
@@ -613,14 +621,14 @@ export function NoteEditor({
             <button
               type="button"
               onClick={handleReload}
-              className="rounded-md border border-warning-surface-border bg-card px-2.5 py-1.5 sm:px-2 sm:py-1 font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden before:content-[''] rounded-md border border-warning-surface-border bg-card px-2.5 py-1.5 sm:px-2 sm:py-1 font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Reload
             </button>
             <button
               type="button"
               onClick={handleKeepLocal}
-              className="rounded-md border border-warning-surface-border bg-card px-2.5 py-1.5 sm:px-2 sm:py-1 font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden before:content-[''] rounded-md border border-warning-surface-border bg-card px-2.5 py-1.5 sm:px-2 sm:py-1 font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Keep my edits
             </button>
@@ -638,7 +646,7 @@ export function NoteEditor({
           <div
             role="toolbar"
             aria-label="Markdown formatting"
-            className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-lg border border-border/80 bg-card p-0.5"
+            className="flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border/80 bg-card p-0.5"
           >
             {TOOLBAR_ITEMS.map(
               ({ command, label, icon: Icon, dividerAfter }) => (
@@ -649,13 +657,9 @@ export function NoteEditor({
                     title={label}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleToolbarCommand(command)}
-                    className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-md p-2 sm:p-1.5 text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded-md p-2 sm:p-0 text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Icon
-                      className="h-4 w-4 sm:h-3.5 sm:w-3.5"
-                      aria-hidden
-                      strokeWidth={2.25}
-                    />
+                    <Icon className="h-4 w-4" aria-hidden strokeWidth={2.25} />
                   </button>
                   {dividerAfter && (
                     <span
@@ -677,7 +681,7 @@ export function NoteEditor({
             setMode(mode === "edit" ? "preview" : "edit");
           }}
           aria-pressed={mode === "preview"}
-          className="inline-flex min-h-[44px] sm:min-h-0 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 sm:px-2.5 py-1.5 sm:py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-[44px] sm:min-h-0 sm:h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/80 bg-card px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-secondary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {mode === "preview" ? (
             <>
@@ -705,16 +709,23 @@ export function NoteEditor({
           )}
         </div>
       ) : (
-        <textarea
-          ref={textareaRef}
-          aria-label={ariaLabel}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          value={content}
-          onChange={(e) => handleChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          className="min-h-32 sm:min-h-48 flex-1 resize-none rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:outline-none"
-        />
+        <>
+          <span id={kbdHintId} className="sr-only">
+            Press Tab to indent, Shift+Tab to outdent, or Escape to leave the
+            editor.
+          </span>
+          <textarea
+            ref={textareaRef}
+            aria-label={ariaLabel}
+            aria-describedby={kbdHintId}
+            placeholder={placeholder}
+            autoFocus={autoFocus}
+            value={content}
+            onChange={(e) => handleChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="min-h-32 sm:min-h-48 flex-1 resize-none rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:outline-none"
+          />
+        </>
       )}
     </div>
   );

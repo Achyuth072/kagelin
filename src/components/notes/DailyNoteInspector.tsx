@@ -62,9 +62,9 @@ export function DailyNoteInspectorContent({
               onClose();
             }}
             aria-label="Close daily note"
-            className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none"
+            className="relative before:absolute before:-inset-1 sm:before:hidden before:content-[''] h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none"
           >
-            <X className="h-5 w-5 opacity-80" strokeWidth={2.25} />
+            <X className="h-5 w-5 opacity-80" aria-hidden strokeWidth={2.25} />
           </button>
         )}
       </div>

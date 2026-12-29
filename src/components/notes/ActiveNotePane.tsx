@@ -359,7 +359,7 @@ export function ActiveNotePane({
                 onClose();
               }}
               aria-label="Back to notes list"
-              className="md:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative before:absolute before:-inset-0.5 before:content-[''] md:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden strokeWidth={2.25} />
             </button>
@@ -412,7 +412,7 @@ export function ActiveNotePane({
                   setDeleteDialogOpen(true);
                 }}
                 aria-label="Delete note"
-                className="inline-flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="relative before:absolute before:-inset-0.5 md:before:hidden before:content-[''] inline-flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" aria-hidden strokeWidth={2.25} />
               </button>

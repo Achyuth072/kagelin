@@ -506,4 +506,29 @@ describe("NoteEditor", () => {
       screen.getByRole("textbox", { name: /note editor/i }),
     ).not.toHaveFocus();
   });
+
+  it("exits the editor on Escape without trapping keyboard focus (WCAG 2.1.2)", () => {
+    const adapter = makeAdapter();
+    const onParentKeyDown = vi.fn();
+
+    render(
+      <div onKeyDown={onParentKeyDown}>
+        <NoteEditor
+          path="Journal/2026/2026-12-27.md"
+          initialContent="Hello"
+          initialVersion="v1"
+          adapter={adapter}
+          autoFocus
+        />
+      </div>,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: /note editor/i });
+    expect(textarea).toHaveFocus();
+    expect(textarea).toHaveAccessibleDescription(/escape to leave the editor/i);
+
+    fireEvent.keyDown(textarea, { key: "Escape" });
+    expect(textarea).not.toHaveFocus();
+    expect(onParentKeyDown).not.toHaveBeenCalled();
+  });
 });
