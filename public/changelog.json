@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.61.0-preview.4",
+    "date": "2026-12-29",
+    "channel": "preview",
+    "sections": {
+      "Fixed": [
+        "Match sticky note toolbar background to container surface",
+        "Keep mobile note toolbar accessible above virtual keyboard",
+        "Move mobile day ledger below note editor and compact /notes padding",
+        "Cap mobile drawer height above virtual keyboard and compact daily note drawer",
+        "Prevent draft note overwrite, skip empty draft saves, and improve note search and touch targets"
+      ]
+    }
+  },
+  {
     "version": "1.61.0-preview.3",
     "date": "2026-12-28",
     "channel": "preview",
@@ -813,27 +827,6 @@
       ],
       "Fixed": [
         "Align notes row with steps icon column"
-      ]
-    }
-  },
-  {
-    "version": "1.54.0",
-    "date": "2026-11-27",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Redesigned focus mode with keyboard shortcuts and mobile nav",
-        "Enhanced date and time picker drawers with accessible controls",
-        "Custom branded 404 error page and strict transport security"
-      ],
-      "Improved": [
-        "Refined Vim card selection indicator and keyboard navigation",
-        "Enforced touch target sizes and animated focus settings dialog"
-      ],
-      "Fixed": [
-        "Serialized offline mutation queue to prevent sync conflicts",
-        "Preserved local dates across midnight during offline logging",
-        "Reset telemetry consent prompt on sign-out for shared devices"
       ]
     }
   }
