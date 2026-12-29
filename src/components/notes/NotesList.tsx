@@ -202,13 +202,25 @@ export function NotesList({
             className="grid w-full grid-cols-3"
             aria-label="Note type filter"
           >
-            <TabsTrigger value="daily" size="sm">
+            <TabsTrigger
+              value="daily"
+              size="sm"
+              className="before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
+            >
               Daily
             </TabsTrigger>
-            <TabsTrigger value="periodic" size="sm">
+            <TabsTrigger
+              value="periodic"
+              size="sm"
+              className="before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
+            >
               Periodic
             </TabsTrigger>
-            <TabsTrigger value="notes" size="sm">
+            <TabsTrigger
+              value="notes"
+              size="sm"
+              className="before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
+            >
               Notes
             </TabsTrigger>
           </TabsList>

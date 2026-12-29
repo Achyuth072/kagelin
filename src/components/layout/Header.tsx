@@ -141,13 +141,13 @@ export const Header = React.memo(function Header({
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex items-center justify-between h-[var(--mobile-header-height)] px-4 pt-[env(safe-area-inset-top,0px)] border-b bg-sidebar md:hidden">
       <div className="flex items-center gap-1.5 shrink-0">
-        <SidebarTrigger className="h-9 w-9 active:scale-95 transition-[color,background-color,border-color,transform] duration-150 [&_svg]:stroke-[2.25px]" />
+        <SidebarTrigger className="relative h-9 w-9 before:absolute before:-inset-1 md:before:hidden before:content-[''] active:scale-95 transition-[color,background-color,border-color,transform] duration-150 [&_svg]:stroke-[2.25px]" />
         <SyncIndicator />
         {hasNewVersion && (
           <button
             type="button"
             onClick={() => setChangelogOpen(true)}
-            className="flex items-center justify-center gap-1 min-h-9 min-w-9 rounded-lg px-2 py-1.5 text-foreground/70 hover:bg-accent active:scale-95 transition-colors duration-150"
+            className="relative flex items-center justify-center gap-1 min-h-9 min-w-9 rounded-lg px-2 py-1.5 text-foreground/70 hover:bg-accent before:absolute before:-inset-1 md:before:hidden before:content-[''] active:scale-95 transition-colors duration-150"
             aria-label="What's New — new version available"
           >
             <Sparkles className="h-4 w-4 shrink-0" strokeWidth={2.25} />
@@ -165,7 +165,7 @@ export const Header = React.memo(function Header({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 bg-transparent hover:bg-accent/40 active:scale-95 transition-[color,background-color,border-color,transform] duration-150"
+                className="relative h-9 w-9 bg-transparent hover:bg-accent/40 before:absolute before:-inset-1 md:before:hidden before:content-[''] active:scale-95 transition-[color,background-color,border-color,transform] duration-150"
                 onPointerDown={() => trigger("toggle")}
               >
                 <MoreVertical className="h-5 w-5" strokeWidth={2.25} />

@@ -552,7 +552,7 @@ export function NotesWorkspace() {
               <Link
                 href="/settings"
                 prefetch={LINK_PREFETCH}
-                className="font-medium text-foreground underline underline-offset-4 hover:text-brand-text"
+                className="relative inline-block font-medium text-foreground underline underline-offset-4 hover:text-brand-text before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
               >
                 Back up in Settings
               </Link>

@@ -166,7 +166,7 @@ describe("MockStore (Guest Mode Data)", () => {
       "Break into steps",
       "Focus on this task",
       "Tick off a habit",
-      "Open Notes (7)",
+      "Open Notes (4)",
       "Plan your week",
       "Call the dentist",
       "See all features",

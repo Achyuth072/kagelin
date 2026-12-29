@@ -143,10 +143,13 @@ async function dispatchTouch(
           changedTouches: [touch],
         });
       } catch {
+        // WebKit throws on new TouchEvent(); @dnd-kit falls back to clientX/clientY when !(event instanceof TouchEvent).
         event = new Event(type, { bubbles: true, cancelable: true });
         Object.defineProperty(event, "touches", { value: touches });
         Object.defineProperty(event, "targetTouches", { value: touches });
         Object.defineProperty(event, "changedTouches", { value: [touch] });
+        Object.defineProperty(event, "clientX", { value: x });
+        Object.defineProperty(event, "clientY", { value: y });
       }
       target.dispatchEvent(event);
     },
@@ -250,9 +253,11 @@ test.describe("Tasks board on mobile", () => {
     await expect(board).toBeVisible({ timeout: 15000 });
 
     const metrics = await board.evaluate((el) => {
-      const grid = el.closest('[role="grid"]') as HTMLElement | null;
+      const grid = el.parentElement?.closest(
+        '[data-task-list-scroll-container="true"]',
+      ) as HTMLElement | null;
       const firstColumnList = el.querySelector(
-        '[role="row"]',
+        'ul[data-task-list-scroll-container="true"]',
       ) as HTMLElement | null;
       return {
         boardOverflowY: getComputedStyle(el).overflowY,

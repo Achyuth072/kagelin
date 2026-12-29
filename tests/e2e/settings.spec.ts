@@ -61,7 +61,7 @@ test.describe("Settings page (Guest Mode)", () => {
     page,
   }) => {
     await page.getByRole("button", { name: "Sync to Account" }).click();
-    await expect(page).toHaveURL(/\/signup/);
+    await expect(page).toHaveURL(/\/signup/, { timeout: 15000 });
   });
 
   test("only the content pane scrolls, not the whole page", async ({

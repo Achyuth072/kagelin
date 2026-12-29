@@ -101,7 +101,7 @@ function TasksPageHeaderBase({
   ];
 
   return (
-    <div className="flex items-center gap-2.5 sm:gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide touch-pan-x">
+    <div className="flex items-center gap-2.5 sm:gap-3 w-full md:w-auto md:max-w-full md:ml-auto min-w-0 overflow-x-auto scrollbar-hide touch-pan-x py-1.5 -my-1.5 md:py-0 md:my-0">
       <Tabs
         value={activeView}
         onValueChange={(v) => {
@@ -115,7 +115,7 @@ function TasksPageHeaderBase({
         <TabsList>
           <TabsTrigger
             value="list"
-            className="relative min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+            className="relative min-w-9 px-2.5 before:absolute before:-inset-y-1.5 before:-inset-x-1 md:before:hidden before:content-[''] data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
             title="List View (Shift+1)"
           >
             {activeView === "list" && (
@@ -133,7 +133,7 @@ function TasksPageHeaderBase({
           </TabsTrigger>
           <TabsTrigger
             value="board"
-            className="relative min-w-9 px-2.5 data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+            className="relative min-w-9 px-2.5 before:absolute before:-inset-y-1.5 before:-inset-x-1 md:before:hidden before:content-[''] data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
             title="Board View (Shift+2)"
           >
             {activeView === "board" && (
@@ -167,7 +167,7 @@ function TasksPageHeaderBase({
               size="sm"
               aria-label="Filter and sort options"
               className={cn(
-                "p-0 shrink-0 transition-seijaku-fast h-8 w-8 rounded-md",
+                "relative p-0 shrink-0 transition-seijaku-fast h-8 w-8 rounded-md before:absolute before:-inset-1.5 md:before:hidden before:content-['']",
                 isFilterActive ? "hover:bg-accent" : "hover:bg-transparent",
               )}
               onPointerDown={() => trigger("toggle")}

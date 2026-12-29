@@ -491,7 +491,7 @@ export function ActiveNotePane({
             />
           </VaultContext.Provider>
           {descriptor.ledgerRange && (
-            <div className="xl:hidden">
+            <div data-testid="notes-ledger-inline" className="xl:hidden">
               <DayLedgerPanel
                 startDate={descriptor.ledgerRange.startDate}
                 endDate={descriptor.ledgerRange.endDate}
