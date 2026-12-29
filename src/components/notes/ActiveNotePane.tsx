@@ -347,7 +347,7 @@ export function ActiveNotePane({
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
       <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <header className="shrink-0 flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
+        <header className="shrink-0 flex items-center justify-between gap-2 border-b border-border/70 px-4 py-2 md:py-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
@@ -446,17 +446,8 @@ export function ActiveNotePane({
 
         <div
           ref={editorContainerRef}
-          className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4"
+          className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-y-auto px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:py-4 md:pb-4"
         >
-          {descriptor.ledgerRange && (
-            <div className="xl:hidden">
-              <DayLedgerPanel
-                startDate={descriptor.ledgerRange.startDate}
-                endDate={descriptor.ledgerRange.endDate}
-                defaultOpen={false}
-              />
-            </div>
-          )}
           <VaultContext.Provider value={scopedVault}>
             <NoteView
               path={descriptor.path}
@@ -484,6 +475,15 @@ export function ActiveNotePane({
               onDeleted={onDeleted}
             />
           </VaultContext.Provider>
+          {descriptor.ledgerRange && (
+            <div className="xl:hidden">
+              <DayLedgerPanel
+                startDate={descriptor.ledgerRange.startDate}
+                endDate={descriptor.ledgerRange.endDate}
+                defaultOpen={false}
+              />
+            </div>
+          )}
         </div>
       </section>
 
