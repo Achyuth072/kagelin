@@ -178,6 +178,8 @@ CREATE INDEX IF NOT EXISTS notification_queue_claim_idx ON public.notification_q
 CREATE INDEX IF NOT EXISTS notification_queue_user_id_idx ON public.notification_queue (user_id);
 CREATE INDEX IF NOT EXISTS notification_queue_ref_type_created_idx ON public.notification_queue (reference_id, type, created_at DESC) WHERE reference_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS notification_queue_processing_claimed_idx ON public.notification_queue (claimed_at) WHERE status = 'processing';
+CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_briefing_daily_dedup_idx ON public.notification_queue (user_id, type, ((scheduled_at AT TIME ZONE 'UTC')::date)) WHERE type IN ('briefing', 'evening') AND status IN ('pending', 'processing', 'sent');
+CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_habit_reminder_daily_dedup_idx ON public.notification_queue (user_id, reference_id, ((scheduled_at AT TIME ZONE 'UTC')::date)) WHERE type = 'habit_reminder' AND reference_id IS NOT NULL AND status IN ('pending', 'processing', 'sent');
 
 -- =============================================================================
 -- 8. TRIGGERS: Auto-update updated_at
@@ -960,26 +962,55 @@ CREATE POLICY "Users can delete own task_labels" ON task_labels
 
 -- Focus Logs: Users can only access their own logs
 CREATE POLICY "Users can view own focus_logs" ON focus_logs
-  FOR SELECT USING (auth.uid() = user_id);
+  FOR SELECT USING ((select auth.uid()) = user_id);
 CREATE POLICY "Users can insert own focus_logs" ON focus_logs
   FOR INSERT WITH CHECK (
-    auth.uid() = user_id
+    (select auth.uid()) = user_id
     AND (
       task_id IS NULL 
-      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = auth.uid())
+      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = (select auth.uid()))
+    )
+    AND (
+      habit_id IS NULL
+      OR EXISTS (SELECT 1 FROM habits WHERE habits.id = habit_id AND habits.user_id = (select auth.uid()))
     )
   );
 CREATE POLICY "Users can update own focus_logs" ON focus_logs
-  FOR UPDATE USING (auth.uid() = user_id)
+  FOR UPDATE USING ((select auth.uid()) = user_id)
   WITH CHECK (
-    auth.uid() = user_id
+    (select auth.uid()) = user_id
     AND (
       task_id IS NULL 
-      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = auth.uid())
+      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = (select auth.uid()))
+    )
+    AND (
+      habit_id IS NULL
+      OR EXISTS (SELECT 1 FROM habits WHERE habits.id = habit_id AND habits.user_id = (select auth.uid()))
     )
   );
 
--- Push Subscriptions: Users can only access their own subscriptions
+-- Push Subscriptions: Users can only access their own subscriptions (capped at 15 per user)
+CREATE OR REPLACE FUNCTION public.enforce_push_subscription_cap()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF (SELECT count(*) FROM public.push_subscriptions WHERE user_id = NEW.user_id) >= 15 THEN
+    RAISE EXCEPTION 'push_subscriptions limit reached (max 15 per user)'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.enforce_push_subscription_cap() TO authenticated;
+
+DROP TRIGGER IF EXISTS push_subscriptions_cap_check ON public.push_subscriptions;
+CREATE TRIGGER push_subscriptions_cap_check
+  BEFORE INSERT ON public.push_subscriptions
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_push_subscription_cap();
+
 CREATE POLICY "Users can view own push_subscriptions" ON push_subscriptions
   FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own push_subscriptions" ON push_subscriptions
@@ -990,11 +1021,10 @@ CREATE POLICY "Users can update own push_subscriptions" ON push_subscriptions
 CREATE POLICY "Users can delete own push_subscriptions" ON push_subscriptions
   FOR DELETE USING (auth.uid() = user_id);
 
--- Notification Queue: Users can only access their own
+-- Notification Queue: Users can view/update own rows (reseal), but cannot insert directly
+REVOKE INSERT ON public.notification_queue FROM authenticated;
 CREATE POLICY "Users can view own notification_queue" ON notification_queue
   FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can insert own notification_queue" ON notification_queue
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update own notification_queue" ON notification_queue
   FOR UPDATE USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);

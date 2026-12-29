@@ -457,6 +457,14 @@ describe("process-queue", () => {
   it("uses targeted notification_queue indexes and UNION ALL claim ordering", () => {
     expect(schemaSql).toContain("notification_queue_ref_type_created_idx");
     expect(schemaSql).toContain("notification_queue_processing_claimed_idx");
+    expect(schemaSql).toContain("notification_queue_briefing_daily_dedup_idx");
+    expect(schemaSql).toContain(
+      "notification_queue_habit_reminder_daily_dedup_idx",
+    );
+    expect(schemaSql).toContain(
+      "REVOKE INSERT ON public.notification_queue FROM authenticated",
+    );
+    expect(schemaSql).toContain("enforce_push_subscription_cap");
     const claimBody = functionBody(schemaSql, "public.claim_due_notifications");
     expect(claimBody).toContain("UNION ALL");
     expect(claimBody).toContain("ORDER BY c.due_at");
