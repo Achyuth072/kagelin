@@ -67,7 +67,7 @@ describe("addMeetKagelinProject", () => {
         .filter((t) => t.project_id === project.id);
       const steps = tasks.filter((t) => !t.parent_id);
       expect(steps.map((t) => t.content)).toContain("Break into steps");
-      expect(steps).toHaveLength(9);
+      expect(steps).toHaveLength(10);
 
       const parent = steps.find((t) => t.content === "Break into steps")!;
       expect(tasks.filter((t) => t.parent_id === parent.id)).toHaveLength(2);
@@ -117,7 +117,7 @@ describe("addMeetKagelinProject", () => {
         expect(mockStore.getProjects()).toHaveLength(1);
         expect(
           mockStore.getTasks().filter((t) => t.project_id === clientId),
-        ).toHaveLength(11);
+        ).toHaveLength(12);
       } finally {
         spy.mockRestore();
       }
@@ -244,7 +244,7 @@ describe("addMeetKagelinProject", () => {
       const projectRow = raw.rawRows("projects")[0];
       expect(isCiphertext(projectRow.name as string)).toBe(true);
       const taskRows = raw.rawRows("tasks");
-      expect(taskRows).toHaveLength(11);
+      expect(taskRows).toHaveLength(12);
       for (const row of taskRows) {
         expect(row.project_id).toBe(project.id);
         expect(isCiphertext(row.content as string)).toBe(true);
