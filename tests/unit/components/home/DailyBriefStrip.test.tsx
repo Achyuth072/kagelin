@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DailyBriefStrip } from "@/components/home/DailyBriefStrip";
 import { HomeClient } from "@/components/home/HomeClient";
 import { useUiStore } from "@/lib/store/uiStore";
+import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import { ENTRY_VALUE_DONE, type HabitWithEntries } from "@/lib/types/habit";
@@ -90,7 +91,11 @@ describe("DailyBriefStrip", () => {
     mockHabits = [];
     mockEvents = [];
     mockFocusCount = 0;
-    useUiStore.setState({ showDailyBrief: true, timeFormat: "24h" });
+    useUiStore.setState({
+      showDailyBrief: true,
+      timeFormat: "24h",
+      activeDailyNoteDate: null,
+    });
   });
 
   it("renders 3 pills with empty-state copy and zero habit or streak text", () => {
@@ -490,5 +495,52 @@ describe("DailyBriefStrip", () => {
     expect(
       screen.queryByTestId("daily-capacity-indicator"),
     ).not.toBeInTheDocument();
+  });
+
+  it("toggles activeDailyNoteDate to today's local YYYY-MM-DD and shows a saved dot when today is in savedDailyNoteDates", () => {
+    const todayKey = format(new Date(), "yyyy-MM-dd");
+    const makeVaultValue = (dates: ReadonlySet<string>): VaultContextValue => ({
+      adapter: null,
+      status: "ready",
+      ownerScope: "guest",
+      savedDailyNoteDates: dates,
+      markDailyNoteDate: vi.fn(),
+      replaceSavedDailyNoteDates: vi.fn(),
+      registerPurgeListener: vi.fn(() => () => undefined),
+    });
+
+    const { rerender } = renderWithQuery(
+      <VaultContext.Provider value={makeVaultValue(new Set())}>
+        <DailyBriefStrip />
+      </VaultContext.Provider>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Daily Note" });
+    expect(trigger).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByTestId("daily-note-saved-dot"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(useUiStore.getState().activeDailyNoteDate).toBe(todayKey);
+
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <VaultContext.Provider value={makeVaultValue(new Set([todayKey]))}>
+          <DailyBriefStrip />
+        </VaultContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    const activeTrigger = screen.getByRole("button", { name: "Daily Note" });
+    expect(activeTrigger).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("daily-note-saved-dot")).toBeInTheDocument();
+
+    fireEvent.click(activeTrigger);
+    expect(useUiStore.getState().activeDailyNoteDate).toBeNull();
   });
 });

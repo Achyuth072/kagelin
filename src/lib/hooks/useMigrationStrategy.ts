@@ -14,11 +14,120 @@ import {
   stripDemoData,
   type GuestData,
 } from "@/lib/mock/mock-store";
+import {
+  clearDailyDatesCache,
+  getVaultOwnerScope,
+  loadSavedDailyNoteDates,
+  saveSavedDailyNoteDates,
+} from "@/lib/vault/daily-dates-cache";
+import {
+  OpfsVaultAdapter,
+  isOpfsAvailable,
+  removeOpfsVault,
+} from "@/lib/vault/opfs-adapter";
+import {
+  appendPathSuffix,
+  foldVaultPath,
+  parseDailyNoteDate,
+} from "@/lib/vault/paths";
 import pkg from "../../../package.json";
 
 // Stuck-retry UI threshold only; never gates step execution.
 const FAILURE_COUNT_KEY = "kanso_migration_failure_count";
 const STUCK_AFTER_FAILURES = 2;
+
+async function hasGuestVaultFiles(): Promise<boolean> {
+  if (!isOpfsAvailable()) return false;
+  try {
+    const guestVault = new OpfsVaultAdapter({ kind: "guest" });
+    return (await guestVault.listFiles()).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function buildMigratedPath(path: string, dateSuffix: string): string {
+  return appendPathSuffix(path, ` (migrated ${dateSuffix})`);
+}
+
+function migratedCandidatePath(basePath: string, suffix: number): string {
+  return suffix === 1 ? basePath : appendPathSuffix(basePath, `-${suffix}`);
+}
+
+async function migrateGuestVault(userId: string): Promise<number> {
+  if (!isOpfsAvailable()) return 0;
+
+  const guestVault = new OpfsVaultAdapter({ kind: "guest" });
+  const guestFiles = await guestVault.listFiles();
+  if (guestFiles.length === 0) return 0;
+
+  const accountVault = new OpfsVaultAdapter({ kind: "account", userId });
+  const existingFiles = await accountVault.listFiles();
+  const existingByFoldedPath = new Map(
+    existingFiles.map((meta) => [foldVaultPath(meta.path), meta]),
+  );
+  const dateSuffix = new Date().toISOString().slice(0, 10);
+
+  // Copy all files before deleting anything so reload retries stay lossless.
+  for (const guestMeta of guestFiles) {
+    const guestRead = await guestVault.readFile(guestMeta.path);
+    if (!guestRead) continue;
+
+    const existing = existingByFoldedPath.get(foldVaultPath(guestMeta.path));
+    if (existing) {
+      if (existing.version === guestRead.meta.version) continue;
+
+      const migratedBase = buildMigratedPath(guestMeta.path, dateSuffix);
+      let destPath: string | null = null;
+      for (let suffix = 1; ; suffix += 1) {
+        const candidate = migratedCandidatePath(migratedBase, suffix);
+        const existingCopy = existingByFoldedPath.get(foldVaultPath(candidate));
+        if (!existingCopy) {
+          destPath = candidate;
+          break;
+        }
+        if (existingCopy.version === guestRead.meta.version) break;
+      }
+      if (destPath) {
+        const written = await accountVault.writeFile(
+          destPath,
+          guestRead.content,
+          { ifNoneMatch: true },
+        );
+        existingByFoldedPath.set(foldVaultPath(written.path), written);
+      }
+      continue;
+    }
+
+    const written = await accountVault.writeFile(
+      guestMeta.path,
+      guestRead.content,
+      { ifNoneMatch: true },
+    );
+    existingByFoldedPath.set(foldVaultPath(written.path), written);
+  }
+
+  for (const guestMeta of guestFiles) {
+    await guestVault.deleteFile(guestMeta.path);
+  }
+  await removeOpfsVault({ kind: "guest" }).catch(() => {});
+  await clearDailyDatesCache(getVaultOwnerScope({ kind: "guest" }));
+
+  // Seed the target account's daily-dates-cache so migrated Daily Notes
+  // show ink dots on /calendar and Home without requiring OPFS boot reads.
+  const accountScope = getVaultOwnerScope({ kind: "account", userId });
+  const migratedDailyDates = new Set(
+    await loadSavedDailyNoteDates(accountScope),
+  );
+  for (const meta of existingByFoldedPath.values()) {
+    const dailyDate = parseDailyNoteDate(meta.path);
+    if (dailyDate) migratedDailyDates.add(dailyDate);
+  }
+  if (migratedDailyDates.size > 0) {
+    await saveSavedDailyNoteDates(accountScope, migratedDailyDates);
+  }
+  return guestFiles.length;
+}
 
 function hasRealContent(data: GuestData): boolean {
   return (
@@ -82,8 +191,9 @@ export function useMigrationStrategy() {
     }
 
     const guestDataStr = localStorage.getItem(GUEST_DATA_STORAGE_KEY);
+    const hasVaultFiles = await hasGuestVaultFiles();
 
-    if (!guestDataStr) {
+    if (!guestDataStr && !hasVaultFiles) {
       return;
     }
 
@@ -91,6 +201,23 @@ export function useMigrationStrategy() {
 
     try {
       setIsMigrating(true);
+
+      // Migrate OPFS vault independently of GUEST_DATA_STORAGE_KEY, hasRealContent, and hasExistingContent.
+      const migratedVaultCount = hasVaultFiles
+        ? await migrateGuestVault(user.id)
+        : 0;
+
+      if (!guestDataStr) {
+        migrationIntent.clear();
+        localStorage.removeItem("kanso_guest_mode");
+        localStorage.removeItem(FAILURE_COUNT_KEY);
+        document.cookie = "kanso_guest_mode=; path=/; max-age=0";
+        setMigrationStuck(false);
+        if (migratedVaultCount > 0) {
+          notify.success("Local notes moved to your account.");
+        }
+        return;
+      }
 
       let guestData = await migrationSnapshot.load(user.id);
 
@@ -106,6 +233,10 @@ export function useMigrationStrategy() {
           localStorage.removeItem("kanso_guest_mode");
           localStorage.removeItem(FAILURE_COUNT_KEY);
           document.cookie = "kanso_guest_mode=; path=/; max-age=0";
+          setMigrationStuck(false);
+          if (migratedVaultCount > 0) {
+            notify.success("Local notes moved to your account.");
+          }
           return;
         }
 
@@ -142,6 +273,10 @@ export function useMigrationStrategy() {
           localStorage.removeItem(GUEST_DATA_STORAGE_KEY);
           localStorage.removeItem(FAILURE_COUNT_KEY);
           document.cookie = "kanso_guest_mode=; path=/; max-age=0";
+          setMigrationStuck(false);
+          if (migratedVaultCount > 0) {
+            notify.success("Local notes moved to your account.");
+          }
           setIsMigrating(false);
           return;
         }
@@ -420,9 +555,10 @@ export function useMigrationStrategy() {
 
   useEffect(() => {
     if (selfHosted) return;
+    if (!user || user.id === "guest" || isGuestMode) return;
     const hasGuestData = localStorage.getItem(GUEST_DATA_STORAGE_KEY) !== null;
-    if (user && user.id !== "guest" && !isGuestMode && hasGuestData) {
-      migrate();
+    if (hasGuestData || migrationIntent.isFor(user.id)) {
+      void migrate();
     }
   }, [selfHosted, user, isGuestMode, migrate]);
 

@@ -1,4 +1,10 @@
-import { addDays, isSameDay, parseISO, startOfDay } from "date-fns";
+import {
+  addDays,
+  eachDayOfInterval,
+  isSameDay,
+  parseISO,
+  startOfDay,
+} from "date-fns";
 import type { Task } from "@/lib/types/task";
 import type { CalendarEvent } from "@/lib/types/calendar-event";
 import { isOverdue } from "@/components/tasks/task-utils";
@@ -84,18 +90,35 @@ export interface DayCapacitySummary {
   capacityMinutes: number;
 }
 
+export interface DayCapacityOptions {
+  includeArchived?: boolean;
+}
+
+export interface RangeCapacityOptions extends DayCapacityOptions {
+  dailyCapacityHours?: number;
+}
+
+export function isVirtualHabitBlock(
+  event: Pick<CalendarEvent, "metadata">,
+): boolean {
+  return event.metadata?.isVirtualHabitBlock === true;
+}
+
 export function deriveDayCapacitySummary(
   events: CalendarEvent[],
   currentTime: Date,
   dailyCapacityHours: number,
+  options: DayCapacityOptions = {},
 ): DayCapacitySummary {
+  const { includeArchived = false } = options;
   const dayStart = startOfDay(currentTime);
   const dayStartMs = dayStart.getTime();
   const dayEndMs = addDays(dayStart, 1).getTime();
 
   const clipped: Array<[number, number]> = [];
   for (const event of events) {
-    if (event.is_archived || event.all_day) continue;
+    if ((!includeArchived && event.is_archived) || event.all_day) continue;
+    if (isVirtualHabitBlock(event)) continue;
     const start = parseISO(event.start_time);
     const end = parseISO(event.end_time);
     const startMs = start.getTime();
@@ -142,6 +165,42 @@ export function deriveDayCapacitySummary(
     openMinutes,
     capacityMinutes,
   };
+}
+
+export function deriveRangeCapacitySummary(
+  startDate: string,
+  endDate: string,
+  events: CalendarEvent[],
+  options: RangeCapacityOptions = {},
+): DayCapacitySummary {
+  const start = parseISO(startDate);
+  const end = parseISO(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return { meetingMinutes: 0, openMinutes: 0, capacityMinutes: 0 };
+  }
+  const startDay = startOfDay(start);
+  const endDay = startOfDay(end);
+  if (startDay > endDay) {
+    return { meetingMinutes: 0, openMinutes: 0, capacityMinutes: 0 };
+  }
+
+  const dailyCapacityHours = options.dailyCapacityHours ?? 0;
+  const includeArchived = options.includeArchived ?? false;
+
+  let meetingMinutes = 0;
+  let openMinutes = 0;
+  let capacityMinutes = 0;
+
+  for (const day of eachDayOfInterval({ start: startDay, end: endDay })) {
+    const summary = deriveDayCapacitySummary(events, day, dailyCapacityHours, {
+      includeArchived,
+    });
+    meetingMinutes += summary.meetingMinutes;
+    openMinutes += summary.openMinutes;
+    capacityMinutes += summary.capacityMinutes;
+  }
+
+  return { meetingMinutes, openMinutes, capacityMinutes };
 }
 
 export function formatDurationMinutes(totalMinutes: number): string {

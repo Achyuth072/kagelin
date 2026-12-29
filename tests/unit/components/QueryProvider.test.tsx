@@ -390,4 +390,69 @@ describe("QueryProvider", () => {
       clientRef.current?.getDefaultOptions().queries?.refetchOnWindowFocus,
     ).toBe(true);
   });
+
+  it("excludes ['vault', ...] queries from REACT_QUERY_OFFLINE_CACHE persistence", async () => {
+    vi.useFakeTimers();
+    localStorage.setItem("kanso_guest_mode", "true");
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase(null) as unknown as ReturnType<typeof createClient>,
+    );
+
+    const clientRef: { current?: QueryClient } = {};
+
+    function VaultAndTaskProbe({
+      onClient,
+    }: {
+      onClient: (c: QueryClient) => void;
+    }) {
+      const client = useQueryClient();
+      useEffect(() => {
+        onClient(client);
+      }, [client, onClient]);
+      return null;
+    }
+
+    render(
+      <QueryProvider>
+        <VaultAndTaskProbe
+          onClient={(c) => {
+            clientRef.current = c;
+          }}
+        />
+      </QueryProvider>,
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      clientRef.current?.setQueryData(
+        ["tasks"],
+        [{ id: "t-1", content: "ok" }],
+      );
+      clientRef.current?.setQueryData(
+        ["vault", "note", "Journal/2026/2026-12-27.md"],
+        {
+          content: "Private local note",
+        },
+      );
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+      await Promise.resolve();
+    });
+
+    vi.useRealTimers();
+
+    const persisted = idbStore.get("REACT_QUERY_OFFLINE_CACHE") as
+      | { clientState?: { queries?: Array<{ queryKey: unknown[] }> } }
+      | undefined;
+    const keys = (persisted?.clientState?.queries ?? []).map((q) => q.queryKey);
+    expect(keys).toContainEqual(["tasks"]);
+    expect(keys.some((key) => Array.isArray(key) && key[0] === "vault")).toBe(
+      false,
+    );
+  });
 });

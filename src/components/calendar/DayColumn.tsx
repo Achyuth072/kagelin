@@ -4,6 +4,7 @@ import { format, isSameDay } from "date-fns";
 import { useDroppable } from "@dnd-kit/core";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { Check } from "lucide-react";
+import { DailyNoteTriggerButton } from "./DailyNoteTriggerButton";
 import { cn } from "@/lib/utils";
 import {
   HOUR_HEIGHT,
@@ -33,7 +34,9 @@ interface DayColumnProps {
   } | null;
   className?: string;
   style?: React.CSSProperties;
+  hasDailyNote?: boolean;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
 }
 
@@ -43,16 +46,19 @@ export function DayColumn({
   dragPreview,
   className,
   style,
+  hasDailyNote = false,
   onDateNumberClick,
+  onDailyNoteClick,
   onEventClick,
 }: DayColumnProps) {
   const { formatTime } = useTimeFormat();
   const isToday = isSameDay(column.date, new Date());
+  const dateKey = format(column.date, "yyyy-MM-dd");
   const { visible: visibleEvents, overflowClusters } = partitionOverflowEvents(
     column.events,
     columnWidth,
   );
-  const droppableId = `day-column:${format(column.date, "yyyy-MM-dd")}`;
+  const droppableId = `day-column:${dateKey}`;
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: droppableId,
     data: { type: "day-column", date: column.date },
@@ -61,7 +67,7 @@ export function DayColumn({
   return (
     <div
       data-testid="day-column"
-      data-date={format(column.date, "yyyy-MM-dd")}
+      data-date={dateKey}
       data-today={isToday}
       className={cn("relative", isToday && "bg-brand/[0.09]", className)}
       style={style}
@@ -93,6 +99,14 @@ export function DayColumn({
         >
           {format(column.date, "d")}
         </button>
+        {onDailyNoteClick && (
+          <DailyNoteTriggerButton
+            dateKey={dateKey}
+            hasDailyNote={hasDailyNote}
+            onClick={() => onDailyNoteClick(column.date)}
+            className="absolute top-1 right-0.5 md:top-1.5 md:right-1.5"
+          />
+        )}
       </div>
 
       <div

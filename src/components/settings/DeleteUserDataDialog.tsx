@@ -67,8 +67,8 @@ export function DeleteUserDataDialog({
 
   const title = isGuestMode ? "Delete All Data" : "Delete Cloud Data";
   const description = isGuestMode
-    ? "This action is permanent and cannot be undone. All your local habits, tasks, and settings will be permanently erased."
-    : "This action is permanent and cannot be undone. All your habits, tasks, and cloud settings will be permanently erased from our servers.";
+    ? "This action is permanent and cannot be undone. All your local habits, tasks, and settings will be permanently erased. Your local Vault notes are untouched and can be managed in Settings → Backup & Sync."
+    : "This action is permanent and cannot be undone. All your habits, tasks, and cloud settings will be permanently erased from our servers. Your local Vault notes are untouched and can be managed in Settings → Backup & Sync.";
 
   const content = (
     <div className="space-y-4 py-2">

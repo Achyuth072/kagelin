@@ -10,9 +10,11 @@ import React, {
 import { addDays, format } from "date-fns";
 import {
   Archive,
+  BookOpen,
   Calendar,
   CalendarArrowUp,
   Check,
+  ChevronDown,
   Clock,
   Plus,
   Repeat,
@@ -28,7 +30,10 @@ import {
 } from "@/components/ui/responsive-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
+import { NoteView } from "@/components/notes/NoteView";
 import { ReadableText } from "@/components/encryption/ReadableText";
+import { dailyNotePath } from "@/lib/vault/paths";
 import { buildLogWinInput } from "@/components/tasks/LogWinPopover";
 import {
   FirstStepForm,
@@ -131,6 +136,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   );
   const [stepFormOpen, setStepFormOpen] = useState(false);
   const [stepInput, setStepInput] = useState("");
+  const [reflectionOpen, setReflectionOpen] = useState(false);
 
   const prevOpenRef = useRef(false);
 
@@ -154,6 +160,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       );
       setStepFormOpen(false);
       setStepInput("");
+      setReflectionOpen(false);
       prevOpenRef.current = true;
     }
   }, [open, tasks, tasksLoading, now]);
@@ -478,11 +485,14 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
 
       {step === 1 && (
         <StepOneReview
+          todayKey={todayKey}
           completedToday={completedToday}
           loggedWins={pendingLoggedWins}
           focusMinutes={focusMinutes}
           pendingHabits={pendingHabits}
           winInput={winInput}
+          reflectionOpen={reflectionOpen}
+          onToggleReflection={() => setReflectionOpen((prev) => !prev)}
           onWinInputChange={setWinInput}
           onLogWinSubmit={handleLogWinSubmit}
           onCheckOffHabit={handleCheckOffHabit}
@@ -531,11 +541,14 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
 }
 
 interface StepOneReviewProps {
+  todayKey: string;
   completedToday: Task[];
   loggedWins: string[];
   focusMinutes: number;
   pendingHabits: ReturnType<typeof selectHabitsToday>["items"];
   winInput: string;
+  reflectionOpen: boolean;
+  onToggleReflection: () => void;
   onWinInputChange: (value: string) => void;
   onLogWinSubmit: (e: React.FormEvent) => void;
   onCheckOffHabit: (habit: HabitWithEntries) => void;
@@ -543,11 +556,14 @@ interface StepOneReviewProps {
 }
 
 function StepOneReview({
+  todayKey,
   completedToday,
   loggedWins,
   focusMinutes,
   pendingHabits,
   winInput,
+  reflectionOpen,
+  onToggleReflection,
   onWinInputChange,
   onLogWinSubmit,
   onCheckOffHabit,
@@ -668,6 +684,38 @@ function StepOneReview({
             </Button>
           </div>
         </form>
+
+        <div className="space-y-2 border-t border-border/60 pt-4">
+          <button
+            type="button"
+            aria-expanded={reflectionOpen}
+            onClick={onToggleReflection}
+            className="flex w-full items-center justify-between gap-2 rounded-lg border border-border/80 bg-secondary/40 px-3 py-2 text-left text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+          >
+            <span className="flex items-center gap-2">
+              <BookOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+              <span>Add a daily reflection…</span>
+            </span>
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 transition-transform duration-200",
+                reflectionOpen && "rotate-180",
+              )}
+              strokeWidth={2.25}
+            />
+          </button>
+          <CollapsibleReveal open={reflectionOpen}>
+            <div className="pt-2">
+              <NoteView
+                path={dailyNotePath(todayKey)}
+                dailyDate={todayKey}
+                showLedger={false}
+                toolbarBgClassName="bg-card"
+                placeholder="Write a brief reflection on today…"
+              />
+            </div>
+          </CollapsibleReveal>
+        </div>
       </div>
 
       <div className="px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-border/80 bg-background flex items-center justify-end">

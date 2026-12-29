@@ -4,9 +4,11 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { buildSettingsSectionHref } from "@/lib/settings/sections";
 import { useTheme } from "next-themes";
-import { parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
+  BookOpen,
   CalendarIcon,
+  FileText,
   HomeIcon,
   CheckCircle2,
   ClipboardCopy,
@@ -107,6 +109,13 @@ import {
   useDeleteTask,
 } from "@/lib/hooks/useTaskMutations";
 import { useTimerStore } from "@/lib/store/timerStore";
+import { dailyNotePath } from "@/lib/vault/paths";
+import { parseFrontmatter } from "@/lib/vault/frontmatter";
+import { useOptionalVault } from "@/lib/vault/provider";
+import { matchVaultMetadata } from "@/lib/vault/search";
+import { createStandaloneNote } from "@/lib/vault/standalone";
+import type { VaultFileMeta } from "@/lib/vault/types";
+import { parseNoteDescriptor } from "@/components/notes/NotesList";
 
 interface CommandMenuProps {
   open: boolean;
@@ -153,7 +162,7 @@ function buildQuickTaskCreateInput(draft: ParsedTaskDraft, clientId: string) {
   };
 }
 
-type CaptureMode = "task" | "event" | "habit";
+type CaptureMode = "task" | "event" | "habit" | "note";
 
 function parseCaptureMode(trimmedStart: string): {
   mode: CaptureMode;
@@ -167,6 +176,10 @@ function parseCaptureMode(trimmedStart: string): {
   const habitMatch = /^>h(?:abit)?\s+([\s\S]*)$/i.exec(trimmedStart);
   if (habitMatch) {
     return { mode: "habit", raw: habitMatch[1] };
+  }
+  const noteMatch = /^>n(?:ote)?\s+([\s\S]*)$/i.exec(trimmedStart);
+  if (noteMatch) {
+    return { mode: "note", raw: noteMatch[1] };
   }
   return { mode: "task", raw: trimmedStart.slice(1).trimStart() };
 }
@@ -188,18 +201,115 @@ function CommandSearchResults({
   const { data: tasks = [] } = useTasks();
   const { data: habits = [] } = useHabits();
   const events = useCalendarEventsList();
+  const vault = useOptionalVault();
+  const [vaultFiles, setVaultFiles] = React.useState<VaultFileMeta[]>([]);
+  const [noteTitleByPath, setNoteTitleByPath] = React.useState<
+    Record<string, string>
+  >({});
+  const [remoteNoteHits, setRemoteNoteHits] = React.useState<
+    Array<{ path: string; title: string }>
+  >([]);
+
+  React.useEffect(() => {
+    const adapter = vault?.adapter;
+    if (!adapter || vault.status !== "ready") return;
+    let cancelled = false;
+    void adapter
+      .listFiles()
+      .then((listed) => {
+        if (cancelled) return;
+        setVaultFiles(listed);
+        // Hydrate standalone frontmatter titles locally; skip on remote REST adapters
+        // that provide server-side search to avoid N+1 GET requests.
+        if (adapter.search || typeof adapter.readFile !== "function") return;
+        const standalone = listed
+          .filter(
+            (f) =>
+              f.kind === "note" &&
+              f.path.startsWith("Notes/") &&
+              f.path.endsWith(".md"),
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          .slice(0, 50);
+        if (standalone.length === 0) return;
+        void Promise.all(
+          standalone.map(async (file) => {
+            const res = await adapter.readFile(file.path).catch(() => null);
+            const title = res
+              ? parseFrontmatter(res.content).frontmatter.title?.trim()
+              : undefined;
+            return title ? ([file.path, title] as const) : null;
+          }),
+        ).then((entries) => {
+          if (cancelled) return;
+          const next: Record<string, string> = {};
+          for (const entry of entries) {
+            if (entry) next[entry[0]] = entry[1];
+          }
+          setNoteTitleByPath(next);
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setVaultFiles([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [vault?.adapter, vault?.status, vault?.vaultRevision]);
 
   const trimmed = search.trim();
   const lower = trimmed.toLowerCase();
   const isTaskOnly = lower.startsWith("t:");
   const isHabitOnly = lower.startsWith("h:");
   const isEventOnly = lower.startsWith("e:");
-  const hasTypePrefix = isTaskOnly || isHabitOnly || isEventOnly;
+  const isNoteOnly = lower.startsWith("n:");
+  const hasTypePrefix = isTaskOnly || isHabitOnly || isEventOnly || isNoteOnly;
   const rawTerm = hasTypePrefix ? trimmed.slice(2).trim() : trimmed;
   const searchTerm = rawTerm.toLowerCase();
 
+  React.useEffect(() => {
+    const adapter = vault?.adapter;
+    if (
+      !adapter?.search ||
+      vault?.status !== "ready" ||
+      !rawTerm ||
+      isTaskOnly ||
+      isHabitOnly ||
+      isEventOnly
+    ) {
+      setRemoteNoteHits([]);
+      return;
+    }
+    let cancelled = false;
+    void adapter
+      .search(rawTerm)
+      .then((hits) => {
+        if (cancelled) return;
+        setRemoteNoteHits(
+          hits.slice(0, MAX_SEARCH_RESULTS_PER_GROUP).map((hit) => ({
+            path: hit.path,
+            title: hit.title,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteNoteHits([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    vault?.adapter,
+    vault?.status,
+    vault?.vaultRevision,
+    rawTerm,
+    isTaskOnly,
+    isHabitOnly,
+    isEventOnly,
+  ]);
+
   const filteredTasks =
-    isHabitOnly || isEventOnly
+    isHabitOnly || isEventOnly || isNoteOnly
       ? []
       : !searchTerm
         ? tasks.slice(0, MAX_SEARCH_RESULTS_PER_GROUP)
@@ -210,7 +320,7 @@ function CommandSearchResults({
             .slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
 
   const filteredHabits =
-    isTaskOnly || isEventOnly
+    isTaskOnly || isEventOnly || isNoteOnly
       ? []
       : !searchTerm
         ? habits.slice(0, MAX_SEARCH_RESULTS_PER_GROUP)
@@ -221,7 +331,7 @@ function CommandSearchResults({
             .slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
 
   const filteredEvents =
-    isTaskOnly || isHabitOnly
+    isTaskOnly || isHabitOnly || isNoteOnly
       ? []
       : !searchTerm
         ? events.slice(0, MAX_SEARCH_RESULTS_PER_GROUP)
@@ -230,6 +340,52 @@ function CommandSearchResults({
               (event.title ?? "").toLowerCase().includes(searchTerm),
             )
             .slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
+
+  const noteTitles: Record<string, string> = {};
+  for (const file of vaultFiles) {
+    const hydratedTitle = noteTitleByPath[file.path];
+    const desc = parseNoteDescriptor(
+      file.path,
+      hydratedTitle ? { title: hydratedTitle } : undefined,
+    );
+    if (desc) noteTitles[file.path] = desc.title;
+  }
+
+  const filteredNotes =
+    isTaskOnly || isHabitOnly || isEventOnly
+      ? []
+      : !searchTerm
+        ? vaultFiles
+            .filter((file) => file.kind === "note" && file.path.endsWith(".md"))
+            .sort(
+              (a, b) =>
+                b.updatedAt.localeCompare(a.updatedAt) ||
+                b.path.localeCompare(a.path),
+            )
+            .slice(0, MAX_SEARCH_RESULTS_PER_GROUP)
+            .map((file) => ({
+              path: file.path,
+              title: noteTitles[file.path] || file.path,
+            }))
+        : (() => {
+            const localHits = matchVaultMetadata(
+              vaultFiles,
+              rawTerm,
+              noteTitles,
+            ).map((hit) => ({ path: hit.path, title: hit.title }));
+            if (remoteNoteHits.length === 0) {
+              return localHits.slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
+            }
+            const seen = new Set(localHits.map((h) => h.path));
+            const merged = [...localHits];
+            for (const hit of remoteNoteHits) {
+              if (!seen.has(hit.path)) {
+                seen.add(hit.path);
+                merged.push(hit);
+              }
+            }
+            return merged.slice(0, MAX_SEARCH_RESULTS_PER_GROUP);
+          })();
 
   const taskItems = filteredTasks.map((task) => (
     <CommandItem
@@ -300,6 +456,39 @@ function CommandSearchResults({
     </CommandItem>
   ));
 
+  const noteItems = filteredNotes.map((note) => {
+    const stem = note.path
+      .slice(note.path.lastIndexOf("/") + 1)
+      .replace(/\.md$/i, "");
+    const spacedStem = stem.replace(/[-_]+/g, " ");
+    return (
+      <CommandItem
+        key={note.path}
+        value={`note-${note.path} ${note.title}`}
+        keywords={[
+          note.title,
+          note.path,
+          stem,
+          spacedStem,
+          `n:${note.title}`,
+          `n: ${note.title}`,
+          `n:${stem}`,
+          `n: ${stem}`,
+          `n:${spacedStem}`,
+          `n: ${spacedStem}`,
+        ]}
+        onSelect={() =>
+          runCommand(() => {
+            router.push(`/notes?path=${encodeURIComponent(note.path)}`);
+          })
+        }
+      >
+        <FileText strokeWidth={2.25} />
+        <span>{note.title}</span>
+      </CommandItem>
+    );
+  });
+
   if (search.length === 0) return null;
 
   return (
@@ -312,6 +501,9 @@ function CommandSearchResults({
       )}
       {eventItems.length > 0 && (
         <CommandGroup heading="Events">{eventItems}</CommandGroup>
+      )}
+      {noteItems.length > 0 && (
+        <CommandGroup heading="Notes">{noteItems}</CommandGroup>
       )}
     </>
   );
@@ -332,6 +524,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { user, signOut, isGuestMode } = useAuth();
   const { toggleSidebar } = useSidebar();
   const pip = useOptionalPiP();
+  const vault = useOptionalVault();
   const isPiPActive = pip?.isPiPActive ?? false;
   const openPiP = pip?.openPiP ?? (async () => null);
   const closePiP = pip?.closePiP ?? (() => {});
@@ -412,7 +605,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     captureMode === null &&
     trimmedSearch.length > 0 &&
     !lowerSearch.startsWith("h:") &&
-    !lowerSearch.startsWith("e:");
+    !lowerSearch.startsWith("e:") &&
+    !lowerSearch.startsWith("n:");
 
   const handleLogWin = (content: string) => {
     const trimmed = content.trim();
@@ -422,6 +616,48 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     setIsLogWinMode(false);
     setSearch("");
     onOpenChange(false);
+  };
+
+  const handleCreateNewNote = () => {
+    const adapter = vault?.adapter;
+    if (!adapter || vault.status !== "ready") {
+      notify.error("Local note storage is unavailable");
+      return;
+    }
+    router.push("/notes?new=1");
+  };
+
+  const handleCreateQuickNote = async (
+    inputText: string,
+    keepOpen: boolean,
+  ) => {
+    const cleanTitle = inputText.trim();
+    if (!cleanTitle) {
+      if (!keepOpen) {
+        runCommand(() => handleCreateNewNote());
+      }
+      return;
+    }
+    const adapter = vault?.adapter;
+    if (!adapter || vault.status !== "ready") {
+      notify.error("Local note storage is unavailable");
+      return;
+    }
+    try {
+      await createStandaloneNote(adapter, undefined, cleanTitle, "");
+      vault.notifyVaultChanged?.();
+      notify.success("Note created");
+      if (keepOpen) {
+        setSearch(">n ");
+      } else {
+        setSearch("");
+        onOpenChange(false);
+      }
+    } catch (err) {
+      notify.error(
+        err instanceof Error ? err.message : "Failed to create note",
+      );
+    }
   };
 
   const handleSearchChange = (value: string) => {
@@ -701,6 +937,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         handleCreateQuickEvent(rawQuickCapture, true);
       } else if (captureMode === "habit") {
         handleCreateQuickHabit(rawQuickCapture, true);
+      } else if (captureMode === "note") {
+        void handleCreateQuickNote(rawQuickCapture, true);
       } else if (captureMode === "task") {
         handleCreateQuickTask(rawQuickCapture, true);
       }
@@ -802,9 +1040,11 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     ? "Lunch tomorrow 1-2pm weekly..."
                     : captureMode === "habit"
                       ? "Read 20m daily at 8am..."
-                      : isMobile
-                        ? "Type a command or search..."
-                        : "Type a command or search, > task, >e event, >h habit, or t:, h:, e:..."
+                      : captureMode === "note"
+                        ? "Meeting notes..."
+                        : isMobile
+                          ? "Type a command or search..."
+                          : "Type a command or search, > task, >e event, >h habit, >n note, or t:, h:, e:, n:..."
             }
             value={search}
             onValueChange={handleSearchChange}
@@ -816,7 +1056,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                 <EmptyState
                   icon={SearchX}
                   title="No results found"
-                  description="Try a different search term or prefix (t:, h:, e:)."
+                  description="Try a different search term or prefix (t:, h:, e:, n:)."
                   className="py-8 gap-3"
                 />
               </CommandEmpty>
@@ -922,7 +1162,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         ? "Quick Event"
                         : captureMode === "habit"
                           ? "Quick Habit"
-                          : "Quick Capture"
+                          : captureMode === "note"
+                            ? "Quick Note"
+                            : "Quick Capture"
                     }
                   >
                     {captureMode === "event" ? (
@@ -992,6 +1234,25 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                               ))}
                             </div>
                           )}
+                      </CommandItem>
+                    ) : captureMode === "note" ? (
+                      <CommandItem
+                        forceMount
+                        value="quick-capture-note-create"
+                        className="flex-col items-stretch gap-1.5"
+                        onSelect={() =>
+                          void handleCreateQuickNote(rawQuickCapture, false)
+                        }
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileText strokeWidth={2.25} />
+                          <span className="font-medium shrink-0 whitespace-nowrap">
+                            Create note:
+                          </span>
+                          <span className="truncate min-w-0 flex-1">
+                            {rawQuickCapture.trim() || "Type a note title…"}
+                          </span>
+                        </div>
                       </CommandItem>
                     ) : stagedBulkPaste ? (
                       <>
@@ -1102,6 +1363,11 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                         <span>Filter Events (e:)</span>
                         <CommandShortcut>e:</CommandShortcut>
                       </CommandItem>
+                      <CommandItem onSelect={() => setSearch("n: ")}>
+                        <FileText strokeWidth={2.25} />
+                        <span>Filter Notes (n:)</span>
+                        <CommandShortcut>n:</CommandShortcut>
+                      </CommandItem>
                     </CommandGroup>
                     <CommandSeparator />
                   </>
@@ -1143,6 +1409,35 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <FolderPlus strokeWidth={2.25} />
                     <span>New Project</span>
                     <CommandShortcut>P</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={[
+                      "daily note",
+                      "today",
+                      "journal",
+                      "reflection",
+                      "notes",
+                    ]}
+                    onSelect={() =>
+                      runCommand(() => {
+                        const today = format(new Date(), "yyyy-MM-dd");
+                        router.push(
+                          `/notes?path=${encodeURIComponent(dailyNotePath(today))}`,
+                        );
+                      })
+                    }
+                  >
+                    <BookOpen strokeWidth={2.25} />
+                    <span>Open Today&apos;s Daily Note</span>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["note", "create note", "markdown", "vault"]}
+                    onSelect={() =>
+                      runCommand(() => void handleCreateNewNote())
+                    }
+                  >
+                    <FileText strokeWidth={2.25} />
+                    <span>New Note</span>
                   </CommandItem>
                   <CommandItem
                     onSelect={() => runCommand(() => toggleQuietChrome())}
@@ -1374,6 +1669,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <LayoutGridIcon strokeWidth={2.25} />
                     <span>Statistics</span>
                     <CommandShortcut>4</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    keywords={["notes", "vault", "journal", "markdown"]}
+                    onSelect={() => runCommand(() => router.push("/notes"))}
+                  >
+                    <FileText strokeWidth={2.25} />
+                    <span>Go to Notes</span>
+                    <CommandShortcut>7</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
 
@@ -1626,13 +1929,15 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   ? "↵ Create event · ⌘/Ctrl+↵ Add another · Esc Close"
                   : captureMode === "habit"
                     ? "↵ Create habit · ⌘/Ctrl+↵ Add another · Esc Close"
-                    : captureMode === "task"
-                      ? stagedBulkPaste
-                        ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
-                        : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
-                      : selectedValue.startsWith("task-")
-                        ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event · >h Habit"
-                        : "↑↓ Navigate · ↵ Open · > Task · >e Event · >h Habit"}
+                    : captureMode === "note"
+                      ? "↵ Create note · ⌘/Ctrl+↵ Add another · Esc Close"
+                      : captureMode === "task"
+                        ? stagedBulkPaste
+                          ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
+                          : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
+                        : selectedValue.startsWith("task-")
+                          ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event · >h Habit · >n Note"
+                          : "↑↓ Navigate · ↵ Open · > Task · >e Event · >h Habit · >n Note"}
             </span>
           </div>
         </div>
@@ -1641,8 +1946,8 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       <SignOutConfirmation
         isOpen={showSignOutConfirm}
         onClose={() => setShowSignOutConfirm(false)}
-        onConfirm={() => {
-          signOut();
+        onConfirm={(options) => {
+          void signOut(options);
           setShowSignOutConfirm(false);
         }}
       />

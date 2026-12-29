@@ -11,7 +11,13 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import TaskList from "@/components/tasks/TaskList";
 import { taskDomId } from "@/components/tasks/task-utils";
 import { useUiStore } from "@/lib/store/uiStore";
+import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
+import type { NoteVaultAdapter } from "@/lib/vault/types";
 import type { Task } from "@/lib/types/task";
+
+vi.mock("@/components/notes/DayLedgerPanel", () => ({
+  DayLedgerPanel: () => <div data-testid="mock-day-ledger" />,
+}));
 
 const storeState = vi.hoisted(() => ({ tasks: [] as Task[] }));
 
@@ -431,5 +437,165 @@ describe("TaskList deep-link hydration (?task=)", () => {
       "aria-selected",
       "true",
     );
+  });
+});
+
+describe("TaskList Daily Note integration", () => {
+  let queryClient: QueryClient;
+  const mockVaultValue: VaultContextValue = {
+    adapter: {
+      capabilities: {
+        kind: "opfs",
+        userOwnedDisk: false,
+        cloudSynced: false,
+        requiresPermissionReverify: false,
+      },
+      listFiles: vi.fn(async () => []),
+      readFile: vi.fn(async () => null),
+      writeFile: vi.fn(async (path: string, content: string) => ({
+        path,
+        kind: "note" as const,
+        version: "v1",
+        sizeBytes: content.length,
+        updatedAt: new Date().toISOString(),
+      })),
+      deleteFile: vi.fn(async () => undefined),
+      moveFile: vi.fn(async (_from: string, to: string) => ({
+        path: to,
+        kind: "note" as const,
+        version: "v-moved",
+        sizeBytes: 0,
+        updatedAt: new Date().toISOString(),
+      })),
+    } satisfies NoteVaultAdapter,
+    status: "ready",
+    ownerScope: "guest",
+    savedDailyNoteDates: new Set(),
+    markDailyNoteDate: vi.fn(),
+    replaceSavedDailyNoteDates: vi.fn(),
+    registerPurgeListener: vi.fn(() => () => undefined),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    mockIsWide = true;
+    useUiStore.setState({
+      viewMode: "list",
+      sortBy: "date",
+      groupBy: "none",
+      quietChrome: false,
+      activeDailyNoteDate: null,
+    });
+    storeState.tasks = [
+      makeTask("task-1", "Alpha task", 1),
+      makeTask("task-2", "Beta task", 2),
+    ];
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    queryClient.setQueryData(
+      ["tasks", { projectId: undefined, filter: undefined }],
+      storeState.tasks,
+    );
+  });
+
+  const renderWithVault = () =>
+    render(
+      <QueryClientProvider client={queryClient}>
+        <VaultContext.Provider value={mockVaultValue}>
+          <TaskList />
+        </VaultContext.Provider>
+      </QueryClientProvider>,
+    );
+
+  it("coordinates mutual exclusivity with local selectedTask on desktop", async () => {
+    renderWithVault();
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Alpha task")[0]).toBeInTheDocument();
+    });
+
+    // Open task inspector
+    fireEvent.click(screen.getAllByText("Alpha task")[0]);
+    const inspector = screen.getByTestId("docked-task-inspector");
+    expect(inspector).toHaveClass("w-[380px]");
+    expect(
+      screen.queryByTestId("daily-note-inspector"),
+    ).not.toBeInTheDocument();
+
+    // Open Daily Note — closes selectedTask and shows NoteView
+    act(() => {
+      useUiStore.getState().setActiveDailyNoteDate("2026-12-27");
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("daily-note-inspector")).toBeInTheDocument();
+    });
+    expect(screen.queryByDisplayValue("Alpha task")).not.toBeInTheDocument();
+
+    // Clicking a task clears activeDailyNoteDate and restores TaskDetailPanel
+    fireEvent.click(screen.getAllByText("Beta task")[0]);
+    await waitFor(() => {
+      expect(useUiStore.getState().activeDailyNoteDate).toBeNull();
+      expect(
+        screen.queryByTestId("daily-note-inspector"),
+      ).not.toBeInTheDocument();
+    });
+    expect(inspector).toHaveClass("w-[380px]");
+  });
+
+  it("does not trigger Vim navigation hotkeys or hijack Escape inside NoteEditor textarea or listbox", async () => {
+    renderWithVault();
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Alpha task")[0]).toBeInTheDocument();
+    });
+
+    act(() => {
+      useUiStore.getState().setActiveDailyNoteDate("2026-12-27");
+    });
+
+    const editor = await screen.findByRole("textbox", { name: /note editor/i });
+    editor.focus();
+
+    for (const key of ["j", "k", "h", "l", "g", "x", "d", "p"]) {
+      fireEvent.keyDown(editor, { key });
+    }
+    expect(document.getElementById(taskDomId("task-1"))).not.toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(useUiStore.getState().activeDailyNoteDate).toBe("2026-12-27");
+
+    // Escape inside NoteEditor textarea must not hijack focus or close the Daily Note
+    const escEvent = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    editor.dispatchEvent(escEvent);
+    expect(escEvent.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(editor);
+    expect(useUiStore.getState().activeDailyNoteDate).toBe("2026-12-27");
+
+    // Escape inside a [role="listbox"] popover inside the inspector must not be hijacked
+    const inspector = screen.getByTestId("docked-task-inspector");
+    const listbox = document.createElement("div");
+    listbox.setAttribute("role", "listbox");
+    const option = document.createElement("button");
+    listbox.appendChild(option);
+    inspector.appendChild(listbox);
+    option.focus();
+
+    const listboxEsc = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    option.dispatchEvent(listboxEsc);
+    expect(listboxEsc.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(option);
+    listbox.remove();
   });
 });

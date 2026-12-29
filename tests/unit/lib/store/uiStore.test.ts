@@ -27,6 +27,24 @@ describe("useUiStore", () => {
     expect(persisted).not.toHaveProperty("isChangelogOpen");
   });
 
+  it("excludes activeDailyNoteDate from persistence partialize and merge", () => {
+    const { partialize, merge } = useUiStore.persist.getOptions();
+    const persisted = partialize!({
+      ...useUiStore.getState(),
+      activeDailyNoteDate: "2026-12-27",
+    }) as Record<string, unknown>;
+
+    expect(persisted).not.toHaveProperty("activeDailyNoteDate");
+    expect(persisted).not.toHaveProperty("setActiveDailyNoteDate");
+
+    const merged = merge!(
+      { activeDailyNoteDate: "2026-12-27", sortBy: "priority" },
+      useUiStore.getState(),
+    );
+    expect(merged.activeDailyNoteDate).toBeNull();
+    expect(merged.sortBy).toBe("priority");
+  });
+
   it("ignores an open dialog saved by an older build", () => {
     const { merge } = useUiStore.persist.getOptions();
     const merged = merge!(

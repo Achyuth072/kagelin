@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useId } from "react";
 import { useTheme } from "next-themes";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { useAuth } from "@/components/AuthProvider";
+import type { VaultPurgeMode } from "@/lib/crypto/purge";
 import { useActiveBanner } from "@/components/bannerSlot";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -543,13 +544,16 @@ export function SettingsClient({ version }: SettingsClientProps) {
     });
   };
 
-  const handleSignOut = async (allDevices: boolean) => {
+  const handleSignOut = async (
+    allDevices: boolean,
+    options?: { vaultPurgeMode?: VaultPurgeMode },
+  ) => {
     setShowSignOutConfirm(false);
     setShowSignOutAllConfirm(false);
     setIsSigningOut(true);
     try {
       if (allDevices) {
-        const { error } = await signOutAllDevices();
+        const { error } = await signOutAllDevices(options);
         if (error) {
           setIsSigningOut(false);
           notify.error("Couldn't sign out of all devices", {
@@ -558,7 +562,7 @@ export function SettingsClient({ version }: SettingsClientProps) {
           return;
         }
       } else {
-        await signOut();
+        await signOut(options);
       }
       router.push("/login");
     } catch {
@@ -567,6 +571,8 @@ export function SettingsClient({ version }: SettingsClientProps) {
     }
   };
 
+  // Clearing cloud or guest structured data leaves local OPFS Vault notes untouched;
+  // local Vault files are managed under Settings → Backup & Sync.
   const handleClearData = async () => {
     if (!isGuestMode) {
       await clearCloudData();
@@ -1611,13 +1617,13 @@ export function SettingsClient({ version }: SettingsClientProps) {
       <SignOutConfirmation
         isOpen={showSignOutConfirm}
         onClose={() => setShowSignOutConfirm(false)}
-        onConfirm={() => handleSignOut(false)}
+        onConfirm={(options) => handleSignOut(false, options)}
       />
 
       <SignOutConfirmation
         isOpen={showSignOutAllConfirm}
         onClose={() => setShowSignOutAllConfirm(false)}
-        onConfirm={() => handleSignOut(true)}
+        onConfirm={(options) => handleSignOut(true, options)}
         allDevices
       />
 

@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { EventView } from "./EventView";
 import { TaskDetailPanel } from "@/components/tasks/TaskDetailPanel";
 import { HabitDetailPanel } from "@/components/habits/HabitDetailPanel";
+import { DailyNoteInspectorContent } from "@/components/notes/DailyNoteInspector";
 import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 import type { CalendarEventUI } from "@/lib/types/calendar-event";
@@ -13,7 +14,8 @@ import type { Task } from "@/lib/types/task";
 export type CalendarInspectorItem =
   | { kind: "event"; event: CalendarEventUI }
   | { kind: "task"; task: Task }
-  | { kind: "habit"; habit: Habit; date?: string };
+  | { kind: "habit"; habit: Habit; date?: string }
+  | { kind: "daily-note"; date: string };
 
 export interface CalendarInspectorPanelProps {
   item: CalendarInspectorItem | null;
@@ -36,6 +38,16 @@ export function CalendarInspectorPanel({
           habit={item.habit}
           entryDate={item.date}
           onClose={onClose}
+        />
+      ) : item?.kind === "daily-note" ? (
+        <DailyNoteInspectorContent
+          date={item.date}
+          closeDisabled={isAnyModalOpen}
+          onClose={() => {
+            if (isAnyModalOpen) return;
+            trigger("tick");
+            onClose();
+          }}
         />
       ) : item?.kind === "event" ? (
         <div className="flex flex-col h-full bg-card">

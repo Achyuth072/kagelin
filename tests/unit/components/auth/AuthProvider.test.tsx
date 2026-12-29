@@ -24,6 +24,7 @@ vi.mock("@/lib/supabase/client", () => ({
 
 vi.mock("@/lib/crypto/purge", () => ({
   purgeDeviceContent: vi.fn().mockResolvedValue(undefined),
+  notifyVaultPurgeListeners: vi.fn(),
 }));
 
 vi.mock("@/lib/sync/parked-queue", async () => {
@@ -437,9 +438,82 @@ describe("AuthProvider", () => {
 
     expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
     expect(purgeDeviceContent).toHaveBeenCalledTimes(1);
+    expect(purgeDeviceContent).toHaveBeenCalledWith(expect.anything(), {
+      userId: "real-user-id",
+      vaultPurgeMode: "memory-only",
+    });
     expect(localStorage.getItem(TELEMETRY_CONSENT_KEY)).toBeNull();
     expect(localStorage.getItem(TELEMETRY_DEVICE_ID_KEY)).toBeNull();
     expect(localStorage.getItem(TELEMETRY_FIRST_ACTION_KEY)).toBeNull();
+  });
+
+  it("captures userId before auth.signOut clears the user and forwards delete-opfs when requested", async () => {
+    let authCb: ((event: string, session: Session | null) => void) | null =
+      null;
+    const supabase = mockSupabase(mockSession);
+    supabase.auth.onAuthStateChange = vi.fn((cb) => {
+      authCb = cb;
+      queueMicrotask(() => cb("INITIAL_SESSION", mockSession));
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+    supabase.auth.signOut = vi.fn(async () => {
+      authCb?.("SIGNED_OUT", null);
+      return { error: null };
+    });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("real-user-id"));
+
+    await result.current.signOut({ vaultPurgeMode: "delete-opfs" });
+
+    expect(purgeDeviceContent).toHaveBeenCalledWith(expect.anything(), {
+      userId: "real-user-id",
+      vaultPurgeMode: "delete-opfs",
+    });
+  });
+
+  it("forwards vaultPurgeMode on signOutAllDevices success and never purges on error", async () => {
+    const supabase = mockSupabase(mockSession);
+    supabase.auth.signOut = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { message: "Network error" } })
+      .mockResolvedValueOnce({ error: null });
+    vi.mocked(createClient).mockReturnValue(
+      supabase as unknown as ReturnType<typeof createClient>,
+    );
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) =>
+        withQueryClient(
+          <AuthProvider initialIsGuest={false}>{children}</AuthProvider>,
+        ),
+    });
+
+    await waitFor(() => expect(result.current.user?.id).toBe("real-user-id"));
+
+    const failed = await result.current.signOutAllDevices({
+      vaultPurgeMode: "delete-opfs",
+    });
+    expect(failed.error?.message).toBe("Network error");
+    expect(purgeDeviceContent).not.toHaveBeenCalled();
+
+    const succeeded = await result.current.signOutAllDevices({
+      vaultPurgeMode: "delete-opfs",
+    });
+    expect(succeeded.error).toBeNull();
+    expect(purgeDeviceContent).toHaveBeenCalledWith(expect.anything(), {
+      userId: "real-user-id",
+      vaultPurgeMode: "delete-opfs",
+    });
   });
 
   it("resets telemetry consent on guest sign-out and signOutAllDevices", async () => {

@@ -73,6 +73,12 @@ describe("resolveChangelogAction", () => {
       { href: "/habits", destination: "Habits" },
     );
     expect(
+      resolveChangelogAction("Add local-first notes and daily note editor"),
+    ).toMatchObject({ href: "/notes", destination: "Notes" });
+    expect(
+      resolveChangelogAction("Quick capture with >n and search with n:"),
+    ).toMatchObject({ href: "/notes", destination: "Notes" });
+    expect(
       resolveChangelogAction("Review offline sync conflicts"),
     ).toMatchObject({ href: "/settings", destination: "Settings" });
     expect(resolveChangelogAction("Upgrade DayCutDialog ritual")).toMatchObject(

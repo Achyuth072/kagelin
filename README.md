@@ -10,7 +10,7 @@
 
 <p>Pronounced <strong>kah-geh-lin</strong>: <em>kage</em> (Japanese for &ldquo;shadow&rdquo;) + <em>lin</em> to soften it.</p>
 
-### One quiet, offline-first workspace for tasks, habits, calendar, and focus.
+### One quiet, offline-first workspace for tasks, habits, calendar, focus, and notes.
 
 Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, and **Microsoft To Do**. Works offline in your browser with no account, backs up to your own WebDAV server, or syncs with zero-knowledge encryption.
 
@@ -19,6 +19,7 @@ Open-source (AGPL-3.0) alternative to **Todoist**, **TickTick**, and **Microsoft
   <a href="https://kagelin.app"><strong>Website</strong></a> ·
   <a href="docs/features.md"><strong>Features</strong></a> ·
   <a href="docs/sync-and-offline.md"><strong>Sync & Limits</strong></a> ·
+  <a href="docs/notes-and-vault.md"><strong>Notes & Vault</strong></a> ·
   <a href="docs/shortcuts.md"><strong>Shortcuts</strong></a> ·
   <a href="https://www.reddit.com/r/Kagelin/"><strong>r/Kagelin</strong></a>
 </p>
@@ -58,15 +59,16 @@ See [all screenshots](docs/screenshots.md) (Kanban Board, Calendar, Focus Timer,
 
 Most productivity apps want your email before you've written a single task, and keep your data on their servers either way. Kagelin doesn't.
 
-- **Nothing to sign up for.** Tasks, habits, focus, and calendar all work offline in guest mode. Account only if you want cloud sync.
-- **Free forever core (AGPL-3.0).** Offline mode, zero-knowledge encryption (`libsodium`), WebDAV backup, all importers/exporters, and self-hosting stay free and open source.
-- **Your data, your server.** Back up to Nextcloud, Synology, or any WebDAV server, or leave anytime with encrypted ZIPs, Todoist backups, Loop `.db` files, and standard `.ics` calendars.
+- **Nothing to sign up for.** Tasks, habits, focus, calendar, and notes all work offline in guest mode. Account only if you want cloud sync.
+- **Free forever core (AGPL-3.0).** Offline mode, zero-knowledge encryption (`libsodium`), local-first Markdown notes, WebDAV backup, all importers/exporters, and self-hosting stay free and open source.
+- **Your data, your server.** Back up to Nextcloud, Synology, or any WebDAV server, or leave anytime with encrypted ZIPs, Markdown Vault ZIPs, Todoist backups, Loop `.db` files, and standard `.ics` calendars.
 
 ## Features
 
 - **Tasks & projects:** Folio list and Kanban board views, multi-token natural-language quick-add (with link chips), subtasks, strict/flexible recurrence, optional **Day Parts**, soft **Today Limit**, **Log a Win**, quiet postponement tracking, batch triage, **3-step Close the Day** ritual, and Vim navigation.
 - **Focus & habits:** Server-anchored Pomodoro timer with PiP and habit binding, Yes/No and measurable habits (with opt-in focus tracking), virtual habit calendar blocks, flexible frequencies, **Rest Seasons**, and Loop `.db` parity.
 - **Calendar:** Year, Month, Week, 4-Day, Day, and Schedule views with proportional timeline, overlap columns (`+N` popovers), meeting-aware daily capacity, drag-to-timeblock, Google, Outlook & CalDAV (`VEVENT`/`VTODO`) sync, and `.ics` import/export.
+- **Notes & journal:** Local-first Markdown Vault (`/notes`) with Daily Notes, Weekly/Monthly Periodic Notes, standalone Notes, a Markdown formatting toolbar with keyboard shortcuts, a deterministic read-only **Day Ledger** (tasks, habits, events, and focus), 1-tap entry from Home, Close the Day, and Calendar, and streaming Vault ZIP export/import ([details & limits](docs/notes-and-vault.md)).
 - **Capture & reminders:** `Ctrl/Cmd+K` command menu with `>e` / `>h` natural-language capture, OS share-to-task, Web Push notifications, self-hosted `ntfy`/Webhook targets, and morning/evening briefings.
 - **Data ownership:** Guest mode, client-side zero-knowledge encryption, versioned conflict review, WebDAV backup, 6-app migration with progress indicators, and full export.
 - **Stats & insights:** 24-hour activity runway, adaptive trends, projections, per-item insights, click-through drill-down, and CSV/JSON export.
@@ -77,14 +79,14 @@ See the [full feature list](docs/features.md).
 
 A few essentials. See the [full shortcut list](docs/shortcuts.md) for everything.
 
-| Shortcut      | Action                                                             |
-| ------------- | ------------------------------------------------------------------ |
-| `1–6`         | Quick navigation (Tasks, Habits, Calendar, Stats, Focus, Settings) |
-| `Ctrl/Cmd+K`  | Open search / command menu                                         |
-| `n`           | Create a task                                                      |
-| `j / k`       | Select next / previous task                                        |
-| `Space / x`   | Toggle task completion                                             |
-| `? / Shift+H` | View all shortcuts                                                 |
+| Shortcut      | Action                                                                    |
+| ------------- | ------------------------------------------------------------------------- |
+| `1–7`         | Quick navigation (Tasks, Habits, Calendar, Stats, Focus, Settings, Notes) |
+| `Ctrl/Cmd+K`  | Open search / command menu                                                |
+| `n`           | Create a task                                                             |
+| `j / k`       | Select next / previous task                                               |
+| `Space / x`   | Toggle task completion                                                    |
+| `? / Shift+H` | View all shortcuts                                                        |
 
 ## Development
 

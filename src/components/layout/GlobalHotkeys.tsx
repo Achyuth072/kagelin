@@ -79,6 +79,12 @@ export function GlobalHotkeys({
     options,
   );
 
+  useHotkeys(
+    "shift+n",
+    () => startTransition(() => router.push("/notes?new=1")),
+    options,
+  );
+
   // New Habit (h)
   useHotkeys(
     "h",
@@ -211,8 +217,8 @@ export function GlobalHotkeys({
     { enableOnFormTags: true },
   );
 
-  // --- NAVIGATION (g + 1-6, or just 1-6?) ---
-  // Using 1-6 for quick tab switching is standard
+  // --- NAVIGATION (1-7) ---
+  // Using 1-7 for quick tab switching is standard
   useHotkeys("1", () => startTransition(() => router.push("/")), options); // Home/Tasks
   useHotkeys("2", () => startTransition(() => router.push("/habits")), options); // Habits
   useHotkeys(
@@ -227,6 +233,7 @@ export function GlobalHotkeys({
     () => startTransition(() => router.push("/settings")),
     options,
   ); // Settings
+  useHotkeys("7", () => startTransition(() => router.push("/notes")), options); // Notes
 
   return null;
 }

@@ -1,6 +1,11 @@
 "use client";
 
-import { addDays, differenceInCalendarDays, startOfWeek } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  startOfWeek,
+} from "date-fns";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCalendarStore } from "@/lib/calendar/store";
 import { useHaptic } from "@/lib/hooks/useHaptic";
@@ -25,7 +30,9 @@ import { AllDayStrip } from "./AllDayStrip";
 
 interface MobileWeekGridProps {
   events: CalendarEvent[];
+  savedDailyNoteDates?: ReadonlySet<string>;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
 }
 
@@ -49,7 +56,9 @@ type Bridge = {
  */
 export function MobileWeekGrid({
   events,
+  savedDailyNoteDates,
   onDateNumberClick,
+  onDailyNoteClick,
   onEventClick,
 }: MobileWeekGridProps) {
   const { currentDate, next, prev, todayNonce } = useCalendarStore();
@@ -248,7 +257,11 @@ export function MobileWeekGrid({
                 columnWidth={layout.colWidth}
                 className="shrink-0"
                 style={{ width: `${layout.colWidth}px` }}
+                hasDailyNote={Boolean(
+                  savedDailyNoteDates?.has(format(column.date, "yyyy-MM-dd")),
+                )}
                 onDateNumberClick={onDateNumberClick}
+                onDailyNoteClick={onDailyNoteClick}
                 onEventClick={onEventClick}
               />
             ))}

@@ -5,6 +5,8 @@ import {
   RecordNotFoundError,
   VersionConflictError,
 } from "@/lib/data/errors";
+import { VaultConflictError, VaultInvalidPathError } from "@/lib/vault/types";
+import { VaultPathCollisionError } from "../vault/fs-store";
 import { getClientIp } from "@/lib/rate-limit";
 import {
   getSessionByToken,
@@ -64,6 +66,85 @@ export function parseIfMatchHeader(
   return parsed;
 }
 
+const VAULT_ETAG_RE = /^[0-9a-f]{64}$/i;
+
+export interface ParsedVaultPreconditions {
+  expectedVersion?: string;
+  ifNoneMatch?: boolean;
+}
+
+export function parseVaultIfMatchHeader(
+  ifMatchHeader: string | null | undefined,
+  ifNoneMatchHeader?: string | null | undefined,
+): ParsedVaultPreconditions | undefined | Response {
+  const result: ParsedVaultPreconditions = {};
+
+  if (ifNoneMatchHeader !== null && ifNoneMatchHeader !== undefined) {
+    const trimmed = ifNoneMatchHeader.trim();
+    if (trimmed === "*") {
+      result.ifNoneMatch = true;
+    } else if (trimmed.length > 0) {
+      return apiError(
+        400,
+        "INVALID_IF_NONE_MATCH",
+        "Only If-None-Match: * is supported",
+      );
+    }
+  }
+
+  if (ifMatchHeader !== null && ifMatchHeader !== undefined) {
+    const trimmed = ifMatchHeader.trim();
+    const unquoted =
+      trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2
+        ? trimmed.slice(1, -1)
+        : trimmed;
+    if (!VAULT_ETAG_RE.test(unquoted)) {
+      return apiError(400, "INVALID_IF_MATCH", "Malformed If-Match ETag");
+    }
+    result.expectedVersion = unquoted.toLowerCase();
+  }
+
+  if (result.expectedVersion === undefined && !result.ifNoneMatch) {
+    return undefined;
+  }
+  return result;
+}
+
+export function handleVaultRouteError(
+  err: unknown,
+  expectedVersion?: string,
+): Response | null {
+  if (err instanceof VaultPathCollisionError) {
+    return Response.json(
+      {
+        error: {
+          code: "VAULT_CONFLICT",
+          message: err.message,
+          actualVersion: err.currentVersion,
+        },
+      },
+      { status: 409 },
+    );
+  }
+  if (err instanceof VaultConflictError) {
+    return Response.json(
+      {
+        error: {
+          code: "VAULT_CONFLICT",
+          message: err.message,
+          expectedVersion,
+          actualVersion: err.currentVersion,
+        },
+      },
+      { status: 412 },
+    );
+  }
+  if (err instanceof VaultInvalidPathError) {
+    return apiError(400, "INVALID_PATH", err.message);
+  }
+  return null;
+}
+
 export function handleRepoMutationError(err: unknown): Response | null {
   if (err instanceof VersionConflictError) {
     return Response.json(
@@ -117,6 +198,7 @@ export interface RouteDeps {
   db: DatabaseSync;
   secrets: ServerSecrets;
   trustProxy: boolean;
+  vaultDir: string;
   pushDispatcher?: PushDispatcher;
   externalPushFetch?: ExternalPushFetch;
   tasksRepo: ReturnType<typeof createTasksRepo>;

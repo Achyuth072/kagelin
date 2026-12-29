@@ -278,6 +278,8 @@ describe("TaskList DnD layout shift protection", () => {
         threeStrikePrompt: null,
         openThreeStrikePrompt: vi.fn(),
         closeThreeStrikePrompt: vi.fn(),
+        activeDailyNoteDate: null,
+        setActiveDailyNoteDate: vi.fn(),
       }),
     );
   });

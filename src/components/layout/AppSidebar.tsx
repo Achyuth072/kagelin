@@ -47,6 +47,7 @@ import {
   HardDrive,
   AlertTriangle,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useEncryptionGateStatus } from "@/components/encryption/EncryptionGate";
@@ -117,6 +118,13 @@ const mainNavItems = [
     path: "/stats",
     isAction: false,
     shortcut: "4",
+  },
+  {
+    label: "Notes",
+    icon: FileText,
+    path: "/notes",
+    isAction: false,
+    shortcut: "7",
   },
 ];
 
@@ -249,7 +257,7 @@ export function AppSidebar({ onOpenSearch }: AppSidebarProps) {
 
   return (
     <>
-      <Sidebar variant="sidebar" collapsible="icon" className="h-screen">
+      <Sidebar variant="sidebar" collapsible="icon" className="h-dvh">
         <SidebarHeader>
           <div className="flex items-center py-2 h-14 pl-0.5">
             <Image

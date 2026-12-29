@@ -1,6 +1,9 @@
 "use client";
 
-import { QueryClient } from "@tanstack/react-query";
+import {
+  defaultShouldDehydrateQuery,
+  QueryClient,
+} from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, useEffect } from "react";
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
@@ -190,6 +193,10 @@ export default function QueryProvider({
       persistOptions={{
         persister: asyncStoragePersister,
         maxAge: 1000 * 60 * 60 * 24 * 7,
+        dehydrateOptions: {
+          shouldDehydrateQuery: (q) =>
+            q.queryKey[0] !== "vault" && defaultShouldDehydrateQuery(q),
+        },
       }}
       onSuccess={() => {
         const isGuest =

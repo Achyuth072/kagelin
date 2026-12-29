@@ -46,6 +46,7 @@ const getShortcuts = (
       { keys: ["4"], description: "Go to Stats" },
       { keys: ["5"], description: "Go to Focus" },
       { keys: ["6"], description: "Go to Settings" },
+      { keys: ["7"], description: "Go to Notes" },
       { keys: [platformKey, "b"], description: "Toggle Sidebar" },
       { keys: ["Esc"], description: "Close Focus/Dialogs" },
     ],
@@ -54,6 +55,7 @@ const getShortcuts = (
     title: "Actions",
     shortcuts: [
       { keys: ["n"], description: "New Task" },
+      { keys: ["Shift", "N"], description: "New Note" },
       // h is claimed by board-view horizontal navigation on the tasks page,
       // so New Habit doesn't bind there — see
       // .scratch/vim-keyboard-navigation/issues/01-board-view-2d-navigation.md.
@@ -150,6 +152,20 @@ const getShortcuts = (
       { keys: ["Shift", "R"], description: "Stop session" },
       { keys: [","], description: "Timer settings" },
       { keys: ["Esc"], description: "Exit focus mode" },
+    ],
+  },
+  {
+    title: "Notes Editor",
+    shortcuts: [
+      { keys: [platformKey, "b"], description: "Bold" },
+      { keys: [platformKey, "i"], description: "Italic" },
+      { keys: [platformKey, "k"], description: "Insert link" },
+      {
+        keys: ["Tab", ["Shift", "Tab"]],
+        description: "Indent / Outdent",
+        keyRelation: "alt",
+      },
+      { keys: ["Enter"], description: "Continue list" },
     ],
   },
 ];

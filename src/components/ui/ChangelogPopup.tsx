@@ -49,6 +49,19 @@ const CHANGELOG_ACTION_RULES: {
     destination: "Stats",
   },
   {
+    keywords: [
+      "notes",
+      "daily note",
+      "periodic note",
+      "day ledger",
+      ">n",
+      "n:",
+      "vault",
+    ],
+    href: "/notes",
+    destination: "Notes",
+  },
+  {
     keywords: ["conflict", "sync queue", "parked", "offline", "settings"],
     href: "/settings",
     destination: "Settings",

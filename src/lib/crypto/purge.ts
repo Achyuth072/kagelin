@@ -12,6 +12,39 @@ import {
 } from "@/lib/sync/parked-queue";
 import { clearConnectionCooldowns, clearTokenCache } from "@/lib/sync/run-sync";
 
+import {
+  clearDailyDatesCache,
+  getVaultOwnerScope,
+} from "@/lib/vault/daily-dates-cache";
+import { removeOpfsVault } from "@/lib/vault/opfs-adapter";
+
+export type VaultPurgeMode = "memory-only" | "delete-opfs";
+
+export interface PurgeDeviceContentOptions {
+  preserveParkedQueue?: boolean;
+  vaultPurgeMode?: VaultPurgeMode;
+  userId?: string | null;
+}
+
+const vaultPurgeListeners = new Set<() => void>();
+
+export function registerVaultPurgeListener(fn: () => void): () => void {
+  vaultPurgeListeners.add(fn);
+  return () => {
+    vaultPurgeListeners.delete(fn);
+  };
+}
+
+export function notifyVaultPurgeListeners(): void {
+  for (const listener of vaultPurgeListeners) {
+    try {
+      listener();
+    } catch (err) {
+      void recordDiagnosticError(err);
+    }
+  }
+}
+
 // Notifications in the OS tray retain decrypted plaintext until dismissed or closed.
 async function closeDisplayedNotifications(): Promise<void> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
@@ -26,9 +59,14 @@ async function closeDisplayedNotifications(): Promise<void> {
 // Unified purge for lock and sign-out so cleanup cannot drift apart.
 export async function purgeDeviceContent(
   queryClient: QueryClient,
-  options?: { preserveParkedQueue?: boolean },
+  options?: PurgeDeviceContentOptions,
 ): Promise<void> {
+  // Run synchronously before any async cleanup so active editors abort pending autosave timers.
+  notifyVaultPurgeListeners();
+
   const preserveParkedQueue = options?.preserveParkedQueue ?? false;
+  const vaultPurgeMode = options?.vaultPurgeMode ?? "memory-only";
+  const userId = options?.userId ?? null;
   clearTokenCache();
   clearConnectionCooldowns();
   useLocationHistoryStore.getState().clear();
@@ -38,8 +76,19 @@ export async function purgeDeviceContent(
     purgePersistedQueryCache(queryClient),
     conflictCopyStore.clear(),
     rawIcsCache.clear(),
+    clearDailyDatesCache(),
     closeDisplayedNotifications(),
   ];
+
+  if (userId) {
+    tasks.push(
+      clearDailyDatesCache(getVaultOwnerScope({ kind: "account", userId })),
+    );
+  }
+
+  if (vaultPurgeMode === "delete-opfs" && userId !== null) {
+    tasks.push(removeOpfsVault({ kind: "account", userId }));
+  }
 
   if (!preserveParkedQueue) {
     tasks.push(parkedQueueStore.clear());

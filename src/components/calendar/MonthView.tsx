@@ -12,6 +12,7 @@ import {
 } from "date-fns";
 import { useMemo, memo } from "react";
 import { Check } from "lucide-react";
+import { DailyNoteTriggerButton } from "./DailyNoteTriggerButton";
 import { cn } from "@/lib/utils";
 import type { CalendarEvent } from "@/lib/calendar/types";
 import {
@@ -31,8 +32,10 @@ import {
 interface MonthViewProps {
   currentDate: Date;
   events: CalendarEvent[];
+  savedDailyNoteDates?: ReadonlySet<string>;
   onDateClick?: (date: Date) => void;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
   className?: string;
   "data-testid"?: string;
@@ -40,24 +43,30 @@ interface MonthViewProps {
 
 interface MonthDayCellProps {
   day: Date;
+  dayKey: string;
   dayEvents: CalendarEvent[];
   isCurrentMonth: boolean;
   isCurrentDay: boolean;
   isCompact?: boolean;
+  hasDailyNote?: boolean;
   onDateClick?: (date: Date) => void;
   onDateNumberClick?: (date: Date) => void;
+  onDailyNoteClick?: (date: Date) => void;
   onEventClick?: (event: CalendarEvent) => void;
 }
 
 const MonthDayCell = memo(
   ({
     day,
+    dayKey,
     dayEvents,
     isCurrentMonth,
     isCurrentDay,
     isCompact,
+    hasDailyNote = false,
     onDateClick,
     onDateNumberClick,
+    onDailyNoteClick,
     onEventClick,
   }: MonthDayCellProps) => {
     const isMobile = useIsMobile();
@@ -88,7 +97,7 @@ const MonthDayCell = memo(
           }
         }}
         className={cn(
-          "relative p-0.5 pb-0.5 md:p-2 md:pb-1 flex flex-col h-full min-h-16 md:min-h-21",
+          "group relative p-0.5 pb-0.5 md:p-2 md:pb-1 flex flex-col h-full min-h-16 md:min-h-21",
           "cursor-pointer transition-colors overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:z-20",
           isCompact && "p-0.5 md:p-1 md:pb-0.5",
           !isCurrentMonth && "bg-secondary/50",
@@ -112,6 +121,18 @@ const MonthDayCell = memo(
           >
             {format(day, "d")}
           </button>
+          {onDailyNoteClick && (!isMobile || hasDailyNote) && (
+            <DailyNoteTriggerButton
+              dateKey={dayKey}
+              hasDailyNote={hasDailyNote}
+              onClick={() => onDailyNoteClick(day)}
+              className={cn(
+                "relative",
+                !hasDailyNote &&
+                  "hidden md:inline-flex md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
+              )}
+            />
+          )}
         </div>
 
         <div className="flex-1 min-h-0 relative z-10 flex flex-col">
@@ -193,8 +214,10 @@ const MonthView = memo(
   ({
     currentDate,
     events,
+    savedDailyNoteDates,
     onDateClick,
     onDateNumberClick,
+    onDailyNoteClick,
     onEventClick,
     className,
     "data-testid": testId,
@@ -261,19 +284,25 @@ const MonthView = memo(
           )}
           style={{ gridTemplateRows: `repeat(${numWeeks}, 1fr)` }}
         >
-          {days.map((day) => (
-            <MonthDayCell
-              key={format(day, "yyyy-MM-dd")}
-              day={day}
-              dayEvents={eventsByDay.get(format(day, "yyyy-MM-dd")) || []}
-              isCurrentMonth={isSameMonth(day, currentDate)}
-              isCurrentDay={isToday(day)}
-              isCompact={numWeeks === 6}
-              onDateClick={onDateClick}
-              onDateNumberClick={onDateNumberClick}
-              onEventClick={onEventClick}
-            />
-          ))}
+          {days.map((day) => {
+            const dayKey = format(day, "yyyy-MM-dd");
+            return (
+              <MonthDayCell
+                key={dayKey}
+                day={day}
+                dayKey={dayKey}
+                dayEvents={eventsByDay.get(dayKey) || []}
+                isCurrentMonth={isSameMonth(day, currentDate)}
+                isCurrentDay={isToday(day)}
+                isCompact={numWeeks === 6}
+                hasDailyNote={Boolean(savedDailyNoteDates?.has(dayKey))}
+                onDateClick={onDateClick}
+                onDateNumberClick={onDateNumberClick}
+                onDailyNoteClick={onDailyNoteClick}
+                onEventClick={onEventClick}
+              />
+            );
+          })}
         </div>
       </div>
     );

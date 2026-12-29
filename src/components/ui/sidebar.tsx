@@ -95,6 +95,19 @@ const SidebarProvider = React.forwardRef<
     const [_open, _setOpen] = React.useState(defaultOpen);
     const open = openProp ?? _open;
 
+    React.useEffect(() => {
+      if (openProp !== undefined || setOpenProp) return;
+      const mql = window.matchMedia("(min-width: 1024px)");
+      const handleChange = (e: MediaQueryListEvent) => {
+        _setOpen(e.matches);
+      };
+      if (!mql.matches) {
+        _setOpen(false);
+      }
+      mql.addEventListener("change", handleChange);
+      return () => mql.removeEventListener("change", handleChange);
+    }, [openProp, setOpenProp]);
+
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === "function" ? value(open) : value;
@@ -128,7 +141,7 @@ const SidebarProvider = React.forwardRef<
           event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
           (event.metaKey || event.ctrlKey)
         ) {
-          if (event.repeat) return;
+          if (event.repeat || event.defaultPrevented) return;
           event.preventDefault();
           toggleSidebar();
         }
@@ -450,7 +463,7 @@ const SidebarContent = React.forwardRef<
       ref={ref}
       data-sidebar="content"
       className={cn(
-        "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden group-data-[collapsible=icon]:overflow-hidden",
+        "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden",
         className,
       )}
       {...props}

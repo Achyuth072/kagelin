@@ -1,5 +1,95 @@
 [
   {
+    "version": "1.61.0-preview.4",
+    "date": "2026-12-29",
+    "channel": "preview",
+    "sections": {
+      "Fixed": [
+        "Match sticky note toolbar background to container surface",
+        "Keep mobile note toolbar accessible above virtual keyboard",
+        "Move mobile day ledger below note editor and compact /notes padding",
+        "Cap mobile drawer height above virtual keyboard and compact daily note drawer",
+        "Prevent draft note overwrite, skip empty draft saves, and improve note search and touch targets"
+      ]
+    }
+  },
+  {
+    "version": "1.61.0-preview.3",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add >n quick capture and n: note search to command menu",
+        "Add Shift+N note shortcut, fix Ctrl/Cmd+B conflict, and update docs",
+        "Add desktop close button to active note pane",
+        "Auto-focus note editor on desktop while preserving title focus and mobile behavior",
+        "Add mobile-compatible markdown formatting toolbar to NoteEditor",
+        "Add Notes tutorial step and demo labels to guest demo data",
+        "Add local storage notice and wire backup reminder in NotesWorkspace"
+      ],
+      "Fixed": [
+        "Refresh notes on >n capture, search human titles on n:, and focus body on title Enter",
+        "Defer standalone note creation until user types",
+        "Make mobile bottom nav add button create notes on /notes",
+        "Improve tablet and landscape layouts for notes, focus, and sidebar",
+        "Hide empty daily note triggers on mobile month view",
+        "Close open note on mobile predictive back gesture",
+        "Align notes and journal components with DESIGN.md and mobile ergonomics"
+      ]
+    }
+  },
+  {
+    "version": "1.61.0-preview.2",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add self-hosted rest vault adapter and contract tests",
+        "Add self-hosted vault fs store and notes api routes"
+      ],
+      "Fixed": [
+        "Harden self-hosted vault hashing, path checks, and asset error handling"
+      ]
+    }
+  },
+  {
+    "version": "1.61.0-preview.1",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add weekly/monthly periodic notes and on-demand vault search",
+        "Add Notes navigation, command menu items, and shortcut 7",
+        "Add /notes workspace route and Guest middleware"
+      ],
+      "Fixed": [
+        "Harden notes workspace loading, title editing, note deletion, and shared vault helpers"
+      ]
+    }
+  },
+  {
+    "version": "1.61.0-preview.0",
+    "date": "2026-12-28",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add calendar Daily Note triggers and inspector",
+        "Add Home and Close the Day Daily Note entry points",
+        "Add Markdown NoteEditor and shared NoteView",
+        "Add Day Ledger selector, capacity rollup, useDayLedger, and DayLedgerPanel",
+        "Add streaming Vault ZIP export/import, backup reminder, and settings card",
+        "Add sign-out vault confirmation and guest vault migration",
+        "Add VaultProvider, daily-dates-cache, and lock/purge safety",
+        "Add vault core contract, helpers, and OPFS adapter"
+      ],
+      "Fixed": [
+        "Harden guest vault sign-out, migration cache, case-only moves, and mobile drawer back-nav",
+        "Force JSON output and post-deploy wait window in prod health check",
+        "Accept SUPABASE_SECRET_KEYS in edge auth and add prod cron health checks"
+      ]
+    }
+  },
+  {
     "version": "1.60.3",
     "date": "2026-12-27",
     "channel": "stable",
@@ -737,96 +827,6 @@
       ],
       "Fixed": [
         "Align notes row with steps icon column"
-      ]
-    }
-  },
-  {
-    "version": "1.54.0",
-    "date": "2026-11-27",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Redesigned focus mode with keyboard shortcuts and mobile nav",
-        "Enhanced date and time picker drawers with accessible controls",
-        "Custom branded 404 error page and strict transport security"
-      ],
-      "Improved": [
-        "Refined Vim card selection indicator and keyboard navigation",
-        "Enforced touch target sizes and animated focus settings dialog"
-      ],
-      "Fixed": [
-        "Serialized offline mutation queue to prevent sync conflicts",
-        "Preserved local dates across midnight during offline logging",
-        "Reset telemetry consent prompt on sign-out for shared devices"
-      ]
-    }
-  },
-  {
-    "version": "1.54.0-preview.1",
-    "date": "2026-11-26",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Reset telemetry consent prompt on sign-out for shared devices (#166)",
-        "Serialize offline mutation replay and preserve local dates across midnight"
-      ]
-    }
-  },
-  {
-    "version": "1.54.0-preview.0",
-    "date": "2026-11-26",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add HSTS header and branded 404 page",
-        "Add animated tab pill and align dialog styling in FocusSettingsDialog",
-        "Vim selection clarity, shortcut parity and motion cleanup",
-        "Focus timer excellence, hit targets, and 3-tab mobile nav",
-        "Polish dark-mode surface separation, time picker proportions, and wizard footer",
-        "Polish date and time pickers with accessible spinbuttons and responsive drawers"
-      ],
-      "Fixed": [
-        "Unify vim card selection onto inset matte ring",
-        "Critical interaction, accessibility, and instant navigation polish"
-      ]
-    }
-  },
-  {
-    "version": "1.53.0",
-    "date": "2026-11-25",
-    "channel": "stable",
-    "sections": {
-      "Added": [
-        "Natural language date parsing in task quick-add",
-        "Interactive preview chips for detected task dates",
-        "Shift+Enter shortcut for rapid multi-task entry",
-        "Tactile active press feedback on interactive buttons"
-      ],
-      "Improved": [
-        "Smooth sliding indicator pills across all view switchers",
-        "Migrate mobile drawer to Base UI for smoother gestures",
-        "Polished stats charts with monospaced tabular numerals",
-        "Rich popover metric tooltips on focus trend charts",
-        "Lazy-load habit score charts to prevent memory leaks",
-        "Solid opaque calendar event chips for better contrast",
-        "Elevated dark surface contrast and hairline borders",
-        "Calibrated command palette layout and keyboard hints"
-      ],
-      "Fixed": [
-        "Suppress unwanted focus rings on tabs and touch devices",
-        "Prevent command menu placeholder truncation on mobile"
-      ]
-    }
-  },
-  {
-    "version": "1.53.0-preview.2",
-    "date": "2026-11-25",
-    "channel": "preview",
-    "sections": {
-      "Fixed": [
-        "Suppress focus rings on tabs and touch devices",
-        "Adjust mobile settings tabs for narrow screens",
-        "Add sliding pill animation to mobile settings tabs"
       ]
     }
   }

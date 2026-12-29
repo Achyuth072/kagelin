@@ -67,7 +67,8 @@ function AutoLockCard() {
         </CardTitle>
         <CardDescription className="text-xs text-muted-foreground lowercase">
           Lock after inactivity. Reminders still fire while Locked, but lose
-          their detail — only that something is due, not what.
+          their detail — only that something is due, not what. Unsynced local
+          notes are hidden while Locked, not deleted.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 px-4 pb-5 pt-0">
@@ -127,7 +128,8 @@ function LockNowCard() {
         </CardTitle>
         <CardDescription className="text-xs text-muted-foreground lowercase">
           Discards your key and decrypted data from this device without signing
-          out. Unlocking again only asks for your passphrase.
+          out. Unlocking again only asks for your passphrase. Unsynced local
+          notes are hidden while Locked, not deleted.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-4 pb-5 pt-0">

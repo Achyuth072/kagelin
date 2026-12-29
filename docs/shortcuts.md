@@ -12,6 +12,7 @@ Keyboard shortcuts for [Kagelin](../README.md). Press `?` (or `Shift+H`) in the 
 | `4`          | Go to Stats         |
 | `5`          | Go to Focus         |
 | `6`          | Go to Settings      |
+| `7`          | Go to Notes         |
 | `Ctrl/Cmd+B` | Toggle sidebar      |
 | `Esc`        | Close focus/dialogs |
 
@@ -20,6 +21,7 @@ Keyboard shortcuts for [Kagelin](../README.md). Press `?` (or `Shift+H`) in the 
 | Shortcut         | Action                          |
 | ---------------- | ------------------------------- |
 | `n`              | New task                        |
+| `Shift+N`        | New note                        |
 | `h`              | New habit (not on Board view)   |
 | `e`              | New event                       |
 | `p`              | New project                     |
@@ -70,3 +72,15 @@ Keyboard shortcuts for [Kagelin](../README.md). Press `?` (or `Shift+H`) in the 
 | `Shift+R` | Stop session    |
 | `,`       | Timer settings  |
 | `Esc`     | Exit focus mode |
+
+## Notes Editor
+
+While focused inside a note editor, `Ctrl/Cmd+B` and `Ctrl/Cmd+K` apply formatting instead of toggling the sidebar or opening Search.
+
+| Shortcut            | Action           |
+| ------------------- | ---------------- |
+| `Ctrl/Cmd+B`        | Bold             |
+| `Ctrl/Cmd+I`        | Italic           |
+| `Ctrl/Cmd+K`        | Insert link      |
+| `Tab` / `Shift+Tab` | Indent / outdent |
+| `Enter`             | Continue list    |

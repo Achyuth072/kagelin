@@ -448,3 +448,66 @@ describe("AppSidebar offline queue counter", () => {
     useUiStore.getState().setArchivedProjectsOpen(false);
   });
 });
+
+describe("AppSidebar Notes navigation", () => {
+  beforeEach(() => {
+    setNavigatorOnline(true);
+    mockUseAuth.mockReturnValue({ isGuestMode: false });
+    mockUseEncryptionGate.mockReturnValue({ status: "unlocked" });
+    mockUseSidebar.mockReturnValue({ isMobile: false, setOpenMobile: vi.fn() });
+  });
+
+  it("renders Notes link at shortcut 7 on desktop while preserving shortcuts 1-6", () => {
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const expected: Array<[string, string, string]> = [
+      ["All Tasks", "/?project=all", "1"],
+      ["Habits", "/habits", "2"],
+      ["Calendar", "/calendar", "3"],
+      ["Stats", "/stats", "4"],
+      ["Focus", "/focus", "5"],
+      ["Settings", "/settings", "6"],
+      ["Notes", "/notes", "7"],
+    ];
+
+    for (const [label, href, shortcut] of expected) {
+      const link = screen.getByRole("link", { name: new RegExp(label, "i") });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("aria-keyshortcuts", shortcut);
+    }
+  });
+
+  it("keeps Notes visible in the mobile drawer filter while hiding Habits, Stats, and Calendar", () => {
+    mockUseSidebar.mockReturnValue({ isMobile: true, setOpenMobile: vi.fn() });
+    const queryClient = createTestQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppSidebar onOpenSearch={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("link", { name: /Notes/i })).toHaveAttribute(
+      "href",
+      "/notes",
+    );
+    expect(
+      screen.getByRole("link", { name: /All Tasks/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Focus/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Settings/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Habits/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Stats/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Calendar/i }),
+    ).not.toBeInTheDocument();
+  });
+});

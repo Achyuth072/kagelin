@@ -166,6 +166,7 @@ describe("MockStore (Guest Mode Data)", () => {
       "Break into steps",
       "Focus on this task",
       "Tick off a habit",
+      "Open Notes (7)",
       "Plan your week",
       "Call the dentist",
       "See all features",
@@ -559,7 +560,24 @@ describe("stripDemoData", () => {
     expect(stripped.tasks.map((t) => t.id)).toEqual([own.id]);
     expect(stripped.habits).toEqual([]);
     expect(stripped.events).toEqual([]);
+    expect(stripped.labels).toEqual([]);
+    expect(stripped.task_labels).toEqual([]);
     expect(stripped.seed_ids).toEqual([]);
+  });
+
+  it("keeps a demo label attached to the guest's own task, and drops unused demo labels", () => {
+    seededReset();
+    const own = mockStore.addTask({
+      content: "My own task",
+      is_completed: false,
+    });
+    const demoLabelId = mockStore.getLabels()[0].id;
+    mockStore.upsertTaskLabels([{ task_id: own.id, label_id: demoLabelId }]);
+
+    const stripped = stripDemoData(readGuestData());
+
+    expect(stripped.labels?.map((l) => l.id)).toEqual([demoLabelId]);
+    expect(stripped.task_labels?.map((tl) => tl.task_id)).toEqual([own.id]);
   });
 
   it("cascades to habit entries and focus logs, so no fabricated history survives, but the guest's own survives with it", () => {
