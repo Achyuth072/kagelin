@@ -282,7 +282,7 @@ function AuthPageContent({ initialMode }: { initialMode: AuthMode }) {
         <p
           className={
             effectiveMode === "sign-in"
-              ? "text-[13px] font-medium text-muted-foreground/80 lowercase tracking-wide"
+              ? "text-[13px] font-medium text-muted-foreground lowercase tracking-wide"
               : "text-sm text-muted-foreground leading-relaxed"
           }
         >

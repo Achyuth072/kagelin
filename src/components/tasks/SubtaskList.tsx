@@ -176,7 +176,7 @@ function SubtaskItemContent({
           className={cn(
             "flex-1 text-[13px] leading-snug transition-colors duration-150 break-words cursor-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm",
             isCompleted &&
-              "text-muted-foreground/60 line-through decoration-muted-foreground/20",
+              "text-muted-foreground line-through decoration-muted-foreground/40",
           )}
         >
           <ReadableText text={content} />
@@ -187,7 +187,7 @@ function SubtaskItemContent({
         size="icon"
         aria-label="Delete step"
         className={cn(
-          "relative h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover rounded-lg",
+          "relative h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover rounded-lg",
           !isDesktop && touchTargetClasses.delete,
         )}
         onClick={() => {

@@ -360,6 +360,14 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
+      // Never hijack Enter or single-key shortcuts when focus is on an interactive control.
+      if (
+        typeof target?.closest === "function" &&
+        target.closest("button, a, [role='button'], [role='checkbox']")
+      ) {
+        return;
+      }
+
       const key = e.key.toLowerCase();
 
       if (step === 1) {

@@ -306,7 +306,8 @@ export function ListTaskCard({
               disabled={isOverlay}
               tabIndex={isOverlay ? -1 : undefined}
               onClick={toggleExpand}
-              aria-label={isExpanded ? "Collapse steps" : "Expand steps"}
+              aria-expanded={isExpanded}
+              aria-label={`${completedSteps}/${totalSteps} steps, ${isExpanded ? "collapse" : "expand"}`}
               className={cn(
                 "relative min-h-6 before:absolute before:-inset-y-2 before:inset-x-0 inline-flex items-center gap-1.5 text-[11px] font-mono px-1.5 py-0.5 -my-0.5 rounded-md transition-colors",
                 isExpanded

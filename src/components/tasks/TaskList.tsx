@@ -1197,7 +1197,7 @@ function TaskListBase({
           <div
             ref={handleScrollContainerRef}
             data-task-list-scroll-container="true"
-            role="grid"
+            role={viewMode === "board" ? "region" : "grid"}
             aria-label={viewMode === "board" ? "Task board" : "Task list"}
             tabIndex={0}
             onScroll={handleContainerScroll}

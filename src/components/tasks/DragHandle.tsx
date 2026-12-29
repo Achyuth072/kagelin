@@ -10,6 +10,7 @@ interface DragHandleProps {
   dragListeners?: DraggableSyntheticListeners;
   dragAttributes?: DraggableAttributes;
   variant?: "desktop" | "mobile";
+  ariaLabel?: string;
   onPointerDown?: () => void;
   onPointerUp?: () => void;
   className?: string;
@@ -21,6 +22,7 @@ export const DragHandle = React.forwardRef<HTMLDivElement, DragHandleProps>(
       dragListeners,
       dragAttributes,
       variant = "desktop",
+      ariaLabel = "Drag to reorder",
       onPointerDown,
       onPointerUp,
       className,
@@ -33,7 +35,7 @@ export const DragHandle = React.forwardRef<HTMLDivElement, DragHandleProps>(
       <div
         ref={ref}
         data-testid="task-drag-handle"
-        aria-label="Drag to reorder"
+        aria-label={ariaLabel}
         {...dragListeners}
         {...dragAttributes}
         onPointerDown={(e) => {
@@ -53,8 +55,8 @@ export const DragHandle = React.forwardRef<HTMLDivElement, DragHandleProps>(
           !isDesktop &&
             "after:absolute after:-inset-3 after:content-[''] after:z-10",
           isDesktop
-            ? "text-muted-foreground/50 opacity-0 group-hover:opacity-100"
-            : "text-muted-foreground/70 shrink-0",
+            ? "text-muted-foreground/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            : "text-muted-foreground/70 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
           className,
         )}
         style={isDesktop ? undefined : { touchAction: "none" }}

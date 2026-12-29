@@ -111,7 +111,10 @@ export function HabitFrequencyGrid({
       <div
         ref={scrollContainerRef}
         data-testid="frequency-grid-scroller"
-        className="overflow-x-auto touch-pan-x custom-scrollbar"
+        tabIndex={0}
+        role="region"
+        aria-label="Habit frequency grid"
+        className="overflow-x-auto touch-pan-x custom-scrollbar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
       >
         <div
           className="grid gap-1 min-w-[340px] md:min-w-0"

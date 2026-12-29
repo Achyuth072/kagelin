@@ -285,7 +285,10 @@ export const HabitCard = React.memo(function HabitCard({
 
         <div
           ref={setScrollRef}
-          className="w-full overflow-x-auto pb-1 scrollbar-hide min-w-0"
+          tabIndex={0}
+          role="region"
+          aria-label="Habit completion heatmap"
+          className="w-full overflow-x-auto pb-1 scrollbar-hide min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
         >
           <HabitHeatmap
             entries={habit.entries}

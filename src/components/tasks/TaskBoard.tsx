@@ -242,6 +242,7 @@ const KanbanColumn = memo(function KanbanColumn({
   return (
     <section
       ref={setNodeRef}
+      aria-label={group.title}
       className="w-[85vw] md:w-[320px] shrink-0 snap-center bg-sidebar border border-border rounded-xl flex flex-col p-0.5 max-h-full"
     >
       <div
@@ -262,37 +263,37 @@ const KanbanColumn = memo(function KanbanColumn({
         items={group.tasks.map((t) => t.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div
-          role="row"
+        <ul
           data-task-list-scroll-container="true"
           className={cn(
-            "px-3 pt-1.5 pb-4 scroll-py-1.5 flex-1 overflow-y-auto overscroll-y-contain scrollbar-hide",
+            "px-3 pt-1.5 pb-4 scroll-py-1.5 flex-1 overflow-y-auto overscroll-y-contain scrollbar-hide list-none m-0",
             density === "compact" ? "space-y-2" : "space-y-3",
           )}
         >
           {group.tasks.map((task) => {
             const project = projectsMap.get(task.project_id || "inbox");
             return (
-              <SortableBoardTaskCard
-                key={task.id}
-                task={task}
-                project={
-                  project
-                    ? { color: project.color, name: project.name }
-                    : undefined
-                }
-                isDesktop={isDesktop}
-                onSelect={onSelect}
-                triggerHaptic={triggerHaptic}
-                setActiveTaskId={setActiveTaskId}
-                isKeyboardSelected={task.id === keyboardSelectedId}
-                isInspected={task.id === inspectedTaskId}
-                isDndDisabled={isDndDisabled}
-              />
+              <li key={task.id}>
+                <SortableBoardTaskCard
+                  task={task}
+                  project={
+                    project
+                      ? { color: project.color, name: project.name }
+                      : undefined
+                  }
+                  isDesktop={isDesktop}
+                  onSelect={onSelect}
+                  triggerHaptic={triggerHaptic}
+                  setActiveTaskId={setActiveTaskId}
+                  isKeyboardSelected={task.id === keyboardSelectedId}
+                  isInspected={task.id === inspectedTaskId}
+                  isDndDisabled={isDndDisabled}
+                />
+              </li>
             );
           })}
           {group.tasks.length === 0 && (
-            <div className="h-24 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border/40 rounded-xl">
+            <li className="h-24 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border/40 rounded-xl">
               <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                 Ma (Void)
               </span>
@@ -306,9 +307,9 @@ const KanbanColumn = memo(function KanbanColumn({
                   + Add task
                 </button>
               )}
-            </div>
+            </li>
           )}
-        </div>
+        </ul>
       </SortableContext>
     </section>
   );
