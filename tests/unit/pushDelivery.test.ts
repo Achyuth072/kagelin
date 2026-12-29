@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildSendOptions,
   buildTopic,
+  mapWithConcurrency,
   isExpired,
   isGoneStatus,
   isRetryableStatus,
@@ -37,6 +38,27 @@ describe("buildSendOptions", () => {
 
   it("gives an event reminder the same one-hour TTL as a due date", () => {
     expect(buildSendOptions("event_reminder").TTL).toBe(3600);
+  });
+
+  it("sets an 8000ms web-push timeout on every notification type", () => {
+    expect(buildSendOptions("timer_end").timeout).toBe(8000);
+    expect(buildSendOptions("briefing").timeout).toBe(8000);
+  });
+});
+
+describe("mapWithConcurrency", () => {
+  it("caps in-flight workers and preserves input order", async () => {
+    let active = 0;
+    let peak = 0;
+    const out = await mapWithConcurrency([1, 2, 3, 4, 5, 6], 2, async (n) => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      return n * 10;
+    });
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(out).toEqual([10, 20, 30, 40, 50, 60]);
   });
 });
 

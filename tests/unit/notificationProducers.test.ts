@@ -431,6 +431,15 @@ describe("process-queue", () => {
       "if (!isAllowedPushEndpoint(sub.subscription))",
     );
   });
+
+  it("caps runtime at 48s, bounds concurrency, and handles subscription/queue DB errors", () => {
+    expect(processQueue).toContain("const MAX_RUNTIME = 48000;");
+    expect(processQueue).toContain("mapWithConcurrency(");
+    expect(processQueue).toContain("error: subsError");
+    expect(processQueue).toContain("if (subsError)");
+    expect(processQueue).toContain("error: deleteError");
+    expect(processQueue).toContain("error: sentError");
+  });
 });
 
 describe("edge function shared auth & push endpoint guard", () => {

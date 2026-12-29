@@ -5,6 +5,7 @@ import {
   buildSendOptions,
   isExpired,
   isGoneStatus,
+  mapWithConcurrency,
   pushStatusCode,
   resolveFailure,
   type FailureResolution,
@@ -69,16 +70,21 @@ serve(async (req: Request) => {
       polls: 0,
     };
     const startTime = Date.now();
-    // Poll nearly the full minute before the next cron tick; atomic claims make brief overlap safe.
-    const MAX_RUNTIME = 58000;
+    // Leave 12s headroom under pg_net's 60s timeout so in-flight batches finish cleanly.
+    const MAX_RUNTIME = 48000;
     const POLL_INTERVAL = 1500;
+    const BATCH_CONCURRENCY = 8;
+    const SUBSCRIPTION_CONCURRENCY = 5;
 
     const queue = supabaseAdmin.from("notification_queue");
 
     const markFailed = async (id: string, message: string) => {
-      await queue
+      const { error } = await queue
         .update({ status: "failed", error_message: message })
         .eq("id", id);
+      if (error) {
+        console.error(`Failed to mark notification ${id} failed:`, error);
+      }
     };
 
     const settle = async (
@@ -87,7 +93,7 @@ serve(async (req: Request) => {
       failMessage?: string,
     ) => {
       if (resolution.action === "retry") {
-        await queue
+        const { error } = await queue
           .update({
             status: "pending",
             retry_count: resolution.retryCount,
@@ -95,6 +101,13 @@ serve(async (req: Request) => {
             claimed_at: null,
           })
           .eq("id", id);
+        if (error) {
+          console.error(
+            `Failed to schedule retry for notification ${id}:`,
+            error,
+          );
+          return;
+        }
         results.retried++;
         return;
       }
@@ -118,10 +131,26 @@ serve(async (req: Request) => {
       const subsByUser = new Map<string, Subscription[]>();
       if (batch.length > 0) {
         // eslint-disable-next-line local/no-unbounded-supabase-select -- at most 50 claimed users x their devices
-        const { data: subs } = await supabaseAdmin
+        const { data: subs, error: subsError } = await supabaseAdmin
           .from("push_subscriptions")
           .select("id, user_id, subscription")
           .in("user_id", [...new Set(batch.map((row) => row.user_id))]);
+
+        if (subsError) {
+          console.error(
+            "Failed to load push_subscriptions for batch:",
+            subsError,
+          );
+          const errMessage = describeError(subsError);
+          await mapWithConcurrency(batch, BATCH_CONCURRENCY, (item) =>
+            settle(
+              item.id,
+              resolveFailure(item.retry_count, [undefined]),
+              errMessage,
+            ),
+          );
+          continue;
+        }
 
         for (const sub of (subs ?? []) as Subscription[]) {
           const existing = subsByUser.get(sub.user_id);
@@ -130,19 +159,19 @@ serve(async (req: Request) => {
         }
       }
 
-      for (const item of batch) {
+      await mapWithConcurrency(batch, BATCH_CONCURRENCY, async (item) => {
         try {
           if (isExpired(item.type, item.scheduled_at)) {
             await markFailed(item.id, "expired before delivery");
             results.expired++;
-            continue;
+            return;
           }
 
           const subscriptions = subsByUser.get(item.user_id) ?? [];
           if (subscriptions.length === 0) {
             await markFailed(item.id, "User subscription not found");
             results.skipped++;
-            continue;
+            return;
           }
 
           const sendOptions = buildSendOptions(item.type, item.reference_id);
@@ -156,8 +185,10 @@ serve(async (req: Request) => {
             tag: sendOptions.topic,
           });
 
-          const outcomes = await Promise.all(
-            subscriptions.map(async (sub) => {
+          const outcomes = await mapWithConcurrency(
+            subscriptions,
+            SUBSCRIPTION_CONCURRENCY,
+            async (sub) => {
               if (!isAllowedPushEndpoint(sub.subscription)) {
                 return {
                   ok: false as const,
@@ -183,7 +214,7 @@ serve(async (req: Request) => {
                   statusCode: pushStatusCode(error),
                 };
               }
-            }),
+            },
           );
 
           const failures = outcomes.filter((o) => !o.ok);
@@ -192,18 +223,31 @@ serve(async (req: Request) => {
             .map((f) => f.id);
 
           if (goneIds.length > 0) {
-            await supabaseAdmin
+            const { error: deleteError } = await supabaseAdmin
               .from("push_subscriptions")
               .delete()
               .in("id", goneIds);
+            if (deleteError) {
+              console.error(
+                `Failed to prune gone push_subscriptions for ${item.id}:`,
+                deleteError,
+              );
+            }
           }
 
           if (outcomes.length > failures.length) {
-            await queue
+            const { error: sentError } = await queue
               .update({ status: "sent", sent_at: new Date().toISOString() })
               .eq("id", item.id);
+            if (sentError) {
+              console.error(
+                `Failed to mark notification ${item.id} sent:`,
+                sentError,
+              );
+              return;
+            }
             results.sent++;
-            continue;
+            return;
           }
 
           await settle(
@@ -222,7 +266,7 @@ serve(async (req: Request) => {
             describeError(error),
           );
         }
-      }
+      });
 
       const timeElapsed = Date.now() - startTime;
       if (timeElapsed + POLL_INTERVAL < MAX_RUNTIME) {
