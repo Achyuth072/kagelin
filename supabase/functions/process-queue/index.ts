@@ -126,6 +126,18 @@ Deno.serve(async (req: Request) => {
       if (queueError) throw queueError;
       const batch = (claimed ?? []) as QueueRow[];
 
+      // Exit early when nothing is due within this cron minute to avoid 24/7 idle polling burn.
+      if (batch.length === 0) {
+        const horizon = new Date(Date.now() + 60_000).toISOString();
+        const { count: upcomingCount, error: upcomingError } = await queue
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+          .lte("scheduled_at", horizon);
+        if (!upcomingError && (upcomingCount ?? 0) === 0) {
+          break;
+        }
+      }
+
       // One lookup for the whole batch instead of one per row.
       const subsByUser = new Map<string, Subscription[]>();
       if (batch.length > 0) {

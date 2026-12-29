@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
 );
 
 -- Index for faster lookups by user_id
-CREATE INDEX IF NOT EXISTS push_subscriptions_user_id_idx ON public.push_subscriptions (user_id);
+-- Covered by push_subscriptions_user_endpoint_key (user_id, endpoint).
 CREATE UNIQUE INDEX IF NOT EXISTS push_subscriptions_user_endpoint_key ON public.push_subscriptions (user_id, endpoint);
 
 -- =============================================================================
@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS public.notification_queue (
 -- Index for queue processing
 CREATE INDEX IF NOT EXISTS notification_queue_claim_idx ON public.notification_queue (COALESCE(next_attempt_at, scheduled_at)) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS notification_queue_user_id_idx ON public.notification_queue (user_id);
+CREATE INDEX IF NOT EXISTS notification_queue_ref_type_created_idx ON public.notification_queue (reference_id, type, created_at DESC) WHERE reference_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS notification_queue_processing_claimed_idx ON public.notification_queue (claimed_at) WHERE status = 'processing';
 
 -- =============================================================================
 -- 8. TRIGGERS: Auto-update updated_at
@@ -371,24 +373,34 @@ BEGIN
     AND retry_count >= 3;
 
   RETURN QUERY
+  WITH candidates AS (
+    SELECT c.id, COALESCE(c.next_attempt_at, c.scheduled_at) AS due_at
+    FROM public.notification_queue c
+    WHERE c.status = 'pending'
+      AND COALESCE(c.next_attempt_at, c.scheduled_at) <= now()
+    UNION ALL
+    SELECT c.id, c.claimed_at AS due_at
+    FROM public.notification_queue c
+    WHERE c.status = 'processing'
+      AND c.claimed_at < now() - interval '30 seconds'
+  ),
+  locked AS (
+    SELECT q.id
+    FROM public.notification_queue q
+    JOIN candidates c ON c.id = q.id
+    ORDER BY c.due_at
+    FOR UPDATE OF q SKIP LOCKED
+    LIMIT p_limit
+  )
   UPDATE public.notification_queue q
   SET status = 'processing',
       claimed_at = now(),
-      -- SET expressions see the pre-UPDATE row, so this reads the old status.
       retry_count = CASE
         WHEN q.status = 'processing' THEN q.retry_count + 1
         ELSE q.retry_count
       END
-  WHERE q.id IN (
-    SELECT c.id
-    FROM public.notification_queue c
-    WHERE (c.status = 'pending'
-           AND COALESCE(c.next_attempt_at, c.scheduled_at) <= now())
-       OR (c.status = 'processing' AND c.claimed_at < now() - interval '30 seconds')
-    ORDER BY c.scheduled_at
-    FOR UPDATE SKIP LOCKED
-    LIMIT p_limit
-  )
+  FROM locked
+  WHERE q.id = locked.id
   RETURNING q.*;
 END;
 $$;
@@ -1034,7 +1046,7 @@ CREATE TABLE IF NOT EXISTS public.habits (
 );
 
 -- Index for faster user-scoped lookups
-CREATE INDEX IF NOT EXISTS habits_user_id_idx ON public.habits (user_id);
+-- Covered by habits_user_sort_idx (user_id, sort_order).
 
 -- Index for user-scoped ordered fetches (compact/grid views sort by sort_order)
 CREATE INDEX IF NOT EXISTS habits_user_sort_idx ON public.habits (user_id, sort_order);
@@ -1102,7 +1114,7 @@ CREATE TABLE IF NOT EXISTS public.habit_entries (
 );
 
 -- Index for performance
-CREATE INDEX IF NOT EXISTS habit_entries_habit_id_idx ON public.habit_entries (habit_id);
+-- Covered by UNIQUE(habit_id, date) constraint index.
 
 -- Notes are sealed for the row id; upserts on (habit_id, date) must not change it.
 CREATE OR REPLACE FUNCTION public.keep_habit_entry_id()
@@ -1696,7 +1708,7 @@ CREATE TABLE IF NOT EXISTS public.external_calendars (
 
 -- Indexes
 CREATE INDEX IF NOT EXISTS external_calendars_user_id_idx ON public.external_calendars (user_id);
-CREATE INDEX IF NOT EXISTS external_calendars_provider_idx ON public.external_calendars (provider);
+-- Low-cardinality provider column is always queried with user_id.
 CREATE INDEX IF NOT EXISTS external_calendars_connection_id_idx ON public.external_calendars (connection_id) WHERE connection_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS external_calendars_user_linked_project_key ON public.external_calendars (user_id, linked_project_id) WHERE linked_project_id IS NOT NULL;
 

@@ -451,6 +451,15 @@ describe("process-queue", () => {
     expect(processQueue).toContain("if (subsError)");
     expect(processQueue).toContain("error: deleteError");
     expect(processQueue).toContain("error: sentError");
+    expect(processQueue).toContain("upcomingCount");
+  });
+
+  it("uses targeted notification_queue indexes and UNION ALL claim ordering", () => {
+    expect(schemaSql).toContain("notification_queue_ref_type_created_idx");
+    expect(schemaSql).toContain("notification_queue_processing_claimed_idx");
+    const claimBody = functionBody(schemaSql, "public.claim_due_notifications");
+    expect(claimBody).toContain("UNION ALL");
+    expect(claimBody).toContain("ORDER BY c.due_at");
   });
 });
 
