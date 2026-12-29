@@ -619,7 +619,7 @@ export function NoteEditor({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="sticky top-0 z-10 -mt-1 flex items-center justify-between gap-2 bg-background py-1">
         {mode === "edit" ? (
           <div
             role="toolbar"
@@ -679,7 +679,7 @@ export function NoteEditor({
       {mode === "preview" ? (
         <div
           data-testid="note-preview"
-          className="min-h-48 flex-1 space-y-3 overflow-y-auto rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground"
+          className="min-h-32 sm:min-h-48 flex-1 space-y-3 overflow-y-auto rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground"
         >
           {content.trim() ? (
             renderMarkdown(content)
@@ -696,7 +696,7 @@ export function NoteEditor({
           value={content}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="min-h-48 flex-1 resize-none rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:outline-none"
+          className="min-h-32 sm:min-h-48 flex-1 resize-none rounded-lg border border-border/60 bg-card px-4 py-3 font-serif text-base sm:text-[15px] leading-7 text-foreground placeholder:text-muted-foreground focus-visible:border-border-strong focus-visible:outline-none"
         />
       )}
     </div>

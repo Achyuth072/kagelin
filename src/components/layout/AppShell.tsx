@@ -363,6 +363,36 @@ function AppShellContent({ children }: AppShellProps) {
     setIsDesktop(isDesktop);
   }, [isDesktop, setIsDesktop]);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    let frameId: number | null = null;
+    const updateHeight = () => {
+      frameId = null;
+      if (vv.scale !== 1) return;
+      document.documentElement.style.setProperty(
+        "--visual-viewport-height",
+        `${Math.round(vv.height)}px`,
+      );
+    };
+    const scheduleUpdate = () => {
+      if (frameId === null) {
+        frameId = window.requestAnimationFrame(updateHeight);
+      }
+    };
+    updateHeight();
+    vv.addEventListener("resize", scheduleUpdate);
+    vv.addEventListener("scroll", scheduleUpdate);
+    window.addEventListener("orientationchange", scheduleUpdate);
+    return () => {
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      vv.removeEventListener("resize", scheduleUpdate);
+      vv.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("orientationchange", scheduleUpdate);
+      document.documentElement.style.removeProperty("--visual-viewport-height");
+    };
+  }, []);
+
   useWeeklyBackup();
 
   useEffect(() => {
@@ -462,7 +492,7 @@ function AppShellContent({ children }: AppShellProps) {
               "--offline-banner-top": hideMobileNav
                 ? "env(safe-area-inset-top, 0px)"
                 : "var(--mobile-header-height)",
-              "--mobile-page-height": `calc(100dvh - var(--mobile-header-height) - ${hasTopBanner ? "var(--offline-banner-height)" : "0px"} - var(--mobile-nav-height))`,
+              "--mobile-page-height": `calc(var(--visual-viewport-height, 100dvh) - var(--mobile-header-height) - ${hasTopBanner ? "var(--offline-banner-height)" : "0px"} - var(--mobile-nav-height))`,
             } as React.CSSProperties
           }
         >
