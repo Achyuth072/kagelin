@@ -96,7 +96,7 @@ export function ArchivedHabitsDialog({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                          className="h-11 w-11 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10"
                           onClick={() => setHabitToDelete(habit)}
                           aria-label={`Delete ${habit.name ?? UNREADABLE_LABEL}`}
                         >

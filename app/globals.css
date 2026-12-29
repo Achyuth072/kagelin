@@ -605,8 +605,15 @@ input[type="password"]:has(+ button)::-ms-clear {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-spotlight="active"] [data-task-row="true"] {
+  [data-spotlight="active"] [data-task-row="true"],
+  .transition-seijaku,
+  .transition-seijaku-fast {
     transition: none;
+  }
+
+  .animate-task-strike-in,
+  .animate-colon-pulse {
+    animation: none;
   }
 }
 
