@@ -6,7 +6,7 @@ import {
   QueryClientProvider,
   onlineManager,
 } from "@tanstack/react-query";
-import { dehydrate, hydrate } from "@tanstack/query-core";
+import { dehydrate, hydrate } from "@tanstack/react-query";
 import QueryProvider from "@/components/QueryProvider";
 import { RecordNotFoundError, VersionConflictError } from "@/lib/data/errors";
 import { createAppMutationCache } from "@/lib/query-mutation-cache";

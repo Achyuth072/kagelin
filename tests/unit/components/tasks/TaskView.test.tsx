@@ -52,10 +52,6 @@ vi.mock("@/components/tasks/shared/TaskDatePicker", () => ({
   TaskDatePicker: () => <div data-testid="date-picker" />,
 }));
 
-vi.mock("@/components/tasks/shared/TaskPrioritySelect", () => ({
-  TaskPrioritySelect: () => <div data-testid="priority-select" />,
-}));
-
 vi.mock("@/components/tasks/TaskSheet/RecurrencePicker", () => ({
   default: ({
     value,

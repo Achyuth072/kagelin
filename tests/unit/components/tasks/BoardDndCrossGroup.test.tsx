@@ -104,12 +104,6 @@ vi.mock("@/components/tasks/TaskGhost", () => ({
   TaskGhost: () => <div data-testid="task-ghost" />,
 }));
 
-vi.mock("@/components/kanban", () => ({
-  KanbanBoardProvider: ({ children }: { children: ReactNode }) => (
-    <>{children}</>
-  ),
-}));
-
 vi.mock("@/lib/hooks/use-js-loaded", () => ({
   useJsLoaded: () => true,
 }));

@@ -35,7 +35,7 @@ function SharePageContent() {
   // Handle opening/redirecting based on content - one-time effect on mount
   useEffect(() => {
     if (sharedContent) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setIsOpen(true);
     } else if (!hasRedirected.current) {
       // No content shared, redirect to home
@@ -46,8 +46,7 @@ function SharePageContent() {
 
   const handleClose = () => {
     setIsOpen(false);
-    // Small delay to allow close animation
-    setTimeout(() => router.push("/"), 150);
+    router.replace("/");
   };
 
   return (
