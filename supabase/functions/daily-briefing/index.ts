@@ -84,15 +84,17 @@ Deno.serve(async (req: Request) => {
 
       if (queuedRows.length === 0) return;
 
-      const { error: insertError } = await supabaseAdmin
-        .from("notification_queue")
-        .insert(queuedRows);
+      const { data: insertedCount, error: insertError } =
+        await supabaseAdmin.rpc("enqueue_briefing_notifications", {
+          p_rows: queuedRows,
+        });
       if (insertError) {
         failures.push(insertError);
         return;
       }
 
-      results[`${kind}_scheduled`] += queuedRows.length;
+      results[`${kind}_scheduled`] +=
+        typeof insertedCount === "number" ? insertedCount : queuedRows.length;
     };
 
     await schedule("morning", morningUsers, "briefing");

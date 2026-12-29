@@ -37,6 +37,10 @@ BEGIN
     SELECT q.id
     FROM public.notification_queue q
     JOIN candidates c ON c.id = q.id
+    WHERE (q.status = 'pending'
+           AND COALESCE(q.next_attempt_at, q.scheduled_at) <= now())
+       OR (q.status = 'processing'
+           AND q.claimed_at < now() - interval '30 seconds')
     ORDER BY c.due_at
     FOR UPDATE OF q SKIP LOCKED
     LIMIT p_limit
@@ -56,6 +60,27 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.claim_due_notifications(INT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_due_notifications(INT) TO service_role;
+
+-- Uses both partial indexes so idle process-queue runs exit without ignoring stale processing rows or retry backoff.
+CREATE OR REPLACE FUNCTION public.has_upcoming_notifications(p_window_seconds INT DEFAULT 60)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.notification_queue
+    WHERE status = 'pending'
+      AND COALESCE(next_attempt_at, scheduled_at) <= now() + make_interval(secs => p_window_seconds)
+  ) OR EXISTS (
+    SELECT 1 FROM public.notification_queue
+    WHERE status = 'processing'
+  );
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.has_upcoming_notifications(INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.has_upcoming_notifications(INT) TO service_role;
 
 DROP INDEX IF EXISTS public.habits_user_id_idx;
 DROP INDEX IF EXISTS public.push_subscriptions_user_id_idx;

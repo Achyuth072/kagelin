@@ -228,28 +228,33 @@ export async function getAdminMetricsSummary(
     Date.now() - 30 * 24 * 60 * 60 * 1000,
   ).toISOString();
 
+  const toResult = <T>(promise: Promise<T>) =>
+    promise
+      .then((data) => ({ data, error: null }))
+      .catch((error) => ({ data: null as T | null, error }));
+
   const [dailyAggregatesResult, eventsResult] = await Promise.all([
     // PostgREST caps responses at 1000 rows; page through to avoid silent truncation.
-    fetchAllRows<DailyAggregateRow>((from, to) =>
-      supabase
-        .from("telemetry_daily_aggregates")
-        .select("*")
-        .order("date", { ascending: true })
-        .range(from, to),
-    )
-      .then((data) => ({ data, error: null }))
-      .catch((error) => ({ data: null, error })),
-    fetchAllRows<RawTelemetryEventRow>((from, to) =>
-      supabase
-        .from("telemetry_events")
-        .select("device_id, event_name, properties, created_at")
-        .gte("created_at", thirtyDaysAgoIso)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to),
-    )
-      .then((data) => ({ data, error: null }))
-      .catch((error) => ({ data: null, error })),
+    toResult(
+      fetchAllRows<DailyAggregateRow>((from, to) =>
+        supabase
+          .from("telemetry_daily_aggregates")
+          .select("*")
+          .order("date", { ascending: true })
+          .range(from, to),
+      ),
+    ),
+    toResult(
+      fetchAllRows<RawTelemetryEventRow>((from, to) =>
+        supabase
+          .from("telemetry_events")
+          .select("device_id, event_name, properties, created_at")
+          .gte("created_at", thirtyDaysAgoIso)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      ),
+    ),
   ]);
 
   if (dailyAggregatesResult.error) {

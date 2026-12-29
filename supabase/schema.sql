@@ -390,6 +390,10 @@ BEGIN
     SELECT q.id
     FROM public.notification_queue q
     JOIN candidates c ON c.id = q.id
+    WHERE (q.status = 'pending'
+           AND COALESCE(q.next_attempt_at, q.scheduled_at) <= now())
+       OR (q.status = 'processing'
+           AND q.claimed_at < now() - interval '30 seconds')
     ORDER BY c.due_at
     FOR UPDATE OF q SKIP LOCKED
     LIMIT p_limit
@@ -409,6 +413,52 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.claim_due_notifications(INT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_due_notifications(INT) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.has_upcoming_notifications(p_window_seconds INT DEFAULT 60)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.notification_queue
+    WHERE status = 'pending'
+      AND COALESCE(next_attempt_at, scheduled_at) <= now() + make_interval(secs => p_window_seconds)
+  ) OR EXISTS (
+    SELECT 1 FROM public.notification_queue
+    WHERE status = 'processing'
+  );
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.has_upcoming_notifications(INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.has_upcoming_notifications(INT) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.enqueue_briefing_notifications(p_rows JSONB)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_inserted INTEGER;
+BEGIN
+  INSERT INTO public.notification_queue (user_id, type, scheduled_at, payload)
+  SELECT
+    (r->>'user_id')::uuid,
+    r->>'type',
+    (r->>'scheduled_at')::timestamptz,
+    r->'payload'
+  FROM jsonb_array_elements(COALESCE(p_rows, '[]'::jsonb)) AS r
+  ON CONFLICT DO NOTHING;
+
+  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+  RETURN v_inserted;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.enqueue_briefing_notifications(JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.enqueue_briefing_notifications(JSONB) TO service_role;
 
 -- B3. Scheduler
 -- Declared here rather than left to the dashboard, so the cron job is
@@ -591,7 +641,8 @@ BEGIN
       WHERE n.reference_id = h.id
         AND n.type = 'habit_reminder'
         AND n.created_at > now() - interval '20 hours'
-    );
+    )
+  ON CONFLICT DO NOTHING;
 END;
 $$;
 
@@ -997,6 +1048,12 @@ SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.push_subscriptions
+    WHERE user_id = NEW.user_id AND endpoint = NEW.endpoint
+  ) THEN
+    RETURN NEW;
+  END IF;
   IF (SELECT count(*) FROM public.push_subscriptions WHERE user_id = NEW.user_id) >= 15 THEN
     RAISE EXCEPTION 'push_subscriptions limit reached (max 15 per user)'
       USING ERRCODE = 'check_violation';
@@ -1021,8 +1078,33 @@ CREATE POLICY "Users can update own push_subscriptions" ON push_subscriptions
 CREATE POLICY "Users can delete own push_subscriptions" ON push_subscriptions
   FOR DELETE USING (auth.uid() = user_id);
 
--- Notification Queue: Users can view/update own rows (reseal), but cannot insert directly
-REVOKE INSERT ON public.notification_queue FROM authenticated;
+-- Notification Queue: Users can view/reseal/cancel own rows, but cannot insert or reset delivery state
+REVOKE INSERT, UPDATE ON public.notification_queue FROM authenticated;
+GRANT UPDATE (payload, status, error_message) ON public.notification_queue TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.guard_notification_queue_authenticated_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'authenticated'
+     AND NEW.status IS DISTINCT FROM OLD.status
+     AND NEW.status <> 'cancelled' THEN
+    RAISE EXCEPTION 'authenticated users may only cancel notifications'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.guard_notification_queue_authenticated_update() TO authenticated;
+
+DROP TRIGGER IF EXISTS notification_queue_guard_authenticated_update ON public.notification_queue;
+CREATE TRIGGER notification_queue_guard_authenticated_update
+  BEFORE UPDATE ON public.notification_queue
+  FOR EACH ROW EXECUTE FUNCTION public.guard_notification_queue_authenticated_update();
+
 CREATE POLICY "Users can view own notification_queue" ON notification_queue
   FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can update own notification_queue" ON notification_queue

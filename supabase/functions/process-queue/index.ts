@@ -7,6 +7,7 @@ import {
   mapWithConcurrency,
   pushStatusCode,
   resolveFailure,
+  resolveTransientFailure,
   type FailureResolution,
   type NotificationType,
 } from "../_shared/push-delivery.ts";
@@ -126,20 +127,20 @@ Deno.serve(async (req: Request) => {
       if (queueError) throw queueError;
       const batch = (claimed ?? []) as QueueRow[];
 
-      // Exit early when nothing is due within this cron minute to avoid 24/7 idle polling burn.
+      // Exit early when nothing is pending within this cron minute and no processing rows need reclaim.
       if (batch.length === 0) {
-        const horizon = new Date(Date.now() + 60_000).toISOString();
-        const { count: upcomingCount, error: upcomingError } = await queue
-          .select("id", { count: "exact", head: true })
-          .eq("status", "pending")
-          .lte("scheduled_at", horizon);
-        if (!upcomingError && (upcomingCount ?? 0) === 0) {
+        const { data: hasUpcoming, error: upcomingError } =
+          await supabaseAdmin.rpc("has_upcoming_notifications", {
+            p_window_seconds: 60,
+          });
+        if (!upcomingError && hasUpcoming === false) {
           break;
         }
       }
 
       // One lookup for the whole batch instead of one per row.
       const subsByUser = new Map<string, Subscription[]>();
+      let batchSubsFailed = false;
       if (batch.length > 0) {
         // eslint-disable-next-line local/no-unbounded-supabase-select -- at most 50 claimed users x their devices
         const { data: subs, error: subsError } = await supabaseAdmin
@@ -156,128 +157,130 @@ Deno.serve(async (req: Request) => {
           await mapWithConcurrency(batch, BATCH_CONCURRENCY, (item) =>
             settle(
               item.id,
-              resolveFailure(item.retry_count, [undefined]),
+              resolveTransientFailure(item.retry_count),
               errMessage,
             ),
           );
-          continue;
-        }
-
-        for (const sub of (subs ?? []) as Subscription[]) {
-          const existing = subsByUser.get(sub.user_id);
-          if (existing) existing.push(sub);
-          else subsByUser.set(sub.user_id, [sub]);
+          batchSubsFailed = true;
+        } else {
+          for (const sub of (subs ?? []) as Subscription[]) {
+            const existing = subsByUser.get(sub.user_id);
+            if (existing) existing.push(sub);
+            else subsByUser.set(sub.user_id, [sub]);
+          }
         }
       }
 
-      await mapWithConcurrency(batch, BATCH_CONCURRENCY, async (item) => {
-        try {
-          if (isExpired(item.type, item.scheduled_at)) {
-            await markFailed(item.id, "expired before delivery");
-            results.expired++;
-            return;
-          }
-
-          const subscriptions = subsByUser.get(item.user_id) ?? [];
-          if (subscriptions.length === 0) {
-            await markFailed(item.id, "User subscription not found");
-            results.skipped++;
-            return;
-          }
-
-          const sendOptions = buildSendOptions(item.type, item.reference_id);
-          const payload = JSON.stringify({
-            title: item.payload?.title || "Kagelin",
-            body: item.payload?.body || "Notification",
-            encrypted: item.payload?.encrypted,
-            encryptedTitle: item.payload?.encryptedTitle,
-            data: item.payload?.data || {},
-            // Reuse the Topic: what collapses in transit collapses in the tray.
-            tag: sendOptions.topic,
-          });
-
-          const outcomes = await mapWithConcurrency(
-            subscriptions,
-            SUBSCRIPTION_CONCURRENCY,
-            async (sub) => {
-              if (!isAllowedPushEndpoint(sub.subscription)) {
-                return {
-                  ok: false as const,
-                  id: sub.id,
-                  statusCode: 400,
-                };
-              }
-              try {
-                await webpush.sendNotification(
-                  sub.subscription,
-                  payload,
-                  sendOptions,
-                );
-                return { ok: true as const };
-              } catch (error) {
-                console.error(
-                  `Error sending notification ${item.id} to subscription ${sub.id}:`,
-                  error,
-                );
-                return {
-                  ok: false as const,
-                  id: sub.id,
-                  statusCode: pushStatusCode(error),
-                };
-              }
-            },
-          );
-
-          const failures = outcomes.filter((o) => !o.ok);
-          const goneIds = failures
-            .filter((f) => isGoneStatus(f.statusCode))
-            .map((f) => f.id);
-
-          if (goneIds.length > 0) {
-            const { error: deleteError } = await supabaseAdmin
-              .from("push_subscriptions")
-              .delete()
-              .in("id", goneIds);
-            if (deleteError) {
-              console.error(
-                `Failed to prune gone push_subscriptions for ${item.id}:`,
-                deleteError,
-              );
-            }
-          }
-
-          if (outcomes.length > failures.length) {
-            const { error: sentError } = await queue
-              .update({ status: "sent", sent_at: new Date().toISOString() })
-              .eq("id", item.id);
-            if (sentError) {
-              console.error(
-                `Failed to mark notification ${item.id} sent:`,
-                sentError,
-              );
+      if (!batchSubsFailed) {
+        await mapWithConcurrency(batch, BATCH_CONCURRENCY, async (item) => {
+          try {
+            if (isExpired(item.type, item.scheduled_at)) {
+              await markFailed(item.id, "expired before delivery");
+              results.expired++;
               return;
             }
-            results.sent++;
-            return;
+
+            const subscriptions = subsByUser.get(item.user_id) ?? [];
+            if (subscriptions.length === 0) {
+              await markFailed(item.id, "User subscription not found");
+              results.skipped++;
+              return;
+            }
+
+            const sendOptions = buildSendOptions(item.type, item.reference_id);
+            const payload = JSON.stringify({
+              title: item.payload?.title || "Kagelin",
+              body: item.payload?.body || "Notification",
+              encrypted: item.payload?.encrypted,
+              encryptedTitle: item.payload?.encryptedTitle,
+              data: item.payload?.data || {},
+              // Reuse the Topic: what collapses in transit collapses in the tray.
+              tag: sendOptions.topic,
+            });
+
+            const outcomes = await mapWithConcurrency(
+              subscriptions,
+              SUBSCRIPTION_CONCURRENCY,
+              async (sub) => {
+                if (!isAllowedPushEndpoint(sub.subscription)) {
+                  return {
+                    ok: false as const,
+                    id: sub.id,
+                    statusCode: 400,
+                  };
+                }
+                try {
+                  await webpush.sendNotification(
+                    sub.subscription,
+                    payload,
+                    sendOptions,
+                  );
+                  return { ok: true as const };
+                } catch (error) {
+                  console.error(
+                    `Error sending notification ${item.id} to subscription ${sub.id}:`,
+                    error,
+                  );
+                  return {
+                    ok: false as const,
+                    id: sub.id,
+                    statusCode: pushStatusCode(error),
+                  };
+                }
+              },
+            );
+
+            const failures = outcomes.filter((o) => !o.ok);
+            const goneIds = failures
+              .filter((f) => isGoneStatus(f.statusCode))
+              .map((f) => f.id);
+
+            if (goneIds.length > 0) {
+              const { error: deleteError } = await supabaseAdmin
+                .from("push_subscriptions")
+                .delete()
+                .in("id", goneIds);
+              if (deleteError) {
+                console.error(
+                  `Failed to prune gone push_subscriptions for ${item.id}:`,
+                  deleteError,
+                );
+              }
+            }
+
+            if (outcomes.length > failures.length) {
+              const { error: sentError } = await queue
+                .update({ status: "sent", sent_at: new Date().toISOString() })
+                .eq("id", item.id);
+              if (sentError) {
+                console.error(
+                  `Failed to mark notification ${item.id} sent:`,
+                  sentError,
+                );
+                return;
+              }
+              results.sent++;
+              return;
+            }
+
+            await settle(
+              item.id,
+              resolveFailure(
+                item.retry_count,
+                failures.map((f) => f.statusCode),
+              ),
+            );
+          } catch (error) {
+            console.error(`Error sending notification ${item.id}:`, error);
+
+            await settle(
+              item.id,
+              resolveTransientFailure(item.retry_count),
+              describeError(error),
+            );
           }
-
-          await settle(
-            item.id,
-            resolveFailure(
-              item.retry_count,
-              failures.map((f) => f.statusCode),
-            ),
-          );
-        } catch (error) {
-          console.error(`Error sending notification ${item.id}:`, error);
-
-          await settle(
-            item.id,
-            resolveFailure(item.retry_count, [undefined]),
-            describeError(error),
-          );
-        }
-      });
+        });
+      }
 
       const timeElapsed = Date.now() - startTime;
       if (timeElapsed + POLL_INTERVAL < MAX_RUNTIME) {

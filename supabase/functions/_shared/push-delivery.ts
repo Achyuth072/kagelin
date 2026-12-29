@@ -118,6 +118,13 @@ export type FailureResolution =
   | { action: "retry"; retryCount: number; nextAttemptAt: string }
   | { action: "fail"; errorMessage: string };
 
+export function resolveTransientFailure(
+  retryCount: number,
+  now: Date = new Date(),
+): FailureResolution {
+  return resolveFailure(retryCount, [undefined], now);
+}
+
 export function resolveFailure(
   retryCount: number,
   statusCodes: (number | undefined)[],
