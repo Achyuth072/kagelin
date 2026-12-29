@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.61.0",
+    "date": "2026-12-29",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Local-first Notes at /notes (early, rough edges remain)",
+        "Daily Notes from Home, Close the Day, Calendar, and /notes",
+        "Weekly & monthly Periodic Notes with a read-only Day Ledger",
+        "Quick capture (>n), search (n:), and Shift+N note shortcut",
+        "Mobile markdown toolbar and Notes step in guest tutorial",
+        "Vault ZIP export/import and local storage backup reminders",
+        "Self-hosted Notes stored directly on your /data volume"
+      ],
+      "Improved": [
+        "Sign-out asks whether to keep or delete your local Vault",
+        "Ctrl/Cmd+B formats bold inside Notes instead of sidebar",
+        "Tablet, landscape, and mobile keyboard layouts in /notes"
+      ]
+    }
+  },
+  {
     "version": "1.61.0-preview.4",
     "date": "2026-12-29",
     "channel": "preview",
@@ -810,23 +831,6 @@
       ],
       "Improved": [
         "Tighten ownership inspector sidebar trigger and dialog ui"
-      ]
-    }
-  },
-  {
-    "version": "1.55.0-preview.0",
-    "date": "2026-11-28",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add daily brief strip, settings toggle, and inline add task trigger",
-        "Redesign compact habits view into ink and matte ledger"
-      ],
-      "Improved": [
-        "Eliminate route-switching and view-switching lag across navigation and views"
-      ],
-      "Fixed": [
-        "Align notes row with steps icon column"
       ]
     }
   }
