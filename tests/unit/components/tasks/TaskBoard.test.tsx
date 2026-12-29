@@ -495,4 +495,34 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
       });
     });
   });
+
+  it("TB-09: hides TasksDayContextRail on Board view when multiple columns exist even if groupBy is none", async () => {
+    storeState.tasks = [
+      {
+        ...makeTask("task-1", "Morning Task", 1),
+        do_date: "2026-05-06",
+        day_part: "morning",
+      },
+      {
+        ...makeTask("task-2", "Afternoon Task", 2),
+        do_date: "2026-05-06",
+        day_part: "afternoon",
+      },
+    ];
+    queryClient.setQueryData(
+      ["tasks", { projectId: undefined, filter: undefined }],
+      storeState.tasks,
+    );
+
+    renderTaskBoard();
+
+    await waitFor(() => {
+      expect(screen.getByText("Morning Task")).toBeInTheDocument();
+      expect(screen.getByText("Afternoon Task")).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByTestId("tasks-day-context-rail"),
+    ).not.toBeInTheDocument();
+  });
 });

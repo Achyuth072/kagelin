@@ -1314,12 +1314,15 @@ function TaskListBase({
             </div>
           )}
 
-          {isBoardOverlay && !quietChrome && groupBy === "none" && (
-            <TasksDayContextRail
-              tasks={tasks}
-              completedCount={tasks.filter((t) => t.is_completed).length}
-            />
-          )}
+          {isBoardOverlay &&
+            !quietChrome &&
+            groupBy === "none" &&
+            boardColumns.length <= 1 && (
+              <TasksDayContextRail
+                tasks={tasks}
+                completedCount={tasks.filter((t) => t.is_completed).length}
+              />
+            )}
 
           {isBoardOverlay && (
             <div
