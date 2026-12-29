@@ -385,6 +385,25 @@ describe("daily-briefing", () => {
     expect(dailyBriefing).not.toContain("Access-Control-Allow-Origin");
     expect(dailyBriefing).not.toContain('req.method === "OPTIONS"');
   });
+
+  it("filters briefing preferences in SQL, batch-inserts with error checks, and surfaces RPC failures", () => {
+    const morningRpc = functionBody(
+      schemaSql,
+      "get_users_for_morning_briefing",
+    );
+    const eveningRpc = functionBody(schemaSql, "get_users_for_evening_plan");
+    expect(morningRpc).toContain(
+      "COALESCE((p.settings->'notifications'->>'morning_briefing')::boolean, true)",
+    );
+    expect(eveningRpc).toContain(
+      "COALESCE((p.settings->'notifications'->>'evening_plan')::boolean, true)",
+    );
+    expect(dailyBriefing).not.toContain('.from("profiles")');
+    expect(dailyBriefing).toContain("failures.push(morningError)");
+    expect(dailyBriefing).toContain("failures.push(eveningError)");
+    expect(dailyBriefing).toContain(".insert(queuedRows)");
+    expect(dailyBriefing).toContain("if (insertError)");
+  });
 });
 
 describe("process-queue", () => {
