@@ -83,7 +83,7 @@ export function TelemetryConsentPrompt() {
                 variant="ghost"
                 size="icon"
                 onClick={handleDismiss}
-                className="sm:hidden h-7 w-7 -mr-1 -mt-1 shrink-0 text-muted-foreground hover:text-foreground"
+                className="relative before:absolute before:-inset-2 sm:before:hidden sm:hidden h-7 w-7 -mr-1 -mt-1 shrink-0 text-muted-foreground hover:text-foreground"
                 aria-label="Dismiss"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2.25} />

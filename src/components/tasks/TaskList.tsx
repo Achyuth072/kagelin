@@ -34,6 +34,10 @@ import {
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { isScrollbarClick } from "@/lib/utils/dom";
+import {
+  DND_SCREEN_READER_INSTRUCTIONS,
+  useDndAnnouncements,
+} from "@/lib/utils/dnd-announcements";
 import type { Task, Project } from "@/lib/types/task";
 import type { SortOption, GroupOption } from "@/lib/types/sorting";
 import type { TaskGroup } from "@/lib/hooks/useTaskViewData";
@@ -113,11 +117,6 @@ export function BoardViewSkeleton() {
     </div>
   );
 }
-
-import {
-  DND_SCREEN_READER_INSTRUCTIONS,
-  createDndAnnouncements,
-} from "@/lib/utils/dnd-announcements";
 
 const VIM_DOUBLE_PRESS_TIMEOUT_MS = 500;
 
@@ -399,6 +398,10 @@ function TaskListBase({
   }, [triggerHaptic]);
 
   const [pendingFocusTitle, setPendingFocusTitle] = useState(false);
+  const dndAnnouncements = useDndAnnouncements({
+    itemNoun: "task",
+    getLabel: (id) => tasks.find((t) => t.id === id)?.content,
+  });
 
   const focusInspectorTitle = useCallback(() => {
     if (
@@ -1177,10 +1180,7 @@ function TaskListBase({
         onDragCancel={dnd.onDragCancel}
         accessibility={{
           screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
-          announcements: createDndAnnouncements({
-            itemNoun: "task",
-            getLabel: (id) => tasks.find((t) => t.id === id)?.content,
-          }),
+          announcements: dndAnnouncements,
         }}
         measuring={{
           droppable: {

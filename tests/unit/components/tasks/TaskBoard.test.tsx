@@ -210,7 +210,7 @@ describe("TaskBoard Overlay Drawer and Architecture Consolidation", () => {
     expect(shell).not.toHaveClass("shadow-xl");
 
     // Background board container remains full width without horizontal compression
-    const scrollContainer = screen.getByRole("grid");
+    const scrollContainer = screen.getByRole("region", { name: "Task board" });
     expect(scrollContainer).toHaveClass("w-full");
     expect(scrollContainer).not.toHaveClass("w-[60%]");
 

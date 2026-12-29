@@ -53,7 +53,18 @@ const CommandDialog = ({
   if (isMobile) {
     return (
       <Drawer {...props}>
-        <DrawerContent className="max-h-[85vh] overflow-hidden p-0">
+        <DrawerContent
+          className="max-h-[85vh] overflow-hidden p-0"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && onEscapeKeyDown) {
+              onEscapeKeyDown(e.nativeEvent);
+              if (e.nativeEvent.defaultPrevented) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }
+          }}
+        >
           <DrawerTitle className="sr-only">Command Menu</DrawerTitle>
           <DrawerDescription className="sr-only">
             Search tasks, habits, notes, and quick actions

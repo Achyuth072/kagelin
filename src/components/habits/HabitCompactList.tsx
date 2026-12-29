@@ -42,7 +42,7 @@ import { useIsAnyModalOpen } from "@/lib/hooks/useIsAnyModalOpen";
 
 import {
   DND_SCREEN_READER_INSTRUCTIONS,
-  createDndAnnouncements,
+  useDndAnnouncements,
 } from "@/lib/utils/dnd-announcements";
 
 interface HabitCompactListProps {
@@ -111,6 +111,10 @@ export function HabitCompactList({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [measuredHorizon, setMeasuredHorizon] = useState<RollingHorizon>(7);
+  const habitDndAnnouncements = useDndAnnouncements({
+    itemNoun: "habit",
+    getLabel: (id) => habits.find((h) => h.id === id)?.name,
+  });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -234,10 +238,7 @@ export function HabitCompactList({
       onDragCancel={() => setActiveId(null)}
       accessibility={{
         screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
-        announcements: createDndAnnouncements({
-          itemNoun: "habit",
-          getLabel: (id) => habits.find((h) => h.id === id)?.name,
-        }),
+        announcements: habitDndAnnouncements,
       }}
       // WhileDragging avoids idle re-measurement overhead for this flat single-list case.
       measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}

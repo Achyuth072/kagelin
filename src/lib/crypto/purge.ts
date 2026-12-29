@@ -56,6 +56,17 @@ async function closeDisplayedNotifications(): Promise<void> {
   notifications.forEach((notification) => notification.close());
 }
 
+// Clear screen-reader live regions so decrypted titles do not linger in the DOM after lock.
+function clearLiveRegions(): void {
+  if (typeof document === "undefined") return;
+  const regions = document.querySelectorAll<HTMLElement>(
+    '[id^="DndLiveRegion"], [aria-live]',
+  );
+  regions.forEach((el) => {
+    el.textContent = "";
+  });
+}
+
 // Unified purge for lock and sign-out so cleanup cannot drift apart.
 export async function purgeDeviceContent(
   queryClient: QueryClient,
@@ -63,6 +74,7 @@ export async function purgeDeviceContent(
 ): Promise<void> {
   // Run synchronously before any async cleanup so active editors abort pending autosave timers.
   notifyVaultPurgeListeners();
+  clearLiveRegions();
 
   const preserveParkedQueue = options?.preserveParkedQueue ?? false;
   const vaultPurgeMode = options?.vaultPurgeMode ?? "memory-only";

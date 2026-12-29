@@ -171,7 +171,7 @@ export function DayColumn({
             tabIndex={0}
             aria-label={`${timeRangeText}: ${titleText}`}
             className={cn(
-              "absolute rounded-sm px-1 md:px-2 py-1 text-[10px] md:text-xs cursor-pointer overflow-hidden flex flex-col gap-0.5",
+              "absolute rounded-sm px-1 md:px-2 py-1 text-[10px] md:text-xs cursor-pointer overflow-hidden flex flex-col gap-0.5 max-md:min-h-[36px]",
               "z-10 hover:z-20 border-t border-r border-b border-border hover:border-border-strong active:scale-[0.98] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand text-foreground",
             )}
             onClick={(e) => {

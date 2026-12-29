@@ -37,7 +37,7 @@ const Tabs = React.forwardRef<
     onValueChange?.(next);
   };
 
-  const registerContent = React.useCallback((contentValue: string) => {
+  const registerContent = (contentValue: string) => {
     setContentValues((prev) => {
       if (prev.has(contentValue)) return prev;
       const next = new Set(prev);
@@ -52,12 +52,9 @@ const Tabs = React.forwardRef<
         return next;
       });
     };
-  }, []);
+  };
 
-  const hasContent = React.useCallback(
-    (contentValue: string) => contentValues.has(contentValue),
-    [contentValues],
-  );
+  const hasContent = (contentValue: string) => contentValues.has(contentValue);
 
   return (
     <TabsValueContext.Provider value={activeValue}>

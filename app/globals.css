@@ -612,7 +612,8 @@ input[type="password"]:has(+ button)::-ms-clear {
   }
 
   .animate-task-strike-in,
-  .animate-colon-pulse {
+  .animate-colon-pulse,
+  .animate-spin {
     animation: none;
   }
 }

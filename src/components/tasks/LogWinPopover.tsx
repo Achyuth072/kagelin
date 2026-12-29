@@ -103,9 +103,15 @@ function LogWinPopoverView({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-72 max-w-[calc(100vw-2rem)] p-3"
+        tabIndex={-1}
+        className="w-72 max-w-[calc(100vw-2rem)] p-3 focus:outline-none"
         onOpenAutoFocus={(e) => {
-          if (!isFinePointer) e.preventDefault();
+          if (!isFinePointer) {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus({
+              preventScroll: true,
+            });
+          }
         }}
       >
         <form onSubmit={handleSubmit} className="space-y-2.5">

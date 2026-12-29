@@ -945,16 +945,23 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       return;
     }
 
-    if (!actionTargetTask && e.key === "Tab") {
-      const el = document.querySelector('[cmdk-item][aria-selected="true"]');
-      const currentVal = el?.getAttribute("data-value") ?? selectedValue;
-      if (currentVal.startsWith("task-")) {
-        e.preventDefault();
-        const taskId = currentVal.slice(5).split(" ")[0];
-        const matched = tasks.find((t) => t.id === taskId);
-        if (matched) {
-          setActionTargetTask(matched);
-          setSearch("");
+    if (!actionTargetTask && e.key === "ArrowRight") {
+      const target = e.target as HTMLInputElement | null;
+      const isAtInputEnd =
+        !target ||
+        target.tagName !== "INPUT" ||
+        target.selectionStart === target.value.length;
+      if (isAtInputEnd) {
+        const el = document.querySelector('[cmdk-item][aria-selected="true"]');
+        const currentVal = el?.getAttribute("data-value") ?? selectedValue;
+        if (currentVal.startsWith("task-")) {
+          e.preventDefault();
+          const taskId = currentVal.slice(5).split(" ")[0];
+          const matched = tasks.find((t) => t.id === taskId);
+          if (matched) {
+            setActionTargetTask(matched);
+            setSearch("");
+          }
         }
       }
     }

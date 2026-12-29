@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import type { Announcements, ScreenReaderInstructions } from "@dnd-kit/core";
+import { UNREADABLE_LABEL } from "@/components/encryption/ReadableText";
 
 export const DND_SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
   draggable:
@@ -8,6 +10,7 @@ export const DND_SCREEN_READER_INSTRUCTIONS: ScreenReaderInstructions = {
 interface CreateDndAnnouncementsOptions {
   getLabel: (id: string) => string | null | undefined;
   itemNoun?: string;
+  lastOverIdRef?: { current: string | null };
 }
 
 /**
@@ -17,32 +20,33 @@ interface CreateDndAnnouncementsOptions {
 export function createDndAnnouncements({
   getLabel,
   itemNoun = "item",
+  lastOverIdRef,
 }: CreateDndAnnouncementsOptions): Announcements {
-  let lastOverId: string | null = null;
+  const localRef = lastOverIdRef ?? { current: null };
 
   const resolveName = (id: string | number): string => {
     const raw = getLabel(String(id));
     if (typeof raw === "string" && raw.trim().length > 0) {
       return raw.trim();
     }
-    return `Encrypted ${itemNoun}`;
+    return UNREADABLE_LABEL;
   };
 
   return {
     onDragStart({ active }) {
-      lastOverId = null;
+      localRef.current = null;
       return `Picked up ${itemNoun}: ${resolveName(active.id)}.`;
     },
     onDragOver({ active, over }) {
       if (!over) {
-        lastOverId = null;
+        localRef.current = null;
         return undefined;
       }
       const overId = String(over.id);
-      if (overId === lastOverId) {
+      if (overId === localRef.current) {
         return undefined;
       }
-      lastOverId = overId;
+      localRef.current = overId;
       const targetLabel = getLabel(overId);
       if (typeof targetLabel === "string" && targetLabel.trim().length > 0) {
         return `${resolveName(active.id)} is over ${targetLabel.trim()}.`;
@@ -50,7 +54,7 @@ export function createDndAnnouncements({
       return `${resolveName(active.id)} moved to a new position.`;
     },
     onDragEnd({ active, over }) {
-      lastOverId = null;
+      localRef.current = null;
       if (!over) {
         return `${resolveName(active.id)} was dropped.`;
       }
@@ -61,7 +65,64 @@ export function createDndAnnouncements({
       return `Dropped ${resolveName(active.id)}.`;
     },
     onDragCancel({ active }) {
-      lastOverId = null;
+      localRef.current = null;
+      return `Dragging ${resolveName(active.id)} was cancelled.`;
+    },
+  };
+}
+
+/**
+ * Hook wrapper that preserves `onDragOver` deduplication state across re-renders
+ * during an active drag session.
+ */
+export function useDndAnnouncements({
+  getLabel,
+  itemNoun = "item",
+}: Omit<CreateDndAnnouncementsOptions, "lastOverIdRef">): Announcements {
+  const lastOverIdRef = useRef<string | null>(null);
+
+  const resolveName = (id: string | number): string => {
+    const raw = getLabel(String(id));
+    if (typeof raw === "string" && raw.trim().length > 0) {
+      return raw.trim();
+    }
+    return UNREADABLE_LABEL;
+  };
+
+  return {
+    onDragStart({ active }) {
+      lastOverIdRef.current = null;
+      return `Picked up ${itemNoun}: ${resolveName(active.id)}.`;
+    },
+    onDragOver({ active, over }) {
+      if (!over) {
+        lastOverIdRef.current = null;
+        return undefined;
+      }
+      const overId = String(over.id);
+      if (overId === lastOverIdRef.current) {
+        return undefined;
+      }
+      lastOverIdRef.current = overId;
+      const targetLabel = getLabel(overId);
+      if (typeof targetLabel === "string" && targetLabel.trim().length > 0) {
+        return `${resolveName(active.id)} is over ${targetLabel.trim()}.`;
+      }
+      return `${resolveName(active.id)} moved to a new position.`;
+    },
+    onDragEnd({ active, over }) {
+      lastOverIdRef.current = null;
+      if (!over) {
+        return `${resolveName(active.id)} was dropped.`;
+      }
+      const targetLabel = getLabel(String(over.id));
+      if (typeof targetLabel === "string" && targetLabel.trim().length > 0) {
+        return `Dropped ${resolveName(active.id)} at ${targetLabel.trim()}.`;
+      }
+      return `Dropped ${resolveName(active.id)}.`;
+    },
+    onDragCancel({ active }) {
+      lastOverIdRef.current = null;
       return `Dragging ${resolveName(active.id)} was cancelled.`;
     },
   };

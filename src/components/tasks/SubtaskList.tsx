@@ -57,7 +57,7 @@ import {
 
 import {
   DND_SCREEN_READER_INSTRUCTIONS,
-  createDndAnnouncements,
+  useDndAnnouncements,
 } from "@/lib/utils/dnd-announcements";
 
 // Extends touch target to 44x44px bounding box.
@@ -379,6 +379,10 @@ export default function SubtaskList({
     coordinateGetter: sortableKeyboardCoordinates,
   });
   const sensors = useSensors(mouseSensor, touchSensor, keyboardSensor);
+  const subtaskDndAnnouncements = useDndAnnouncements({
+    itemNoun: "step",
+    getLabel: (id) => subtasks?.find((s) => s.id === id)?.content,
+  });
 
   // Cancel any in-flight subtask reorder immediately if a modal opens mid-interaction.
   useEffect(() => {
@@ -699,10 +703,7 @@ export default function SubtaskList({
           onDragCancel={() => setActiveId(null)}
           accessibility={{
             screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
-            announcements: createDndAnnouncements({
-              itemNoun: "step",
-              getLabel: (id) => subtasks?.find((s) => s.id === id)?.content,
-            }),
+            announcements: subtaskDndAnnouncements,
           }}
           measuring={{
             droppable: { strategy: MeasuringStrategy.WhileDragging },
