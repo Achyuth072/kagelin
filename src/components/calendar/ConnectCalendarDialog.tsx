@@ -302,7 +302,7 @@ export function ConnectCalendarDialog({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-11 w-11 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
+                            className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
                             title={`Disconnect ${p}`}
                             aria-label={`Disconnect ${p}`}
                             disabled={isDisconnecting !== null}
@@ -346,7 +346,7 @@ export function ConnectCalendarDialog({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-11 w-11 sm:h-7 sm:w-7 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
+                          className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 sm:h-7 sm:w-7 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive-surface-hover"
                           title={`Disconnect ${cal.name ?? cal.provider}`}
                           aria-label={`Disconnect ${cal.name ?? cal.provider}`}
                           disabled={isDisconnecting !== null}
@@ -483,7 +483,7 @@ export function ConnectCalendarDialog({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-11 w-11 sm:h-9 sm:w-9"
+                className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9"
                 onClick={() => setStep("select")}
                 aria-label="Back"
               >

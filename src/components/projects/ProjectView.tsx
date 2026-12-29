@@ -174,7 +174,7 @@ export function ProjectView({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-11 w-11 sm:h-9 sm:w-9 p-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+              className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 p-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60"
               onClick={onArchive}
               aria-label="Archive project"
               title="Archive project"
@@ -187,7 +187,7 @@ export function ProjectView({
               type="button"
               variant="destructive"
               size="icon"
-              className="h-11 w-11 sm:h-9 sm:w-9 p-0 rounded-lg shadow-sm shadow-destructive/10"
+              className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 p-0 rounded-lg shadow-sm shadow-destructive/10"
               onClick={onDelete}
               aria-label="Delete project"
               title="Delete project"
@@ -201,7 +201,7 @@ export function ProjectView({
         <Button
           type="button"
           size="icon"
-          className="h-11 w-11 sm:h-9 sm:w-9 p-0 rounded-lg bg-brand hover:bg-brand/90 text-brand-foreground shadow-sm shadow-brand/10 transition-colors flex items-center justify-center disabled:opacity-50"
+          className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 p-0 rounded-lg bg-brand hover:bg-brand/90 text-brand-foreground shadow-sm shadow-brand/10 transition-colors flex items-center justify-center disabled:opacity-50"
           onClick={() => {
             trigger("success");
             onSubmit();

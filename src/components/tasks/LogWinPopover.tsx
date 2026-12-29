@@ -91,7 +91,7 @@ function LogWinPopoverView({
             variant="ghost"
             size="sm"
             aria-label="Log a Win"
-            className="h-11 w-11 lg:h-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
+            className="relative before:absolute before:-inset-1 lg:before:hidden h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
           >
             <Award
               className="h-4 w-4 text-foreground/70 shrink-0"

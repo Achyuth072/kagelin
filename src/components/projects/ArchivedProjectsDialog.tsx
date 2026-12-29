@@ -91,7 +91,7 @@ export function ArchivedProjectsDialog({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-11 w-11 sm:h-8 sm:w-8 text-destructive hover:bg-destructive/10"
+                        className="relative before:absolute before:-inset-1.5 sm:before:hidden h-8 w-8 text-destructive hover:bg-destructive/10"
                         onClick={() => setProjectToDelete(project)}
                         aria-label={`Delete ${project.name ?? UNREADABLE_LABEL}`}
                       >
