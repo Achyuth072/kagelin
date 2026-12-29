@@ -404,13 +404,25 @@ describe("daily-briefing", () => {
     expect(dailyBriefing).toContain(".insert(queuedRows)");
     expect(dailyBriefing).toContain("if (insertError)");
   });
+  it("uses Deno.serve and pinned @supabase/supabase-js via deno.json", () => {
+    const denoJson = read("supabase/functions/deno.json");
+    expect(denoJson).toContain(
+      '"@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.',
+    );
+    expect(dailyBriefing).toContain("Deno.serve(");
+    expect(dailyBriefing).not.toContain("std@0.168.0");
+    expect(dailyBriefing).toContain('from "@supabase/supabase-js"');
+  });
 });
 
 describe("process-queue", () => {
   const processQueue = read("supabase/functions/process-queue/index.ts");
 
-  it("preserves web-push@3.6.7 pin", () => {
+  it("preserves web-push@3.6.7 pin and uses Deno.serve", () => {
     expect(processQueue).toContain('import webpush from "npm:web-push@3.6.7"');
+    expect(processQueue).toContain("Deno.serve(");
+    expect(processQueue).not.toContain("std@0.168.0");
+    expect(processQueue).toContain('from "@supabase/supabase-js"');
   });
 
   it("requires constant-time service-role bearer auth without wildcard CORS", () => {
