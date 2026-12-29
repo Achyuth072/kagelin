@@ -1571,7 +1571,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   >
                     <Clock strokeWidth={2.25} />
                     <span>Focus Session</span>
-                    <CommandShortcut>5</CommandShortcut>
+                    <CommandShortcut>6</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
 
@@ -1664,19 +1664,19 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <CommandShortcut>3</CommandShortcut>
                   </CommandItem>
                   <CommandItem
-                    onSelect={() => runCommand(() => router.push("/stats"))}
-                  >
-                    <LayoutGridIcon strokeWidth={2.25} />
-                    <span>Statistics</span>
-                    <CommandShortcut>4</CommandShortcut>
-                  </CommandItem>
-                  <CommandItem
                     keywords={["notes", "vault", "journal", "markdown"]}
                     onSelect={() => runCommand(() => router.push("/notes"))}
                   >
                     <FileText strokeWidth={2.25} />
                     <span>Go to Notes</span>
-                    <CommandShortcut>7</CommandShortcut>
+                    <CommandShortcut>4</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/stats"))}
+                  >
+                    <LayoutGridIcon strokeWidth={2.25} />
+                    <span>Statistics</span>
+                    <CommandShortcut>5</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
 
@@ -1695,7 +1695,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   >
                     <SettingsIcon strokeWidth={2.25} />
                     <span>Settings</span>
-                    <CommandShortcut>6</CommandShortcut>
+                    <CommandShortcut>7</CommandShortcut>
                   </CommandItem>
                   <CommandItem
                     keywords={[

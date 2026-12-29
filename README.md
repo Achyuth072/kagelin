@@ -81,7 +81,7 @@ A few essentials. See the [full shortcut list](docs/shortcuts.md) for everything
 
 | Shortcut      | Action                                                                    |
 | ------------- | ------------------------------------------------------------------------- |
-| `1–7`         | Quick navigation (Tasks, Habits, Calendar, Stats, Focus, Settings, Notes) |
+| `1–7`         | Quick navigation (Tasks, Habits, Calendar, Notes, Stats, Focus, Settings) |
 | `Ctrl/Cmd+K`  | Open search / command menu                                                |
 | `n`           | Create a task                                                             |
 | `j / k`       | Select next / previous task                                               |

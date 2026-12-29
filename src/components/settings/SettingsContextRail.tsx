@@ -369,9 +369,10 @@ export function SettingsContextRail({
                 { key: "1", label: "Tasks" },
                 { key: "2", label: "Habits" },
                 { key: "3", label: "Calendar" },
-                { key: "4", label: "Stats" },
-                { key: "5", label: "Focus" },
-                { key: "6", label: "Settings" },
+                { key: "4", label: "Notes" },
+                { key: "5", label: "Stats" },
+                { key: "6", label: "Focus" },
+                { key: "7", label: "Settings" },
                 { key: formatModChord("K"), label: "Palette" },
                 { key: "?", label: "Help" },
               ].map(({ key, label }) => (

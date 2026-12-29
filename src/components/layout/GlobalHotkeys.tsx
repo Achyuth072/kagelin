@@ -226,14 +226,14 @@ export function GlobalHotkeys({
     () => startTransition(() => router.push("/calendar")),
     options,
   ); // Calendar
-  useHotkeys("4", () => startTransition(() => router.push("/stats")), options); // Statistics
-  useHotkeys("5", () => startTransition(() => router.push("/focus")), options); // Focus
+  useHotkeys("4", () => startTransition(() => router.push("/notes")), options); // Notes
+  useHotkeys("5", () => startTransition(() => router.push("/stats")), options); // Statistics
+  useHotkeys("6", () => startTransition(() => router.push("/focus")), options); // Focus
   useHotkeys(
-    "6",
+    "7",
     () => startTransition(() => router.push("/settings")),
     options,
   ); // Settings
-  useHotkeys("7", () => startTransition(() => router.push("/notes")), options); // Notes
 
   return null;
 }

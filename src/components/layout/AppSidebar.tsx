@@ -113,18 +113,18 @@ const mainNavItems = [
     shortcut: "3",
   },
   {
-    label: "Stats",
-    icon: BarChart3,
-    path: "/stats",
-    isAction: false,
-    shortcut: "4",
-  },
-  {
     label: "Notes",
     icon: FileText,
     path: "/notes",
     isAction: false,
-    shortcut: "7",
+    shortcut: "4",
+  },
+  {
+    label: "Stats",
+    icon: BarChart3,
+    path: "/stats",
+    isAction: false,
+    shortcut: "5",
   },
 ];
 
@@ -134,14 +134,14 @@ const secondaryNavItems = [
     icon: Timer,
     path: "/focus",
     isAction: false,
-    shortcut: "5",
+    shortcut: "6",
   },
   {
     label: "Settings",
     icon: Settings,
     path: "/settings",
     isAction: false,
-    shortcut: "6",
+    shortcut: "7",
   },
 ];
 
