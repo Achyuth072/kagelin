@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.61.1",
+    "date": "2026-12-29",
+    "channel": "stable",
+    "sections": {
+      "Improved": [
+        "Larger 44px mobile touch targets with clean sizing",
+        "Keyboard navigation and focus across app dialogs",
+        "Screen-reader cues for drag, tabs, and charts",
+        "Mobile haptic feedback in Notes and vault flows",
+        "Notes before Stats in sidebar with 4-7 shortcuts",
+        "Reduced-motion support and improved color contrast"
+      ],
+      "Fixed": [
+        "Hide day context rail on multi-column board view",
+        "Overlapping cards on the board view",
+        "Notes shortcut seed and Settings tab glitches",
+        "Accessibility issues in Notes and vault backups"
+      ]
+    }
+  },
+  {
     "version": "1.61.1-preview.0",
     "date": "2026-12-29",
     "channel": "preview",
@@ -821,22 +842,6 @@
         "Align header buttons, ownership inspector, and daily brief strip",
         "Opaque matte surfaces and ultrawide reading measures",
         "Batch select click after first selection, align rest season UI, drop redundant add-task row"
-      ]
-    }
-  },
-  {
-    "version": "1.55.0-preview.2",
-    "date": "2026-11-30",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add keep screen awake toggle defaulted to off",
-        "Implement rest seasons UI, calm resting states, and e2e stability fixes",
-        "Habit rest seasons data layer, anti-guilt math, and batch mutation hook",
-        "Density modes and quiet chrome spotlight with validation",
-        "Batch triage bar and day cut rollover dialog with unit tests",
-        "Add batch task mutations and pure day-cut rollover helpers",
-        "Verb-first quick capture and contextual task actions in command menu"
       ]
     }
   }
