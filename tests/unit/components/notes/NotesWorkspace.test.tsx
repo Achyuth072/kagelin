@@ -893,7 +893,7 @@ describe("NotesWorkspace", () => {
     });
 
     // Focus must be on the body editor, NOT stolen back to the title input
-    expect(editor).toHaveFocus();
+    await waitFor(() => expect(editor).toHaveFocus());
     expect(titleInput).not.toHaveFocus();
 
     // Simulate async router.replace settling to ?path=Notes/self-hosted-plan.md
