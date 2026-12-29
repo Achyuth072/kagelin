@@ -57,7 +57,7 @@ const LINK_PREFETCH =
     : true;
 
 const PILL_CLASS =
-  "inline-flex shrink-0 items-center gap-1.5 h-8 px-2.5 rounded-lg bg-card border border-border hover:bg-accent hover:border-border-strong text-xs font-medium text-foreground transition-colors duration-150 tabular-nums";
+  "relative inline-flex shrink-0 items-center gap-1.5 h-8 px-2.5 rounded-lg bg-card border border-border hover:bg-accent hover:border-border-strong text-xs font-medium text-foreground transition-colors duration-150 tabular-nums before:absolute before:-inset-y-1.5 before:inset-x-0 md:before:hidden before:content-['']";
 
 interface DailyBriefStripProps {
   projectId?: string;
@@ -190,7 +190,7 @@ function DailyBriefStripView({
 
   return (
     <div data-testid="daily-brief-strip" className="px-4 md:px-6 pb-2 shrink-0">
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide touch-pan-x h-8">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide touch-pan-x min-h-11 py-1.5 -my-1.5 md:min-h-8 md:py-0 md:my-0">
         <button type="button" onClick={handleTasksClick} className={PILL_CLASS}>
           <CheckCircle2
             className="h-3.5 w-3.5 text-muted-foreground shrink-0"

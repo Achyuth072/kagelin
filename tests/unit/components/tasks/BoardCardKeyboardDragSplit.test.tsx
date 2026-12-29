@@ -55,7 +55,7 @@ function renderCard(isDesktop: boolean) {
 }
 
 describe("SortableBoardTaskCard keyboard-drag / Vim key split", () => {
-  it("desktop: card body carries no dnd-kit role/tabIndex and no separate handle is rendered", () => {
+  it("desktop: card body carries no dnd-kit role/tabIndex while dedicated DragHandle provides keyboard activation", () => {
     const { container } = renderCard(true);
 
     const cardBody = container.querySelector(
@@ -65,19 +65,21 @@ describe("SortableBoardTaskCard keyboard-drag / Vim key split", () => {
     expect(cardBody.getAttribute("tabindex")).toBeNull();
 
     const activators = container.querySelectorAll('[role="button"]');
-    expect(activators.length).toBe(0);
+    expect(activators.length).toBe(1);
+    expect(activators[0].getAttribute("aria-label")).toBe("Reorder task: Task");
   });
 
-  it("mobile: card body keeps the full spread — no separate handle needed", () => {
+  it("mobile: card body carries no dnd-kit role/tabIndex while dedicated DragHandle provides keyboard activation", () => {
     const { container } = renderCard(false);
 
     const cardBody = container.querySelector(
       '[data-testid="task-item"]',
     )!.parentElement!;
-    expect(cardBody.getAttribute("role")).toBe("button");
-    expect(cardBody.getAttribute("tabindex")).toBe("0");
+    expect(cardBody.getAttribute("role")).toBeNull();
+    expect(cardBody.getAttribute("tabindex")).toBeNull();
 
     const activators = container.querySelectorAll('[role="button"]');
     expect(activators.length).toBe(1);
+    expect(activators[0].getAttribute("aria-label")).toBe("Reorder task: Task");
   });
 });

@@ -179,7 +179,10 @@ export function ActivityHeatmap({
           <TooltipProvider delayDuration={100}>
             <div
               ref={setRefs}
-              className="w-full overflow-x-auto pb-4 custom-scrollbar min-w-0"
+              tabIndex={0}
+              role="region"
+              aria-label="Activity heatmap"
+              className="w-full overflow-x-auto pb-4 custom-scrollbar min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
             >
               <div className="w-max mx-auto">
                 <ActivityCalendar

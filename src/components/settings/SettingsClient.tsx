@@ -712,7 +712,9 @@ export function SettingsClient({ version }: SettingsClientProps) {
               id={`settings-tab-${tab.value}`}
               role="tab"
               aria-selected={isActive}
-              aria-controls={`settings-tabpanel-${tab.value}`}
+              aria-controls={
+                isActive ? `settings-tabpanel-${tab.value}` : undefined
+              }
               tabIndex={isActive ? 0 : -1}
               onKeyDown={(e) => handleNavKeyDown(e, idx)}
               type="button"
@@ -1537,8 +1539,10 @@ export function SettingsClient({ version }: SettingsClientProps) {
                     key={tab.value}
                     value={tab.value}
                     id={`settings-mobile-tab-${tab.value}`}
-                    aria-controls={`settings-tabpanel-${tab.value}`}
-                    className="relative h-full px-1.5 min-[390px]:px-2 text-xs min-[390px]:text-[13px] data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
+                    aria-controls={
+                      isActive ? `settings-tabpanel-${tab.value}` : undefined
+                    }
+                    className="relative h-full px-1.5 min-[390px]:px-2 text-xs min-[390px]:text-[13px] before:absolute before:-inset-y-1.5 before:inset-x-0 md:before:hidden before:content-[''] data-[state=active]:bg-transparent data-[state=active]:border-transparent data-[state=active]:shadow-none"
                   >
                     {isActive && (
                       <m.span

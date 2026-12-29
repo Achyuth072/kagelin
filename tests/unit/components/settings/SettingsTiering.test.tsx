@@ -170,4 +170,43 @@ describe("SettingsClient Advanced tiering", () => {
       vi.useRealTimers();
     }
   });
+
+  it("omits dangling aria-controls on inactive desktop and mobile tabs", () => {
+    renderSettings();
+
+    expect(
+      document.getElementById("settings-tabpanel-appearance"),
+    ).toBeInTheDocument();
+
+    for (const prefix of ["settings-tab", "settings-mobile-tab"]) {
+      expect(document.getElementById(`${prefix}-appearance`)).toHaveAttribute(
+        "aria-controls",
+        "settings-tabpanel-appearance",
+      );
+      expect(
+        document.getElementById(`${prefix}-preferences`),
+      ).not.toHaveAttribute("aria-controls");
+      expect(document.getElementById(`${prefix}-account`)).not.toHaveAttribute(
+        "aria-controls",
+      );
+    }
+
+    fireEvent.click(document.getElementById("settings-tab-account")!);
+
+    expect(
+      document.getElementById("settings-tabpanel-account"),
+    ).toBeInTheDocument();
+    for (const prefix of ["settings-tab", "settings-mobile-tab"]) {
+      expect(document.getElementById(`${prefix}-account`)).toHaveAttribute(
+        "aria-controls",
+        "settings-tabpanel-account",
+      );
+      expect(
+        document.getElementById(`${prefix}-appearance`),
+      ).not.toHaveAttribute("aria-controls");
+      expect(
+        document.getElementById(`${prefix}-preferences`),
+      ).not.toHaveAttribute("aria-controls");
+    }
+  });
 });

@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.61.1-preview.0",
+    "date": "2026-12-29",
+    "channel": "preview",
+    "sections": {
+      "Fixed": [
+        "Resolve settings aria-controls, Notes shortcut seed, E2E failures, and mobile touch targets",
+        "Resolve tabs render loop, board card overlap, reduced motion, and unit tests",
+        "Harden notes and vault backup accessibility",
+        "Wire mobile haptics across notes and vault flows",
+        "Harden keyboard navigation, screen-reader announcements, and mobile touch targets",
+        "Place Notes before Stats in sidebar and align navigation shortcuts 4-7",
+        "Preserve visual button heights with pseudo-element 44px mobile touch targets",
+        "Omit dangling tab aria-controls and add readable drag-and-drop announcements",
+        "Standardize 44px mobile touch targets, habit cell focus, and reduced motion",
+        "Improve calendar, drawer, command menu, and time picker accessibility",
+        "Improve board keyboard drag-and-drop, dialog focus, contrast, and chart accessibility",
+        "Hide day context rail on multi-column board view"
+      ]
+    }
+  },
+  {
     "version": "1.61.0",
     "date": "2026-12-29",
     "channel": "stable",
@@ -816,21 +837,6 @@
         "Batch triage bar and day cut rollover dialog with unit tests",
         "Add batch task mutations and pure day-cut rollover helpers",
         "Verb-first quick capture and contextual task actions in command menu"
-      ]
-    }
-  },
-  {
-    "version": "1.55.0-preview.1",
-    "date": "2026-11-29",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Keep propped screens awake during focus sessions via screen wake lock",
-        "Peripheral storage and encryption status pill and ownership inspector dialog",
-        "Add calm closure prompt, all-clear state, and today markdown export"
-      ],
-      "Improved": [
-        "Tighten ownership inspector sidebar trigger and dialog ui"
       ]
     }
   }

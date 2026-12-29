@@ -183,7 +183,9 @@ function StatsDrilldownBody({
             aria-label="Close"
             className={cn(
               "text-muted-foreground hover:text-foreground shrink-0",
-              isMobile ? "h-10 w-10" : "h-9 w-9 rounded-sm",
+              isMobile
+                ? "relative before:absolute before:-inset-0.5 h-10 w-10"
+                : "h-9 w-9 rounded-sm",
             )}
           >
             <X

@@ -210,7 +210,9 @@ describe("ListTaskCard", () => {
     expect(screen.getByText("P1")).toBeInTheDocument();
 
     // Steps fraction button with inline progress
-    const stepsButton = screen.getByRole("button", { name: "Expand steps" });
+    const stepsButton = screen.getByRole("button", {
+      name: "1/2 steps, expand",
+    });
     expect(stepsButton).toHaveTextContent("1/2");
     fireEvent.click(stepsButton);
     expect(toggleExpand).toHaveBeenCalled();

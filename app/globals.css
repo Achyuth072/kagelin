@@ -132,7 +132,7 @@
   --secondary: 45 10% 94%;
   --secondary-foreground: 0 0% 18%;
   --muted: 45 10% 93%;
-  --muted-foreground: 0 0% 43%; /* AA text contrast */
+  --muted-foreground: 0 0% 41%; /* AA text contrast (>= 4.5:1 on --sidebar) */
   --accent: 45 8% 91%;
   --accent-foreground: 0 0% 18%;
   --destructive: 12 40% 45%; /* darkened for AA contrast */
@@ -605,8 +605,22 @@ input[type="password"]:has(+ button)::-ms-clear {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-spotlight="active"] [data-task-row="true"] {
+  [data-spotlight="active"] [data-task-row="true"],
+  .transition-seijaku,
+  .transition-seijaku-fast,
+  .transition-seijaku-slow {
     transition: none;
+  }
+
+  /* eslint-disable tailwindcss/no-important */
+  .task-ink-completed-text[data-animate="true"]::after {
+    animation: none !important;
+    transform: scaleX(1);
+  }
+  /* eslint-enable tailwindcss/no-important */
+
+  .animate-spin {
+    animation: none;
   }
 }
 

@@ -548,7 +548,9 @@ describe("Calendar Dual-Sheet Inspector", () => {
       />,
     );
     expect(screen.getByTestId("daily-note-saved-dot")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "3" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Thursday, December 3, 2026" }),
+    );
     expect(onDateNumberClick).toHaveBeenCalledWith(dayDate);
     fireEvent.click(screen.getByTestId("daily-note-trigger-2026-12-03"));
     expect(onDailyNoteClick).toHaveBeenCalledWith(dayDate);

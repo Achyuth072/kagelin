@@ -91,7 +91,7 @@ function LogWinPopoverView({
             variant="ghost"
             size="sm"
             aria-label="Log a Win"
-            className="h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
+            className="relative before:absolute before:-inset-1 lg:before:hidden h-9 w-9 lg:w-auto items-center justify-center gap-2 rounded-lg bg-secondary hover:bg-secondary/80 border border-border px-0 lg:px-3 text-[13px] font-medium"
           >
             <Award
               className="h-4 w-4 text-foreground/70 shrink-0"
@@ -103,9 +103,15 @@ function LogWinPopoverView({
       </PopoverTrigger>
       <PopoverContent
         align={align}
-        className="w-72 max-w-[calc(100vw-2rem)] p-3"
+        tabIndex={-1}
+        className="w-72 max-w-[calc(100vw-2rem)] p-3 focus:outline-none"
         onOpenAutoFocus={(e) => {
-          if (!isFinePointer) e.preventDefault();
+          if (!isFinePointer) {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus({
+              preventScroll: true,
+            });
+          }
         }}
       >
         <form onSubmit={handleSubmit} className="space-y-2.5">

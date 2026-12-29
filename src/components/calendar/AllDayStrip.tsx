@@ -56,6 +56,8 @@ export function AllDayStrip({
 
   return (
     <div
+      role="region"
+      aria-label="All-day events"
       data-testid="all-day-strip"
       className={cn(
         "flex items-stretch bg-background border-b border-border shrink-0",
@@ -129,9 +131,10 @@ export function AllDayStrip({
           <div className="px-1 pt-1">
             <button
               type="button"
+              aria-expanded={expanded}
               data-testid="all-day-strip-toggle"
               onClick={() => setExpanded((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-[10px] md:text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors rounded-sm px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="relative before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden inline-flex items-center gap-1 text-[10px] md:text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors rounded-sm px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               {expanded ? (
                 <>

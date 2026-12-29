@@ -77,6 +77,8 @@ export function TimeGrid({
   return (
     <div
       ref={containerRef}
+      role="region"
+      aria-label="Calendar timeline"
       {...swipeHandlers}
       data-testid={testId || "time-grid"}
       className={cn("h-full flex flex-col", className)}

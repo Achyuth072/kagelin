@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/drawer";
 import { NoteView } from "@/components/notes/NoteView";
 import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { dailyNotePath } from "@/lib/vault/paths";
 
 interface DailyNoteInspectorContentProps {
@@ -28,6 +29,8 @@ export function DailyNoteInspectorContent({
   compact = false,
   testId = "daily-note-inspector",
 }: DailyNoteInspectorContentProps) {
+  const { trigger } = useHaptic();
+
   return (
     <div
       data-testid={testId}
@@ -54,11 +57,14 @@ export function DailyNoteInspectorContent({
           <button
             type="button"
             disabled={closeDisabled}
-            onClick={onClose}
+            onClick={() => {
+              trigger("tick");
+              onClose();
+            }}
             aria-label="Close daily note"
-            className="h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none"
+            className="relative before:absolute before:-inset-1 sm:before:hidden before:content-[''] h-9 w-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary hover:bg-secondary/80 border border-border/80 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none"
           >
-            <X className="h-5 w-5 opacity-80" strokeWidth={2.25} />
+            <X className="h-5 w-5 opacity-80" aria-hidden strokeWidth={2.25} />
           </button>
         )}
       </div>
@@ -89,13 +95,17 @@ interface DailyNoteDrawerProps {
 }
 
 export function DailyNoteDrawer({ date, open, onClose }: DailyNoteDrawerProps) {
+  const { trigger } = useHaptic();
   useBackNavigation(open, onClose);
 
   return (
     <Drawer
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
+        if (!nextOpen) {
+          trigger("tick");
+          onClose();
+        }
       }}
     >
       <DrawerContent className="p-0 overflow-hidden h-[85dvh] max-h-[min(85dvh,calc(100%-0.75rem))] flex flex-col">

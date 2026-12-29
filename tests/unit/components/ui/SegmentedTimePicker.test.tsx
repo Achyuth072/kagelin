@@ -66,7 +66,7 @@ describe("SegmentedTimePicker", () => {
   it("should toggle AM/PM when typing 'a' or 'p'", () => {
     render(<SegmentedTimePicker value={baseDate} onChange={onChange} />);
 
-    const ampmButton = screen.getByLabelText("Toggle AM PM");
+    const ampmButton = screen.getByLabelText("AM, switch to PM");
     ampmButton.focus();
     fireEvent.keyDown(ampmButton, { key: "p" });
 
@@ -109,7 +109,7 @@ describe("SegmentedTimePicker", () => {
 
     const hours = screen.getByRole("spinbutton", { name: "Adjust Hours" });
     const minutes = screen.getByRole("spinbutton", { name: "Adjust Minutes" });
-    const ampm = screen.getByLabelText("Toggle AM PM");
+    const ampm = screen.getByLabelText("AM, switch to PM");
 
     hours.focus();
     fireEvent.keyDown(hours, { key: "2" });

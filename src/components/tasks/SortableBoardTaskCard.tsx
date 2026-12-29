@@ -2,6 +2,7 @@
 
 import React, { memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
+import { DragHandle } from "./DragHandle";
 import { TaskItem } from "./TaskItem";
 import type { Task } from "@/lib/types/task";
 import { cn } from "@/lib/utils";
@@ -39,8 +40,10 @@ export const SortableBoardTaskCard = memo(function SortableBoardTaskCard({
   } = useSortable({ id: task.id, disabled: isDndDisabled });
 
   const { onKeyDown: _, ...pointerListeners } = listeners ?? {};
-  const cardAttributes = isDesktop ? undefined : attributes;
-  const cardListeners = isDesktop ? pointerListeners : listeners;
+  const reorderLabel =
+    typeof task.content === "string" && task.content.trim().length > 0
+      ? `Reorder task: ${task.content.trim()}`
+      : "Reorder task";
 
   const style = {
     transform: transform
@@ -61,9 +64,17 @@ export const SortableBoardTaskCard = memo(function SortableBoardTaskCard({
         !isDragging && "transition-shadow duration-200",
       )}
     >
+      {!isDndDisabled && (
+        <DragHandle
+          dragAttributes={attributes}
+          dragListeners={listeners}
+          variant={isDesktop ? "desktop" : "mobile"}
+          ariaLabel={reorderLabel}
+          className="absolute top-2.5 right-1.5 z-10"
+        />
+      )}
       <div
-        {...cardAttributes}
-        {...cardListeners}
+        {...pointerListeners}
         className="w-full h-full"
         onClick={() => {
           if (isDndDisabled) return;

@@ -17,6 +17,11 @@ import {
   registerVaultPurgeListener,
 } from "@/lib/crypto/purge";
 import {
+  buildRawIcsCacheKey,
+  RAW_ICS_LRU_INDEX_KEY,
+  rawIcsCache,
+} from "@/lib/caldav/raw-ics-cache";
+import {
   dailyDatesCacheKey,
   saveSavedDailyNoteDates,
 } from "@/lib/vault/daily-dates-cache";
@@ -268,5 +273,47 @@ describe("purgeDeviceContent", () => {
     expect(recordDiagnosticError).toHaveBeenCalledTimes(1);
 
     vi.unstubAllGlobals();
+  });
+
+  it("clears cached CalDAV raw .ics payloads and LRU index on purge", async () => {
+    await rawIcsCache.set(
+      "evt-1",
+      '"etag-1"',
+      "BEGIN:VCALENDAR\r\nSUMMARY:Private meeting\r\nEND:VCALENDAR",
+    );
+    const cacheKey = buildRawIcsCacheKey("evt-1", '"etag-1"');
+    expect(idbStore.has(cacheKey)).toBe(true);
+    expect(idbStore.has(RAW_ICS_LRU_INDEX_KEY)).toBe(true);
+
+    await purgeDeviceContent(new QueryClient());
+
+    expect(idbStore.has(cacheKey)).toBe(false);
+    expect(idbStore.has(RAW_ICS_LRU_INDEX_KEY)).toBe(false);
+    expect(await rawIcsCache.get("evt-1", '"etag-1"')).toBeNull();
+  });
+
+  it("clears DnD live regions without mutating React-managed aria-live containers", async () => {
+    const dndRegion = document.createElement("div");
+    dndRegion.id = "DndLiveRegion-0";
+    dndRegion.textContent = "Picked up task: Secret payroll";
+    document.body.appendChild(dndRegion);
+
+    const reactLiveRegion = document.createElement("div");
+    reactLiveRegion.setAttribute("aria-live", "polite");
+    const childSpan = document.createElement("span");
+    childSpan.textContent = "Status";
+    reactLiveRegion.appendChild(childSpan);
+    document.body.appendChild(reactLiveRegion);
+
+    try {
+      await purgeDeviceContent(new QueryClient());
+
+      expect(dndRegion.textContent).toBe("");
+      expect(reactLiveRegion.contains(childSpan)).toBe(true);
+      expect(childSpan.textContent).toBe("Status");
+    } finally {
+      dndRegion.remove();
+      reactLiveRegion.remove();
+    }
   });
 });

@@ -55,7 +55,7 @@ export function meetKagelinSteps(): TutorialStep[] {
       schedule: PLANNED,
     },
     {
-      content: "Open Notes (7)",
+      content: "Open Notes (4)",
       description:
         "Open Notes to write today's Daily Note or a standalone page.",
       schedule: PLANNED,

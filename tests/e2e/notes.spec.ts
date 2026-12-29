@@ -307,7 +307,9 @@ test.describe("Local-first Notes & Vault", () => {
     // On mobile, opening Today places the Day Ledger below the editor so it doesn't crowd above the keyboard
     await page.getByRole("button", { name: "Today" }).click();
     const editor = page.getByTestId("notes-workspace").locator("textarea");
-    const ledger = page.getByTestId("day-ledger-panel");
+    const ledger = page
+      .getByTestId("notes-ledger-inline")
+      .getByTestId("day-ledger-panel");
     await expect(editor).toBeVisible({ timeout: 10000 });
     await expect(ledger).toBeVisible({ timeout: 10000 });
     const editorBox = await editor.boundingBox();

@@ -945,16 +945,23 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       return;
     }
 
-    if (!actionTargetTask && e.key === "Tab") {
-      const el = document.querySelector('[cmdk-item][aria-selected="true"]');
-      const currentVal = el?.getAttribute("data-value") ?? selectedValue;
-      if (currentVal.startsWith("task-")) {
-        e.preventDefault();
-        const taskId = currentVal.slice(5).split(" ")[0];
-        const matched = tasks.find((t) => t.id === taskId);
-        if (matched) {
-          setActionTargetTask(matched);
-          setSearch("");
+    if (!actionTargetTask && e.key === "ArrowRight") {
+      const target = e.target as HTMLInputElement | null;
+      const isAtInputEnd =
+        !target ||
+        target.tagName !== "INPUT" ||
+        target.selectionStart === target.value.length;
+      if (isAtInputEnd) {
+        const el = document.querySelector('[cmdk-item][aria-selected="true"]');
+        const currentVal = el?.getAttribute("data-value") ?? selectedValue;
+        if (currentVal.startsWith("task-")) {
+          e.preventDefault();
+          const taskId = currentVal.slice(5).split(" ")[0];
+          const matched = tasks.find((t) => t.id === taskId);
+          if (matched) {
+            setActionTargetTask(matched);
+            setSearch("");
+          }
         }
       }
     }
@@ -1571,7 +1578,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   >
                     <Clock strokeWidth={2.25} />
                     <span>Focus Session</span>
-                    <CommandShortcut>5</CommandShortcut>
+                    <CommandShortcut>6</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
 
@@ -1664,19 +1671,19 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     <CommandShortcut>3</CommandShortcut>
                   </CommandItem>
                   <CommandItem
-                    onSelect={() => runCommand(() => router.push("/stats"))}
-                  >
-                    <LayoutGridIcon strokeWidth={2.25} />
-                    <span>Statistics</span>
-                    <CommandShortcut>4</CommandShortcut>
-                  </CommandItem>
-                  <CommandItem
                     keywords={["notes", "vault", "journal", "markdown"]}
                     onSelect={() => runCommand(() => router.push("/notes"))}
                   >
                     <FileText strokeWidth={2.25} />
                     <span>Go to Notes</span>
-                    <CommandShortcut>7</CommandShortcut>
+                    <CommandShortcut>4</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => runCommand(() => router.push("/stats"))}
+                  >
+                    <LayoutGridIcon strokeWidth={2.25} />
+                    <span>Statistics</span>
+                    <CommandShortcut>5</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
 
@@ -1695,7 +1702,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   >
                     <SettingsIcon strokeWidth={2.25} />
                     <span>Settings</span>
-                    <CommandShortcut>6</CommandShortcut>
+                    <CommandShortcut>7</CommandShortcut>
                   </CommandItem>
                   <CommandItem
                     keywords={[
@@ -1936,7 +1943,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                           ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
                           : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
                         : selectedValue.startsWith("task-")
-                          ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event · >h Habit · >n Note"
+                          ? "↑↓ Navigate · ↵ Open · → Actions · > Task · >e Event · >h Habit · >n Note"
                           : "↑↓ Navigate · ↵ Open · > Task · >e Event · >h Habit · >n Note"}
             </span>
           </div>

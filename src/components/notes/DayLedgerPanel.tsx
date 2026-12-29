@@ -15,6 +15,7 @@ import {
 import { ReadableText } from "@/components/encryption/ReadableText";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import { useDayLedger } from "@/lib/hooks/useDayLedger";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { useTimeFormat } from "@/lib/hooks/useTimeFormat";
 import { formatDurationMinutes } from "@/lib/utils/dayContext";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,7 @@ export function DayLedgerPanel({
   className,
 }: DayLedgerPanelProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const { trigger } = useHaptic();
   const { formatTime } = useTimeFormat();
   const { ledger, isLoading, isOfflineCacheMiss } = useDayLedger({
     startDate,
@@ -81,7 +83,10 @@ export function DayLedgerPanel({
       <button
         type="button"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          trigger("toggle");
+          setIsOpen((prev) => !prev);
+        }}
         className="flex min-h-[44px] sm:min-h-0 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl px-3.5 py-2.5 text-left transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="flex min-w-0 items-center gap-2">

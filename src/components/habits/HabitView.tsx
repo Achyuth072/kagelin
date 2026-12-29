@@ -611,7 +611,7 @@ export function HabitView(props: HabitViewProps) {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9 p-0 rounded-lg transition-colors"
+              className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 p-0 rounded-lg transition-colors"
               onClick={() => {
                 trigger("toggle");
                 props.onArchive();
@@ -629,7 +629,7 @@ export function HabitView(props: HabitViewProps) {
               type="button"
               variant="destructive"
               size="icon"
-              className="h-9 w-9 p-0 rounded-lg shadow-sm shadow-destructive/10 transition-colors"
+              className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 p-0 rounded-lg shadow-sm shadow-destructive/10 transition-colors"
               onClick={() => {
                 trigger("thud");
                 props.onDelete();
@@ -647,7 +647,7 @@ export function HabitView(props: HabitViewProps) {
           <Button
             type="button"
             size="icon"
-            className="h-9 w-9 p-0 rounded-lg bg-brand hover:bg-brand/90 text-brand-foreground shadow-sm shadow-brand/10 transition-colors flex items-center justify-center disabled:opacity-50"
+            className="relative before:absolute before:-inset-1 sm:before:hidden h-9 w-9 p-0 rounded-lg bg-brand hover:bg-brand/90 text-brand-foreground shadow-sm shadow-brand/10 transition-colors flex items-center justify-center disabled:opacity-50"
             onClick={() => {
               trigger("success");
               onSubmit();

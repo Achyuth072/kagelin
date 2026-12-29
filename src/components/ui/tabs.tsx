@@ -9,11 +9,25 @@ import { cn } from "@/lib/utils";
 
 const TabsValueContext = React.createContext<string | undefined>(undefined);
 
+interface TabsContentRegistryContextValue {
+  hasContent: (value: string) => boolean;
+  registerContent: (value: string) => () => void;
+}
+
+const TabsContentRegistryContext =
+  React.createContext<TabsContentRegistryContextValue>({
+    hasContent: () => false,
+    registerContent: () => () => {},
+  });
+
 const Tabs = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
 >(({ value, defaultValue, onValueChange, ...props }, ref) => {
   const [internalValue, setInternalValue] = React.useState(defaultValue);
+  const [contentValues, setContentValues] = React.useState<Set<string>>(
+    () => new Set(),
+  );
   const activeValue = value !== undefined ? value : internalValue;
 
   const handleValueChange = (next: string) => {
@@ -23,15 +37,44 @@ const Tabs = React.forwardRef<
     onValueChange?.(next);
   };
 
+  const registerContent = React.useCallback((contentValue: string) => {
+    setContentValues((prev) => {
+      if (prev.has(contentValue)) return prev;
+      const next = new Set(prev);
+      next.add(contentValue);
+      return next;
+    });
+    return () => {
+      setContentValues((prev) => {
+        if (!prev.has(contentValue)) return prev;
+        const next = new Set(prev);
+        next.delete(contentValue);
+        return next;
+      });
+    };
+  }, []);
+
+  const hasContent = React.useCallback(
+    (contentValue: string) => contentValues.has(contentValue),
+    [contentValues],
+  );
+
+  const registryValue = React.useMemo(
+    () => ({ hasContent, registerContent }),
+    [hasContent, registerContent],
+  );
+
   return (
     <TabsValueContext.Provider value={activeValue}>
-      <TabsPrimitive.Root
-        ref={ref}
-        value={value}
-        defaultValue={defaultValue}
-        onValueChange={handleValueChange}
-        {...props}
-      />
+      <TabsContentRegistryContext.Provider value={registryValue}>
+        <TabsPrimitive.Root
+          ref={ref}
+          value={value}
+          defaultValue={defaultValue}
+          onValueChange={handleValueChange}
+          {...props}
+        />
+      </TabsContentRegistryContext.Provider>
     </TabsValueContext.Provider>
   );
 });
@@ -161,10 +204,17 @@ const TabsTrigger = React.forwardRef<
 >(({ className, variant, size, children, ...props }, ref) => {
   const context = React.useContext(TabsListContext);
   const activeValue = React.useContext(TabsValueContext);
+  const { hasContent } = React.useContext(TabsContentRegistryContext);
   const resolvedVariant = variant ?? context.variant;
   const resolvedSize = size ?? context.size;
   const hasPill = Boolean(context.pillLayoutId);
   const isActive = hasPill && activeValue === props.value;
+  const controlsOverride =
+    props["aria-controls"] !== undefined
+      ? { "aria-controls": props["aria-controls"] }
+      : hasContent(props.value)
+        ? {}
+        : { "aria-controls": undefined };
 
   return (
     <TabsPrimitive.Trigger
@@ -179,6 +229,7 @@ const TabsTrigger = React.forwardRef<
         className,
       )}
       {...props}
+      {...controlsOverride}
     >
       {children}
       {isActive && context.pillLayoutId && (
@@ -198,16 +249,23 @@ TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;
 const TabsContent = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Content
-    ref={ref}
-    className={cn(
-      "mt-2 focus:outline-none focus-visible:outline-none",
-      className,
-    )}
-    {...props}
-  />
-));
+>(({ className, value, ...props }, ref) => {
+  const { registerContent } = React.useContext(TabsContentRegistryContext);
+
+  React.useEffect(() => registerContent(value), [registerContent, value]);
+
+  return (
+    <TabsPrimitive.Content
+      ref={ref}
+      value={value}
+      className={cn(
+        "mt-2 focus:outline-none focus-visible:outline-none",
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 TabsContent.displayName = TabsPrimitive.Content.displayName;
 
 export {

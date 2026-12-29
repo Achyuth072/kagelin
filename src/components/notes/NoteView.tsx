@@ -210,6 +210,7 @@ export function NoteView({
           <span>{wordLabel}</span>
           <span aria-hidden>·</span>
           <span
+            role={editorStatus.saveState === "error" ? "alert" : undefined}
             className={cn(
               editorStatus.saveState === "error" && "text-destructive",
               editorStatus.saveState === "conflict" &&

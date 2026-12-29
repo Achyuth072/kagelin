@@ -5,6 +5,7 @@ import { CalendarDays, FileText, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { cn } from "@/lib/utils";
 import type { NoteFrontmatter } from "@/lib/vault/frontmatter";
 import { parseDailyNoteDate } from "@/lib/vault/paths";
@@ -135,6 +136,7 @@ export function NotesList({
   isCreating = false,
   isLoading = false,
 }: NotesListProps) {
+  const { trigger } = useHaptic();
   const isSearchActive = searchQuery.trim().length > 0;
   const items = files
     .map((file) => ({
@@ -166,7 +168,7 @@ export function NotesList({
               variant="outline"
               size="sm"
               onClick={onOpenToday}
-              className="h-10 md:h-8 gap-1.5 rounded-lg border-border bg-secondary px-2.5 text-xs font-medium text-foreground hover:bg-secondary/80"
+              className="relative before:absolute before:-inset-y-0.5 before:inset-x-0 md:before:hidden before:content-[''] h-10 md:h-8 gap-1.5 rounded-lg border-border bg-secondary px-2.5 text-xs font-medium text-foreground hover:bg-secondary/80"
             >
               <CalendarDays
                 className="h-3.5 w-3.5"
@@ -189,7 +191,10 @@ export function NotesList({
         </div>
         <Tabs
           value={category}
-          onValueChange={(v) => onCategoryChange(v as NoteCategory)}
+          onValueChange={(v) => {
+            trigger("toggle");
+            onCategoryChange(v as NoteCategory);
+          }}
         >
           <TabsList
             pillLayoutId="notes-filter-pill"
@@ -197,13 +202,25 @@ export function NotesList({
             className="grid w-full grid-cols-3"
             aria-label="Note type filter"
           >
-            <TabsTrigger value="daily" size="sm">
+            <TabsTrigger
+              value="daily"
+              size="sm"
+              className="before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
+            >
               Daily
             </TabsTrigger>
-            <TabsTrigger value="periodic" size="sm">
+            <TabsTrigger
+              value="periodic"
+              size="sm"
+              className="before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
+            >
               Periodic
             </TabsTrigger>
-            <TabsTrigger value="notes" size="sm">
+            <TabsTrigger
+              value="notes"
+              size="sm"
+              className="before:absolute before:-inset-y-2 before:inset-x-0 md:before:hidden before:content-['']"
+            >
               Notes
             </TabsTrigger>
           </TabsList>
@@ -229,8 +246,11 @@ export function NotesList({
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => onSearchQueryChange("")}
-                className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 md:h-5 md:w-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  trigger("tick");
+                  onSearchQueryChange("");
+                }}
+                className="absolute right-1.5 top-1/2 before:absolute before:-inset-2 md:before:hidden before:content-[''] inline-flex h-7 w-7 md:h-5 md:w-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-3 w-3" aria-hidden strokeWidth={2.25} />
               </button>
@@ -247,7 +267,7 @@ export function NotesList({
                   variant="outline"
                   size="sm"
                   onClick={onOpenWeekly}
-                  className="h-10 md:h-8 rounded-lg border-border bg-secondary px-2 text-xs font-medium text-foreground hover:bg-secondary/80"
+                  className="relative before:absolute before:-inset-y-0.5 before:inset-x-0 md:before:hidden before:content-[''] h-10 md:h-8 rounded-lg border-border bg-secondary px-2 text-xs font-medium text-foreground hover:bg-secondary/80"
                 >
                   This Week
                 </Button>
@@ -258,7 +278,7 @@ export function NotesList({
                   variant="outline"
                   size="sm"
                   onClick={onOpenMonthly}
-                  className="h-10 md:h-8 rounded-lg border-border bg-secondary px-2 text-xs font-medium text-foreground hover:bg-secondary/80"
+                  className="relative before:absolute before:-inset-y-0.5 before:inset-x-0 md:before:hidden before:content-[''] h-10 md:h-8 rounded-lg border-border bg-secondary px-2 text-xs font-medium text-foreground hover:bg-secondary/80"
                 >
                   This Month
                 </Button>

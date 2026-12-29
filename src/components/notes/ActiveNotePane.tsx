@@ -15,6 +15,7 @@ import {
   type ParsedNoteDescriptor,
 } from "@/components/notes/NotesList";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
 import {
   parseFrontmatter,
@@ -62,6 +63,7 @@ export function ActiveNotePane({
   onClose,
   canDelete = false,
 }: ActiveNotePaneProps) {
+  const { trigger } = useHaptic();
   const isStandalone = descriptor.category === "notes";
   const [suppressEditorAutoFocus] = useState(focusTitle);
   const [focusBodyAfterEnter, setFocusBodyAfterEnter] = useState(false);
@@ -294,6 +296,7 @@ export function ActiveNotePane({
 
   const handleConfirmDelete = async () => {
     if (isDeleting) return;
+    trigger("thud");
     setIsDeleting(true);
     purgedRef.current = true;
     titleDirtyRef.current = false;
@@ -351,9 +354,12 @@ export function ActiveNotePane({
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                trigger("tick");
+                onClose();
+              }}
               aria-label="Back to notes list"
-              className="md:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative before:absolute before:-inset-0.5 before:content-[''] md:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden strokeWidth={2.25} />
             </button>
@@ -401,9 +407,12 @@ export function ActiveNotePane({
               <button
                 type="button"
                 disabled={isDeleting}
-                onClick={() => setDeleteDialogOpen(true)}
+                onClick={() => {
+                  trigger("tick");
+                  setDeleteDialogOpen(true);
+                }}
                 aria-label="Delete note"
-                className="inline-flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="relative before:absolute before:-inset-0.5 md:before:hidden before:content-[''] inline-flex h-10 w-10 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:border-destructive/40 hover:bg-destructive-surface hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" aria-hidden strokeWidth={2.25} />
               </button>
@@ -411,7 +420,10 @@ export function ActiveNotePane({
             {descriptor.ledgerRange && (
               <button
                 type="button"
-                onClick={() => setLedgerOpen((prev) => !prev)}
+                onClick={() => {
+                  trigger("toggle");
+                  setLedgerOpen((prev) => !prev);
+                }}
                 aria-expanded={ledgerOpen}
                 aria-label={
                   ledgerOpen ? "Collapse Day Ledger" : "Show Day Ledger"
@@ -435,7 +447,10 @@ export function ActiveNotePane({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                trigger("tick");
+                onClose();
+              }}
               aria-label="Close note"
               className="hidden md:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -476,7 +491,7 @@ export function ActiveNotePane({
             />
           </VaultContext.Provider>
           {descriptor.ledgerRange && (
-            <div className="xl:hidden">
+            <div data-testid="notes-ledger-inline" className="xl:hidden">
               <DayLedgerPanel
                 startDate={descriptor.ledgerRange.startDate}
                 endDate={descriptor.ledgerRange.endDate}

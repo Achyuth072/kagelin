@@ -213,7 +213,10 @@ export function TimeOfDayHeatmap({
           <div
             ref={setScrollContainerRef}
             data-testid="time-of-day-scroller"
-            className="w-full overflow-x-auto pb-1.5 touch-pan-x custom-scrollbar"
+            tabIndex={0}
+            role="region"
+            aria-label="Time of day activity heatmap"
+            className="w-full overflow-x-auto pb-1.5 touch-pan-x custom-scrollbar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
           >
             <div
               ref={gridRef}

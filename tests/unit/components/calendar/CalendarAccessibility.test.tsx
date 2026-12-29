@@ -167,7 +167,9 @@ describe("Calendar Views Keyboard Navigation & Accessibility", () => {
       expect(
         screen.getByRole("button", { name: /10:00 AM: Sprint Planning/i }),
       ).toBeInTheDocument();
-      const badge = screen.getByRole("button", { name: "+1" });
+      const badge = screen.getByRole("button", {
+        name: /\+1 more event on Wednesday, November 4/i,
+      });
       fireEvent.click(badge);
 
       const overflowItem = screen.getByRole("button", {

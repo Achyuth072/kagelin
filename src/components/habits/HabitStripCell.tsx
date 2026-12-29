@@ -78,6 +78,7 @@ export function HabitStripCell({
 
   const headerLabel = (
     <span
+      aria-hidden="true"
       className={cn(
         "text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-none text-muted-foreground",
         inert && "opacity-40",
@@ -169,7 +170,7 @@ export function HabitStripCell({
       aria-label={cellLabel}
       title={stateText}
       className={cn(
-        "group relative flex items-center justify-center rounded-md transition-seijaku-fast cursor-pointer",
+        "group relative flex items-center justify-center rounded-md transition-seijaku-fast cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
         touchTargetClass,
         cellSizing,
       )}

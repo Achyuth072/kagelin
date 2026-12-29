@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { DeleteConfirmationDialog } from "@/components/ui/DeleteConfirmationDialog";
 import { SETTINGS_CARD_CLASS } from "@/components/settings/settingsCardClass";
+import { useHaptic } from "@/lib/hooks/useHaptic";
 import { notify } from "@/lib/notify";
 import { useOptionalVault } from "@/lib/vault/provider";
 import { parseDailyNoteDate } from "@/lib/vault/paths";
@@ -31,6 +32,7 @@ import {
 const SAFARI_NOTICE_DISMISSED_KEY = "kanso_vault_safari_notice_dismissed";
 
 export function VaultBackupCard() {
+  const { trigger } = useHaptic();
   const vault = useOptionalVault();
   const adapter = vault?.adapter ?? null;
   const status = vault?.status ?? "unavailable";
@@ -74,9 +76,11 @@ export function VaultBackupCard() {
 
   const handleExport = async () => {
     if (!adapter) return;
+    trigger("tick");
     setIsExporting(true);
     try {
       const { fileCount } = await exportVaultZip(adapter, { download: true });
+      trigger("success");
       notify.success(
         fileCount === 0
           ? "Exported empty Vault ZIP"
@@ -101,6 +105,7 @@ export function VaultBackupCard() {
         .map((f) => parseDailyNoteDate(f.path))
         .filter((d): d is string => d !== null);
       replaceSavedDailyNoteDates?.(dailyDates);
+      trigger("success");
       notify.success(
         mode === "replace"
           ? `Replaced Vault (${result.imported} imported, ${result.deleted} removed)`
@@ -128,6 +133,7 @@ export function VaultBackupCard() {
   };
 
   const dismissNotice = () => {
+    trigger("tick");
     setNoticeDismissed(true);
     if (typeof window !== "undefined") {
       localStorage.setItem(SAFARI_NOTICE_DISMISSED_KEY, "true");
@@ -138,7 +144,11 @@ export function VaultBackupCard() {
     <Card className={SETTINGS_CARD_CLASS}>
       <CardHeader className="p-4 pb-2">
         <CardTitle className="flex items-center gap-2 text-base font-medium">
-          <BookOpen className="h-4 w-4 text-brand" strokeWidth={2.25} />
+          <BookOpen
+            className="h-4 w-4 text-brand"
+            aria-hidden
+            strokeWidth={2.25}
+          />
           Notes Vault (Markdown ZIP)
         </CardTitle>
         <CardDescription className="text-xs">
@@ -164,6 +174,7 @@ export function VaultBackupCard() {
             <div className="flex gap-2">
               <AlertTriangle
                 className="h-4 w-4 shrink-0 mt-0.5 text-destructive"
+                aria-hidden
                 strokeWidth={2.25}
               />
               <p>
@@ -176,11 +187,11 @@ export function VaultBackupCard() {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-6 w-6 shrink-0"
+              className="relative before:absolute before:-inset-2.5 sm:before:hidden before:content-[''] h-6 w-6 shrink-0"
               aria-label="Dismiss storage notice"
               onClick={dismissNotice}
             >
-              <X className="h-3.5 w-3.5" strokeWidth={2.25} />
+              <X className="h-3.5 w-3.5" aria-hidden strokeWidth={2.25} />
             </Button>
           </div>
         )}
@@ -190,13 +201,18 @@ export function VaultBackupCard() {
             type="button"
             variant="outline"
             size="sm"
+            className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 sm:before:hidden before:content-['']"
             disabled={status !== "ready" || !adapter || isExporting}
             onClick={() => void handleExport()}
           >
             {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />
+              <Loader2
+                className="h-4 w-4 animate-spin"
+                aria-hidden
+                strokeWidth={2.25}
+              />
             ) : (
-              <Download className="h-4 w-4" strokeWidth={2.25} />
+              <Download className="h-4 w-4" aria-hidden strokeWidth={2.25} />
             )}
             Export Vault (ZIP)
           </Button>
@@ -205,16 +221,22 @@ export function VaultBackupCard() {
             type="button"
             variant="outline"
             size="sm"
+            className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 sm:before:hidden before:content-['']"
             disabled={status !== "ready" || !adapter || isImporting}
             onClick={() => {
+              trigger("tick");
               setImportMode("merge");
               fileInputRef.current?.click();
             }}
           >
             {isImporting && importMode === "merge" ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />
+              <Loader2
+                className="h-4 w-4 animate-spin"
+                aria-hidden
+                strokeWidth={2.25}
+              />
             ) : (
-              <Upload className="h-4 w-4" strokeWidth={2.25} />
+              <Upload className="h-4 w-4" aria-hidden strokeWidth={2.25} />
             )}
             Import (Merge)
           </Button>
@@ -223,16 +245,22 @@ export function VaultBackupCard() {
             type="button"
             variant="outline"
             size="sm"
+            className="relative before:absolute before:-inset-y-1.5 before:inset-x-0 sm:before:hidden before:content-['']"
             disabled={status !== "ready" || !adapter || isImporting}
             onClick={() => {
+              trigger("tick");
               setImportMode("replace");
               fileInputRef.current?.click();
             }}
           >
             {isImporting && importMode === "replace" ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.25} />
+              <Loader2
+                className="h-4 w-4 animate-spin"
+                aria-hidden
+                strokeWidth={2.25}
+              />
             ) : (
-              <Upload className="h-4 w-4" strokeWidth={2.25} />
+              <Upload className="h-4 w-4" aria-hidden strokeWidth={2.25} />
             )}
             Import (Replace)
           </Button>
@@ -252,6 +280,7 @@ export function VaultBackupCard() {
         isOpen={pendingReplaceFile !== null}
         onClose={() => setPendingReplaceFile(null)}
         onConfirm={() => {
+          trigger("thud");
           const file = pendingReplaceFile;
           setPendingReplaceFile(null);
           if (file) void runImport(file, "replace");

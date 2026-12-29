@@ -7,8 +7,18 @@ import { Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { KeyHint } from "@/components/ui/key-hint";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 
 const Command = React.forwardRef<
@@ -43,8 +53,22 @@ const CommandDialog = ({
   if (isMobile) {
     return (
       <Drawer {...props}>
-        <DrawerContent className="max-h-[85vh] overflow-hidden p-0">
+        <DrawerContent
+          className="max-h-[85vh] overflow-hidden p-0"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && onEscapeKeyDown) {
+              onEscapeKeyDown(e.nativeEvent);
+              if (e.nativeEvent.defaultPrevented) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }
+          }}
+        >
           <DrawerTitle className="sr-only">Command Menu</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            Search tasks, habits, notes, and quick actions
+          </DrawerDescription>
           <Command loop className={commandClassName}>
             {children}
           </Command>
@@ -61,6 +85,9 @@ const CommandDialog = ({
         className="overflow-hidden p-0 sm:max-w-[480px] sm:rounded-lg"
       >
         <DialogTitle className="sr-only">Command Menu</DialogTitle>
+        <DialogDescription className="sr-only">
+          Search tasks, habits, notes, and quick actions
+        </DialogDescription>
         <Command loop className={commandClassName}>
           {children}
         </Command>

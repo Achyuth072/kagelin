@@ -16,7 +16,6 @@ import { createPortal } from "react-dom";
 import {
   DragOverlay,
   defaultDropAnimationSideEffects,
-  defaultAnnouncements,
   DndContext,
   MeasuringStrategy,
 } from "@dnd-kit/core";
@@ -35,6 +34,10 @@ import {
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { isScrollbarClick } from "@/lib/utils/dom";
+import {
+  DND_SCREEN_READER_INSTRUCTIONS,
+  useDndAnnouncements,
+} from "@/lib/utils/dnd-announcements";
 import type { Task, Project } from "@/lib/types/task";
 import type { SortOption, GroupOption } from "@/lib/types/sorting";
 import type { TaskGroup } from "@/lib/hooks/useTaskViewData";
@@ -114,12 +117,6 @@ export function BoardViewSkeleton() {
     </div>
   );
 }
-
-// Suppress onDragOver announcements to prevent aria-live thrashing.
-const dndAnnouncements = {
-  ...defaultAnnouncements,
-  onDragOver: () => undefined,
-};
 
 const VIM_DOUBLE_PRESS_TIMEOUT_MS = 500;
 
@@ -401,6 +398,10 @@ function TaskListBase({
   }, [triggerHaptic]);
 
   const [pendingFocusTitle, setPendingFocusTitle] = useState(false);
+  const dndAnnouncements = useDndAnnouncements({
+    itemNoun: "task",
+    getLabel: (id) => tasks.find((t) => t.id === id)?.content,
+  });
 
   const focusInspectorTitle = useCallback(() => {
     if (
@@ -1177,7 +1178,10 @@ function TaskListBase({
         onDragOver={dnd.onDragOver}
         onDragEnd={dnd.onDragEnd}
         onDragCancel={dnd.onDragCancel}
-        accessibility={{ announcements: dndAnnouncements }}
+        accessibility={{
+          screenReaderInstructions: DND_SCREEN_READER_INSTRUCTIONS,
+          announcements: dndAnnouncements,
+        }}
         measuring={{
           droppable: {
             strategy: MeasuringStrategy.WhileDragging,
@@ -1197,12 +1201,14 @@ function TaskListBase({
           <div
             ref={handleScrollContainerRef}
             data-task-list-scroll-container="true"
-            role="grid"
+            role={viewMode === "board" ? "region" : "grid"}
             aria-label={viewMode === "board" ? "Task board" : "Task list"}
             tabIndex={0}
             onScroll={handleContainerScroll}
             aria-activedescendant={
-              keyboardSelectedId ? taskDomId(keyboardSelectedId) : undefined
+              viewMode !== "board" && keyboardSelectedId
+                ? taskDomId(keyboardSelectedId)
+                : undefined
             }
             className={cn(
               "flex-1 min-w-0 w-full h-full scrollbar-hide relative overscroll-contain focus-visible:outline-none",
@@ -1314,12 +1320,15 @@ function TaskListBase({
             </div>
           )}
 
-          {isBoardOverlay && !quietChrome && groupBy === "none" && (
-            <TasksDayContextRail
-              tasks={tasks}
-              completedCount={tasks.filter((t) => t.is_completed).length}
-            />
-          )}
+          {isBoardOverlay &&
+            !quietChrome &&
+            groupBy === "none" &&
+            boardColumns.length <= 1 && (
+              <TasksDayContextRail
+                tasks={tasks}
+                completedCount={tasks.filter((t) => t.is_completed).length}
+              />
+            )}
 
           {isBoardOverlay && (
             <div

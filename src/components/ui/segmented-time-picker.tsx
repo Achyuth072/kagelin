@@ -306,6 +306,32 @@ export function SegmentedTimePicker({
       e.stopPropagation();
       const step = segment === "m" && e.shiftKey ? -15 : -1;
       adjustValue(segment, step);
+    } else if (e.key === "PageUp" && (segment === "h" || segment === "m")) {
+      e.preventDefault();
+      e.stopPropagation();
+      adjustValue(segment, segment === "m" ? 15 : 3);
+    } else if (e.key === "PageDown" && (segment === "h" || segment === "m")) {
+      e.preventDefault();
+      e.stopPropagation();
+      adjustValue(segment, segment === "m" ? -15 : -3);
+    } else if (e.key === "Home" && (segment === "h" || segment === "m")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (segment === "h") {
+        updateTime(is24hr ? 0 : 1, minutes, is24hr ? undefined : isPM);
+      } else {
+        updateTime(is24hr ? hours : h12, 0, is24hr ? undefined : isPM);
+      }
+      trigger("tick");
+    } else if (e.key === "End" && (segment === "h" || segment === "m")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (segment === "h") {
+        updateTime(is24hr ? 23 : 12, minutes, is24hr ? undefined : isPM);
+      } else {
+        updateTime(is24hr ? hours : h12, 59, is24hr ? undefined : isPM);
+      }
+      trigger("tick");
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       e.stopPropagation();
@@ -428,7 +454,7 @@ export function SegmentedTimePicker({
                   e.stopPropagation();
                   adjustValue("h", 1);
                 }}
-                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+                className="sm:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
               >
                 <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -504,7 +530,7 @@ export function SegmentedTimePicker({
                   e.stopPropagation();
                   adjustValue("h", -1);
                 }}
-                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+                className="sm:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
               >
                 <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -531,7 +557,7 @@ export function SegmentedTimePicker({
                   e.stopPropagation();
                   adjustValue("m", 1);
                 }}
-                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+                className="sm:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
               >
                 <ChevronUp className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -606,7 +632,7 @@ export function SegmentedTimePicker({
                   e.stopPropagation();
                   adjustValue("m", -1);
                 }}
-                className="sm:hidden min-h-[28px] min-w-[36px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
+                className="sm:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground rounded-md"
               >
                 <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
               </button>
@@ -628,7 +654,7 @@ export function SegmentedTimePicker({
             onKeyDown={(e) => handleKeyDown(e, "p")}
             onWheel={(e) => handleWheel(e, "p")}
             data-base-ui-swipe-ignore
-            aria-label="Toggle AM PM"
+            aria-label={`${isPM ? "PM" : "AM"}, switch to ${isPM ? "AM" : "PM"}`}
             className={cn(
               "relative flex items-center justify-center rounded-md transition-colors duration-150 outline-none uppercase font-semibold tracking-wider text-xs self-center border touch-none bg-secondary hover:bg-accent border-border text-foreground focus-visible:ring-2 focus-visible:ring-ring",
               isSm

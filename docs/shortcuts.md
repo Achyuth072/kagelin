@@ -9,10 +9,10 @@ Keyboard shortcuts for [Kagelin](../README.md). Press `?` (or `Shift+H`) in the 
 | `1`          | Go to Tasks         |
 | `2`          | Go to Habits        |
 | `3`          | Go to Calendar      |
-| `4`          | Go to Stats         |
-| `5`          | Go to Focus         |
-| `6`          | Go to Settings      |
-| `7`          | Go to Notes         |
+| `4`          | Go to Notes         |
+| `5`          | Go to Stats         |
+| `6`          | Go to Focus         |
+| `7`          | Go to Settings      |
 | `Ctrl/Cmd+B` | Toggle sidebar      |
 | `Esc`        | Close focus/dialogs |
 

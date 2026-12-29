@@ -55,8 +55,6 @@ export function BoardTaskCard({
   return (
     <div
       id={isOverlay ? undefined : taskDomId(task.id)}
-      role="gridcell"
-      aria-selected={isKeyboardSelected}
       aria-current={isSelected ? "true" : undefined}
       data-vim-focused={isKeyboardSelected ? "true" : undefined}
       data-temporal-prominence={temporalProminence}
@@ -93,7 +91,12 @@ export function BoardTaskCard({
             />
           </div>
 
-          <p className="text-sm font-medium leading-tight flex-1 min-w-0">
+          <p
+            className={cn(
+              "text-sm font-medium leading-tight flex-1 min-w-0",
+              !isOverlay && task.is_completed && "pr-7 md:pr-5",
+            )}
+          >
             <span
               className={cn(
                 task.is_completed && "task-ink-completed-text",
@@ -110,7 +113,7 @@ export function BoardTaskCard({
           {!isOverlay && !task.is_completed && (
             <div
               data-testid="board-hover-actions"
-              className="flex w-14 justify-end items-center gap-1 flex-shrink-0 transition-opacity opacity-100 md:opacity-0 md:group-hover/card:opacity-100 focus-within:opacity-100"
+              className="flex w-14 mr-7 md:mr-5 justify-end items-center gap-1 flex-shrink-0 transition-opacity opacity-100 md:opacity-0 md:group-hover/card:opacity-100 focus-within:opacity-100"
             >
               <button
                 type="button"

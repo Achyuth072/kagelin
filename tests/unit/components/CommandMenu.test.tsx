@@ -255,7 +255,7 @@ describe("CommandMenu Notes commands", () => {
     render(<CommandMenu open={true} onOpenChange={onOpenChange} />);
 
     const item = screen.getByText("Go to Notes").closest("[cmdk-item]")!;
-    expect(item).toHaveTextContent("7");
+    expect(item).toHaveTextContent("4");
     fireEvent.click(item);
     act(() => {
       window.dispatchEvent(new PopStateEvent("popstate"));

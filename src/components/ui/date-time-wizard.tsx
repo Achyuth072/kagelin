@@ -371,6 +371,15 @@ export function DateTimeWizardSubView({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        const target = e.target as HTMLElement | null;
+        if (
+          typeof target?.closest === "function" &&
+          target.closest(
+            '[role="listbox"], [role="menu"], [data-radix-popper-content-wrapper]',
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onBackRef.current();

@@ -457,7 +457,7 @@ describe("AppSidebar Notes navigation", () => {
     mockUseSidebar.mockReturnValue({ isMobile: false, setOpenMobile: vi.fn() });
   });
 
-  it("renders Notes link at shortcut 7 on desktop while preserving shortcuts 1-6", () => {
+  it("renders Notes before Stats on desktop with sequential shortcuts 1-7", () => {
     const queryClient = createTestQueryClient();
     render(
       <QueryClientProvider client={queryClient}>
@@ -469,10 +469,10 @@ describe("AppSidebar Notes navigation", () => {
       ["All Tasks", "/?project=all", "1"],
       ["Habits", "/habits", "2"],
       ["Calendar", "/calendar", "3"],
-      ["Stats", "/stats", "4"],
-      ["Focus", "/focus", "5"],
-      ["Settings", "/settings", "6"],
-      ["Notes", "/notes", "7"],
+      ["Notes", "/notes", "4"],
+      ["Stats", "/stats", "5"],
+      ["Focus", "/focus", "6"],
+      ["Settings", "/settings", "7"],
     ];
 
     for (const [label, href, shortcut] of expected) {
@@ -480,6 +480,13 @@ describe("AppSidebar Notes navigation", () => {
       expect(link).toHaveAttribute("href", href);
       expect(link).toHaveAttribute("aria-keyshortcuts", shortcut);
     }
+
+    const notesLink = screen.getByRole("link", { name: /Notes/i });
+    const statsLink = screen.getByRole("link", { name: /Stats/i });
+    expect(
+      notesLink.compareDocumentPosition(statsLink) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("keeps Notes visible in the mobile drawer filter while hiding Habits, Stats, and Calendar", () => {

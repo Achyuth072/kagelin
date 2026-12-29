@@ -193,10 +193,12 @@ const DrawerContent = React.forwardRef<HTMLDivElement, DrawerContentProps>(
               onOpenAutoFocus(event);
               preventTouchAutoFocus(event);
               if (event.defaultPrevented) {
-                return false;
+                return openType === "touch" || isTouchPointer()
+                  ? (popupRef.current ?? false)
+                  : false;
               }
             } else if (openType === "touch" || isTouchPointer()) {
-              return false;
+              return popupRef.current ?? false;
             }
             return popupRef.current ?? true;
           };

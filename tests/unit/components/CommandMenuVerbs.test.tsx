@@ -147,7 +147,7 @@ describe("CommandMenuVerbs", () => {
     expect(handleOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("Pressing Tab on a highlighted task switches into Task Actions view, and Escape returns to search without closing the dialog", () => {
+  it("Pressing ArrowRight on a highlighted task switches into Task Actions view, and Escape returns to search without closing the dialog", () => {
     const handleOpenChange = vi.fn();
     render(<CommandMenu open={true} onOpenChange={handleOpenChange} />);
 
@@ -161,8 +161,8 @@ describe("CommandMenuVerbs", () => {
     // Ensure item has selection state
     taskItem?.setAttribute("aria-selected", "true");
 
-    // Press Tab
-    fireEvent.keyDown(input, { key: "Tab" });
+    // Press ArrowRight
+    fireEvent.keyDown(input, { key: "ArrowRight" });
 
     // Verify Task Actions view is rendered with required action items
     expect(screen.getByText("Task Actions")).toBeInTheDocument();
