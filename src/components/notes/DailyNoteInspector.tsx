@@ -74,6 +74,7 @@ export function DailyNoteInspectorContent({
           dailyDate={date}
           autoFocus={autoFocus}
           ledgerPlacement={compact ? "bottom" : "top"}
+          toolbarBgClassName="bg-card"
           placeholder="Write your daily note…"
         />
       </div>

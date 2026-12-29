@@ -60,6 +60,7 @@ export interface NoteEditorProps {
   defaultMode?: "edit" | "preview";
   autoFocus?: boolean;
   className?: string;
+  toolbarBgClassName?: string;
   onStatusChange?: (status: NoteEditorStatus) => void;
   onSaved?: (meta: VaultFileMeta, content: string) => void;
   onDeleted?: (path: string) => void;
@@ -312,6 +313,7 @@ export function NoteEditor({
   defaultMode = "edit",
   autoFocus = false,
   className,
+  toolbarBgClassName = "bg-background",
   onStatusChange,
   onSaved,
   onDeleted,
@@ -619,7 +621,12 @@ export function NoteEditor({
         </div>
       )}
 
-      <div className="sticky top-0 z-10 -mt-1 flex items-center justify-between gap-2 bg-background py-1">
+      <div
+        className={cn(
+          "sticky top-0 z-10 -mt-1 flex items-center justify-between gap-2 py-1",
+          toolbarBgClassName,
+        )}
+      >
         {mode === "edit" ? (
           <div
             role="toolbar"

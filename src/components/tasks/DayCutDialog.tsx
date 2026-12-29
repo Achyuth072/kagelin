@@ -710,6 +710,7 @@ function StepOneReview({
                 path={dailyNotePath(todayKey)}
                 dailyDate={todayKey}
                 showLedger={false}
+                toolbarBgClassName="bg-card"
                 placeholder="Write a brief reflection on today…"
               />
             </div>

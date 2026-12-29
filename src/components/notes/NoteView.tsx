@@ -46,6 +46,7 @@ export interface NoteViewProps {
   autoFocus?: boolean;
   className?: string;
   editorClassName?: string;
+  toolbarBgClassName?: string;
   onSaved?: (meta: VaultFileMeta, content: string) => void;
   onDeleted?: (path: string) => void;
 }
@@ -73,6 +74,7 @@ export function NoteView({
   autoFocus = false,
   className,
   editorClassName,
+  toolbarBgClassName,
   onSaved,
   onDeleted,
 }: NoteViewProps) {
@@ -190,6 +192,7 @@ export function NoteView({
           placeholder={placeholder}
           autoFocus={autoFocus}
           className={editorClassName}
+          toolbarBgClassName={toolbarBgClassName}
           onStatusChange={setEditorStatus}
           onSaved={handleSaved}
           onDeleted={handleDeleted}
