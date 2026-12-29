@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   day_order INT DEFAULT 0,
   recurrence JSONB,
   recurrence_settings JSONB,
+  recurring_series_id UUID,
   reminder_days INT NOT NULL DEFAULT 127,
   google_event_id TEXT,
   google_etag TEXT,
@@ -85,6 +86,7 @@ CREATE INDEX IF NOT EXISTS tasks_remote_calendar_id_idx ON public.tasks (remote_
 CREATE INDEX IF NOT EXISTS tasks_remote_id_idx ON public.tasks (remote_id) WHERE remote_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS tasks_user_ics_uid_key ON public.tasks (user_id, ics_uid) WHERE ics_uid IS NOT NULL;
 CREATE INDEX IF NOT EXISTS tasks_sync_state_idx ON public.tasks (sync_state) WHERE sync_state IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_tasks_recurring_series_id ON public.tasks (recurring_series_id) WHERE recurring_series_id IS NOT NULL;
 
 -- =============================================================================
 -- 4. LABELS TABLE (Tags)
@@ -1019,6 +1021,12 @@ CREATE TABLE IF NOT EXISTS public.habits (
   show_on_calendar BOOLEAN NOT NULL DEFAULT false,
   allow_focus_timer BOOLEAN NOT NULL DEFAULT false,
   default_duration_minutes INT CHECK (default_duration_minutes IS NULL OR default_duration_minutes > 0),
+  habit_type TEXT NOT NULL DEFAULT 'boolean' CHECK (habit_type IN ('boolean', 'measurable')),
+  frequency_count INTEGER,
+  frequency_period TEXT DEFAULT 'day' CHECK (frequency_period IN ('day', 'week', 'month')),
+  target_type TEXT DEFAULT 'at_least' CHECK (target_type IN ('at_least', 'at_most')),
+  target_value REAL,
+  unit TEXT,
   -- N-in-D window length; source of truth over frequency_period (ADR 0019).
   frequency_days INT CHECK (frequency_days BETWEEN 1 AND 365)
 );

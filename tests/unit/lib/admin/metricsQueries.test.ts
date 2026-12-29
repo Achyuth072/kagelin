@@ -239,9 +239,11 @@ describe("getAdminMetricsSummary", () => {
     const mockSelectEvents = vi.fn().mockReturnValue({
       gte: vi.fn().mockReturnValue({
         order: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue({
-            data: [],
-            error: null,
+          order: vi.fn().mockReturnValue({
+            range: vi.fn().mockResolvedValue({
+              data: [],
+              error: null,
+            }),
           }),
         }),
       }),
@@ -300,10 +302,30 @@ describe("getAdminMetricsSummary", () => {
       order: vi.fn().mockReturnValue({ range: mockRange }),
     });
 
+    const mockEventPage1 = Array.from({ length: 1000 }, (_, i) => ({
+      device_id: `dev-${i}`,
+      event_name: "app_opened",
+      properties: {},
+      created_at: new Date().toISOString(),
+    }));
+    const mockEventPage2 = Array.from({ length: 3 }, (_, i) => ({
+      device_id: `dev-extra-${i}`,
+      event_name: "app_opened",
+      properties: {},
+      created_at: new Date().toISOString(),
+    }));
+    const mockEventsRange = vi.fn((from: number) =>
+      Promise.resolve({
+        data: from === 0 ? mockEventPage1 : mockEventPage2,
+        error: null,
+      }),
+    );
     const mockSelectEvents = vi.fn().mockReturnValue({
       gte: vi.fn().mockReturnValue({
         order: vi.fn().mockReturnValue({
-          limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+          order: vi.fn().mockReturnValue({
+            range: mockEventsRange,
+          }),
         }),
       }),
     });
@@ -325,7 +347,9 @@ describe("getAdminMetricsSummary", () => {
     );
 
     expect(mockRange).toHaveBeenCalledTimes(2);
+    expect(mockEventsRange).toHaveBeenCalledTimes(2);
     expect(summary.dailyTrends.length).toBe(1005);
     expect(summary.kpis.totalTasksCreated).toBe(1005);
+    expect(summary.kpis.activeDevices30d).toBe(1003);
   });
 });

@@ -228,27 +228,29 @@ export async function getAdminMetricsSummary(
     Date.now() - 30 * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  const [dailyAggregatesResult, { data: eventRows, error: eventsError }] =
-    await Promise.all([
-      // PostgREST caps a single response at 1000 rows regardless of the
-      // requested range — page through with fetchAllRows so history beyond
-      // ~2.7 years doesn't silently truncate again.
-      fetchAllRows<DailyAggregateRow>((from, to) =>
-        supabase
-          .from("telemetry_daily_aggregates")
-          .select("*")
-          .order("date", { ascending: true })
-          .range(from, to),
-      )
-        .then((data) => ({ data, error: null }))
-        .catch((error) => ({ data: null, error })),
+  const [dailyAggregatesResult, eventsResult] = await Promise.all([
+    // PostgREST caps responses at 1000 rows; page through to avoid silent truncation.
+    fetchAllRows<DailyAggregateRow>((from, to) =>
+      supabase
+        .from("telemetry_daily_aggregates")
+        .select("*")
+        .order("date", { ascending: true })
+        .range(from, to),
+    )
+      .then((data) => ({ data, error: null }))
+      .catch((error) => ({ data: null, error })),
+    fetchAllRows<RawTelemetryEventRow>((from, to) =>
       supabase
         .from("telemetry_events")
         .select("device_id, event_name, properties, created_at")
         .gte("created_at", thirtyDaysAgoIso)
         .order("created_at", { ascending: false })
-        .limit(10000),
-    ]);
+        .order("id", { ascending: false })
+        .range(from, to),
+    )
+      .then((data) => ({ data, error: null }))
+      .catch((error) => ({ data: null, error })),
+  ]);
 
   if (dailyAggregatesResult.error) {
     console.error(
@@ -257,15 +259,15 @@ export async function getAdminMetricsSummary(
     );
   }
 
-  if (eventsError) {
+  if (eventsResult.error) {
     console.error(
       "[Admin Metrics] Error fetching recent telemetry events:",
-      eventsError,
+      eventsResult.error,
     );
   }
 
   const aggregates = dailyAggregatesResult.data || [];
-  const events = (eventRows as RawTelemetryEventRow[]) || [];
+  const events = eventsResult.data || [];
 
   const { kpis, dailyTrends, hasData } = aggregateMetricsData(
     aggregates,

@@ -4,7 +4,9 @@ const { mockMaybeSingle, mockFrom, mockGetSession } = vi.hoisted(() => {
   const mockMaybeSingle = vi.fn();
   const mockEq = vi.fn(() => ({ maybeSingle: mockMaybeSingle }));
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
-  const mockFrom = vi.fn(() => ({ select: mockSelect }));
+  const mockFrom = vi.fn((): Record<string, unknown> => ({
+    select: mockSelect,
+  }));
   const mockGetSession = vi.fn();
   return { mockMaybeSingle, mockFrom, mockGetSession };
 });
@@ -100,5 +102,51 @@ describe("supabaseAdapter single-record getters", () => {
       value: originalOnLine,
       configurable: true,
     });
+  });
+
+  it("listProjects orders by created_at and id (not nonexistent sort_order)", async () => {
+    const mockOrderId = vi.fn().mockResolvedValue({
+      data: [{ id: "p1", name: "Inbox" }],
+      error: null,
+    });
+    const mockOrderCreated = vi.fn(() => ({ order: mockOrderId }));
+    mockFrom.mockReturnValueOnce({
+      select: vi.fn(() => ({ order: mockOrderCreated })),
+    });
+
+    const projects = await supabaseAdapter.tasks.listProjects();
+    expect(projects).toEqual([{ id: "p1", name: "Inbox" }]);
+    expect(mockOrderCreated).toHaveBeenCalledWith("created_at", {
+      ascending: true,
+    });
+    expect(mockOrderId).toHaveBeenCalledWith("id", { ascending: true });
+  });
+
+  it("getFocusTotalSecondsSince pages through all focus_logs beyond 500 rows", async () => {
+    const page1 = Array.from({ length: 1000 }, () => ({
+      duration_seconds: 60,
+    }));
+    const page2 = [{ duration_seconds: 30 }, { duration_seconds: null }];
+    const mockRange = vi.fn((from: number) =>
+      Promise.resolve({
+        data: from === 0 ? page1 : page2,
+        error: null,
+      }),
+    );
+    mockFrom.mockImplementation(() => ({
+      select: vi.fn(() => ({
+        gte: vi.fn(() => ({
+          order: vi.fn(() => ({
+            range: mockRange,
+          })),
+        })),
+      })),
+    }));
+
+    const total = await supabaseAdapter.focus.getFocusTotalSecondsSince(
+      "2026-01-01T00:00:00Z",
+    );
+    expect(mockRange).toHaveBeenCalledTimes(2);
+    expect(total).toBe(60030);
   });
 });
