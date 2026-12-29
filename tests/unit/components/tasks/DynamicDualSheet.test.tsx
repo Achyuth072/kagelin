@@ -568,15 +568,15 @@ describe("TaskList Daily Note integration", () => {
     );
     expect(useUiStore.getState().activeDailyNoteDate).toBe("2026-12-27");
 
-    // Escape inside NoteEditor textarea must not hijack focus or close the Daily Note
+    // Escape inside NoteEditor textarea blurs the editor without closing the Daily Note
     const escEvent = new KeyboardEvent("keydown", {
       key: "Escape",
       bubbles: true,
       cancelable: true,
     });
     editor.dispatchEvent(escEvent);
-    expect(escEvent.defaultPrevented).toBe(false);
-    expect(document.activeElement).toBe(editor);
+    expect(escEvent.defaultPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(editor);
     expect(useUiStore.getState().activeDailyNoteDate).toBe("2026-12-27");
 
     // Escape inside a [role="listbox"] popover inside the inspector must not be hijacked

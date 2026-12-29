@@ -607,12 +607,18 @@ input[type="password"]:has(+ button)::-ms-clear {
 @media (prefers-reduced-motion: reduce) {
   [data-spotlight="active"] [data-task-row="true"],
   .transition-seijaku,
-  .transition-seijaku-fast {
+  .transition-seijaku-fast,
+  .transition-seijaku-slow {
     transition: none;
   }
 
-  .animate-task-strike-in,
-  .animate-colon-pulse,
+  /* eslint-disable tailwindcss/no-important */
+  .task-ink-completed-text[data-animate="true"]::after {
+    animation: none !important;
+    transform: scaleX(1);
+  }
+  /* eslint-enable tailwindcss/no-important */
+
   .animate-spin {
     animation: none;
   }

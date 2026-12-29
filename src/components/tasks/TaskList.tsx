@@ -1206,7 +1206,9 @@ function TaskListBase({
             tabIndex={0}
             onScroll={handleContainerScroll}
             aria-activedescendant={
-              keyboardSelectedId ? taskDomId(keyboardSelectedId) : undefined
+              viewMode !== "board" && keyboardSelectedId
+                ? taskDomId(keyboardSelectedId)
+                : undefined
             }
             className={cn(
               "flex-1 min-w-0 w-full h-full scrollbar-hide relative overscroll-contain focus-visible:outline-none",

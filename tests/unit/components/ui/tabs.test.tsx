@@ -171,4 +171,22 @@ describe("Tabs Component", () => {
     expect(tab.className).toContain("focus-visible:ring-offset-1");
     expect(tab.className).not.toContain("focus-visible:outline-none");
   });
+
+  it("omits aria-controls when no matching TabsContent is mounted and sets it when present", () => {
+    render(
+      <Tabs defaultValue="with-panel">
+        <TabsList>
+          <TabsTrigger value="with-panel">With Panel</TabsTrigger>
+          <TabsTrigger value="without-panel">Without Panel</TabsTrigger>
+        </TabsList>
+        <TabsContent value="with-panel">Panel body</TabsContent>
+      </Tabs>,
+    );
+
+    const withPanel = screen.getByRole("tab", { name: "With Panel" });
+    const withoutPanel = screen.getByRole("tab", { name: "Without Panel" });
+
+    expect(withPanel).toHaveAttribute("aria-controls");
+    expect(withoutPanel).not.toHaveAttribute("aria-controls");
+  });
 });

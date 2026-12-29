@@ -56,11 +56,11 @@ async function closeDisplayedNotifications(): Promise<void> {
   notifications.forEach((notification) => notification.close());
 }
 
-// Clear screen-reader live regions so decrypted titles do not linger in the DOM after lock.
+// Clear @dnd-kit live regions without touching React-managed [aria-live] nodes.
 function clearLiveRegions(): void {
   if (typeof document === "undefined") return;
   const regions = document.querySelectorAll<HTMLElement>(
-    '[id^="DndLiveRegion"], [aria-live]',
+    '[id^="DndLiveRegion"]',
   );
   regions.forEach((el) => {
     el.textContent = "";

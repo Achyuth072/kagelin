@@ -144,9 +144,10 @@ function buildTask(overrides: Partial<Task> & { id: string }): Task {
 }
 
 function isSelected(id: string): boolean {
+  const el = document.getElementById(taskDomId(id));
   return (
-    document.getElementById(taskDomId(id))?.getAttribute("aria-selected") ===
-    "true"
+    el?.getAttribute("aria-selected") === "true" ||
+    el?.getAttribute("data-vim-focused") === "true"
   );
 }
 

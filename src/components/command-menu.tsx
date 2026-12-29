@@ -1943,7 +1943,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                           ? `↵ Create ${stagedBulkPaste.items.length} tasks · Esc Discard`
                           : "↵ Create · ⌘/Ctrl+↵ Add another · Esc Close"
                         : selectedValue.startsWith("task-")
-                          ? "↑↓ Navigate · ↵ Open · Tab Actions · > Task · >e Event · >h Habit · >n Note"
+                          ? "↑↓ Navigate · ↵ Open · → Actions · > Task · >e Event · >h Habit · >n Note"
                           : "↑↓ Navigate · ↵ Open · > Task · >e Event · >h Habit · >n Note"}
             </span>
           </div>

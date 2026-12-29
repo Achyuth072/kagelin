@@ -219,7 +219,7 @@ describe("Keyboard focus model (aria-activedescendant)", () => {
     expect(firstRow?.getAttribute("aria-selected")).toBe("false");
   });
 
-  it("board view: container is a grid whose aria-activedescendant tracks navigation, and the selected card is an aria-selected gridcell", async () => {
+  it("board view: container is a region without aria-activedescendant, and the selected card tracks vim focus via aria-current", async () => {
     useUiStore.setState({
       viewMode: "board",
       isDesktop: true,
@@ -233,21 +233,23 @@ describe("Keyboard focus model (aria-activedescendant)", () => {
     const scrollContainer = container.querySelector(
       "[data-task-list-scroll-container='true']",
     ) as HTMLElement;
-    expect(scrollContainer.getAttribute("role")).toBe("grid");
+    expect(scrollContainer.getAttribute("role")).toBe("region");
+    expect(scrollContainer.getAttribute("aria-activedescendant")).toBeNull();
 
     fireEvent.keyDown(document, { key: "j", code: "KeyJ" });
 
     const firstId = taskDomId("a");
     await waitFor(() =>
-      expect(scrollContainer.getAttribute("aria-activedescendant")).toBe(
-        firstId,
-      ),
+      expect(
+        document.getElementById(firstId)?.getAttribute("data-vim-focused"),
+      ).toBe("true"),
     );
     expect(document.activeElement).toBe(scrollContainer);
+    expect(scrollContainer.getAttribute("aria-activedescendant")).toBeNull();
 
     const firstCard = document.getElementById(firstId);
-    expect(firstCard?.getAttribute("role")).toBe("gridcell");
-    expect(firstCard?.getAttribute("aria-selected")).toBe("true");
+    expect(firstCard?.getAttribute("role")).toBeNull();
+    expect(firstCard?.getAttribute("aria-current")).toBe("true");
   });
 
   it("docked inspector: sets autoFocusTitle: false and retains DOM focus on list scroll container upon task selection", async () => {

@@ -110,7 +110,7 @@ describe("Board Horizontal Scrolling Feedback Loop", () => {
     );
 
     const board = screen.getByTestId("task-board-container");
-    const columnScrollArea = screen.getAllByRole("row")[0];
+    const columnScrollArea = screen.getAllByRole("list")[0];
     expect(columnScrollArea).toBeInTheDocument();
 
     // Mock vertical headroom in this column
@@ -195,8 +195,8 @@ describe("Board Horizontal Scrolling Feedback Loop", () => {
     const board = screen.getByTestId("task-board-container");
     expect(board.dataset.taskListScrollContainer).toBe("true");
 
-    const columnRows = screen.getAllByRole("row");
-    expect(columnRows[0].dataset.taskListScrollContainer).toBe("true");
+    const columnLists = screen.getAllByRole("list");
+    expect(columnLists[0].dataset.taskListScrollContainer).toBe("true");
   });
 
   it("does not suppress the desktop scrollbar with scrollbar-hide on desktop", () => {

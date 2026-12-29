@@ -37,7 +37,7 @@ const Tabs = React.forwardRef<
     onValueChange?.(next);
   };
 
-  const registerContent = (contentValue: string) => {
+  const registerContent = React.useCallback((contentValue: string) => {
     setContentValues((prev) => {
       if (prev.has(contentValue)) return prev;
       const next = new Set(prev);
@@ -52,15 +52,21 @@ const Tabs = React.forwardRef<
         return next;
       });
     };
-  };
+  }, []);
 
-  const hasContent = (contentValue: string) => contentValues.has(contentValue);
+  const hasContent = React.useCallback(
+    (contentValue: string) => contentValues.has(contentValue),
+    [contentValues],
+  );
+
+  const registryValue = React.useMemo(
+    () => ({ hasContent, registerContent }),
+    [hasContent, registerContent],
+  );
 
   return (
     <TabsValueContext.Provider value={activeValue}>
-      <TabsContentRegistryContext.Provider
-        value={{ hasContent, registerContent }}
-      >
+      <TabsContentRegistryContext.Provider value={registryValue}>
         <TabsPrimitive.Root
           ref={ref}
           value={value}

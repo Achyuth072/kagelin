@@ -291,4 +291,29 @@ describe("purgeDeviceContent", () => {
     expect(idbStore.has(RAW_ICS_LRU_INDEX_KEY)).toBe(false);
     expect(await rawIcsCache.get("evt-1", '"etag-1"')).toBeNull();
   });
+
+  it("clears DnD live regions without mutating React-managed aria-live containers", async () => {
+    const dndRegion = document.createElement("div");
+    dndRegion.id = "DndLiveRegion-0";
+    dndRegion.textContent = "Picked up task: Secret payroll";
+    document.body.appendChild(dndRegion);
+
+    const reactLiveRegion = document.createElement("div");
+    reactLiveRegion.setAttribute("aria-live", "polite");
+    const childSpan = document.createElement("span");
+    childSpan.textContent = "Status";
+    reactLiveRegion.appendChild(childSpan);
+    document.body.appendChild(reactLiveRegion);
+
+    try {
+      await purgeDeviceContent(new QueryClient());
+
+      expect(dndRegion.textContent).toBe("");
+      expect(reactLiveRegion.contains(childSpan)).toBe(true);
+      expect(childSpan.textContent).toBe("Status");
+    } finally {
+      dndRegion.remove();
+      reactLiveRegion.remove();
+    }
+  });
 });

@@ -70,7 +70,7 @@ export const SortableBoardTaskCard = memo(function SortableBoardTaskCard({
           dragListeners={listeners}
           variant={isDesktop ? "desktop" : "mobile"}
           ariaLabel={reorderLabel}
-          className="absolute top-2 right-2 z-10"
+          className="absolute top-2.5 right-1.5 z-10"
         />
       )}
       <div
