@@ -1,17 +1,48 @@
 import { useState } from "react";
 import { checkPassphraseStrength } from "@/lib/crypto/passphraseStrength";
+import { usePasswordBreachCheck } from "@/lib/hooks/usePasswordBreachCheck";
+import { isPasswordBreached } from "@/lib/auth/password-breach-check";
 
 export function useNewPassphraseForm() {
-  const [passphrase, setPassphrase] = useState("");
+  const [passphrase, setPassphraseState] = useState("");
   const [confirmPassphrase, setConfirmPassphrase] = useState("");
+  const [breachBlockedOnSubmit, setBreachBlockedOnSubmit] = useState(false);
+  const {
+    breached: blurBreached,
+    checkOnBlur,
+    clearBreach,
+  } = usePasswordBreachCheck();
 
   const { tooShort, weak } = checkPassphraseStrength(passphrase);
   const mismatch = confirmPassphrase !== passphrase;
   const showMismatch = confirmPassphrase.length > 0 && mismatch;
+  const breached = blurBreached || breachBlockedOnSubmit;
+
+  const setPassphrase = (value: string) => {
+    setPassphraseState(value);
+    setBreachBlockedOnSubmit(false);
+    clearBreach();
+  };
+
+  const handlePassphraseBlur = () => {
+    checkOnBlur(passphrase, tooShort);
+  };
+
+  const verifyNotBreached = async (): Promise<boolean> => {
+    if (breached) return false;
+    const hit = await isPasswordBreached(passphrase);
+    if (hit) {
+      setBreachBlockedOnSubmit(true);
+      return false;
+    }
+    return true;
+  };
 
   const reset = () => {
-    setPassphrase("");
+    setPassphraseState("");
     setConfirmPassphrase("");
+    setBreachBlockedOnSubmit(false);
+    clearBreach();
   };
 
   return {
@@ -21,6 +52,9 @@ export function useNewPassphraseForm() {
     setConfirmPassphrase,
     tooShort,
     weak,
+    breached,
+    handlePassphraseBlur,
+    verifyNotBreached,
     mismatch,
     showMismatch,
     reset,

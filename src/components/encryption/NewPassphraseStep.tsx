@@ -22,6 +22,9 @@ export function NewPassphraseStep({
     setConfirmPassphrase,
     tooShort,
     weak,
+    breached,
+    handlePassphraseBlur,
+    verifyNotBreached,
     mismatch,
     showMismatch,
   } = useNewPassphraseForm();
@@ -30,11 +33,12 @@ export function NewPassphraseStep({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passphrase || tooShort || mismatch) return;
+    if (!passphrase || tooShort || mismatch || breached) return;
 
     setSubmitting(true);
     setError(null);
     try {
+      if (!(await verifyNotBreached())) return;
       await setPassphraseAfterRecovery(userId, passphrase);
       onDone();
     } catch (err) {
@@ -70,6 +74,8 @@ export function NewPassphraseStep({
           onConfirmPassphraseChange={setConfirmPassphrase}
           tooShort={tooShort}
           weak={weak}
+          breached={breached}
+          onPassphraseBlur={handlePassphraseBlur}
           showMismatch={showMismatch}
           disabled={submitting}
         />
@@ -83,7 +89,9 @@ export function NewPassphraseStep({
         <Button
           type="submit"
           className="w-full h-11 text-base font-medium"
-          disabled={submitting || !passphrase || tooShort || mismatch}
+          disabled={
+            submitting || !passphrase || tooShort || mismatch || breached
+          }
         >
           {submitting ? (
             <>

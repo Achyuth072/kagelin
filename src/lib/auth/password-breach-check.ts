@@ -1,6 +1,7 @@
 import { getDeploymentPolicy } from "@/lib/data/policy";
 
 const HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/";
+const HIBP_TIMEOUT_MS = 3000;
 
 /** Returns null where `crypto.subtle` is unavailable (non-secure contexts). */
 export async function sha1Hex(password: string): Promise<string | null> {
@@ -42,7 +43,9 @@ export async function isPasswordBreached(password: string): Promise<boolean> {
   const { prefix, suffix } = splitHash(hash);
 
   try {
-    const response = await fetch(`${HIBP_RANGE_URL}${prefix}`);
+    const response = await fetch(`${HIBP_RANGE_URL}${prefix}`, {
+      signal: AbortSignal.timeout(HIBP_TIMEOUT_MS),
+    });
     if (!response.ok) return false;
     const body = await response.text();
     return suffixInResponse(body, suffix);

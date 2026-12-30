@@ -172,6 +172,9 @@ function ChangePassphraseCard({
     setConfirmPassphrase,
     tooShort,
     weak,
+    breached,
+    handlePassphraseBlur,
+    verifyNotBreached,
     mismatch,
     showMismatch,
     reset: resetNewPassphrase,
@@ -181,11 +184,19 @@ function ChangePassphraseCard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassphrase || !newPassphrase || tooShort || mismatch) return;
+    if (
+      !currentPassphrase ||
+      !newPassphrase ||
+      tooShort ||
+      mismatch ||
+      breached
+    )
+      return;
 
     setSubmitting(true);
     setError(null);
     try {
+      if (!(await verifyNotBreached())) return;
       await changePassphrase(userId, currentPassphrase, newPassphrase);
       notify.success("Passphrase changed");
       setCurrentPassphrase("");
@@ -234,6 +245,8 @@ function ChangePassphraseCard({
             onConfirmPassphraseChange={setConfirmPassphrase}
             tooShort={tooShort}
             weak={weak}
+            breached={breached}
+            onPassphraseBlur={handlePassphraseBlur}
             showMismatch={showMismatch}
             disabled={submitting}
           />
@@ -251,7 +264,8 @@ function ChangePassphraseCard({
               !currentPassphrase ||
               !newPassphrase ||
               tooShort ||
-              mismatch
+              mismatch ||
+              breached
             }
             className="h-11 sm:h-9 px-4 text-xs font-semibold bg-brand hover:bg-brand/90 text-brand-foreground transition-all"
           >

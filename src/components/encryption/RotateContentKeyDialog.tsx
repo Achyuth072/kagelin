@@ -53,6 +53,9 @@ export function RotateContentKeyDialog({
     setConfirmPassphrase,
     tooShort,
     weak,
+    breached,
+    handlePassphraseBlur,
+    verifyNotBreached,
     mismatch,
     showMismatch,
     reset,
@@ -74,10 +77,15 @@ export function RotateContentKeyDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassphrase || !passphrase || tooShort || mismatch) return;
+    if (!currentPassphrase || !passphrase || tooShort || mismatch || breached)
+      return;
 
     setSubmitting(true);
     setError(null);
+    if (!(await verifyNotBreached())) {
+      setSubmitting(false);
+      return;
+    }
     onHoldRecoveryCode(true);
     try {
       const rotated = await rotateContentKey(
@@ -170,6 +178,8 @@ export function RotateContentKeyDialog({
                 onConfirmPassphraseChange={setConfirmPassphrase}
                 tooShort={tooShort}
                 weak={weak}
+                breached={breached}
+                onPassphraseBlur={handlePassphraseBlur}
                 showMismatch={showMismatch}
                 disabled={submitting}
               />
@@ -188,7 +198,8 @@ export function RotateContentKeyDialog({
                   !currentPassphrase ||
                   !passphrase ||
                   tooShort ||
-                  mismatch
+                  mismatch ||
+                  breached
                 }
                 className="h-11 sm:h-9 px-4 text-xs font-semibold"
               >

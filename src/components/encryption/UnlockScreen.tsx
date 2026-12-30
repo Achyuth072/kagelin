@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthPasswordField } from "@/components/auth/AuthPasswordField";
@@ -51,11 +51,21 @@ export function UnlockScreen({
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [newRecoveryCode, setNewRecoveryCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      setCooldownSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldownSeconds]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!value) return;
+    if (!value || cooldownSeconds > 0) return;
 
     setSubmitting(true);
     setPhase("loading-crypto");
@@ -63,15 +73,24 @@ export function UnlockScreen({
     try {
       if (mode === "passphrase") {
         await unlockWithPassphrase(userId, value, setPhase);
+        setFailedAttempts(0);
+        setCooldownSeconds(0);
         onUnlocked();
       } else {
         await unlockWithRecoveryCode(userId, value, setPhase);
+        setFailedAttempts(0);
+        setCooldownSeconds(0);
         // Recovery codes are single-use.
         setPhase("reissuing-recovery");
         const code = await reissueRecoveryCode(userId);
         setNewRecoveryCode(code);
       }
     } catch (err) {
+      const nextFailures = failedAttempts + 1;
+      setFailedAttempts(nextFailures);
+      if (nextFailures >= 5) {
+        setCooldownSeconds(Math.min(2 ** (nextFailures - 5), 5));
+      }
       setError(err instanceof Error ? err.message : "Couldn't unlock.");
     } finally {
       setSubmitting(false);
@@ -120,7 +139,7 @@ export function UnlockScreen({
         <Button
           type="submit"
           className="w-full h-11 text-base font-medium"
-          disabled={submitting || !value}
+          disabled={submitting || !value || cooldownSeconds > 0}
         >
           {submitting ? (
             <>
@@ -130,6 +149,8 @@ export function UnlockScreen({
               />
               {phase ? UNLOCK_PHASE_LABELS[phase] : "Unlocking..."}
             </>
+          ) : cooldownSeconds > 0 ? (
+            `Try again in ${cooldownSeconds}s`
           ) : (
             "Unlock"
           )}

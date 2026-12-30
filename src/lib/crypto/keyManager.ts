@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getSodium } from "@/lib/crypto/sodium";
 import {
   DEFAULT_ARGON2_PARAMS,
+  InvalidKdfParamsError,
   base64ToBytes,
   bytesToBase64,
   deriveKeyFromPassphrase,
@@ -366,11 +367,19 @@ export async function unlockWithPassphrase(
   onPhase?.("deriving-key");
   if (onPhase) await yieldToPaint();
   const salt = await base64ToBytes(row.passphrase_salt);
-  const derivedKey = await deriveKeyFromPassphrase(
-    passphrase,
-    salt,
-    row.passphrase_kdf_params,
-  );
+  let derivedKey: Uint8Array;
+  try {
+    derivedKey = await deriveKeyFromPassphrase(
+      passphrase,
+      salt,
+      row.passphrase_kdf_params,
+    );
+  } catch (err) {
+    if (err instanceof InvalidKdfParamsError) {
+      throw new UnlockError(err.message);
+    }
+    throw err;
+  }
 
   onPhase?.("unwrapping-key");
   const masterKey = await unwrapOrThrow(

@@ -36,6 +36,9 @@ function PassphraseStep({
     setConfirmPassphrase,
     tooShort,
     weak,
+    breached,
+    handlePassphraseBlur,
+    verifyNotBreached,
     mismatch,
     showMismatch,
   } = useNewPassphraseForm();
@@ -45,12 +48,13 @@ function PassphraseStep({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passphrase || tooShort || mismatch) return;
+    if (!passphrase || tooShort || mismatch || breached) return;
 
     setSubmitting(true);
     setPhase("loading-crypto");
     setError(null);
     try {
+      if (!(await verifyNotBreached())) return;
       const { recoveryCode } = await setupEncryption(
         userId,
         passphrase,
@@ -117,6 +121,8 @@ function PassphraseStep({
         onConfirmPassphraseChange={setConfirmPassphrase}
         tooShort={tooShort}
         weak={weak}
+        breached={breached}
+        onPassphraseBlur={handlePassphraseBlur}
         showMismatch={showMismatch}
         disabled={submitting}
       />
@@ -130,7 +136,7 @@ function PassphraseStep({
       <Button
         type="submit"
         className="w-full h-11 text-base font-medium"
-        disabled={submitting || !passphrase || tooShort || mismatch}
+        disabled={submitting || !passphrase || tooShort || mismatch || breached}
       >
         {submitting ? (
           <>
