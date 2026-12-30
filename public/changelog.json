@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.61.2-preview.0",
+    "date": "2026-12-30",
+    "channel": "preview",
+    "sections": {
+      "Improved": [
+        "Optimize notification_queue indexes, claim ordering, idle guard, and drop redundant indexes"
+      ],
+      "Fixed": [
+        "Handle notification dedup conflicts, claim race, upsert push cap, and queue update guard",
+        "Harden focus_logs RLS, notification_queue inserts, push caps, and dedup indexes",
+        "Harden process-queue timeouts, concurrency, and DB error handling",
+        "Filter daily-briefing preferences in SQL, batch inserts, and surface RPC errors",
+        "Paginate PostgREST row caps, fix projects.sort_order, and reconcile schema.sql"
+      ]
+    }
+  },
+  {
     "version": "1.61.1",
     "date": "2026-12-29",
     "channel": "stable",
@@ -826,22 +843,6 @@
         "Address pre-main standards review findings and DayCut eyebrow styling",
         "Refresh rest season default dates on open and filter stale selected IDs",
         "Resolve pre-main E2E regressions, EventView form sync, and offline focus overlap"
-      ]
-    }
-  },
-  {
-    "version": "1.55.0-preview.3",
-    "date": "2026-12-01",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Dock add action in mobile nav, remove FABs, and restore recessed drawer footers",
-        "Mobile long-press multi-select, recessed dialog footers, and shortcut and triage bar fixes"
-      ],
-      "Fixed": [
-        "Align header buttons, ownership inspector, and daily brief strip",
-        "Opaque matte surfaces and ultrawide reading measures",
-        "Batch select click after first selection, align rest season UI, drop redundant add-task row"
       ]
     }
   }
