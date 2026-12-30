@@ -5,6 +5,7 @@ import zlib from "node:zlib";
 import { Hono } from "hono";
 import type { DatabaseSync } from "node:sqlite";
 import { contentSecurityPolicyHeader } from "@/lib/security/csp";
+import { parseTrustProxyHops } from "@/lib/rate-limit";
 import { getSchemaVersion } from "./db/connection";
 import { createTasksRepo } from "./db/repositories/tasks";
 import { createHabitsRepo } from "./db/repositories/habits";
@@ -48,7 +49,7 @@ export interface SelfHostedAppOptions {
   version?: string;
   staticDir?: string;
   vaultDir?: string;
-  trustProxy?: boolean;
+  trustProxy?: boolean | number;
   resetPasswordEnvActive?: boolean;
   pushDispatcher?: PushDispatcher;
   externalPushFetch?: ExternalPushFetch;
@@ -250,13 +251,15 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     version = pkg.version,
     staticDir,
     vaultDir,
-    trustProxy = process.env.KAGELIN_TRUST_PROXY === "true",
+    trustProxy = parseTrustProxyHops(process.env.KAGELIN_TRUST_PROXY),
     resetPasswordEnvActive = Boolean(
       process.env.KAGELIN_RESET_OWNER_PASSWORD?.trim(),
     ),
     pushDispatcher,
     externalPushFetch,
   } = options;
+  const trustProxyHops = parseTrustProxyHops(trustProxy);
+  const trustProxyEnabled = trustProxyHops > 0;
 
   const tasksRepo = createTasksRepo(db);
   const habitsRepo = createHabitsRepo(db);
@@ -267,13 +270,13 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   const caldavCredentialsRepo = createCalDavCredentialsRepo(db);
   const { getSession, requireUser, getRequestClientIp } = createSessionHelpers(
     db,
-    trustProxy,
+    trustProxyHops,
   );
 
   const deps: RouteDeps = {
     db,
     secrets,
-    trustProxy,
+    trustProxy: trustProxyEnabled,
     vaultDir:
       vaultDir ?? path.join(process.env.KAGELIN_DATA_DIR ?? "/data", "vault"),
     pushDispatcher,
@@ -316,7 +319,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
     if (!c.res.headers.has(selfHostedCsp.key)) {
       c.res.headers.set(selfHostedCsp.key, selfHostedCsp.value);
     }
-    if (isRequestHttps(c.req.raw, trustProxy)) {
+    if (isRequestHttps(c.req.raw, trustProxyEnabled)) {
       c.res.headers.set(
         "Strict-Transport-Security",
         "max-age=31536000; includeSubDomains",
@@ -328,7 +331,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   app.use("/api/v1/*", async (c, next) => {
     const cookies = parseCookieHeader(c.req.raw.headers.get("cookie"));
     const hasSessionCookie = Boolean(cookies[SESSION_COOKIE_NAME]);
-    if (hasSessionCookie && !validateCsrfOrigin(c.req.raw, trustProxy)) {
+    if (hasSessionCookie && !validateCsrfOrigin(c.req.raw, trustProxyEnabled)) {
       return apiError(403, "FORBIDDEN", "CSRF origin mismatch");
     }
     await next();
@@ -342,7 +345,7 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
       .prepare("SELECT COUNT(*) AS cnt FROM users")
       .get() as { cnt: number };
     const setupComplete = userCountRow.cnt > 0;
-    const requestIsHttps = isRequestHttps(c.req.raw, trustProxy);
+    const requestIsHttps = isRequestHttps(c.req.raw, trustProxyEnabled);
 
     return c.json({
       mode: "self-hosted",

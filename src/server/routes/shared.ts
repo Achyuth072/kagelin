@@ -213,7 +213,10 @@ export interface RouteDeps {
   getRequestClientIp: (c: Context) => string;
 }
 
-export function createSessionHelpers(db: DatabaseSync, trustProxy: boolean) {
+export function createSessionHelpers(
+  db: DatabaseSync,
+  trustProxy: boolean | number,
+) {
   function getSession(request: Request): AuthenticatedSession | null {
     const cookies = parseCookieHeader(request.headers.get("cookie"));
     const token = cookies[SESSION_COOKIE_NAME];

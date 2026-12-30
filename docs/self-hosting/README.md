@@ -35,14 +35,14 @@ docker compose up -d
 ## HTTPS & Reverse Proxy
 
 - **Local network (HTTP):** Works out of the box at `http://<your-lan-ip>:3000`. Note that browsers require HTTPS (or `localhost`) for **Web Push notifications** and **offline PWA caching**. For notifications over plain HTTP LAN (or iOS without a Home Screen PWA), configure an **`ntfy` or Webhook Push target** in **Settings → Notifications**.
-- **Behind a reverse proxy (HTTPS):** If you use Caddy, Nginx, Traefik, or Cloudflare Tunnel, set `KAGELIN_TRUST_PROXY=true` so secure cookies and HTTPS headers work properly.
+- **Behind a reverse proxy (HTTPS):** If you use Caddy, Nginx, Traefik, or Cloudflare Tunnel, set `KAGELIN_TRUST_PROXY=true` (or `1` for a single proxy, `2` if chaining two proxies such as Cloudflare → Nginx) so secure cookies, HTTPS headers, and rightmost `X-Forwarded-For` client IP rate limiting work properly. Never enable `KAGELIN_TRUST_PROXY` when Kagelin is exposed directly to the internet without a reverse proxy.
 
 ## Environment Variables
 
 | Variable                           | Default   | Purpose                                                                                                              |
 | ---------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | `PORT`                             | `3000`    | Port Kagelin listens on inside the container.                                                                        |
-| `KAGELIN_TRUST_PROXY`              | `false`   | Set to `true` when running behind an HTTPS reverse proxy.                                                            |
+| `KAGELIN_TRUST_PROXY`              | `false`   | Set to `true` (`1`) behind a single HTTPS reverse proxy, or an integer `2`–`5` for multi-hop proxy chains.           |
 | `KAGELIN_WEBDAV_ALLOW_PRIVATE_IPS` | `false`   | Set to `true` only if backing up to a WebDAV server on your local network (e.g., Synology or Nextcloud).             |
 | `KAGELIN_PUSH_ALLOW_PRIVATE_IPS`   | `false`   | Set to `true` only if sending `ntfy` or Webhook Push target notifications to a server on your LAN or Docker network. |
 | `KAGELIN_RESET_OWNER_PASSWORD`     | _(unset)_ | One-time owner password reset (minimum 10 characters).                                                               |

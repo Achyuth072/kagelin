@@ -1,4 +1,5 @@
 // @vitest-environment node
+import nodeCrypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -180,7 +181,7 @@ describe("Self-Hosted Hono Server Integration", () => {
       pushScheduler,
     });
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       const res = await app.request("http://localhost/api/v1/auth/login", {
         method: "POST",
         headers: {
@@ -195,6 +196,7 @@ describe("Self-Hosted Hono Server Integration", () => {
       expect(res.status).toBe(401);
     }
 
+    // 5th failure activates account-level progressive backoff; 6th is 429
     const limited = await app.request("http://localhost/api/v1/auth/login", {
       method: "POST",
       headers: {
@@ -208,6 +210,98 @@ describe("Self-Hosted Hono Server Integration", () => {
     });
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("ignores forged leftmost X-Forwarded-For and persists rate limits across app restarts", async () => {
+    const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+    const app1 = createSelfHostedApp({
+      db: kagelinDb.db,
+      secrets,
+      pushScheduler,
+      trustProxy: true,
+    });
+
+    // Attacker rotates forged leftmost IP on every request behind a single proxy (203.0.113.9)
+    for (let i = 0; i < 5; i++) {
+      const res = await app1.request("http://localhost/api/v1/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": `198.51.100.${i + 1}, 203.0.113.9`,
+        },
+        body: JSON.stringify({
+          email: "owner@example.com",
+          password: "wrong-password",
+        }),
+      });
+      expect(res.status).toBe(401);
+    }
+
+    // Simulate server restart against the same SQLite DB
+    const app2 = createSelfHostedApp({
+      db: kagelinDb.db,
+      secrets,
+      pushScheduler,
+      trustProxy: true,
+    });
+    const blockedAfterRestart = await app2.request(
+      "http://localhost/api/v1/auth/login",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "198.51.100.99, 203.0.113.9",
+        },
+        body: JSON.stringify({
+          email: "owner@example.com",
+          password: "wrong-password",
+        }),
+      },
+    );
+    expect(blockedAfterRestart.status).toBe(429);
+  });
+
+  it("verifies legacy scrypt hashes and transparently rehashes to argon2id on login", async () => {
+    const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
+    const app = createSelfHostedApp({
+      db: kagelinDb.db,
+      secrets,
+      pushScheduler,
+    });
+
+    const salt = nodeCrypto.randomBytes(16).toString("hex");
+    const legacyHash = nodeCrypto
+      .scryptSync("legacy-password-123", salt, 64, {
+        N: 16384,
+        r: 8,
+        p: 1,
+        maxmem: 32 * 1024 * 1024,
+      })
+      .toString("hex");
+
+    kagelinDb.db
+      .prepare(
+        `INSERT INTO users (id, email, password_hash, password_salt, created_at, updated_at)
+         VALUES ('legacy-u1', 'legacy@example.com', ?, ?, datetime('now'), datetime('now'))`,
+      )
+      .run(legacyHash, salt);
+
+    const loginRes = await app.request("http://localhost/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "legacy@example.com",
+        password: "legacy-password-123",
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+
+    const updated = kagelinDb.db
+      .prepare("SELECT password_hash FROM users WHERE id = 'legacy-u1'")
+      .get() as { password_hash: string };
+    expect(updated.password_hash.startsWith("argon2id$m=19456,t=3,p=1$")).toBe(
+      true,
+    );
   });
 
   it("applies KAGELIN_RESET_OWNER_PASSWORD once, invalidates sessions, and sets warning flag", async () => {

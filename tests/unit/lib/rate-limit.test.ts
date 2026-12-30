@@ -5,6 +5,8 @@ import {
   getClientIp,
   getStoredKeyCountForTesting,
   MAX_STORED_KEYS,
+  normalizeIpForRateLimit,
+  parseTrustProxyHops,
   resetRateLimitsForTesting,
 } from "@/lib/rate-limit";
 
@@ -65,12 +67,21 @@ describe("rate-limit (in-memory sliding window)", () => {
     expect((await checkRateLimit("telemetry", "user-1")).allowed).toBe(true);
   });
 
-  it("getClientIp reads x-forwarded-for, falling back to x-real-ip then unknown", () => {
+  it("getClientIp reads rightmost x-forwarded-for hop, falling back to x-real-ip then unknown", () => {
     expect(
       getClientIp(
         new Request("http://localhost", {
           headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
         }),
+      ),
+    ).toBe("5.6.7.8");
+
+    expect(
+      getClientIp(
+        new Request("http://localhost", {
+          headers: { "x-forwarded-for": "9.9.9.9, 1.2.3.4, 5.6.7.8" },
+        }),
+        { trustProxy: 2 },
       ),
     ).toBe("1.2.3.4");
 
@@ -82,6 +93,41 @@ describe("rate-limit (in-memory sliding window)", () => {
       ),
     ).toBe("9.9.9.9");
 
+    // Explicit Self-Hosted proxy mode ignores spoofable x-real-ip when XFF is absent
+    expect(
+      getClientIp(
+        new Request("http://localhost", {
+          headers: { "x-real-ip": "9.9.9.9" },
+        }),
+        { trustProxy: true, fallbackIp: "10.0.0.2" },
+      ),
+    ).toBe("10.0.0.2");
+
+    // x-vercel-forwarded-for is ignored unless preferVercelHeader / VERCEL=1
+    expect(
+      getClientIp(
+        new Request("http://localhost", {
+          headers: {
+            "x-vercel-forwarded-for": "8.8.8.8",
+            "x-forwarded-for": "1.2.3.4",
+          },
+        }),
+        { trustProxy: true },
+      ),
+    ).toBe("1.2.3.4");
+
+    expect(
+      getClientIp(
+        new Request("http://localhost", {
+          headers: {
+            "x-vercel-forwarded-for": "8.8.8.8",
+            "x-forwarded-for": "1.2.3.4",
+          },
+        }),
+        { trustProxy: true, preferVercelHeader: true },
+      ),
+    ).toBe("8.8.8.8");
+
     expect(
       getClientIp(
         new Request("http://localhost", {
@@ -91,6 +137,29 @@ describe("rate-limit (in-memory sliding window)", () => {
     ).toBe("unknown");
 
     expect(getClientIp(new Request("http://localhost"))).toBe("unknown");
+  });
+
+  it("parseTrustProxyHops parses booleans, integers, and clamps to 0..5", () => {
+    expect(parseTrustProxyHops(undefined)).toBe(0);
+    expect(parseTrustProxyHops(false)).toBe(0);
+    expect(parseTrustProxyHops("false")).toBe(0);
+    expect(parseTrustProxyHops("invalid")).toBe(0);
+    expect(parseTrustProxyHops(true)).toBe(1);
+    expect(parseTrustProxyHops("true")).toBe(1);
+    expect(parseTrustProxyHops("2")).toBe(2);
+    expect(parseTrustProxyHops("99")).toBe(5);
+  });
+
+  it("normalizeIpForRateLimit canonicalizes IPv6 to /64 and unwraps IPv4-mapped addresses", () => {
+    expect(normalizeIpForRateLimit("192.0.2.1:54321")).toBe("192.0.2.1");
+    expect(normalizeIpForRateLimit("::ffff:192.0.2.1")).toBe("192.0.2.1");
+    expect(normalizeIpForRateLimit("::ffff:c000:0201")).toBe("192.0.2.1");
+    expect(normalizeIpForRateLimit("[2001:db8:abcd:0012::1]:443")).toBe(
+      "2001:db8:abcd:12::/64",
+    );
+    expect(normalizeIpForRateLimit("2001:db8:abcd:12:ffff::99%eth0")).toBe(
+      "2001:db8:abcd:12::/64",
+    );
   });
 
   it("bounds memory by pruning expired entries when capacity is exceeded", async () => {

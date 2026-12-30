@@ -53,6 +53,23 @@ describe("PR 2 E2EE & self-hosted server hardening", () => {
         .prepare("SELECT password_hash FROM users WHERE id = 'u1'")
         .get() as { password_hash: string };
       expect(row.password_hash).toBe("hash");
+
+      // Clearing the env var removes the sentinel row from system_meta.
+      const cleared = await applyEnvPasswordResetIfNeeded(
+        db,
+        undefined,
+        TEST_SECRETS.credentialEncKey,
+      );
+      expect(cleared).toEqual({
+        resetPasswordEnvActive: false,
+        didReset: false,
+      });
+      const sentinelRow = db
+        .prepare(
+          "SELECT value FROM system_meta WHERE key = 'reset_owner_password_sentinel'",
+        )
+        .get();
+      expect(sentinelRow).toBeUndefined();
     } finally {
       close();
     }
