@@ -43,7 +43,7 @@ export function AuthCaptcha({
               variant="outline"
               size="sm"
               onClick={onRetry}
-              className="h-7 px-2 text-xs"
+              className="min-h-11 sm:min-h-0 sm:h-7 px-3 sm:px-2 text-xs"
             >
               Retry verification
             </Button>

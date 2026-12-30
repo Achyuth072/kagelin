@@ -228,6 +228,20 @@ export function normalizeIpForRateLimit(rawIp: string): string {
   return ip.toLowerCase();
 }
 
+function selectForwardedIp(
+  headerValue: string | null,
+  hops: number,
+): string | null {
+  if (!headerValue) return null;
+  const ips = headerValue
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (ips.length === 0) return null;
+  const selected = ips[Math.max(0, ips.length - hops)];
+  return selected ? normalizeIpForRateLimit(selected) : null;
+}
+
 // Best-effort client IP extraction behind Vercel or reverse proxies.
 // When trustProxy is explicitly false or 0 (self-hosted without reverse proxy),
 // ignore forwarded headers so clients cannot spoof rate-limit buckets.
@@ -249,28 +263,18 @@ export function getClientIp(
   const useVercelHeader =
     options?.preferVercelHeader ?? process.env.VERCEL === "1";
   if (useVercelHeader) {
-    const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
-    if (vercelForwarded) {
-      const ips = vercelForwarded
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const selected = ips[ips.length - 1];
-      if (selected) return normalizeIpForRateLimit(selected);
-    }
+    const vercelIp = selectForwardedIp(
+      request.headers.get("x-vercel-forwarded-for"),
+      1,
+    );
+    if (vercelIp) return vercelIp;
   }
 
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const ips = forwardedFor
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (ips.length > 0) {
-      const selected = ips[Math.max(0, ips.length - hops)];
-      if (selected) return normalizeIpForRateLimit(selected);
-    }
-  }
+  const forwardedIp = selectForwardedIp(
+    request.headers.get("x-forwarded-for"),
+    hops,
+  );
+  if (forwardedIp) return forwardedIp;
 
   if (explicitProxyMode) {
     return normalizeIpForRateLimit(options?.fallbackIp ?? "") || "unknown";

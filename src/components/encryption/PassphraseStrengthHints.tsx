@@ -20,7 +20,7 @@ export function PassphraseStrengthHints({
       {!tooShort && breached && (
         <p role="alert" className="text-xs text-destructive font-medium">
           This passphrase appeared in a known data breach. Choose a different
-          one to protect your encrypted data.
+          one to protect your encrypted content.
         </p>
       )}
       {!tooShort && !breached && weak && (

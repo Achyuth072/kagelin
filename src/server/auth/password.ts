@@ -196,6 +196,13 @@ export const MAX_AUTH_RATE_LIMIT_ROWS = 5000;
 export const MAX_IN_FLIGHT_LOGINS_PER_IP = 2;
 
 const ACCOUNT_BUCKET_KEY = "acct:owner";
+const UPSERT_RATE_LIMIT_SQL = `INSERT INTO auth_rate_limits (bucket_key, fail_count, window_start, locked_until, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(bucket_key) DO UPDATE SET
+         fail_count = excluded.fail_count,
+         window_start = excluded.window_start,
+         locked_until = excluded.locked_until,
+         updated_at = excluded.updated_at`;
 const inFlightLoginsByIp = new Map<string, number>();
 
 export function acquireInFlightLoginSlot(ip: string): boolean {
@@ -262,6 +269,7 @@ export function recordAuthFailure(
   const now = options?.nowMs ?? Date.now();
   const ipKey = `ip:${ip}`;
 
+  const upsertRateLimit = db.prepare(UPSERT_RATE_LIMIT_SQL);
   db.exec("BEGIN IMMEDIATE");
   try {
     // 1. Update per-IP bucket
@@ -286,15 +294,13 @@ export function recordAuthFailure(
     const nextIpLockedUntil =
       nextIpCount >= AUTH_MAX_IP_FAILURES ? now + AUTH_WINDOW_MS : 0;
 
-    db.prepare(
-      `INSERT INTO auth_rate_limits (bucket_key, fail_count, window_start, locked_until, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(bucket_key) DO UPDATE SET
-         fail_count = excluded.fail_count,
-         window_start = excluded.window_start,
-         locked_until = excluded.locked_until,
-         updated_at = excluded.updated_at`,
-    ).run(ipKey, nextIpCount, nextIpWindowStart, nextIpLockedUntil, now);
+    upsertRateLimit.run(
+      ipKey,
+      nextIpCount,
+      nextIpWindowStart,
+      nextIpLockedUntil,
+      now,
+    );
 
     // 2. Update account-level progressive backoff bucket (if requested)
     if (options?.recordAccount) {
@@ -317,15 +323,7 @@ export function recordAuthFailure(
       const nextAcctLockedUntil =
         cooldownSeconds > 0 ? now + cooldownSeconds * 1000 : 0;
 
-      db.prepare(
-        `INSERT INTO auth_rate_limits (bucket_key, fail_count, window_start, locked_until, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(bucket_key) DO UPDATE SET
-           fail_count = excluded.fail_count,
-           window_start = excluded.window_start,
-           locked_until = excluded.locked_until,
-           updated_at = excluded.updated_at`,
-      ).run(
+      upsertRateLimit.run(
         ACCOUNT_BUCKET_KEY,
         nextAcctCount,
         nextAcctWindowStart,
@@ -436,9 +434,16 @@ export async function applyEnvPasswordResetIfNeeded(
       "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?",
     ).run(hash, salt, now, owner.id);
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(owner.id);
-    db.prepare("DELETE FROM auth_rate_limits WHERE bucket_key = ?").run(
-      ACCOUNT_BUCKET_KEY,
-    );
+    const hasRateLimitTable = db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_rate_limits'",
+      )
+      .get();
+    if (hasRateLimitTable) {
+      db.prepare("DELETE FROM auth_rate_limits WHERE bucket_key = ?").run(
+        ACCOUNT_BUCKET_KEY,
+      );
+    }
     db.prepare(
       `INSERT INTO system_meta (key, value, updated_at)
        VALUES ('reset_owner_password_sentinel', ?, ?)

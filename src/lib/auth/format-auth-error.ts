@@ -46,7 +46,9 @@ export function isCaptchaFailedError(error: AuthErrorLike): boolean {
 export function isEmailSendRateLimitError(error: AuthErrorLike): boolean {
   const { code, message } = extractAuthErrorParts(error);
   return (
-    code === "over_email_send_rate_limit" || /email rate limit/i.test(message)
+    code === "over_email_send_rate_limit" ||
+    /email rate limit/i.test(message) ||
+    /for security purposes, you can only request this after/i.test(message)
   );
 }
 

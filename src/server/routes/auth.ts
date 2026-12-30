@@ -105,7 +105,16 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    const { hash, salt } = await hashPassword(parsed.data.password);
+    let hash: string;
+    let salt: string;
+    try {
+      ({ hash, salt } = await hashPassword(parsed.data.password));
+    } catch (err) {
+      if (err instanceof KdfBusyError) {
+        return busyRateLimitResponse("Too many auth attempts");
+      }
+      throw err;
+    }
     const userId = newId();
     const now = nowIso();
 
@@ -116,6 +125,7 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
         .get() as { cnt: number };
       if (checkAgain.cnt > 0) {
         db.exec("ROLLBACK");
+        recordAuthFailure(db, ip);
         return apiError(
           403,
           "REGISTRATION_CLOSED",
@@ -174,7 +184,7 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
       const rawBody = await readJsonBody(c.req.raw);
       const parsed = loginSchema.safeParse(rawBody);
       if (!parsed.success) {
-        recordAuthFailure(db, ip, { recordAccount: true });
+        recordAuthFailure(db, ip);
         return apiError(422, "VALIDATION_ERROR", "Invalid email or password");
       }
 
@@ -304,11 +314,19 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     const current = db
       .prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
       .get(auth.userId) as { password_hash: string; password_salt: string };
-    const currentValid = await verifyPassword(
-      parsed.data.currentPassword,
-      current.password_salt,
-      current.password_hash,
-    );
+    let currentValid: boolean;
+    try {
+      currentValid = await verifyPassword(
+        parsed.data.currentPassword,
+        current.password_salt,
+        current.password_hash,
+      );
+    } catch (err) {
+      if (err instanceof KdfBusyError) {
+        return busyRateLimitResponse("Too many attempts");
+      }
+      throw err;
+    }
     if (!currentValid) {
       recordAuthFailure(db, ip);
       return apiError(
@@ -318,7 +336,16 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
       );
     }
 
-    const { hash, salt } = await hashPassword(parsed.data.password);
+    let hash: string;
+    let salt: string;
+    try {
+      ({ hash, salt } = await hashPassword(parsed.data.password));
+    } catch (err) {
+      if (err instanceof KdfBusyError) {
+        return busyRateLimitResponse("Too many attempts");
+      }
+      throw err;
+    }
     const now = nowIso();
     db.exec("BEGIN IMMEDIATE");
     try {

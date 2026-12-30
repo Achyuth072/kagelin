@@ -7,6 +7,7 @@ import {
 } from "@/lib/crypto/masterKey";
 import { EncryptionSetupScreen } from "@/components/encryption/EncryptionSetupScreen";
 import { UnlockScreen } from "@/components/encryption/UnlockScreen";
+import { UnlockError } from "@/lib/crypto/keyManager";
 
 const mockIsPasswordBreached = vi.fn();
 const mockSetupEncryption = vi.fn();
@@ -80,9 +81,9 @@ describe("E2EE Passphrase HIBP Hard-Block & Unlock Hygiene", () => {
     expect(mockSetupEncryption).not.toHaveBeenCalled();
   });
 
-  it("UnlockScreen activates a local cooldown after 5 consecutive failed attempts", async () => {
+  it("UnlockScreen activates a local cooldown after 5 consecutive UnlockErrors and ignores non-UnlockError failures", async () => {
     mockUnlockWithPassphrase.mockRejectedValue(
-      new Error("That passphrase isn't right."),
+      new Error("Network temporarily unavailable"),
     );
 
     render(<UnlockScreen userId="user-1" onUnlocked={vi.fn()} />);
@@ -90,10 +91,23 @@ describe("E2EE Passphrase HIBP Hard-Block & Unlock Hygiene", () => {
     const input = screen.getByLabelText("Passphrase");
     fireEvent.change(input, { target: { value: "wrong-passphrase" } });
 
+    // Non-UnlockError (e.g. network failure) does not trigger cooldown
     for (let i = 0; i < 5; i++) {
       fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
       await waitFor(() => {
         expect(mockUnlockWithPassphrase).toHaveBeenCalledTimes(i + 1);
+      });
+    }
+    expect(screen.getByRole("button", { name: "Unlock" })).toBeEnabled();
+
+    mockUnlockWithPassphrase.mockRejectedValue(
+      new UnlockError("That passphrase isn't right."),
+    );
+
+    for (let i = 0; i < 5; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+      await waitFor(() => {
+        expect(mockUnlockWithPassphrase).toHaveBeenCalledTimes(5 + i + 1);
       });
     }
 

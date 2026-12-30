@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import Script from "next/script";
 import { useTheme } from "next-themes";
 
@@ -60,21 +66,10 @@ export function Turnstile({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const [scriptAttempt, setScriptAttempt] = useState(0);
   // resolvedTheme, not Turnstile's own "auto" — "auto" only tracks
   // prefers-color-scheme and would desync from a manual theme override.
   const { resolvedTheme } = useTheme();
-
-  useImperativeHandle(
-    handleRef,
-    () => ({
-      reset: () => {
-        if (widgetIdRef.current) {
-          window.turnstile?.reset(widgetIdRef.current);
-        }
-      },
-    }),
-    [],
-  );
 
   const renderWidget = useCallback(() => {
     if (!containerRef.current || !window.turnstile || widgetIdRef.current) {
@@ -90,6 +85,23 @@ export function Turnstile({
       appearance: "interaction-only",
     });
   }, [siteKey, onVerify, onExpire, onError, resolvedTheme]);
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      reset: () => {
+        if (widgetIdRef.current && window.turnstile) {
+          window.turnstile.reset(widgetIdRef.current);
+        } else if (window.turnstile) {
+          renderWidget();
+        } else {
+          // Script previously failed to load — remount <Script> to retry.
+          setScriptAttempt((n) => n + 1);
+        }
+      },
+    }),
+    [renderWidget],
+  );
 
   // Turnstile can't update an existing widget's theme in place, so a
   // resolvedTheme change gives renderWidget a new identity, which tears
@@ -107,7 +119,8 @@ export function Turnstile({
   return (
     <>
       <Script
-        id="cf-turnstile"
+        key={scriptAttempt}
+        id={`cf-turnstile-${scriptAttempt}`}
         src={TURNSTILE_SCRIPT_SRC}
         strategy="afterInteractive"
         onReady={renderWidget}

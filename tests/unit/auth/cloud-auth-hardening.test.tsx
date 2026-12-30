@@ -66,6 +66,13 @@ describe("Cloud Auth Turnstile & Error Hardening", () => {
     expect(
       isResetPasswordSurfaceableError({ code: "over_email_send_rate_limit" }),
     ).toBe(false);
+    expect(
+      isResetPasswordSurfaceableError({
+        status: 429,
+        message:
+          "For security purposes, you can only request this after 60 seconds.",
+      }),
+    ).toBe(false);
     expect(isResetPasswordSurfaceableError({ message: "User not found" })).toBe(
       false,
     );

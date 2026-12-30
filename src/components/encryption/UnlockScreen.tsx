@@ -17,6 +17,7 @@ import { RecoveryCodeDisplay } from "@/components/encryption/RecoveryCodeDisplay
 import type { LockReason } from "@/lib/hooks/useEncryptionGate";
 import {
   reissueRecoveryCode,
+  UnlockError,
   unlockWithPassphrase,
   unlockWithRecoveryCode,
   type UnlockPhase,
@@ -86,10 +87,12 @@ export function UnlockScreen({
         setNewRecoveryCode(code);
       }
     } catch (err) {
-      const nextFailures = failedAttempts + 1;
-      setFailedAttempts(nextFailures);
-      if (nextFailures >= 5) {
-        setCooldownSeconds(Math.min(2 ** (nextFailures - 5), 5));
+      if (err instanceof UnlockError) {
+        const nextFailures = failedAttempts + 1;
+        setFailedAttempts(nextFailures);
+        if (nextFailures >= 5) {
+          setCooldownSeconds(Math.min(2 ** (nextFailures - 5), 5));
+        }
       }
       setError(err instanceof Error ? err.message : "Couldn't unlock.");
     } finally {
@@ -150,7 +153,9 @@ export function UnlockScreen({
               {phase ? UNLOCK_PHASE_LABELS[phase] : "Unlocking..."}
             </>
           ) : cooldownSeconds > 0 ? (
-            `Try again in ${cooldownSeconds}s`
+            <span className="tabular-nums">
+              Try again in {cooldownSeconds}s
+            </span>
           ) : (
             "Unlock"
           )}

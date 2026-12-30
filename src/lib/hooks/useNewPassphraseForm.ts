@@ -7,6 +7,7 @@ export function useNewPassphraseForm() {
   const [passphrase, setPassphraseState] = useState("");
   const [confirmPassphrase, setConfirmPassphrase] = useState("");
   const [breachBlockedOnSubmit, setBreachBlockedOnSubmit] = useState(false);
+  const [checkingBreach, setCheckingBreach] = useState(false);
   const {
     breached: blurBreached,
     checkOnBlur,
@@ -30,12 +31,17 @@ export function useNewPassphraseForm() {
 
   const verifyNotBreached = async (): Promise<boolean> => {
     if (breached) return false;
-    const hit = await isPasswordBreached(passphrase);
-    if (hit) {
-      setBreachBlockedOnSubmit(true);
-      return false;
+    setCheckingBreach(true);
+    try {
+      const hit = await isPasswordBreached(passphrase);
+      if (hit) {
+        setBreachBlockedOnSubmit(true);
+        return false;
+      }
+      return true;
+    } finally {
+      setCheckingBreach(false);
     }
-    return true;
   };
 
   const reset = () => {
@@ -53,6 +59,7 @@ export function useNewPassphraseForm() {
     tooShort,
     weak,
     breached,
+    checkingBreach,
     handlePassphraseBlur,
     verifyNotBreached,
     mismatch,

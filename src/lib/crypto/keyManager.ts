@@ -350,6 +350,21 @@ export async function setupEncryption(
   return { recoveryCode: recoveryCode.formatted };
 }
 
+async function deriveKeyOrThrowUnlockError(
+  secret: string,
+  salt: Uint8Array,
+  params: Parameters<typeof deriveKeyFromPassphrase>[2],
+): Promise<Uint8Array> {
+  try {
+    return await deriveKeyFromPassphrase(secret, salt, params);
+  } catch (err) {
+    if (err instanceof InvalidKdfParamsError) {
+      throw new UnlockError(err.message);
+    }
+    throw err;
+  }
+}
+
 export async function unlockWithPassphrase(
   userId: string,
   passphrase: string,
@@ -367,19 +382,11 @@ export async function unlockWithPassphrase(
   onPhase?.("deriving-key");
   if (onPhase) await yieldToPaint();
   const salt = await base64ToBytes(row.passphrase_salt);
-  let derivedKey: Uint8Array;
-  try {
-    derivedKey = await deriveKeyFromPassphrase(
-      passphrase,
-      salt,
-      row.passphrase_kdf_params,
-    );
-  } catch (err) {
-    if (err instanceof InvalidKdfParamsError) {
-      throw new UnlockError(err.message);
-    }
-    throw err;
-  }
+  const derivedKey = await deriveKeyOrThrowUnlockError(
+    passphrase,
+    salt,
+    row.passphrase_kdf_params,
+  );
 
   onPhase?.("unwrapping-key");
   const masterKey = await unwrapOrThrow(
@@ -412,7 +419,7 @@ export async function unlockWithRecoveryCode(
   onPhase?.("deriving-key");
   if (onPhase) await yieldToPaint();
   const salt = await base64ToBytes(row.recovery_salt);
-  const derivedKey = await deriveKeyFromPassphrase(
+  const derivedKey = await deriveKeyOrThrowUnlockError(
     normalizeRecoveryCode(recoveryCode),
     salt,
     row.recovery_kdf_params,
@@ -466,7 +473,7 @@ export async function changePassphrase(
   }
 
   const currentSalt = await base64ToBytes(row.passphrase_salt);
-  const currentDerivedKey = await deriveKeyFromPassphrase(
+  const currentDerivedKey = await deriveKeyOrThrowUnlockError(
     currentPassphrase,
     currentSalt,
     row.passphrase_kdf_params,
@@ -546,7 +553,7 @@ export async function rotateContentKey(
   // An unlocked device alone must not be able to replace the passphrase and lock the owner out.
   await unwrapOrThrow(
     row.wrapped_key_passphrase,
-    await deriveKeyFromPassphrase(
+    await deriveKeyOrThrowUnlockError(
       currentPassphrase,
       await base64ToBytes(row.passphrase_salt),
       row.passphrase_kdf_params,
