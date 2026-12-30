@@ -191,15 +191,16 @@ export function useMigrationStrategy() {
     }
 
     const guestDataStr = localStorage.getItem(GUEST_DATA_STORAGE_KEY);
-    const hasVaultFiles = await hasGuestVaultFiles();
-
-    if (!guestDataStr && !hasVaultFiles) {
-      return;
-    }
-
+    // Lock synchronously before awaiting OPFS so StrictMode double-effects cannot race.
     migrationInProgress.current = true;
 
     try {
+      const hasVaultFiles = await hasGuestVaultFiles();
+
+      if (!guestDataStr && !hasVaultFiles) {
+        return;
+      }
+
       setIsMigrating(true);
 
       // Migrate OPFS vault independently of GUEST_DATA_STORAGE_KEY, hasRealContent, and hasExistingContent.

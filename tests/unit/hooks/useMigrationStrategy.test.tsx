@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, Mock } from "vitest";
 import { useMigrationStrategy } from "@/lib/hooks/useMigrationStrategy";
@@ -919,6 +920,57 @@ describe("useMigrationStrategy", () => {
       expect(migratedTasks).toHaveLength(1);
       expect(isCiphertext(migratedTasks[0].content)).toBe(true);
       expect(migratedTasks[0].id).toBe(await deriveMigrationId("task:g-t1"));
+    });
+
+    it("guards against concurrent double-invocation under StrictMode before async vault check resolves", async () => {
+      keyStoreState.key = await generateMasterKey();
+      let taskAttempts = 0;
+      const raw = createFakeSupabaseClient(
+        {},
+        {
+          failWrite: ({ table, kind }) => {
+            if (table === "tasks" && kind === "upsert") {
+              taskAttempts += 1;
+              return { message: "simulated failure" };
+            }
+            return null;
+          },
+        },
+      );
+      vi.mocked(createClient).mockReturnValue(
+        wrapSupabaseClient(raw, FIELD_MAP) as unknown as ReturnType<
+          typeof createClient
+        >,
+      );
+
+      const guestData = {
+        tasks: [
+          { id: "g-t1", content: "StrictMode task", created_at: "2023-01-01" },
+        ],
+        projects: [],
+        habits: [],
+        habit_entries: [],
+        focus_logs: [],
+      };
+      localStorage.setItem("kanso_guest_mode", "true");
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(guestData));
+      mockAuthAsRealUser();
+
+      const { result } = renderHook(() => useMigrationStrategy(), {
+        wrapper: StrictMode,
+      });
+
+      await waitFor(() =>
+        expect(
+          localStorage.getItem("kanso_migration_failure_count"),
+        ).not.toBeNull(),
+      );
+      // Allow any concurrent duplicate microtasks to settle.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(taskAttempts).toBe(1);
+      expect(localStorage.getItem("kanso_migration_failure_count")).toBe("1");
+      expect(result.current.migrationStuck).toBe(false);
     });
   });
 });
