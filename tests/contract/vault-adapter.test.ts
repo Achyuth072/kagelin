@@ -12,7 +12,7 @@ import {
   type NoteVaultAdapter,
 } from "@/lib/vault/types";
 import { createSelfHostedApp } from "@/server/app";
-import { resetAuthRateLimitForTesting } from "@/server/auth/password";
+import { resetAuthRateLimitForTesting } from "@/server/auth/rate-limit";
 import { loadOrCreateSecrets } from "@/server/auth/secrets";
 import { openDatabase } from "@/server/db/connection";
 import { createPushScheduler } from "@/server/scheduler/pushScheduler";

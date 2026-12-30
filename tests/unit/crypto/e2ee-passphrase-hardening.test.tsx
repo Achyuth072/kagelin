@@ -81,6 +81,34 @@ describe("E2EE Passphrase HIBP Hard-Block & Unlock Hygiene", () => {
     expect(mockSetupEncryption).not.toHaveBeenCalled();
   });
 
+  it("EncryptionSetupScreen skips redundant HIBP fetch on submit when blur check already settled", async () => {
+    mockIsPasswordBreached.mockResolvedValue(false);
+    mockSetupEncryption.mockResolvedValue({ recoveryCode: "REC-1234" });
+
+    render(<EncryptionSetupScreen userId="user-1" onComplete={vi.fn()} />);
+
+    const passphraseInput = screen.getByLabelText("Passphrase");
+    const confirmInput = screen.getByLabelText("Confirm passphrase");
+    fireEvent.change(passphraseInput, {
+      target: { value: "unique-passphrase-for-blur-test" },
+    });
+    fireEvent.blur(passphraseInput);
+
+    await waitFor(() => {
+      expect(mockIsPasswordBreached).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.change(confirmInput, {
+      target: { value: "unique-passphrase-for-blur-test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /set passphrase/i }));
+
+    await waitFor(() => {
+      expect(mockSetupEncryption).toHaveBeenCalledTimes(1);
+    });
+    expect(mockIsPasswordBreached).toHaveBeenCalledTimes(1);
+  });
+
   it("UnlockScreen activates a local cooldown after 5 consecutive UnlockErrors and ignores non-UnlockError failures", async () => {
     mockUnlockWithPassphrase.mockRejectedValue(
       new Error("Network temporarily unavailable"),

@@ -210,7 +210,7 @@ describe("AppShell", () => {
     vi.mocked(useAuth).mockReturnValue({
       user: { id: "user-1" },
       loading: false,
-    } as any);
+    } as unknown as ReturnType<typeof useAuth>);
   });
 
   it("renders correctly with children", async () => {
@@ -312,7 +312,7 @@ describe("AppShell", () => {
       user: null,
       loading: true,
       isGuestMode: false,
-    } as any);
+    } as unknown as ReturnType<typeof useAuth>);
 
     function VaultConsumer() {
       const { status } = useVault();

@@ -90,7 +90,7 @@ A few essentials. See the [full shortcut list](docs/shortcuts.md) for everything
 
 ## Development
 
-**Prerequisites:** Node.js 24+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`.
+**Prerequisites:** Node.js 24.7+ and a Supabase project initialized with `supabase/schema.sql` and `supabase/migrations`.
 
 ```bash
 git clone https://github.com/Achyuth072/kagelin.git

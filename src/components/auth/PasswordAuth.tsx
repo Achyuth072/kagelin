@@ -43,17 +43,8 @@ export function PasswordAuth({
     "idle",
   );
   const [resendError, setResendError] = useState<string | null>(null);
-  const {
-    siteKey,
-    captchaToken,
-    setCaptchaToken,
-    captchaError,
-    turnstileRef,
-    handleCaptchaExpire,
-    handleCaptchaError,
-    resetCaptcha,
-    captchaMissing,
-  } = useTurnstileCaptcha();
+  const { siteKey, captchaToken, resetCaptcha, captchaMissing, captchaProps } =
+    useTurnstileCaptcha();
   const { breached, checkOnBlur, clearBreach } = usePasswordBreachCheck();
   const { signUpWithPassword, signInWithPassword, resendSignupConfirmation } =
     useAuth();
@@ -154,15 +145,7 @@ export function PasswordAuth({
         extraContent={
           <div className="w-full flex flex-col items-center space-y-2">
             {siteKey && resendCooldown === 0 && (
-              <AuthCaptcha
-                siteKey={siteKey}
-                turnstileRef={turnstileRef}
-                setCaptchaToken={setCaptchaToken}
-                handleCaptchaExpire={handleCaptchaExpire}
-                handleCaptchaError={handleCaptchaError}
-                captchaError={captchaError}
-                onRetry={resetCaptcha}
-              />
+              <AuthCaptcha {...captchaProps} />
             )}
             <Button
               type="button"
@@ -246,15 +229,7 @@ export function PasswordAuth({
         )}
       </PasswordField>
 
-      <AuthCaptcha
-        siteKey={siteKey}
-        setCaptchaToken={setCaptchaToken}
-        handleCaptchaExpire={handleCaptchaExpire}
-        handleCaptchaError={handleCaptchaError}
-        captchaError={captchaError}
-        onRetry={resetCaptcha}
-        turnstileRef={turnstileRef}
-      />
+      <AuthCaptcha {...captchaProps} />
 
       <AuthErrorMessage error={error} />
 

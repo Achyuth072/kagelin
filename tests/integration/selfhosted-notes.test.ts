@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase, type KagelinDatabase } from "@/server/db/connection";
 import { loadOrCreateSecrets } from "@/server/auth/secrets";
-import { resetAuthRateLimitForTesting } from "@/server/auth/password";
+import { resetAuthRateLimitForTesting } from "@/server/auth/rate-limit";
 import { createPushScheduler } from "@/server/scheduler/pushScheduler";
 import { createSelfHostedApp } from "@/server/app";
 import { parseVaultIfMatchHeader } from "@/server/routes/shared";

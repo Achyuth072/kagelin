@@ -37,6 +37,25 @@ docker compose up -d
 - **Local network (HTTP):** Works out of the box at `http://<your-lan-ip>:3000`. Note that browsers require HTTPS (or `localhost`) for **Web Push notifications** and **offline PWA caching**. For notifications over plain HTTP LAN (or iOS without a Home Screen PWA), configure an **`ntfy` or Webhook Push target** in **Settings → Notifications**.
 - **Behind a reverse proxy (HTTPS):** If you use Caddy, Nginx, Traefik, or Cloudflare Tunnel, set `KAGELIN_TRUST_PROXY=true` (or `1` for a single proxy, `2` if chaining two proxies such as Cloudflare → Nginx) so secure cookies, HTTPS headers, and rightmost `X-Forwarded-For` client IP rate limiting work properly. Never enable `KAGELIN_TRUST_PROXY` when Kagelin is exposed directly to the internet without a reverse proxy.
 
+Example Caddyfile (`KAGELIN_TRUST_PROXY=1`):
+
+```caddyfile
+kagelin.example.com {
+  reverse_proxy kagelin:3000
+}
+```
+
+Example Nginx location (`KAGELIN_TRUST_PROXY=1`, or `2` behind Cloudflare):
+
+```nginx
+location / {
+  proxy_pass http://kagelin:3000;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
 ## Environment Variables
 
 | Variable                           | Default   | Purpose                                                                                                              |

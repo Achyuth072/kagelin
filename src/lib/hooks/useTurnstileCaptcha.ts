@@ -33,6 +33,16 @@ export function useTurnstileCaptcha() {
     turnstileRef.current?.reset();
   };
 
+  const captchaProps = {
+    siteKey: TURNSTILE_SITE_KEY,
+    setCaptchaToken,
+    handleCaptchaExpire,
+    handleCaptchaError,
+    captchaError,
+    onRetry: resetCaptcha,
+    turnstileRef,
+  };
+
   return {
     siteKey: TURNSTILE_SITE_KEY,
     captchaToken,
@@ -42,6 +52,7 @@ export function useTurnstileCaptcha() {
     handleCaptchaExpire,
     handleCaptchaError,
     resetCaptcha,
+    captchaProps,
     // Gates submit: blocks while Turnstile is configured but not yet solved.
     captchaMissing: !!TURNSTILE_SITE_KEY && !captchaToken,
   };

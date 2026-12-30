@@ -23,17 +23,8 @@ export function MagicLinkAuth({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const {
-    siteKey,
-    captchaToken,
-    setCaptchaToken,
-    captchaError,
-    turnstileRef,
-    handleCaptchaExpire,
-    handleCaptchaError,
-    resetCaptcha,
-    captchaMissing,
-  } = useTurnstileCaptcha();
+  const { captchaToken, resetCaptcha, captchaMissing, captchaProps } =
+    useTurnstileCaptcha();
   const { signInWithMagicLink } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -91,15 +82,7 @@ export function MagicLinkAuth({
               )}
             </AuthEmailField>
 
-            <AuthCaptcha
-              siteKey={siteKey}
-              setCaptchaToken={setCaptchaToken}
-              handleCaptchaExpire={handleCaptchaExpire}
-              handleCaptchaError={handleCaptchaError}
-              captchaError={captchaError}
-              onRetry={resetCaptcha}
-              turnstileRef={turnstileRef}
-            />
+            <AuthCaptcha {...captchaProps} />
 
             <AuthErrorMessage error={error} />
 

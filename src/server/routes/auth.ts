@@ -2,17 +2,19 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { newId, nowIso } from "../db/repositories/shared";
 import {
-  acquireInFlightLoginSlot,
   ARGON2_PARAMS,
-  checkAuthRateLimit,
-  clearAccountAuthFailures,
   hashPassword,
   KdfBusyError,
   needsPasswordRehash,
-  recordAuthFailure,
-  releaseInFlightLoginSlot,
   verifyPassword,
 } from "../auth/password";
+import {
+  acquireInFlightLoginSlot,
+  checkAuthRateLimit,
+  clearAccountAuthFailures,
+  recordAuthFailure,
+  releaseInFlightLoginSlot,
+} from "../auth/rate-limit";
 import {
   buildClearSessionCookie,
   buildSessionCookie,
@@ -76,6 +78,20 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     );
   }
 
+  async function runKdf<T>(
+    fn: () => Promise<T>,
+    busyMessage: string,
+  ): Promise<T | Response> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof KdfBusyError) {
+        return busyRateLimitResponse(busyMessage);
+      }
+      throw err;
+    }
+  }
+
   router.post("/setup", async (c) => {
     const ip = getRequestClientIp(c);
     const rateLimited = enforceAuthRateLimit(ip, "Too many auth attempts");
@@ -105,16 +121,12 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    let hash: string;
-    let salt: string;
-    try {
-      ({ hash, salt } = await hashPassword(parsed.data.password));
-    } catch (err) {
-      if (err instanceof KdfBusyError) {
-        return busyRateLimitResponse("Too many auth attempts");
-      }
-      throw err;
-    }
+    const hashed = await runKdf(
+      () => hashPassword(parsed.data.password),
+      "Too many auth attempts",
+    );
+    if (hashed instanceof Response) return hashed;
+    const { hash, salt } = hashed;
     const userId = newId();
     const now = nowIso();
 
@@ -233,10 +245,16 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
       clearAccountAuthFailures(db);
 
       if (needsPasswordRehash(user.password_hash)) {
-        const rehashed = await hashPassword(parsed.data.password);
-        db.prepare(
-          "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?",
-        ).run(rehashed.hash, rehashed.salt, nowIso(), user.id);
+        try {
+          const rehashed = await hashPassword(parsed.data.password);
+          db.prepare(
+            "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?",
+          ).run(rehashed.hash, rehashed.salt, nowIso(), user.id);
+        } catch (err) {
+          // Defer transparent rehash to the next login rather than aborting a
+          // verified sign-in when the KDF queue is saturated.
+          if (!(err instanceof KdfBusyError)) throw err;
+        }
       }
 
       const session = createSession(db, user.id);
@@ -314,19 +332,16 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     const current = db
       .prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
       .get(auth.userId) as { password_hash: string; password_salt: string };
-    let currentValid: boolean;
-    try {
-      currentValid = await verifyPassword(
-        parsed.data.currentPassword,
-        current.password_salt,
-        current.password_hash,
-      );
-    } catch (err) {
-      if (err instanceof KdfBusyError) {
-        return busyRateLimitResponse("Too many attempts");
-      }
-      throw err;
-    }
+    const currentValid = await runKdf(
+      () =>
+        verifyPassword(
+          parsed.data.currentPassword,
+          current.password_salt,
+          current.password_hash,
+        ),
+      "Too many attempts",
+    );
+    if (currentValid instanceof Response) return currentValid;
     if (!currentValid) {
       recordAuthFailure(db, ip);
       return apiError(
@@ -336,16 +351,12 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
       );
     }
 
-    let hash: string;
-    let salt: string;
-    try {
-      ({ hash, salt } = await hashPassword(parsed.data.password));
-    } catch (err) {
-      if (err instanceof KdfBusyError) {
-        return busyRateLimitResponse("Too many attempts");
-      }
-      throw err;
-    }
+    const hashed = await runKdf(
+      () => hashPassword(parsed.data.password),
+      "Too many attempts",
+    );
+    if (hashed instanceof Response) return hashed;
+    const { hash, salt } = hashed;
     const now = nowIso();
     db.exec("BEGIN IMMEDIATE");
     try {

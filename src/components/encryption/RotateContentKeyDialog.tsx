@@ -46,20 +46,8 @@ export function RotateContentKeyDialog({
   const [currentPassphrase, setCurrentPassphrase] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const {
-    passphrase,
-    setPassphrase,
-    confirmPassphrase,
-    setConfirmPassphrase,
-    tooShort,
-    weak,
-    breached,
-    handlePassphraseBlur,
-    verifyNotBreached,
-    mismatch,
-    showMismatch,
-    reset,
-  } = useNewPassphraseForm();
+  const { passphrase, canSubmit, fieldProps, verifyNotBreached, reset } =
+    useNewPassphraseForm();
 
   // Leaving the page mid-rotation must not leave the device ignoring a rejected key.
   useEffect(() => () => onHoldRecoveryCode(false), [onHoldRecoveryCode]);
@@ -77,8 +65,7 @@ export function RotateContentKeyDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassphrase || !passphrase || tooShort || mismatch || breached)
-      return;
+    if (!currentPassphrase || !canSubmit) return;
 
     setSubmitting(true);
     setError(null);
@@ -172,15 +159,7 @@ export function RotateContentKeyDialog({
                 idPrefix="rotate-passphrase"
                 passphraseLabel="New Passphrase"
                 confirmLabel="Confirm New Passphrase"
-                passphrase={passphrase}
-                onPassphraseChange={setPassphrase}
-                confirmPassphrase={confirmPassphrase}
-                onConfirmPassphraseChange={setConfirmPassphrase}
-                tooShort={tooShort}
-                weak={weak}
-                breached={breached}
-                onPassphraseBlur={handlePassphraseBlur}
-                showMismatch={showMismatch}
+                {...fieldProps}
                 disabled={submitting}
               />
               {error && (
@@ -193,14 +172,7 @@ export function RotateContentKeyDialog({
               )}
               <Button
                 type="submit"
-                disabled={
-                  submitting ||
-                  !currentPassphrase ||
-                  !passphrase ||
-                  tooShort ||
-                  mismatch ||
-                  breached
-                }
+                disabled={submitting || !currentPassphrase || !canSubmit}
                 className="h-11 sm:h-9 px-4 text-xs font-semibold"
               >
                 {submitting ? (

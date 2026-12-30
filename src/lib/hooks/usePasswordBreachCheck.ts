@@ -9,22 +9,37 @@ import { isPasswordBreached } from "@/lib/auth/password-breach-check";
 export function usePasswordBreachCheck() {
   const [breached, setBreached] = useState(false);
   const lastCheckedRef = useRef<string | null>(null);
+  const settledPasswordRef = useRef<string | null>(null);
 
   const checkOnBlur = (password: string, skip: boolean) => {
     if (skip || password.length === 0) return;
     if (lastCheckedRef.current === password) return;
     lastCheckedRef.current = password;
+    settledPasswordRef.current = null;
 
     isPasswordBreached(password)
       .then((result) => {
-        if (lastCheckedRef.current === password) setBreached(result);
+        if (lastCheckedRef.current === password) {
+          settledPasswordRef.current = password;
+          setBreached(result);
+        }
       })
       .catch(() => {
-        if (lastCheckedRef.current === password) setBreached(false);
+        if (lastCheckedRef.current === password) {
+          settledPasswordRef.current = password;
+          setBreached(false);
+        }
       });
   };
 
-  const clearBreach = () => setBreached(false);
+  const clearBreach = () => {
+    lastCheckedRef.current = null;
+    settledPasswordRef.current = null;
+    setBreached(false);
+  };
 
-  return { breached, checkOnBlur, clearBreach };
+  const isSettledFor = (password: string) =>
+    settledPasswordRef.current === password;
+
+  return { breached, checkOnBlur, clearBreach, isSettledFor };
 }

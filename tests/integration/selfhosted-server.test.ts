@@ -30,11 +30,11 @@ import {
 import { loadOrCreateSecrets } from "@/server/auth/secrets";
 import {
   applyEnvPasswordResetIfNeeded,
-  getScryptStatsForTesting,
+  getKdfStatsForTesting,
   hashPassword,
-  resetAuthRateLimitForTesting,
-  resetScryptPeakForTesting,
+  resetKdfPeakForTesting,
 } from "@/server/auth/password";
+import { resetAuthRateLimitForTesting } from "@/server/auth/rate-limit";
 import { createPushScheduler } from "@/server/scheduler/pushScheduler";
 import { createSelfHostedApp } from "@/server/app";
 import { resolveSafeTarget } from "@/lib/webdav/ssrf-guard";
@@ -45,7 +45,7 @@ describe("Self-Hosted Hono Server Integration", () => {
 
   beforeEach(async () => {
     resetAuthRateLimitForTesting();
-    resetScryptPeakForTesting();
+    resetKdfPeakForTesting();
     kagelinDb = await openDatabase({
       dbPath: ":memory:",
       skipCheckpointTimer: true,
@@ -172,7 +172,7 @@ describe("Self-Hosted Hono Server Integration", () => {
         hashPassword(`password-long-enough-${i}`),
       ),
     );
-    expect(getScryptStatsForTesting().peak).toBeLessThanOrEqual(2);
+    expect(getKdfStatsForTesting().peak).toBeLessThanOrEqual(2);
 
     const pushScheduler = createPushScheduler(kagelinDb.db, secrets);
     const app = createSelfHostedApp({
