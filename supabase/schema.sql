@@ -824,7 +824,8 @@ SELECT cron.schedule(
 CREATE OR REPLACE FUNCTION handle_task_notification_sync()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   user_settings JSONB;
@@ -865,7 +866,7 @@ BEGIN
   END IF;
 
   IF (TG_OP IN ('INSERT', 'UPDATE')) AND (NEW.is_completed = FALSE) THEN
-    SELECT settings, timezone INTO user_settings, tz FROM profiles WHERE id = NEW.user_id;
+    SELECT settings, timezone INTO user_settings, tz FROM public.profiles WHERE id = NEW.user_id;
 
     IF NEW.due_date IS NOT NULL THEN
       local_due := COALESCE(public.at_timezone_or_null(NEW.due_date, tz), NEW.due_date AT TIME ZONE 'UTC');
@@ -916,6 +917,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_task_notification_sync() FROM PUBLIC, anon, authenticated;
 
 -- D. Sync Trigger on Tasks
 DROP TRIGGER IF EXISTS sync_task_notifications ON public.tasks;
@@ -1443,7 +1446,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_event_pending_dedup_idx
 CREATE OR REPLACE FUNCTION public.handle_event_notification_sync()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   user_settings JSONB;
@@ -1489,7 +1493,7 @@ BEGIN
      AND NOT COALESCE(NEW.is_archived, false)
      AND NEW.sync_state IS DISTINCT FROM 'pending_delete'
      AND COALESCE(NEW.recurrence_rule, '') = '' THEN
-    SELECT settings, timezone INTO user_settings, tz FROM profiles WHERE id = NEW.user_id;
+    SELECT settings, timezone INTO user_settings, tz FROM public.profiles WHERE id = NEW.user_id;
 
     IF (user_settings->'notifications'->>'event_reminders')::boolean IS NOT FALSE THEN
       IF NEW.all_day THEN
@@ -1541,6 +1545,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_event_notification_sync() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS sync_event_notifications ON public.calendar_events;
 CREATE TRIGGER sync_event_notifications
@@ -1972,7 +1978,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_task_pending_dedup_idx
 CREATE OR REPLACE FUNCTION handle_timer_notification_sync()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   user_settings JSONB;
@@ -2015,7 +2022,7 @@ BEGIN
   -- Phase 2 (create): only project a chain for a running timer with a known
   -- deadline, and only if the user has timer alerts enabled.
   IF NEW.is_running AND NEW.ends_at IS NOT NULL THEN
-    SELECT settings INTO user_settings FROM profiles WHERE id = NEW.user_id;
+    SELECT settings INTO user_settings FROM public.profiles WHERE id = NEW.user_id;
 
     IF (user_settings->'notifications'->>'timer_alerts')::boolean IS NOT FALSE THEN
       timer_settings := NEW.settings;
@@ -2081,6 +2088,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_timer_notification_sync() FROM PUBLIC, anon, authenticated;
 
 -- No DELETE: unlike tasks, a user_timer_state row is never deleted (one row
 -- per user for the account's lifetime — see its own table comment).
