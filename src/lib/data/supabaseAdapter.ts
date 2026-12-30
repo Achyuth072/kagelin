@@ -153,7 +153,9 @@ export const supabaseAdapter: DataAdapter = {
       const res =
         options?.isArchived !== undefined
           ? await base.eq("is_archived", options.isArchived)
-          : await base.order("sort_order", { ascending: true });
+          : await base
+              .order("created_at", { ascending: true })
+              .order("id", { ascending: true });
       return unwrap<Project[]>(res);
     },
 
@@ -915,16 +917,16 @@ export const supabaseAdapter: DataAdapter = {
     },
 
     async getFocusTotalSecondsSince(startIso) {
-      const res = await createClient()
-        .from("focus_logs")
-        .select("duration_seconds")
-        .gte("start_time", startIso)
-        .limit(500);
-      const data = unwrap<Array<{ duration_seconds: number | null }>>(res);
-      return (data ?? []).reduce(
-        (sum, row) => sum + (row.duration_seconds ?? 0),
-        0,
+      const data = await fetchAllRows<{ duration_seconds: number | null }>(
+        (from, to) =>
+          createClient()
+            .from("focus_logs")
+            .select("duration_seconds")
+            .gte("start_time", startIso)
+            .order("id", { ascending: true })
+            .range(from, to),
       );
+      return data.reduce((sum, row) => sum + (row.duration_seconds ?? 0), 0);
     },
 
     listCompletedTaskTimestamps: ({ startIso, userId }) =>

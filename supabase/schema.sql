@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   day_order INT DEFAULT 0,
   recurrence JSONB,
   recurrence_settings JSONB,
+  recurring_series_id UUID,
   reminder_days INT NOT NULL DEFAULT 127,
   google_event_id TEXT,
   google_etag TEXT,
@@ -85,6 +86,7 @@ CREATE INDEX IF NOT EXISTS tasks_remote_calendar_id_idx ON public.tasks (remote_
 CREATE INDEX IF NOT EXISTS tasks_remote_id_idx ON public.tasks (remote_id) WHERE remote_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS tasks_user_ics_uid_key ON public.tasks (user_id, ics_uid) WHERE ics_uid IS NOT NULL;
 CREATE INDEX IF NOT EXISTS tasks_sync_state_idx ON public.tasks (sync_state) WHERE sync_state IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_tasks_recurring_series_id ON public.tasks (recurring_series_id) WHERE recurring_series_id IS NOT NULL;
 
 -- =============================================================================
 -- 4. LABELS TABLE (Tags)
@@ -145,7 +147,7 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
 );
 
 -- Index for faster lookups by user_id
-CREATE INDEX IF NOT EXISTS push_subscriptions_user_id_idx ON public.push_subscriptions (user_id);
+-- Covered by push_subscriptions_user_endpoint_key (user_id, endpoint).
 CREATE UNIQUE INDEX IF NOT EXISTS push_subscriptions_user_endpoint_key ON public.push_subscriptions (user_id, endpoint);
 
 -- =============================================================================
@@ -174,6 +176,10 @@ CREATE TABLE IF NOT EXISTS public.notification_queue (
 -- Index for queue processing
 CREATE INDEX IF NOT EXISTS notification_queue_claim_idx ON public.notification_queue (COALESCE(next_attempt_at, scheduled_at)) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS notification_queue_user_id_idx ON public.notification_queue (user_id);
+CREATE INDEX IF NOT EXISTS notification_queue_ref_type_created_idx ON public.notification_queue (reference_id, type, created_at DESC) WHERE reference_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS notification_queue_processing_claimed_idx ON public.notification_queue (claimed_at) WHERE status = 'processing';
+CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_briefing_daily_dedup_idx ON public.notification_queue (user_id, type, ((scheduled_at AT TIME ZONE 'UTC')::date)) WHERE type IN ('briefing', 'evening') AND status IN ('pending', 'processing', 'sent');
+CREATE UNIQUE INDEX IF NOT EXISTS notification_queue_habit_reminder_daily_dedup_idx ON public.notification_queue (user_id, reference_id, ((scheduled_at AT TIME ZONE 'UTC')::date)) WHERE type = 'habit_reminder' AND reference_id IS NOT NULL AND status IN ('pending', 'processing', 'sent');
 
 -- =============================================================================
 -- 8. TRIGGERS: Auto-update updated_at
@@ -302,6 +308,7 @@ BEGIN
     -- Is it 8 AM in their timezone? (invalid timezones return NULL and skip the row)
     (public.at_timezone_or_null(now(), p.timezone))::time >= '08:00:00'
     AND (public.at_timezone_or_null(now(), p.timezone))::time < '09:00:00'
+    AND COALESCE((p.settings->'notifications'->>'morning_briefing')::boolean, true)
     -- Haven't received a briefing in the last 20 hours
     AND NOT EXISTS (
       SELECT 1 FROM public.notification_queue n
@@ -327,6 +334,7 @@ BEGIN
     -- Is it 6 PM in their timezone? (invalid timezones return NULL and skip the row)
     (public.at_timezone_or_null(now(), p.timezone))::time >= '18:00:00'
     AND (public.at_timezone_or_null(now(), p.timezone))::time < '19:00:00'
+    AND COALESCE((p.settings->'notifications'->>'evening_plan')::boolean, true)
     -- Haven't received an evening plan in the last 20 hours
     AND NOT EXISTS (
       SELECT 1 FROM public.notification_queue n
@@ -367,30 +375,90 @@ BEGIN
     AND retry_count >= 3;
 
   RETURN QUERY
+  WITH candidates AS (
+    SELECT c.id, COALESCE(c.next_attempt_at, c.scheduled_at) AS due_at
+    FROM public.notification_queue c
+    WHERE c.status = 'pending'
+      AND COALESCE(c.next_attempt_at, c.scheduled_at) <= now()
+    UNION ALL
+    SELECT c.id, c.claimed_at AS due_at
+    FROM public.notification_queue c
+    WHERE c.status = 'processing'
+      AND c.claimed_at < now() - interval '30 seconds'
+  ),
+  locked AS (
+    SELECT q.id
+    FROM public.notification_queue q
+    JOIN candidates c ON c.id = q.id
+    WHERE (q.status = 'pending'
+           AND COALESCE(q.next_attempt_at, q.scheduled_at) <= now())
+       OR (q.status = 'processing'
+           AND q.claimed_at < now() - interval '30 seconds')
+    ORDER BY c.due_at
+    FOR UPDATE OF q SKIP LOCKED
+    LIMIT p_limit
+  )
   UPDATE public.notification_queue q
   SET status = 'processing',
       claimed_at = now(),
-      -- SET expressions see the pre-UPDATE row, so this reads the old status.
       retry_count = CASE
         WHEN q.status = 'processing' THEN q.retry_count + 1
         ELSE q.retry_count
       END
-  WHERE q.id IN (
-    SELECT c.id
-    FROM public.notification_queue c
-    WHERE (c.status = 'pending'
-           AND COALESCE(c.next_attempt_at, c.scheduled_at) <= now())
-       OR (c.status = 'processing' AND c.claimed_at < now() - interval '30 seconds')
-    ORDER BY c.scheduled_at
-    FOR UPDATE SKIP LOCKED
-    LIMIT p_limit
-  )
+  FROM locked
+  WHERE q.id = locked.id
   RETURNING q.*;
 END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.claim_due_notifications(INT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_due_notifications(INT) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.has_upcoming_notifications(p_window_seconds INT DEFAULT 60)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.notification_queue
+    WHERE status = 'pending'
+      AND COALESCE(next_attempt_at, scheduled_at) <= now() + make_interval(secs => p_window_seconds)
+  ) OR EXISTS (
+    SELECT 1 FROM public.notification_queue
+    WHERE status = 'processing'
+  );
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.has_upcoming_notifications(INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.has_upcoming_notifications(INT) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.enqueue_briefing_notifications(p_rows JSONB)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_inserted INTEGER;
+BEGIN
+  INSERT INTO public.notification_queue (user_id, type, scheduled_at, payload)
+  SELECT
+    (r->>'user_id')::uuid,
+    r->>'type',
+    (r->>'scheduled_at')::timestamptz,
+    r->'payload'
+  FROM jsonb_array_elements(COALESCE(p_rows, '[]'::jsonb)) AS r
+  ON CONFLICT DO NOTHING;
+
+  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+  RETURN v_inserted;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.enqueue_briefing_notifications(JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.enqueue_briefing_notifications(JSONB) TO service_role;
 
 -- B3. Scheduler
 -- Declared here rather than left to the dashboard, so the cron job is
@@ -573,7 +641,8 @@ BEGIN
       WHERE n.reference_id = h.id
         AND n.type = 'habit_reminder'
         AND n.created_at > now() - interval '20 hours'
-    );
+    )
+  ON CONFLICT DO NOTHING;
 END;
 $$;
 
@@ -944,26 +1013,61 @@ CREATE POLICY "Users can delete own task_labels" ON task_labels
 
 -- Focus Logs: Users can only access their own logs
 CREATE POLICY "Users can view own focus_logs" ON focus_logs
-  FOR SELECT USING (auth.uid() = user_id);
+  FOR SELECT USING ((select auth.uid()) = user_id);
 CREATE POLICY "Users can insert own focus_logs" ON focus_logs
   FOR INSERT WITH CHECK (
-    auth.uid() = user_id
+    (select auth.uid()) = user_id
     AND (
       task_id IS NULL 
-      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = auth.uid())
+      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = (select auth.uid()))
+    )
+    AND (
+      habit_id IS NULL
+      OR EXISTS (SELECT 1 FROM habits WHERE habits.id = habit_id AND habits.user_id = (select auth.uid()))
     )
   );
 CREATE POLICY "Users can update own focus_logs" ON focus_logs
-  FOR UPDATE USING (auth.uid() = user_id)
+  FOR UPDATE USING ((select auth.uid()) = user_id)
   WITH CHECK (
-    auth.uid() = user_id
+    (select auth.uid()) = user_id
     AND (
       task_id IS NULL 
-      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = auth.uid())
+      OR EXISTS (SELECT 1 FROM tasks WHERE tasks.id = task_id AND tasks.user_id = (select auth.uid()))
+    )
+    AND (
+      habit_id IS NULL
+      OR EXISTS (SELECT 1 FROM habits WHERE habits.id = habit_id AND habits.user_id = (select auth.uid()))
     )
   );
 
--- Push Subscriptions: Users can only access their own subscriptions
+-- Push Subscriptions: Users can only access their own subscriptions (capped at 15 per user)
+CREATE OR REPLACE FUNCTION public.enforce_push_subscription_cap()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.push_subscriptions
+    WHERE user_id = NEW.user_id AND endpoint = NEW.endpoint
+  ) THEN
+    RETURN NEW;
+  END IF;
+  IF (SELECT count(*) FROM public.push_subscriptions WHERE user_id = NEW.user_id) >= 15 THEN
+    RAISE EXCEPTION 'push_subscriptions limit reached (max 15 per user)'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.enforce_push_subscription_cap() TO authenticated;
+
+DROP TRIGGER IF EXISTS push_subscriptions_cap_check ON public.push_subscriptions;
+CREATE TRIGGER push_subscriptions_cap_check
+  BEFORE INSERT ON public.push_subscriptions
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_push_subscription_cap();
+
 CREATE POLICY "Users can view own push_subscriptions" ON push_subscriptions
   FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own push_subscriptions" ON push_subscriptions
@@ -974,11 +1078,35 @@ CREATE POLICY "Users can update own push_subscriptions" ON push_subscriptions
 CREATE POLICY "Users can delete own push_subscriptions" ON push_subscriptions
   FOR DELETE USING (auth.uid() = user_id);
 
--- Notification Queue: Users can only access their own
+-- Notification Queue: Users can view/reseal/cancel own rows, but cannot insert or reset delivery state
+REVOKE INSERT, UPDATE ON public.notification_queue FROM authenticated;
+GRANT UPDATE (payload, status, error_message) ON public.notification_queue TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.guard_notification_queue_authenticated_update()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'authenticated'
+     AND NEW.status IS DISTINCT FROM OLD.status
+     AND NEW.status <> 'cancelled' THEN
+    RAISE EXCEPTION 'authenticated users may only cancel notifications'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.guard_notification_queue_authenticated_update() TO authenticated;
+
+DROP TRIGGER IF EXISTS notification_queue_guard_authenticated_update ON public.notification_queue;
+CREATE TRIGGER notification_queue_guard_authenticated_update
+  BEFORE UPDATE ON public.notification_queue
+  FOR EACH ROW EXECUTE FUNCTION public.guard_notification_queue_authenticated_update();
+
 CREATE POLICY "Users can view own notification_queue" ON notification_queue
   FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can insert own notification_queue" ON notification_queue
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update own notification_queue" ON notification_queue
   FOR UPDATE USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
@@ -1019,12 +1147,18 @@ CREATE TABLE IF NOT EXISTS public.habits (
   show_on_calendar BOOLEAN NOT NULL DEFAULT false,
   allow_focus_timer BOOLEAN NOT NULL DEFAULT false,
   default_duration_minutes INT CHECK (default_duration_minutes IS NULL OR default_duration_minutes > 0),
+  habit_type TEXT NOT NULL DEFAULT 'boolean' CHECK (habit_type IN ('boolean', 'measurable')),
+  frequency_count INTEGER,
+  frequency_period TEXT DEFAULT 'day' CHECK (frequency_period IN ('day', 'week', 'month')),
+  target_type TEXT DEFAULT 'at_least' CHECK (target_type IN ('at_least', 'at_most')),
+  target_value REAL,
+  unit TEXT,
   -- N-in-D window length; source of truth over frequency_period (ADR 0019).
   frequency_days INT CHECK (frequency_days BETWEEN 1 AND 365)
 );
 
 -- Index for faster user-scoped lookups
-CREATE INDEX IF NOT EXISTS habits_user_id_idx ON public.habits (user_id);
+-- Covered by habits_user_sort_idx (user_id, sort_order).
 
 -- Index for user-scoped ordered fetches (compact/grid views sort by sort_order)
 CREATE INDEX IF NOT EXISTS habits_user_sort_idx ON public.habits (user_id, sort_order);
@@ -1092,7 +1226,7 @@ CREATE TABLE IF NOT EXISTS public.habit_entries (
 );
 
 -- Index for performance
-CREATE INDEX IF NOT EXISTS habit_entries_habit_id_idx ON public.habit_entries (habit_id);
+-- Covered by UNIQUE(habit_id, date) constraint index.
 
 -- Notes are sealed for the row id; upserts on (habit_id, date) must not change it.
 CREATE OR REPLACE FUNCTION public.keep_habit_entry_id()
@@ -1686,7 +1820,7 @@ CREATE TABLE IF NOT EXISTS public.external_calendars (
 
 -- Indexes
 CREATE INDEX IF NOT EXISTS external_calendars_user_id_idx ON public.external_calendars (user_id);
-CREATE INDEX IF NOT EXISTS external_calendars_provider_idx ON public.external_calendars (provider);
+-- Low-cardinality provider column is always queried with user_id.
 CREATE INDEX IF NOT EXISTS external_calendars_connection_id_idx ON public.external_calendars (connection_id) WHERE connection_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS external_calendars_user_linked_project_key ON public.external_calendars (user_id, linked_project_id) WHERE linked_project_id IS NOT NULL;
 

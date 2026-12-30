@@ -1,6 +1,6 @@
 {
   "name": "kagelin",
-  "version": "1.61.1",
+  "version": "1.61.2-preview.0",
   "license": "AGPL-3.0-only",
   "private": false,
   "engines": {
@@ -132,6 +132,7 @@
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
     "release-it": "^21.3.0",
+    "semver": "^6.3.2",
     "supabase": "^3.5.0",
     "tailwindcss": "^4.1.18",
     "tw-animate-css": "^1.4.0",

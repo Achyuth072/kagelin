@@ -90,14 +90,6 @@ vi.mock("@/components/tasks/task-utils", () => ({
   priorityTextClasses: { "1": "", "2": "", "3": "", "4": "" },
 }));
 
-vi.mock("@/components/kanban", () => ({
-  KanbanBoardCardButton: ({ children, onClick, className, ...props }: any) => (
-    <button onClick={onClick} className={className} {...props}>
-      {children}
-    </button>
-  ),
-}));
-
 vi.mock("@/components/ui/checkbox", () => ({
   Checkbox: ({ checked, className, ...props }: any) => (
     <input

@@ -38,7 +38,16 @@ const NON_CONTENT: Record<string, string[]> = {
   labels: ["color"],
   push_subscriptions: ["endpoint", "subscription"],
   notification_queue: ["type", "status"],
-  habits: ["color", "icon", "source_uuid", "reminder_time"],
+  habits: [
+    "color",
+    "icon",
+    "source_uuid",
+    "reminder_time",
+    "habit_type",
+    "frequency_period",
+    "target_type",
+    "unit",
+  ],
   habit_imports: ["source_app"],
   calendar_events: [
     "color",

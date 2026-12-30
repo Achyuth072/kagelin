@@ -13,6 +13,7 @@ export interface SendOptions {
   TTL: number;
   urgency: "very-low" | "low" | "normal" | "high";
   topic: string;
+  timeout: number;
 }
 
 // A focus-timer alert is stale within minutes; a briefing can run late.
@@ -53,7 +54,31 @@ export function buildSendOptions(
     // 'normal' gets batched by Android Doze.
     urgency: "high",
     topic: buildTopic(type, referenceId),
+    // Prevent hung push endpoints from consuming the worker runtime budget.
+    timeout: 8000,
   };
+}
+
+export async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  const concurrency = Math.max(1, Math.min(limit, items.length));
+  let nextIndex = 0;
+
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (nextIndex < items.length) {
+        const current = nextIndex++;
+        results[current] = await worker(items[current]);
+      }
+    }),
+  );
+
+  return results;
 }
 
 // Mirrored in claim_due_notifications (schema.sql).
@@ -92,6 +117,13 @@ export function pushStatusCode(error: unknown): number | undefined {
 export type FailureResolution =
   | { action: "retry"; retryCount: number; nextAttemptAt: string }
   | { action: "fail"; errorMessage: string };
+
+export function resolveTransientFailure(
+  retryCount: number,
+  now: Date = new Date(),
+): FailureResolution {
+  return resolveFailure(retryCount, [undefined], now);
+}
 
 export function resolveFailure(
   retryCount: number,

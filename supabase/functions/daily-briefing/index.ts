@@ -1,5 +1,4 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "@supabase/supabase-js";
 import {
   composeBriefing,
   type BriefingInput,
@@ -7,7 +6,7 @@ import {
 import { describeError, toErrorMessage } from "../_shared/errors.ts";
 import { requireServiceRole } from "../_shared/auth.ts";
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   try {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const unauthorized = requireServiceRole(
@@ -29,61 +28,81 @@ serve(async (req: Request) => {
       "get_users_for_evening_plan",
     );
 
-    if (morningError)
-      console.error("Morning Briefing RPC error:", morningError);
-    if (eveningError) console.error("Evening Plan RPC error:", eveningError);
-
     const results = { morning_scheduled: 0, evening_scheduled: 0 };
     const failures: unknown[] = [];
+
+    if (morningError) {
+      console.error("Morning Briefing RPC error:", morningError);
+      failures.push(morningError);
+    }
+    if (eveningError) {
+      console.error("Evening Plan RPC error:", eveningError);
+      failures.push(eveningError);
+    }
 
     const schedule = async (
       kind: "morning" | "evening",
       users: Array<{ id: string }> | null,
-      settingKey: "morning_briefing" | "evening_plan",
       queueType: "briefing" | "evening",
     ) => {
+      const queuedRows: Array<{
+        user_id: string;
+        type: "briefing" | "evening";
+        scheduled_at: string;
+        payload: unknown;
+      }> = [];
+
       for (const user of users ?? []) {
-        const { data: profile } = await supabaseAdmin
-          .from("profiles")
-          .select("settings")
-          .eq("id", user.id)
-          .single();
+        try {
+          const { data: facts, error: factsError } = await supabaseAdmin.rpc(
+            "get_briefing_facts",
+            { p_user_id: user.id, p_kind: kind },
+          );
+          if (factsError) {
+            failures.push(factsError);
+            continue;
+          }
+          if (!facts) continue;
 
-        if (!(profile?.settings?.notifications?.[settingKey] ?? true)) continue;
+          const brief = composeBriefing({
+            kind,
+            counts: facts.counts,
+            nextUp: facts.nextUp,
+          } as BriefingInput);
+          if (!brief) continue;
 
-        const { data: facts, error: factsError } = await supabaseAdmin.rpc(
-          "get_briefing_facts",
-          { p_user_id: user.id, p_kind: kind },
-        );
-        if (factsError) {
-          failures.push(factsError);
-          continue;
+          queuedRows.push({
+            user_id: user.id,
+            type: queueType,
+            scheduled_at: new Date().toISOString(),
+            payload: brief,
+          });
+        } catch (err) {
+          failures.push(err);
         }
-        if (!facts) continue;
-
-        const brief = composeBriefing({
-          kind,
-          counts: facts.counts,
-          nextUp: facts.nextUp,
-        } as BriefingInput);
-        if (!brief) continue;
-
-        await supabaseAdmin.from("notification_queue").insert({
-          user_id: user.id,
-          type: queueType,
-          scheduled_at: new Date().toISOString(),
-          payload: brief,
-        });
-        results[`${kind}_scheduled`]++;
       }
+
+      if (queuedRows.length === 0) return;
+
+      const { data: insertedCount, error: insertError } =
+        await supabaseAdmin.rpc("enqueue_briefing_notifications", {
+          p_rows: queuedRows,
+        });
+      if (insertError) {
+        failures.push(insertError);
+        return;
+      }
+
+      results[`${kind}_scheduled`] +=
+        typeof insertedCount === "number" ? insertedCount : queuedRows.length;
     };
 
-    await schedule("morning", morningUsers, "morning_briefing", "briefing");
-    await schedule("evening", eveningUsers, "evening_plan", "evening");
+    await schedule("morning", morningUsers, "briefing");
+    await schedule("evening", eveningUsers, "evening");
 
     if (failures.length > 0) {
       throw new Error(
-        `get_briefing_facts failed for ${failures.length} user(s): ${failures.map(toErrorMessage).join("; ")}`,
+        `daily-briefing encountered ${failures.length} failure(s): ${failures.map(toErrorMessage).join("; ")}`,
       );
     }
 

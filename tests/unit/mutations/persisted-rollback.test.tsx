@@ -6,7 +6,7 @@ import {
   QueryClientProvider,
   onlineManager,
 } from "@tanstack/react-query";
-import { dehydrate, hydrate } from "@tanstack/query-core";
+import { dehydrate, hydrate } from "@tanstack/react-query";
 import { createAppMutationCache } from "@/lib/query-mutation-cache";
 import { VersionConflictError } from "@/lib/data/errors";
 import { useCalendarStore } from "@/lib/calendar/store";

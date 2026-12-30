@@ -13,7 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { dehydrate } from "@tanstack/query-core";
+import { dehydrate } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import QueryProvider, {
   getStartupSession,

@@ -385,13 +385,54 @@ describe("daily-briefing", () => {
     expect(dailyBriefing).not.toContain("Access-Control-Allow-Origin");
     expect(dailyBriefing).not.toContain('req.method === "OPTIONS"');
   });
+
+  it("filters briefing preferences in SQL, batch-inserts with error checks, and surfaces RPC failures", () => {
+    const morningRpc = functionBody(
+      schemaSql,
+      "get_users_for_morning_briefing",
+    );
+    const eveningRpc = functionBody(schemaSql, "get_users_for_evening_plan");
+    expect(morningRpc).toContain(
+      "COALESCE((p.settings->'notifications'->>'morning_briefing')::boolean, true)",
+    );
+    expect(eveningRpc).toContain(
+      "COALESCE((p.settings->'notifications'->>'evening_plan')::boolean, true)",
+    );
+    expect(dailyBriefing).not.toContain('.from("profiles")');
+    expect(dailyBriefing).toContain("failures.push(morningError)");
+    expect(dailyBriefing).toContain("failures.push(eveningError)");
+    expect(dailyBriefing).toContain('"enqueue_briefing_notifications"');
+    expect(dailyBriefing).toContain("if (insertError)");
+    const enqueueBriefingBody = functionBody(
+      schemaSql,
+      "public.enqueue_briefing_notifications",
+    );
+    expect(enqueueBriefingBody).toContain("ON CONFLICT DO NOTHING");
+    const enqueueHabitsBody = functionBody(
+      schemaSql,
+      "public.enqueue_due_habit_reminders",
+    );
+    expect(enqueueHabitsBody).toContain("ON CONFLICT DO NOTHING");
+  });
+  it("uses Deno.serve and pinned @supabase/supabase-js via deno.json", () => {
+    const denoJson = read("supabase/functions/deno.json");
+    expect(denoJson).toContain(
+      '"@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.',
+    );
+    expect(dailyBriefing).toContain("Deno.serve(");
+    expect(dailyBriefing).not.toContain("std@0.168.0");
+    expect(dailyBriefing).toContain('from "@supabase/supabase-js"');
+  });
 });
 
 describe("process-queue", () => {
   const processQueue = read("supabase/functions/process-queue/index.ts");
 
-  it("preserves web-push@3.6.7 pin", () => {
+  it("preserves web-push@3.6.7 pin and uses Deno.serve", () => {
     expect(processQueue).toContain('import webpush from "npm:web-push@3.6.7"');
+    expect(processQueue).toContain("Deno.serve(");
+    expect(processQueue).not.toContain("std@0.168.0");
+    expect(processQueue).toContain('from "@supabase/supabase-js"');
   });
 
   it("requires constant-time service-role bearer auth without wildcard CORS", () => {
@@ -411,6 +452,50 @@ describe("process-queue", () => {
     expect(processQueue).toContain(
       "if (!isAllowedPushEndpoint(sub.subscription))",
     );
+  });
+
+  it("caps runtime at 48s, bounds concurrency, and handles subscription/queue DB errors", () => {
+    expect(processQueue).toContain("const MAX_RUNTIME = 48000;");
+    expect(processQueue).toContain("mapWithConcurrency(");
+    expect(processQueue).toContain("error: subsError");
+    expect(processQueue).toContain("if (subsError)");
+    expect(processQueue).toContain("resolveTransientFailure(");
+    expect(processQueue).toContain("error: deleteError");
+    expect(processQueue).toContain("error: sentError");
+    expect(processQueue).toContain('"has_upcoming_notifications"');
+    expect(processQueue).not.toContain(
+      "batchSubsFailed = true;\n          continue;",
+    );
+  });
+
+  it("uses targeted notification_queue indexes and UNION ALL claim ordering", () => {
+    expect(schemaSql).toContain("notification_queue_ref_type_created_idx");
+    expect(schemaSql).toContain("notification_queue_processing_claimed_idx");
+    expect(schemaSql).toContain("notification_queue_briefing_daily_dedup_idx");
+    expect(schemaSql).toContain(
+      "notification_queue_habit_reminder_daily_dedup_idx",
+    );
+    expect(schemaSql).toContain(
+      "REVOKE INSERT, UPDATE ON public.notification_queue FROM authenticated",
+    );
+    expect(schemaSql).toContain(
+      "GRANT UPDATE (payload, status, error_message) ON public.notification_queue TO authenticated",
+    );
+    expect(schemaSql).toContain(
+      "guard_notification_queue_authenticated_update",
+    );
+    expect(schemaSql).toContain("enforce_push_subscription_cap");
+    const capBody = functionBody(
+      schemaSql,
+      "public.enforce_push_subscription_cap",
+    );
+    expect(capBody).toContain(
+      "WHERE user_id = NEW.user_id AND endpoint = NEW.endpoint",
+    );
+    const claimBody = functionBody(schemaSql, "public.claim_due_notifications");
+    expect(claimBody).toContain("UNION ALL");
+    expect(claimBody).toContain("ORDER BY c.due_at");
+    expect(claimBody).toContain("WHERE (q.status = 'pending'");
   });
 });
 
