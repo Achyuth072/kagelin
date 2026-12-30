@@ -9,15 +9,27 @@ const TURNSTILE_SITE_KEY = getDeploymentPolicy().turnstileEnabled
   : undefined;
 
 export function useTurnstileCaptcha() {
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaToken, setCaptchaTokenState] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState(false);
   const turnstileRef = useRef<TurnstileHandle>(null);
 
-  const handleCaptchaExpire = () => setCaptchaToken(null);
+  const setCaptchaToken = (token: string) => {
+    setCaptchaTokenState(token);
+    setCaptchaError(false);
+  };
+
+  const handleCaptchaExpire = () => setCaptchaTokenState(null);
+
+  const handleCaptchaError = () => {
+    setCaptchaTokenState(null);
+    setCaptchaError(true);
+  };
 
   // Turnstile tokens are single-use — call after every submit attempt,
   // regardless of outcome, so the next attempt gets a fresh one.
   const resetCaptcha = () => {
-    setCaptchaToken(null);
+    setCaptchaTokenState(null);
+    setCaptchaError(false);
     turnstileRef.current?.reset();
   };
 
@@ -25,8 +37,10 @@ export function useTurnstileCaptcha() {
     siteKey: TURNSTILE_SITE_KEY,
     captchaToken,
     setCaptchaToken,
+    captchaError,
     turnstileRef,
     handleCaptchaExpire,
+    handleCaptchaError,
     resetCaptcha,
     // Gates submit: blocks while Turnstile is configured but not yet solved.
     captchaMissing: !!TURNSTILE_SITE_KEY && !captchaToken,

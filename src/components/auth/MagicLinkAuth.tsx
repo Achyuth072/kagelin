@@ -12,6 +12,7 @@ import { AUTH_LINK_CLASS } from "@/components/auth/authLinkClass";
 import { AuthEmailField } from "@/components/auth/AuthEmailField";
 import { AuthConfirmationCard } from "@/components/auth/AuthConfirmationCard";
 import { useTurnstileCaptcha } from "@/lib/hooks/useTurnstileCaptcha";
+import { formatAuthError } from "@/lib/auth/format-auth-error";
 
 export function MagicLinkAuth({
   onSwitchToPassword,
@@ -26,8 +27,10 @@ export function MagicLinkAuth({
     siteKey,
     captchaToken,
     setCaptchaToken,
+    captchaError,
     turnstileRef,
     handleCaptchaExpire,
+    handleCaptchaError,
     resetCaptcha,
     captchaMissing,
   } = useTurnstileCaptcha();
@@ -46,7 +49,7 @@ export function MagicLinkAuth({
         captchaToken ?? "",
       );
       if (signInError) {
-        setError(signInError.message || "Failed to send magic link");
+        setError(formatAuthError(signInError, "Failed to send magic link"));
       } else {
         setSent(true);
       }
@@ -92,6 +95,9 @@ export function MagicLinkAuth({
               siteKey={siteKey}
               setCaptchaToken={setCaptchaToken}
               handleCaptchaExpire={handleCaptchaExpire}
+              handleCaptchaError={handleCaptchaError}
+              captchaError={captchaError}
+              onRetry={resetCaptcha}
               turnstileRef={turnstileRef}
             />
 

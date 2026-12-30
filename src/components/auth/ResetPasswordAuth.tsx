@@ -4,9 +4,14 @@ import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { AuthCaptcha } from "@/components/auth/AuthCaptcha";
+import { AuthErrorMessage } from "@/components/auth/AuthErrorMessage";
 import { AuthEmailField } from "@/components/auth/AuthEmailField";
 import { AuthConfirmationCard } from "@/components/auth/AuthConfirmationCard";
 import { useTurnstileCaptcha } from "@/lib/hooks/useTurnstileCaptcha";
+import {
+  formatAuthError,
+  isResetPasswordSurfaceableError,
+} from "@/lib/auth/format-auth-error";
 import { Loader2 } from "lucide-react";
 import { SUPPORT_EMAIL } from "@/lib/links";
 
@@ -20,13 +25,16 @@ export function ResetPasswordAuth({
 }) {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [requested, setRequested] = useState(false);
   const {
     siteKey,
     captchaToken,
     setCaptchaToken,
+    captchaError,
     turnstileRef,
     handleCaptchaExpire,
+    handleCaptchaError,
     resetCaptcha,
     captchaMissing,
   } = useTurnstileCaptcha();
@@ -37,12 +45,21 @@ export function ResetPasswordAuth({
     if (!email || captchaMissing) return;
 
     setLoading(true);
+    setError(null);
+    let surfaceableError: string | null = null;
     try {
-      await resetPasswordForEmail(email, captchaToken ?? "");
+      const result = await resetPasswordForEmail(email, captchaToken ?? "");
+      if (result?.error && isResetPasswordSurfaceableError(result.error)) {
+        surfaceableError = formatAuthError(result.error);
+      }
     } finally {
       resetCaptcha();
       setLoading(false);
-      setRequested(true);
+      if (surfaceableError) {
+        setError(surfaceableError);
+      } else {
+        setRequested(true);
+      }
     }
   };
 
@@ -88,8 +105,13 @@ export function ResetPasswordAuth({
         siteKey={siteKey}
         setCaptchaToken={setCaptchaToken}
         handleCaptchaExpire={handleCaptchaExpire}
+        handleCaptchaError={handleCaptchaError}
+        captchaError={captchaError}
+        onRetry={resetCaptcha}
         turnstileRef={turnstileRef}
       />
+
+      <AuthErrorMessage error={error} />
 
       <Button
         type="submit"

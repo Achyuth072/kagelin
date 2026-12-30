@@ -49,11 +49,13 @@ export function Turnstile({
   siteKey,
   onVerify,
   onExpire,
+  onError,
   handleRef,
 }: {
   siteKey: string;
   onVerify: (token: string) => void;
   onExpire?: () => void;
+  onError?: () => void;
   handleRef?: React.RefObject<TurnstileHandle | null>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -82,11 +84,12 @@ export function Turnstile({
       sitekey: siteKey,
       callback: onVerify,
       "expired-callback": onExpire,
+      "error-callback": onError,
       theme: resolvedTheme === "dark" ? "dark" : "light",
       size: "flexible",
       appearance: "interaction-only",
     });
-  }, [siteKey, onVerify, onExpire, resolvedTheme]);
+  }, [siteKey, onVerify, onExpire, onError, resolvedTheme]);
 
   // Turnstile can't update an existing widget's theme in place, so a
   // resolvedTheme change gives renderWidget a new identity, which tears
@@ -108,6 +111,7 @@ export function Turnstile({
         src={TURNSTILE_SCRIPT_SRC}
         strategy="afterInteractive"
         onReady={renderWidget}
+        onError={onError}
       />
       <div ref={containerRef} />
     </>

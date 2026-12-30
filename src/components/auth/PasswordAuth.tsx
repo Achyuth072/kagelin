@@ -15,10 +15,7 @@ import { useTurnstileCaptcha } from "@/lib/hooks/useTurnstileCaptcha";
 import { usePasswordBreachCheck } from "@/lib/hooks/usePasswordBreachCheck";
 import { isSelfHostedMode } from "@/lib/data";
 import { isPasswordTooShort } from "@/lib/auth/password-policy";
-import {
-  SIGNUP_DISABLED_MESSAGE,
-  isSignupDisabledError,
-} from "@/lib/auth/format-auth-error";
+import { formatAuthError } from "@/lib/auth/format-auth-error";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -50,8 +47,10 @@ export function PasswordAuth({
     siteKey,
     captchaToken,
     setCaptchaToken,
+    captchaError,
     turnstileRef,
     handleCaptchaExpire,
+    handleCaptchaError,
     resetCaptcha,
     captchaMissing,
   } = useTurnstileCaptcha();
@@ -90,10 +89,7 @@ export function PasswordAuth({
           : await signInWithPassword(email, password, captchaToken ?? "");
 
       if (authError) {
-        const message = authError.message || "Authentication failed";
-        setError(
-          isSignupDisabledError(message) ? SIGNUP_DISABLED_MESSAGE : message,
-        );
+        setError(formatAuthError(authError, "Authentication failed"));
       } else if (mode === "sign-up" && !isSelfHosted) {
         setSignedUp(true);
         setResendCooldown(RESEND_COOLDOWN_SECONDS);
@@ -122,7 +118,7 @@ export function PasswordAuth({
       if (authError) {
         setResendStatus("error");
         setResendError(
-          authError.message || "Could not resend confirmation email.",
+          formatAuthError(authError, "Could not resend confirmation email."),
         );
       } else {
         setResendStatus("sent");
@@ -163,6 +159,9 @@ export function PasswordAuth({
                 turnstileRef={turnstileRef}
                 setCaptchaToken={setCaptchaToken}
                 handleCaptchaExpire={handleCaptchaExpire}
+                handleCaptchaError={handleCaptchaError}
+                captchaError={captchaError}
+                onRetry={resetCaptcha}
               />
             )}
             <Button
@@ -251,6 +250,9 @@ export function PasswordAuth({
         siteKey={siteKey}
         setCaptchaToken={setCaptchaToken}
         handleCaptchaExpire={handleCaptchaExpire}
+        handleCaptchaError={handleCaptchaError}
+        captchaError={captchaError}
+        onRetry={resetCaptcha}
         turnstileRef={turnstileRef}
       />
 
