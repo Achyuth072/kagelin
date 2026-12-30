@@ -524,7 +524,7 @@ export default function FocusPage() {
       ) : (
         <div
           key="pip-active-indicator"
-          className="flex flex-col items-center justify-center text-center py-12"
+          className="my-auto flex flex-col items-center justify-center text-center py-12"
         >
           <div className="w-20 h-20 rounded-xl bg-primary/10 flex items-center justify-center mb-6">
             <Minimize2

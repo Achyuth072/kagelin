@@ -15,6 +15,7 @@ const { mockStart, mockPause, mockCancel, mockSkip } = vi.hoisted(() => ({
 let mockIsRunning = false;
 let mockRemainingSeconds = 25 * 60;
 let mockSessionDurationSeconds: number | null = null;
+let mockIsPiPActive = false;
 
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => ({ isGuestMode: false }),
@@ -87,7 +88,7 @@ vi.mock("@/lib/hooks/useHaptic", () => ({
 vi.mock("@/components/providers/PiPProvider", () => ({
   usePiP: () => ({
     isPiPSupported: false,
-    isPiPActive: false,
+    isPiPActive: mockIsPiPActive,
     openPiP: vi.fn(),
     closePiP: vi.fn(),
   }),
@@ -161,6 +162,7 @@ describe("FocusPage keyboard shortcuts", () => {
     mockIsRunning = false;
     mockRemainingSeconds = 25 * 60;
     mockSessionDurationSeconds = null;
+    mockIsPiPActive = false;
     useTimerStore.setState({
       state: {
         mode: "focus",
@@ -220,5 +222,14 @@ describe("FocusPage keyboard shortcuts", () => {
 
     fireEvent.keyDown(window, { key: "R", shiftKey: true });
     expect(screen.getByText("Stop focus session?")).toBeInTheDocument();
+  });
+
+  it("centers the PiP active indicator vertically within the scrollable flex container", () => {
+    mockIsPiPActive = true;
+
+    render(<FocusPage />);
+
+    const heading = screen.getByRole("heading", { name: "Viewing in PiP" });
+    expect(heading.parentElement).toHaveClass("my-auto");
   });
 });
