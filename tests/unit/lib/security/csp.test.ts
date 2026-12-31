@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contentSecurityPolicyHeader } from "@/lib/security/csp";
 
@@ -112,11 +114,31 @@ describe("contentSecurityPolicyHeader", () => {
     );
   });
 
-  it("permits inline and eval scripts in script-src", () => {
-    const scriptSrc = policy({ ...env, mode: "enforce" }).get("script-src");
+  it("emits 'wasm-unsafe-eval' in production and 'unsafe-eval' only in dev", () => {
+    const prodCloud = policy({ ...env, mode: "enforce", isDev: false }).get(
+      "script-src",
+    );
+    expect(prodCloud).toContain("'unsafe-inline'");
+    expect(prodCloud).toContain("'wasm-unsafe-eval'");
+    expect(prodCloud).not.toContain("'unsafe-eval'");
 
-    expect(scriptSrc).toContain("'unsafe-inline'");
-    expect(scriptSrc).toContain("'unsafe-eval'");
+    const devCloud = policy({ ...env, mode: "enforce", isDev: true }).get(
+      "script-src",
+    );
+    expect(devCloud).toContain("'unsafe-eval'");
+    expect(devCloud).not.toContain("'wasm-unsafe-eval'");
+
+    const prodSelfHosted = policy({ selfHosted: true, isDev: false }).get(
+      "script-src",
+    );
+    expect(prodSelfHosted).toContain("'wasm-unsafe-eval'");
+    expect(prodSelfHosted).not.toContain("'unsafe-eval'");
+
+    const devSelfHosted = policy({ selfHosted: true, isDev: true }).get(
+      "script-src",
+    );
+    expect(devSelfHosted).toContain("'unsafe-eval'");
+    expect(devSelfHosted).not.toContain("'wasm-unsafe-eval'");
   });
 
   it("adds no CDN origin", () => {
@@ -138,5 +160,30 @@ describe("contentSecurityPolicyHeader", () => {
     expect(scriptSrc).toContain("'wasm-unsafe-eval'");
     expect(scriptSrc).not.toContain("'unsafe-inline'");
     expect(scriptSrc).not.toContain("'unsafe-eval'");
+  });
+});
+
+describe("inline script hygiene", () => {
+  const root = process.cwd();
+
+  it("has zero dangerouslySetInnerHTML in app/layout.tsx", () => {
+    const layout = readFileSync(resolve(root, "app/layout.tsx"), "utf8");
+    expect(layout).not.toContain("dangerouslySetInnerHTML");
+  });
+
+  it("has zero inline <script> tags in public/offline.html", () => {
+    const html = readFileSync(resolve(root, "public/offline.html"), "utf8");
+    const scriptTags = [
+      ...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi),
+    ];
+
+    expect(scriptTags.length).toBeGreaterThanOrEqual(2);
+    for (const [, attrs, body] of scriptTags) {
+      expect(attrs).toMatch(/\bsrc=["'][^"']+["']/i);
+      expect(body.trim()).toBe("");
+    }
+
+    expect(html).toContain('<script src="/offline-theme.js"></script>');
+    expect(html).toContain('<script src="/offline.js" defer></script>');
   });
 });

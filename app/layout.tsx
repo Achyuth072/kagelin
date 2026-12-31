@@ -57,28 +57,6 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrains.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var storage = localStorage.getItem('kanso-ui-state');
-                  if (storage) {
-                    var parsed = JSON.parse(storage);
-                    if (parsed && parsed.state) {
-                      var state = parsed.state;
-                      if (state.viewMode) {
-                        document.documentElement.setAttribute('data-view-mode', state.viewMode);
-                      }
-                    }
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
-      </head>
       <body className="font-sans antialiased">
         <ThemeProvider
           attribute="class"

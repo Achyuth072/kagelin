@@ -3,6 +3,7 @@ export interface CspOptions {
   mode?: "enforce" | "report-only";
   selfHosted?: boolean;
   nonce?: string;
+  isDev?: boolean;
 }
 
 const TURNSTILE = "https://challenges.cloudflare.com";
@@ -40,16 +41,14 @@ export function contentSecurityPolicyHeader(options: CspOptions = {}): {
         TURNSTILE,
       ].filter((source): source is string => Boolean(source));
 
+  const isDev = options.isDev ?? process.env.NODE_ENV === "development";
+  const evalKeyword = isDev ? "'unsafe-eval'" : "'wasm-unsafe-eval'";
+
   const scriptSrc = options.selfHosted
     ? options.nonce
-      ? [
-          "'self'",
-          `'nonce-${options.nonce}'`,
-          "'strict-dynamic'",
-          "'wasm-unsafe-eval'",
-        ]
-      : ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
-    : ["'self'", "'unsafe-inline'", "'unsafe-eval'", TURNSTILE];
+      ? ["'self'", `'nonce-${options.nonce}'`, "'strict-dynamic'", evalKeyword]
+      : ["'self'", "'unsafe-inline'", evalKeyword]
+    : ["'self'", "'unsafe-inline'", evalKeyword, TURNSTILE];
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
