@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.61.3",
+    "date": "2026-12-31",
+    "channel": "stable",
+    "sections": {
+      "Improved": [
+        "Stronger password hashing for self-hosted accounts",
+        "Clearer sign-in feedback when rate limits are reached"
+      ],
+      "Fixed": [
+        "Breached encryption passphrases are now blocked",
+        "Short cooldown added after failed vault unlock attempts",
+        "Human-check widget now recovers and retries on errors",
+        "Safer vault loading and migration during sign-in",
+        "More reliable notification and focus timer syncing",
+        "Centered placeholder in the focus Picture-in-Picture view"
+      ]
+    }
+  },
+  {
     "version": "1.61.3-preview.0",
     "date": "2026-12-30",
     "channel": "preview",
@@ -821,21 +840,6 @@
       "Fixed": [
         "Polish calendar dual-sheet inspector, drag preview, and 4-day task rail",
         "Address calendar timeblock review findings and thin calendar route"
-      ]
-    }
-  },
-  {
-    "version": "1.56.0-preview.0",
-    "date": "2026-12-02",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Invert /login to guest-first CTA and ownership footer",
-        "Support direct guest entry via ?start=guest and serve /robots.txt"
-      ],
-      "Fixed": [
-        "Center telemetry consent prompt on desktop",
-        "Prevent guest re-entry on sign-out and clarify auth sync copy"
       ]
     }
   }
