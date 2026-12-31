@@ -12,6 +12,7 @@ import { AUTH_LINK_CLASS } from "@/components/auth/authLinkClass";
 import { AuthEmailField } from "@/components/auth/AuthEmailField";
 import { AuthConfirmationCard } from "@/components/auth/AuthConfirmationCard";
 import { useTurnstileCaptcha } from "@/lib/hooks/useTurnstileCaptcha";
+import { formatAuthError } from "@/lib/auth/format-auth-error";
 
 export function MagicLinkAuth({
   onSwitchToPassword,
@@ -22,15 +23,8 @@ export function MagicLinkAuth({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const {
-    siteKey,
-    captchaToken,
-    setCaptchaToken,
-    turnstileRef,
-    handleCaptchaExpire,
-    resetCaptcha,
-    captchaMissing,
-  } = useTurnstileCaptcha();
+  const { captchaToken, resetCaptcha, captchaMissing, captchaProps } =
+    useTurnstileCaptcha();
   const { signInWithMagicLink } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -46,7 +40,7 @@ export function MagicLinkAuth({
         captchaToken ?? "",
       );
       if (signInError) {
-        setError(signInError.message || "Failed to send magic link");
+        setError(formatAuthError(signInError, "Failed to send magic link"));
       } else {
         setSent(true);
       }
@@ -88,12 +82,7 @@ export function MagicLinkAuth({
               )}
             </AuthEmailField>
 
-            <AuthCaptcha
-              siteKey={siteKey}
-              setCaptchaToken={setCaptchaToken}
-              handleCaptchaExpire={handleCaptchaExpire}
-              turnstileRef={turnstileRef}
-            />
+            <AuthCaptcha {...captchaProps} />
 
             <AuthErrorMessage error={error} />
 

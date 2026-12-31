@@ -163,14 +163,11 @@ describe("task and event notification actions migrations", () => {
   const first = read(
     "supabase/migrations/20261006130000_task_event_notification_actions.sql",
   );
-  const second = read(
-    "supabase/migrations/20261008120300_reminders_keep_snoozes_on_text_change.sql",
-  );
   const third = read(
     "supabase/migrations/20261008120700_snooze_rebuilds_text.sql",
   );
-  const taskReminderDaysMigration = read(
-    "supabase/migrations/20261120063000_task_reminder_days.sql",
+  const securityDefinerTriggersMigration = read(
+    "supabase/migrations/20261230113000_security_definer_notification_triggers.sql",
   );
 
   it("matches the schema's complete_task_from_notification", () => {
@@ -180,14 +177,16 @@ describe("task and event notification actions migrations", () => {
 
   it("matches the schema's handle_task_notification_sync", () => {
     const name = "handle_task_notification_sync";
-    expect(functionBody(taskReminderDaysMigration, name)).toBe(
+    expect(functionBody(securityDefinerTriggersMigration, name)).toBe(
       functionBody(schemaSql, name),
     );
   });
 
   it("matches the schema's public.handle_event_notification_sync", () => {
     const name = "public.handle_event_notification_sync";
-    expect(functionBody(second, name)).toBe(functionBody(schemaSql, name));
+    expect(functionBody(securityDefinerTriggersMigration, name)).toBe(
+      functionBody(schemaSql, name),
+    );
   });
 
   it("matches the schema's snooze_reminder", () => {
@@ -199,7 +198,7 @@ describe("task and event notification actions migrations", () => {
 describe("handle_timer_notification_sync", () => {
   const body = functionBody(schemaSql, "handle_timer_notification_sync");
   const migration = read(
-    "supabase/migrations/20261223121500_restore_timer_notification_self_cancel_guard.sql",
+    "supabase/migrations/20261230113000_security_definer_notification_triggers.sql",
   );
 
   it("queues no readable task text when a focus session completes", () => {

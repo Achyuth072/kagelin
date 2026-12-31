@@ -13,6 +13,10 @@ vi.mock("@/lib/crypto/keyManager", () => ({
   setupEncryption: vi.fn(),
 }));
 
+vi.mock("@/lib/auth/password-breach-check", () => ({
+  isPasswordBreached: vi.fn().mockResolvedValue(false),
+}));
+
 vi.mock("@/lib/notify", () => ({
   notify: { success: vi.fn(), error: vi.fn() },
 }));
@@ -146,6 +150,8 @@ describe("EncryptionSetupScreen", () => {
     expect(
       screen.getByRole("button", { name: "Loading encryption..." }),
     ).toBeDisabled();
+
+    await waitFor(() => expect(setupEncryption).toHaveBeenCalled());
 
     act(() => {
       emitPhase("deriving-key");

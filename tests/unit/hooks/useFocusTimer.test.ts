@@ -55,6 +55,14 @@ vi.mock("@/lib/telemetry/client", () => ({
   trackTelemetry: vi.fn(),
 }));
 
+const { recordDiagnosticErrorMock } = vi.hoisted(() => ({
+  recordDiagnosticErrorMock: vi.fn(),
+}));
+
+vi.mock("@/lib/errors/diagnostics", () => ({
+  recordDiagnosticError: recordDiagnosticErrorMock,
+}));
+
 import { trackTelemetry } from "@/lib/telemetry/client";
 
 const { notifyMock, showNotificationMock } = vi.hoisted(() => ({
@@ -236,6 +244,21 @@ describe("useFocusTimer - Reconciliation", () => {
 
     expect(useTimerStore.getState().state.endsAt).toBe(baseTime + 1500 * 1000);
     expect(upsertTimerStateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("records diagnostic error instead of throwing an unhandled rejection when timer sync fails", async () => {
+    const syncError = new Error(
+      "permission denied for table notification_queue",
+    );
+    upsertTimerStateMock.mockRejectedValueOnce(syncError);
+
+    const { result } = renderHook(() => useFocusTimer());
+
+    await act(async () => {
+      await result.current.start();
+    });
+
+    expect(recordDiagnosticErrorMock).toHaveBeenCalledWith(syncError);
   });
 
   // #129: Reopening the app must not push a stale local running state without hydrating first.

@@ -1,58 +1,118 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { ACCOUNT_BUCKET_KEY } from "./rate-limit";
 
-const SCRYPT_PARAMS = {
+const LEGACY_SCRYPT_PARAMS = {
   N: 16384,
   r: 8,
   p: 1,
   maxmem: 32 * 1024 * 1024,
 };
-const SCRYPT_KEYLEN = 64;
-const MAX_CONCURRENT_SCRYPT = 2;
+const LEGACY_SCRYPT_KEYLEN = 64;
 
-let activeScrypt = 0;
-let peakScrypt = 0;
+// OWASP primary Argon2id profile: 19 MiB RAM, 3 passes, parallelism 1.
+// Peak off-heap KDF memory at MAX_CONCURRENT_KDF = 2 is ~38 MiB,
+// staying safely inside the 256 MB Docker container ceiling.
+export const ARGON2_PARAMS = {
+  memory: 19456,
+  passes: 3,
+  parallelism: 1,
+  tagLength: 32,
+} as const;
+
+const ARGON2_PREFIX = `argon2id$m=${ARGON2_PARAMS.memory},t=${ARGON2_PARAMS.passes},p=${ARGON2_PARAMS.parallelism}$`;
+const ARGON2_MIN_MEMORY = 8192;
+const ARGON2_MAX_MEMORY = 65536;
+const ARGON2_MIN_PASSES = 1;
+const ARGON2_MAX_PASSES = 10;
+const ARGON2_MIN_PARALLELISM = 1;
+const ARGON2_MAX_PARALLELISM = 4;
+
+const MAX_CONCURRENT_KDF = 2;
+export const MAX_KDF_QUEUE = 8;
+
+export class KdfBusyError extends Error {
+  constructor() {
+    super("Authentication service is temporarily busy");
+    this.name = "KdfBusyError";
+  }
+}
+
+let activeKdf = 0;
+let peakKdf = 0;
 const waitQueue: Array<() => void> = [];
 
-async function acquireScryptSlot(): Promise<void> {
-  if (activeScrypt < MAX_CONCURRENT_SCRYPT) {
-    activeScrypt++;
-    if (activeScrypt > peakScrypt) peakScrypt = activeScrypt;
+async function acquireKdfSlot(): Promise<void> {
+  if (activeKdf < MAX_CONCURRENT_KDF) {
+    activeKdf++;
+    if (activeKdf > peakKdf) peakKdf = activeKdf;
     return;
+  }
+  if (waitQueue.length >= MAX_KDF_QUEUE) {
+    throw new KdfBusyError();
   }
   await new Promise<void>((resolve) => {
     waitQueue.push(() => {
-      activeScrypt++;
-      if (activeScrypt > peakScrypt) peakScrypt = activeScrypt;
+      activeKdf++;
+      if (activeKdf > peakKdf) peakKdf = activeKdf;
       resolve();
     });
   });
 }
 
-function releaseScryptSlot(): void {
-  activeScrypt = Math.max(0, activeScrypt - 1);
+function releaseKdfSlot(): void {
+  activeKdf = Math.max(0, activeKdf - 1);
   const next = waitQueue.shift();
   if (next) next();
 }
 
-export function getScryptStatsForTesting(): {
+export function getKdfStatsForTesting(): {
   active: number;
   peak: number;
 } {
-  return { active: activeScrypt, peak: peakScrypt };
+  return { active: activeKdf, peak: peakKdf };
 }
 
-export function resetScryptPeakForTesting(): void {
-  peakScrypt = activeScrypt;
+export function resetKdfPeakForTesting(): void {
+  peakKdf = activeKdf;
 }
 
-function scryptAsync(password: string, salt: string): Promise<Buffer> {
+function legacyScryptAsync(password: string, salt: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     crypto.scrypt(
       password,
       salt,
-      SCRYPT_KEYLEN,
-      SCRYPT_PARAMS,
+      LEGACY_SCRYPT_KEYLEN,
+      LEGACY_SCRYPT_PARAMS,
+      (err, derivedKey) => {
+        if (err) reject(err);
+        else resolve(derivedKey);
+      },
+    );
+  });
+}
+
+function argon2Async(
+  password: string,
+  saltHex: string,
+  params: {
+    memory: number;
+    passes: number;
+    parallelism: number;
+    tagLength: number;
+  },
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.argon2(
+      "argon2id",
+      {
+        message: password,
+        nonce: Buffer.from(saltHex, "hex"),
+        memory: params.memory,
+        passes: params.passes,
+        parallelism: params.parallelism,
+        tagLength: params.tagLength,
+      },
       (err, derivedKey) => {
         if (err) reject(err);
         else resolve(derivedKey);
@@ -65,75 +125,68 @@ export async function hashPassword(
   password: string,
 ): Promise<{ hash: string; salt: string }> {
   const salt = crypto.randomBytes(16).toString("hex");
-  await acquireScryptSlot();
+  await acquireKdfSlot();
   try {
-    const derived = await scryptAsync(password, salt);
-    return { hash: derived.toString("hex"), salt };
+    const derived = await argon2Async(password, salt, ARGON2_PARAMS);
+    return { hash: `${ARGON2_PREFIX}${derived.toString("hex")}`, salt };
   } finally {
-    releaseScryptSlot();
+    releaseKdfSlot();
   }
+}
+
+export function needsPasswordRehash(storedHash: string): boolean {
+  return !storedHash.startsWith(ARGON2_PREFIX);
 }
 
 export async function verifyPassword(
   password: string,
   salt: string,
-  expectedHashHex: string,
+  storedHash: string,
 ): Promise<boolean> {
-  await acquireScryptSlot();
+  await acquireKdfSlot();
   try {
-    const derived = await scryptAsync(password, salt);
-    const expected = Buffer.from(expectedHashHex, "hex");
+    if (storedHash.startsWith("argon2id$")) {
+      const match = /^argon2id\$m=(\d+),t=(\d+),p=(\d+)\$([0-9a-f]+)$/i.exec(
+        storedHash,
+      );
+      if (!match) return false;
+      const memory = Number(match[1]);
+      const passes = Number(match[2]);
+      const parallelism = Number(match[3]);
+      const expectedHex = match[4];
+      if (
+        !Number.isInteger(memory) ||
+        memory < ARGON2_MIN_MEMORY ||
+        memory > ARGON2_MAX_MEMORY ||
+        !Number.isInteger(passes) ||
+        passes < ARGON2_MIN_PASSES ||
+        passes > ARGON2_MAX_PASSES ||
+        !Number.isInteger(parallelism) ||
+        parallelism < ARGON2_MIN_PARALLELISM ||
+        parallelism > ARGON2_MAX_PARALLELISM ||
+        expectedHex.length !== ARGON2_PARAMS.tagLength * 2
+      ) {
+        return false;
+      }
+      const derived = await argon2Async(password, salt, {
+        memory,
+        passes,
+        parallelism,
+        tagLength: ARGON2_PARAMS.tagLength,
+      });
+      const expected = Buffer.from(expectedHex, "hex");
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    }
+
+    // Legacy unprefixed scrypt(N=16384, r=8, p=1) hash
+    const derived = await legacyScryptAsync(password, salt);
+    const expected = Buffer.from(storedHash, "hex");
     if (derived.length !== expected.length) return false;
     return crypto.timingSafeEqual(derived, expected);
   } finally {
-    releaseScryptSlot();
+    releaseKdfSlot();
   }
-}
-
-const AUTH_WINDOW_MS = 15 * 60 * 1000;
-const AUTH_MAX_ATTEMPTS = 10;
-const MAX_AUTH_ATTEMPT_KEYS = 2000;
-const authAttempts = new Map<string, number[]>();
-
-export function checkAuthRateLimit(ip: string): {
-  allowed: boolean;
-  retryAfterSeconds: number;
-} {
-  const now = Date.now();
-  const windowStart = now - AUTH_WINDOW_MS;
-  if (authAttempts.size >= MAX_AUTH_ATTEMPT_KEYS && !authAttempts.has(ip)) {
-    for (const [key, times] of authAttempts) {
-      if (times.every((t) => t <= windowStart)) authAttempts.delete(key);
-    }
-    while (authAttempts.size >= MAX_AUTH_ATTEMPT_KEYS) {
-      const oldestKey = authAttempts.keys().next().value;
-      if (oldestKey === undefined) break;
-      authAttempts.delete(oldestKey);
-    }
-  }
-  const timestamps = (authAttempts.get(ip) ?? []).filter(
-    (t) => t > windowStart,
-  );
-
-  if (timestamps.length >= AUTH_MAX_ATTEMPTS) {
-    authAttempts.set(ip, timestamps);
-    const earliest = timestamps[0] ?? now;
-    return {
-      allowed: false,
-      retryAfterSeconds: Math.max(
-        1,
-        Math.ceil((earliest + AUTH_WINDOW_MS - now) / 1000),
-      ),
-    };
-  }
-
-  timestamps.push(now);
-  authAttempts.set(ip, timestamps);
-  return { allowed: true, retryAfterSeconds: 0 };
-}
-
-export function resetAuthRateLimitForTesting(): void {
-  authAttempts.clear();
 }
 
 export const MIN_SELFHOSTED_PASSWORD_LENGTH = 10;
@@ -145,6 +198,9 @@ export async function applyEnvPasswordResetIfNeeded(
 ): Promise<{ resetPasswordEnvActive: boolean; didReset: boolean }> {
   const trimmed = resetPasswordValue?.trim() ?? "";
   if (!trimmed) {
+    db.prepare(
+      "DELETE FROM system_meta WHERE key = 'reset_owner_password_sentinel'",
+    ).run();
     return { resetPasswordEnvActive: false, didReset: false };
   }
 
@@ -189,6 +245,16 @@ export async function applyEnvPasswordResetIfNeeded(
       "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?",
     ).run(hash, salt, now, owner.id);
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(owner.id);
+    const hasRateLimitTable = db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_rate_limits'",
+      )
+      .get();
+    if (hasRateLimitTable) {
+      db.prepare("DELETE FROM auth_rate_limits WHERE bucket_key = ?").run(
+        ACCOUNT_BUCKET_KEY,
+      );
+    }
     db.prepare(
       `INSERT INTO system_meta (key, value, updated_at)
        VALUES ('reset_owner_password_sentinel', ?, ?)

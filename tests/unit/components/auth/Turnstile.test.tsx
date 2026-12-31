@@ -1,10 +1,21 @@
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createRef } from "react";
 import { Turnstile, type TurnstileHandle } from "@/components/auth/Turnstile";
 
+interface MockScriptProps {
+  id?: string;
+  onReady?: () => void;
+  onError?: () => void;
+}
+
+const scriptPropsHistory: MockScriptProps[] = [];
+
 vi.mock("next/script", () => ({
-  default: () => null,
+  default: (props: MockScriptProps) => {
+    scriptPropsHistory.push(props);
+    return null;
+  },
 }));
 
 interface RenderOptions {
@@ -22,6 +33,7 @@ describe("Turnstile (Supabase CAPTCHA widget)", () => {
   const mockRemove = vi.fn();
 
   beforeEach(() => {
+    scriptPropsHistory.length = 0;
     mockRender.mockClear();
     mockReset.mockClear();
     mockRemove.mockClear();
@@ -90,5 +102,50 @@ describe("Turnstile (Supabase CAPTCHA widget)", () => {
     unmount();
 
     expect(mockRemove).toHaveBeenCalledWith("widget-1");
+  });
+
+  it("remounts the script and renders the widget when reset() is called after script load failure", () => {
+    window.turnstile = undefined;
+    const onError = vi.fn();
+    const handleRef = createRef<TurnstileHandle>();
+
+    render(
+      <Turnstile
+        siteKey="test-site-key"
+        onVerify={vi.fn()}
+        onError={onError}
+        handleRef={handleRef}
+      />,
+    );
+
+    const initialScript = scriptPropsHistory.at(-1);
+    expect(initialScript?.id).toBe("cf-turnstile-0");
+
+    act(() => {
+      initialScript?.onError?.();
+    });
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      handleRef.current?.reset();
+    });
+
+    const retriedScript = scriptPropsHistory.at(-1);
+    expect(retriedScript?.id).toBe("cf-turnstile-1");
+
+    window.turnstile = {
+      render: mockRender,
+      reset: mockReset,
+      remove: mockRemove,
+    };
+    act(() => {
+      retriedScript?.onReady?.();
+    });
+
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(mockRender).toHaveBeenCalledWith(
+      expect.any(HTMLDivElement),
+      expect.objectContaining({ sitekey: "test-site-key" }),
+    );
   });
 });

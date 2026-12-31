@@ -575,6 +575,8 @@ an imported Habit shows the number the user remembers.
 _Displayed as_: "Strength" is the source tracker's UI label for the same number;
 **Score** is the canonical term here. _Avoid_: Streak (a different metric).
 
+### Frequency progress
+
 A Habit's `Frequency` rendered as completion over its own sliding window —
 "2 / 3 in the last 7 days," shown as a ring. It is **not a Goal**: a Habit has no Goal, only a Frequency, and
 this is just that Frequency drawn against the current period. _Avoid_: Goal.

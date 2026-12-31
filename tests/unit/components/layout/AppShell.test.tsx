@@ -199,12 +199,18 @@ vi.mock("next/dynamic", () => ({
 }));
 
 import AppShell from "@/components/layout/AppShell";
+import { useAuth } from "@/components/AuthProvider";
+import { useVault } from "@/lib/vault/provider";
 import { usePathname } from "next/navigation";
 import { useDemoMode } from "@/lib/hooks/useDemoMode";
 
 describe("AppShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: "user-1" },
+      loading: false,
+    } as unknown as ReturnType<typeof useAuth>);
   });
 
   it("renders correctly with children", async () => {
@@ -298,5 +304,27 @@ describe("AppShell", () => {
     );
 
     expect(trackAppOpened).toHaveBeenCalled();
+  });
+
+  it("provides VaultProvider while auth is loading so /notes does not throw", () => {
+    vi.mocked(usePathname).mockReturnValue("/notes");
+    vi.mocked(useAuth).mockReturnValue({
+      user: null,
+      loading: true,
+      isGuestMode: false,
+    } as unknown as ReturnType<typeof useAuth>);
+
+    function VaultConsumer() {
+      const { status } = useVault();
+      return <div data-testid="vault-status">{status}</div>;
+    }
+
+    render(
+      <AppShell>
+        <VaultConsumer />
+      </AppShell>,
+    );
+
+    expect(screen.getByTestId("vault-status")).toHaveTextContent("unavailable");
   });
 });

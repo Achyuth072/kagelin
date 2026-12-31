@@ -21,6 +21,40 @@ export const DEFAULT_ARGON2_PARAMS: Argon2Params = {
   p: 1,
 };
 
+export const ARGON2_BOUNDS = {
+  minMemory: 16 * 1024 * 1024,
+  maxMemory: 256 * 1024 * 1024,
+  minIterations: 1,
+  maxIterations: 20,
+  parallelism: 1,
+} as const;
+
+export class InvalidKdfParamsError extends Error {
+  constructor(message = "Invalid key derivation parameters.") {
+    super(message);
+    this.name = "InvalidKdfParamsError";
+  }
+}
+
+export function validateArgon2Params(params: Argon2Params): void {
+  if (
+    !params ||
+    typeof params !== "object" ||
+    !Number.isInteger(params.m) ||
+    params.m < ARGON2_BOUNDS.minMemory ||
+    params.m > ARGON2_BOUNDS.maxMemory ||
+    !Number.isInteger(params.t) ||
+    params.t < ARGON2_BOUNDS.minIterations ||
+    params.t > ARGON2_BOUNDS.maxIterations ||
+    !Number.isInteger(params.p) ||
+    params.p !== ARGON2_BOUNDS.parallelism
+  ) {
+    throw new InvalidKdfParamsError(
+      "Stored encryption parameters are out of safe bounds.",
+    );
+  }
+}
+
 export const MASTER_KEY_BYTES = 32;
 
 export async function generateMasterKey(): Promise<Uint8Array> {
@@ -56,6 +90,7 @@ export async function deriveKeyFromPassphrase(
   salt: Uint8Array,
   params: Argon2Params = DEFAULT_ARGON2_PARAMS,
 ): Promise<Uint8Array> {
+  validateArgon2Params(params);
   const sodium = await getSodium();
   return sodium.crypto_pwhash(
     MASTER_KEY_BYTES,

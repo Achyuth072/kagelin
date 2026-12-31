@@ -557,15 +557,15 @@ export default function AppShell({ children }: AppShellProps) {
       <TaskActionsProvider>
         <HabitActionsProvider>
           <PiPProvider>
-            {loading || !user || isBareRoute ? (
-              <>{children}</>
-            ) : (
-              <EncryptionGate>
-                <VaultProvider>
+            <VaultProvider>
+              {loading || !user || isBareRoute ? (
+                <>{children}</>
+              ) : (
+                <EncryptionGate>
                   <AppShellContent>{children}</AppShellContent>
-                </VaultProvider>
-              </EncryptionGate>
-            )}
+                </EncryptionGate>
+              )}
+            </VaultProvider>
           </PiPProvider>
         </HabitActionsProvider>
       </TaskActionsProvider>

@@ -15,26 +15,19 @@ export function NewPassphraseStep({
   userId: string;
   onDone: () => void;
 }) {
-  const {
-    passphrase,
-    setPassphrase,
-    confirmPassphrase,
-    setConfirmPassphrase,
-    tooShort,
-    weak,
-    mismatch,
-    showMismatch,
-  } = useNewPassphraseForm();
+  const { passphrase, canSubmit, fieldProps, verifyNotBreached } =
+    useNewPassphraseForm();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passphrase || tooShort || mismatch) return;
+    if (!canSubmit) return;
 
     setSubmitting(true);
     setError(null);
     try {
+      if (!(await verifyNotBreached())) return;
       await setPassphraseAfterRecovery(userId, passphrase);
       onDone();
     } catch (err) {
@@ -64,13 +57,7 @@ export function NewPassphraseStep({
           idPrefix="new-passphrase"
           passphraseLabel="New passphrase"
           confirmLabel="Confirm new passphrase"
-          passphrase={passphrase}
-          onPassphraseChange={setPassphrase}
-          confirmPassphrase={confirmPassphrase}
-          onConfirmPassphraseChange={setConfirmPassphrase}
-          tooShort={tooShort}
-          weak={weak}
-          showMismatch={showMismatch}
+          {...fieldProps}
           disabled={submitting}
         />
 
@@ -83,7 +70,7 @@ export function NewPassphraseStep({
         <Button
           type="submit"
           className="w-full h-11 text-base font-medium"
-          disabled={submitting || !passphrase || tooShort || mismatch}
+          disabled={submitting || !canSubmit}
         >
           {submitting ? (
             <>

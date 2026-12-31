@@ -14,6 +14,7 @@ import {
 } from "@/lib/crypto/keyManager";
 
 vi.mock("@/lib/crypto/keyManager", () => ({
+  UnlockError: class UnlockError extends Error {},
   reissueRecoveryCode: vi.fn(),
   unlockWithPassphrase: vi.fn(),
   unlockWithRecoveryCode: vi.fn(),

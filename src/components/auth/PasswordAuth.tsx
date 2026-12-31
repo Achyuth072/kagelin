@@ -15,10 +15,7 @@ import { useTurnstileCaptcha } from "@/lib/hooks/useTurnstileCaptcha";
 import { usePasswordBreachCheck } from "@/lib/hooks/usePasswordBreachCheck";
 import { isSelfHostedMode } from "@/lib/data";
 import { isPasswordTooShort } from "@/lib/auth/password-policy";
-import {
-  SIGNUP_DISABLED_MESSAGE,
-  isSignupDisabledError,
-} from "@/lib/auth/format-auth-error";
+import { formatAuthError } from "@/lib/auth/format-auth-error";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -46,15 +43,8 @@ export function PasswordAuth({
     "idle",
   );
   const [resendError, setResendError] = useState<string | null>(null);
-  const {
-    siteKey,
-    captchaToken,
-    setCaptchaToken,
-    turnstileRef,
-    handleCaptchaExpire,
-    resetCaptcha,
-    captchaMissing,
-  } = useTurnstileCaptcha();
+  const { siteKey, captchaToken, resetCaptcha, captchaMissing, captchaProps } =
+    useTurnstileCaptcha();
   const { breached, checkOnBlur, clearBreach } = usePasswordBreachCheck();
   const { signUpWithPassword, signInWithPassword, resendSignupConfirmation } =
     useAuth();
@@ -90,10 +80,7 @@ export function PasswordAuth({
           : await signInWithPassword(email, password, captchaToken ?? "");
 
       if (authError) {
-        const message = authError.message || "Authentication failed";
-        setError(
-          isSignupDisabledError(message) ? SIGNUP_DISABLED_MESSAGE : message,
-        );
+        setError(formatAuthError(authError, "Authentication failed"));
       } else if (mode === "sign-up" && !isSelfHosted) {
         setSignedUp(true);
         setResendCooldown(RESEND_COOLDOWN_SECONDS);
@@ -122,7 +109,7 @@ export function PasswordAuth({
       if (authError) {
         setResendStatus("error");
         setResendError(
-          authError.message || "Could not resend confirmation email.",
+          formatAuthError(authError, "Could not resend confirmation email."),
         );
       } else {
         setResendStatus("sent");
@@ -158,12 +145,7 @@ export function PasswordAuth({
         extraContent={
           <div className="w-full flex flex-col items-center space-y-2">
             {siteKey && resendCooldown === 0 && (
-              <AuthCaptcha
-                siteKey={siteKey}
-                turnstileRef={turnstileRef}
-                setCaptchaToken={setCaptchaToken}
-                handleCaptchaExpire={handleCaptchaExpire}
-              />
+              <AuthCaptcha {...captchaProps} />
             )}
             <Button
               type="button"
@@ -247,12 +229,7 @@ export function PasswordAuth({
         )}
       </PasswordField>
 
-      <AuthCaptcha
-        siteKey={siteKey}
-        setCaptchaToken={setCaptchaToken}
-        handleCaptchaExpire={handleCaptchaExpire}
-        turnstileRef={turnstileRef}
-      />
+      <AuthCaptcha {...captchaProps} />
 
       <AuthErrorMessage error={error} />
 

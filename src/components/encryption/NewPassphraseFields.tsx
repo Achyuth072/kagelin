@@ -14,6 +14,8 @@ export function NewPassphraseFields({
   onConfirmPassphraseChange,
   tooShort,
   weak,
+  breached = false,
+  onPassphraseBlur,
   showMismatch,
   disabled,
 }: {
@@ -27,6 +29,8 @@ export function NewPassphraseFields({
   onConfirmPassphraseChange: (value: string) => void;
   tooShort: boolean;
   weak: boolean;
+  breached?: boolean;
+  onPassphraseBlur?: () => void;
   showMismatch: boolean;
   disabled: boolean;
 }) {
@@ -38,6 +42,7 @@ export function NewPassphraseFields({
         labelClassName={labelClassName}
         value={passphrase}
         onChange={onPassphraseChange}
+        onBlur={onPassphraseBlur}
         disabled={disabled}
         autoComplete="new-password"
       >
@@ -45,6 +50,7 @@ export function NewPassphraseFields({
           passphrase={passphrase}
           tooShort={tooShort}
           weak={weak}
+          breached={breached}
         />
       </AuthPasswordField>
 

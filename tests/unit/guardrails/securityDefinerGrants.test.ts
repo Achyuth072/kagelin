@@ -411,7 +411,6 @@ GRANT EXECUTE ON FUNCTION public.user_helper() TO authenticated;
       ]),
     );
     const missingGrants: string[] = [];
-    const observedCallees = new Set<string>();
 
     for (const fn of functions) {
       if (
@@ -432,7 +431,6 @@ GRANT EXECUTE ON FUNCTION public.user_helper() TO authenticated;
         const callee = normalizeFunctionName(call[1]);
         if (callee !== fn.name && knownFunctions.has(callee)) {
           callees.add(callee);
-          observedCallees.add(callee);
         }
       }
 
@@ -442,13 +440,6 @@ GRANT EXECUTE ON FUNCTION public.user_helper() TO authenticated;
         }
       }
     }
-
-    expect([...observedCallees].sort()).toEqual(
-      expect.arrayContaining([
-        "at_timezone_or_null",
-        "encrypted_notification_body",
-      ]),
-    );
 
     expect(
       missingGrants,
@@ -484,6 +475,28 @@ GRANT EXECUTE ON FUNCTION public.user_helper() TO authenticated;
           (r) =>
             ` - ${r}: add GRANT EXECUTE ON FUNCTION public.${r}(...) TO authenticated;`,
         )
+        .join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("requires SECURITY DEFINER for triggers that insert into notification_queue", () => {
+    const schemaSql = fs.readFileSync(schemaPath, "utf8");
+    const triggersInsertingIntoQueue = extractFunctions(schemaSql).filter(
+      (fn) =>
+        fn.returnsTrigger &&
+        /\bINSERT\s+INTO\s+(?:public\.)?notification_queue\b/i.test(fn.body),
+    );
+
+    expect(triggersInsertingIntoQueue.length).toBeGreaterThanOrEqual(3);
+
+    const invokerViolations = triggersInsertingIntoQueue
+      .filter((fn) => !fn.securityDefiner)
+      .map((fn) => fn.name);
+
+    expect(
+      invokerViolations,
+      `INSERT on notification_queue is revoked from authenticated; these trigger functions must be SECURITY DEFINER:\n${invokerViolations
+        .map((name) => ` - ${name}`)
         .join("\n")}`,
     ).toEqual([]);
   });

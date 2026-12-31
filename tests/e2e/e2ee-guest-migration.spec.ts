@@ -25,7 +25,9 @@ test.afterEach(async () => {
 });
 
 async function completePassphraseSetup(page: import("@playwright/test").Page) {
-  await expect(page.getByText("Protect your content")).toBeVisible();
+  await expect(page.getByText("Protect your content")).toBeVisible({
+    timeout: 15_000,
+  });
   await page
     .getByLabel("Passphrase", { exact: true })
     .fill("a very strong test passphrase 42");

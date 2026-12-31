@@ -110,26 +110,180 @@ export async function enforceRateLimit(
   );
 }
 
+export const MAX_TRUST_PROXY_HOPS = 5;
+
+export function parseTrustProxyHops(
+  raw: string | boolean | number | undefined,
+): number {
+  if (typeof raw === "boolean") return raw ? 1 : 0;
+  if (typeof raw === "number") {
+    return Number.isInteger(raw) && raw > 0
+      ? Math.min(raw, MAX_TRUST_PROXY_HOPS)
+      : 0;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim().toLowerCase();
+    if (trimmed === "true") return 1;
+    if (/^\d+$/.test(trimmed)) {
+      const parsed = Number(trimmed);
+      return parsed > 0 ? Math.min(parsed, MAX_TRUST_PROXY_HOPS) : 0;
+    }
+  }
+  return 0;
+}
+
+function parseIpv4Octets(input: string): number[] | null {
+  const parts = input.split(".");
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const n = Number(part);
+    if (n < 0 || n > 255) return null;
+    octets.push(n);
+  }
+  return octets;
+}
+
+function parseIpv6Groups(input: string): number[] | null {
+  const parts = input.split("::");
+  if (parts.length > 2) return null;
+
+  const expandSide = (side: string): number[] | null => {
+    if (!side) return [];
+    const tokens = side.split(":");
+    const groups: number[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (tok.includes(".")) {
+        if (i !== tokens.length - 1) return null;
+        const octets = parseIpv4Octets(tok);
+        if (!octets) return null;
+        groups.push((octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]);
+      } else {
+        if (!/^[0-9a-fA-F]{1,4}$/.test(tok)) return null;
+        groups.push(parseInt(tok, 16));
+      }
+    }
+    return groups;
+  };
+
+  const left = expandSide(parts[0]);
+  if (!left) return null;
+  if (parts.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+
+  const right = expandSide(parts[1]);
+  if (!right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+// Normalizes IPv4, unwraps IPv4-mapped IPv6 (dotted or hex), and buckets
+// IPv6 clients by /64 prefix to prevent SLAAC address rotation bypasses.
+export function normalizeIpForRateLimit(rawIp: string): string {
+  let ip = rawIp.trim();
+  if (!ip) return "";
+
+  if (ip.startsWith("[")) {
+    const closeBracket = ip.indexOf("]");
+    if (closeBracket > 1) {
+      ip = ip.slice(1, closeBracket);
+    }
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(ip)) {
+    ip = ip.slice(0, ip.lastIndexOf(":"));
+  }
+
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx !== -1) {
+    ip = ip.slice(0, zoneIdx);
+  }
+
+  if (parseIpv4Octets(ip)) {
+    return ip;
+  }
+
+  if (ip.includes(":")) {
+    const groups = parseIpv6Groups(ip);
+    if (groups) {
+      const isIpv4Mapped =
+        groups[0] === 0 &&
+        groups[1] === 0 &&
+        groups[2] === 0 &&
+        groups[3] === 0 &&
+        groups[4] === 0 &&
+        groups[5] === 0xffff;
+      if (isIpv4Mapped) {
+        return `${groups[6] >> 8}.${groups[6] & 0xff}.${groups[7] >> 8}.${groups[7] & 0xff}`;
+      }
+      return `${groups
+        .slice(0, 4)
+        .map((g) => g.toString(16))
+        .join(":")}::/64`;
+    }
+  }
+
+  return ip.toLowerCase();
+}
+
+function selectForwardedIp(
+  headerValue: string | null,
+  hops: number,
+): string | null {
+  if (!headerValue) return null;
+  const ips = headerValue
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (ips.length === 0) return null;
+  const selected = ips[Math.max(0, ips.length - hops)];
+  return selected ? normalizeIpForRateLimit(selected) : null;
+}
+
 // Best-effort client IP extraction behind Vercel or reverse proxies.
-// When trustProxy is explicitly false (self-hosted without reverse proxy),
+// When trustProxy is explicitly false or 0 (self-hosted without reverse proxy),
 // ignore forwarded headers so clients cannot spoof rate-limit buckets.
 export function getClientIp(
   request: Request,
-  options?: { trustProxy?: boolean; fallbackIp?: string },
+  options?: {
+    trustProxy?: boolean | number;
+    fallbackIp?: string;
+    preferVercelHeader?: boolean;
+  },
 ): string {
-  if (options?.trustProxy === false) {
-    return options.fallbackIp?.trim() || "direct";
+  const explicitProxyMode = options?.trustProxy !== undefined;
+  const hops = explicitProxyMode ? parseTrustProxyHops(options.trustProxy) : 1;
+
+  if (hops === 0) {
+    return normalizeIpForRateLimit(options?.fallbackIp ?? "") || "direct";
   }
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const ip = forwardedFor.split(",")[0]?.trim();
-    if (ip) return ip;
+
+  const useVercelHeader =
+    options?.preferVercelHeader ?? process.env.VERCEL === "1";
+  if (useVercelHeader) {
+    const vercelIp = selectForwardedIp(
+      request.headers.get("x-vercel-forwarded-for"),
+      1,
+    );
+    if (vercelIp) return vercelIp;
   }
-  return (
-    request.headers.get("x-real-ip")?.trim() ||
-    options?.fallbackIp?.trim() ||
-    "unknown"
+
+  const forwardedIp = selectForwardedIp(
+    request.headers.get("x-forwarded-for"),
+    hops,
   );
+  if (forwardedIp) return forwardedIp;
+
+  if (explicitProxyMode) {
+    return normalizeIpForRateLimit(options?.fallbackIp ?? "") || "unknown";
+  }
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return normalizeIpForRateLimit(realIp);
+
+  return normalizeIpForRateLimit(options?.fallbackIp ?? "") || "unknown";
 }
 
 // Clears stored history; used by unit tests.

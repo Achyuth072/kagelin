@@ -75,7 +75,11 @@ export function useFocusTimer() {
   const { upsertTimerState, claimTimerCompletion, hydrate } = useTimerSync();
 
   const syncToServer = useCallback(async () => {
-    await upsertTimerState();
+    try {
+      await upsertTimerState();
+    } catch (err) {
+      void recordDiagnosticError(err);
+    }
   }, [upsertTimerState]);
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);

@@ -29,28 +29,21 @@ function PassphraseStep({
   userId: string;
   onSetupComplete: (recoveryCode: string) => void;
 }) {
-  const {
-    passphrase,
-    setPassphrase,
-    confirmPassphrase,
-    setConfirmPassphrase,
-    tooShort,
-    weak,
-    mismatch,
-    showMismatch,
-  } = useNewPassphraseForm();
+  const { passphrase, canSubmit, fieldProps, verifyNotBreached } =
+    useNewPassphraseForm();
   const [submitting, setSubmitting] = useState(false);
   const [phase, setPhase] = useState<SetupEncryptionPhase | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passphrase || tooShort || mismatch) return;
+    if (!canSubmit) return;
 
     setSubmitting(true);
     setPhase("loading-crypto");
     setError(null);
     try {
+      if (!(await verifyNotBreached())) return;
       const { recoveryCode } = await setupEncryption(
         userId,
         passphrase,
@@ -111,13 +104,7 @@ function PassphraseStep({
         idPrefix="encryption-passphrase"
         passphraseLabel="Passphrase"
         confirmLabel="Confirm passphrase"
-        passphrase={passphrase}
-        onPassphraseChange={setPassphrase}
-        confirmPassphrase={confirmPassphrase}
-        onConfirmPassphraseChange={setConfirmPassphrase}
-        tooShort={tooShort}
-        weak={weak}
-        showMismatch={showMismatch}
+        {...fieldProps}
         disabled={submitting}
       />
 
@@ -130,7 +117,7 @@ function PassphraseStep({
       <Button
         type="submit"
         className="w-full h-11 text-base font-medium"
-        disabled={submitting || !passphrase || tooShort || mismatch}
+        disabled={submitting || !canSubmit}
       >
         {submitting ? (
           <>

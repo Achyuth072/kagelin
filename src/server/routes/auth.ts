@@ -2,10 +2,19 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { newId, nowIso } from "../db/repositories/shared";
 import {
-  checkAuthRateLimit,
+  ARGON2_PARAMS,
   hashPassword,
+  KdfBusyError,
+  needsPasswordRehash,
   verifyPassword,
 } from "../auth/password";
+import {
+  acquireInFlightLoginSlot,
+  checkAuthRateLimit,
+  clearAccountAuthFailures,
+  recordAuthFailure,
+  releaseInFlightLoginSlot,
+} from "../auth/rate-limit";
 import {
   buildClearSessionCookie,
   buildSessionCookie,
@@ -33,20 +42,20 @@ const changePasswordSchema = z.object({
   password: z.string().min(10).max(256),
 });
 
-// Used on unknown login emails to equalize scrypt verification timing.
+// Used on unknown login emails to equalize Argon2id verification timing.
 const DUMMY_PASSWORD_SALT = "0".repeat(32);
-const DUMMY_PASSWORD_HASH = "0".repeat(128);
+const DUMMY_PASSWORD_HASH = `argon2id$m=${ARGON2_PARAMS.memory},t=${ARGON2_PARAMS.passes},p=${ARGON2_PARAMS.parallelism}$${"0".repeat(ARGON2_PARAMS.tagLength * 2)}`;
 
 export function createAuthRoutes(deps: RouteDeps): Hono {
   const { db, trustProxy, getSession, requireUser, getRequestClientIp } = deps;
   const router = new Hono();
 
   function enforceAuthRateLimit(
-    c: Parameters<typeof getRequestClientIp>[0],
+    ip: string,
     message: string,
+    checkAccount = false,
   ): Response | null {
-    const ip = getRequestClientIp(c);
-    const rate = checkAuthRateLimit(ip);
+    const rate = checkAuthRateLimit(db, ip, { checkAccount });
     if (!rate.allowed) {
       return Response.json(
         { error: { code: "RATE_LIMITED", message } },
@@ -59,14 +68,40 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     return null;
   }
 
+  function busyRateLimitResponse(message: string): Response {
+    return Response.json(
+      { error: { code: "RATE_LIMITED", message } },
+      {
+        status: 429,
+        headers: { "Retry-After": "1" },
+      },
+    );
+  }
+
+  async function runKdf<T>(
+    fn: () => Promise<T>,
+    busyMessage: string,
+  ): Promise<T | Response> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof KdfBusyError) {
+        return busyRateLimitResponse(busyMessage);
+      }
+      throw err;
+    }
+  }
+
   router.post("/setup", async (c) => {
-    const rateLimited = enforceAuthRateLimit(c, "Too many auth attempts");
+    const ip = getRequestClientIp(c);
+    const rateLimited = enforceAuthRateLimit(ip, "Too many auth attempts");
     if (rateLimited) return rateLimited;
 
     const userCount = db.prepare("SELECT COUNT(*) AS cnt FROM users").get() as {
       cnt: number;
     };
     if (userCount.cnt > 0) {
+      recordAuthFailure(db, ip);
       return apiError(
         403,
         "REGISTRATION_CLOSED",
@@ -77,6 +112,7 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     const rawBody = await readJsonBody(c.req.raw);
     const parsed = setupSchema.safeParse(rawBody);
     if (!parsed.success) {
+      recordAuthFailure(db, ip);
       return apiError(
         422,
         "VALIDATION_ERROR",
@@ -85,7 +121,12 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    const { hash, salt } = await hashPassword(parsed.data.password);
+    const hashed = await runKdf(
+      () => hashPassword(parsed.data.password),
+      "Too many auth attempts",
+    );
+    if (hashed instanceof Response) return hashed;
+    const { hash, salt } = hashed;
     const userId = newId();
     const now = nowIso();
 
@@ -96,6 +137,7 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
         .get() as { cnt: number };
       if (checkAgain.cnt > 0) {
         db.exec("ROLLBACK");
+        recordAuthFailure(db, ip);
         return apiError(
           403,
           "REGISTRATION_CLOSED",
@@ -138,58 +180,102 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
   });
 
   router.post("/login", async (c) => {
-    const rateLimited = enforceAuthRateLimit(c, "Too many login attempts");
+    const ip = getRequestClientIp(c);
+    const rateLimited = enforceAuthRateLimit(
+      ip,
+      "Too many login attempts",
+      true,
+    );
     if (rateLimited) return rateLimited;
 
-    const rawBody = await readJsonBody(c.req.raw);
-    const parsed = loginSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return apiError(422, "VALIDATION_ERROR", "Invalid email or password");
+    if (!acquireInFlightLoginSlot(ip)) {
+      return busyRateLimitResponse("Too many concurrent login attempts");
     }
 
-    const email = parsed.data.email.trim().toLowerCase();
-    const user = db
-      .prepare(
-        "SELECT id, email, password_hash, password_salt FROM users WHERE email = ?",
-      )
-      .get(email) as
-      | {
-          id: string;
-          email: string;
-          password_hash: string;
-          password_salt: string;
-        }
-      | undefined;
+    try {
+      const rawBody = await readJsonBody(c.req.raw);
+      const parsed = loginSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        recordAuthFailure(db, ip);
+        return apiError(422, "VALIDATION_ERROR", "Invalid email or password");
+      }
 
-    if (!user) {
-      await verifyPassword(
+      const email = parsed.data.email.trim().toLowerCase();
+      const user = db
+        .prepare(
+          "SELECT id, email, password_hash, password_salt FROM users WHERE email = ?",
+        )
+        .get(email) as
+        | {
+            id: string;
+            email: string;
+            password_hash: string;
+            password_salt: string;
+          }
+        | undefined;
+
+      if (!user) {
+        await verifyPassword(
+          parsed.data.password,
+          DUMMY_PASSWORD_SALT,
+          DUMMY_PASSWORD_HASH,
+        );
+        recordAuthFailure(db, ip, { recordAccount: true });
+        return apiError(
+          401,
+          "INVALID_CREDENTIALS",
+          "Invalid email or password",
+        );
+      }
+
+      const valid = await verifyPassword(
         parsed.data.password,
-        DUMMY_PASSWORD_SALT,
-        DUMMY_PASSWORD_HASH,
+        user.password_salt,
+        user.password_hash,
       );
-      return apiError(401, "INVALID_CREDENTIALS", "Invalid email or password");
-    }
+      if (!valid) {
+        recordAuthFailure(db, ip, { recordAccount: true });
+        return apiError(
+          401,
+          "INVALID_CREDENTIALS",
+          "Invalid email or password",
+        );
+      }
 
-    const valid = await verifyPassword(
-      parsed.data.password,
-      user.password_salt,
-      user.password_hash,
-    );
-    if (!valid) {
-      return apiError(401, "INVALID_CREDENTIALS", "Invalid email or password");
-    }
+      clearAccountAuthFailures(db);
 
-    const session = createSession(db, user.id);
-    const https = isRequestHttps(c.req.raw, trustProxy);
-    return Response.json(
-      { user: { id: user.id, email: user.email } },
-      {
-        status: 200,
-        headers: {
-          "Set-Cookie": buildSessionCookie(session.token, https),
+      if (needsPasswordRehash(user.password_hash)) {
+        try {
+          const rehashed = await hashPassword(parsed.data.password);
+          db.prepare(
+            "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?",
+          ).run(rehashed.hash, rehashed.salt, nowIso(), user.id);
+        } catch (err) {
+          // Defer transparent rehash to the next login rather than aborting a
+          // verified sign-in when the KDF queue is saturated.
+          if (!(err instanceof KdfBusyError)) throw err;
+        }
+      }
+
+      const session = createSession(db, user.id);
+      const https = isRequestHttps(c.req.raw, trustProxy);
+      return Response.json(
+        { user: { id: user.id, email: user.email } },
+        {
+          status: 200,
+          headers: {
+            "Set-Cookie": buildSessionCookie(session.token, https),
+          },
         },
-      },
-    );
+      );
+    } catch (err) {
+      if (err instanceof KdfBusyError) {
+        return busyRateLimitResponse("Too many login attempts");
+      }
+      throw err;
+    } finally {
+      releaseInFlightLoginSlot(ip);
+    }
   });
 
   router.post("/logout", (c) => {
@@ -227,12 +313,14 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     const auth = requireUser(c.req.raw);
     if (auth instanceof Response) return auth;
 
-    const rateLimited = enforceAuthRateLimit(c, "Too many attempts");
+    const ip = getRequestClientIp(c);
+    const rateLimited = enforceAuthRateLimit(ip, "Too many attempts");
     if (rateLimited) return rateLimited;
 
     const rawBody = await readJsonBody(c.req.raw);
     const parsed = changePasswordSchema.safeParse(rawBody);
     if (!parsed.success) {
+      recordAuthFailure(db, ip);
       return apiError(
         422,
         "VALIDATION_ERROR",
@@ -244,12 +332,18 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
     const current = db
       .prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
       .get(auth.userId) as { password_hash: string; password_salt: string };
-    const currentValid = await verifyPassword(
-      parsed.data.currentPassword,
-      current.password_salt,
-      current.password_hash,
+    const currentValid = await runKdf(
+      () =>
+        verifyPassword(
+          parsed.data.currentPassword,
+          current.password_salt,
+          current.password_hash,
+        ),
+      "Too many attempts",
     );
+    if (currentValid instanceof Response) return currentValid;
     if (!currentValid) {
+      recordAuthFailure(db, ip);
       return apiError(
         403,
         "INVALID_CURRENT_PASSWORD",
@@ -257,7 +351,12 @@ export function createAuthRoutes(deps: RouteDeps): Hono {
       );
     }
 
-    const { hash, salt } = await hashPassword(parsed.data.password);
+    const hashed = await runKdf(
+      () => hashPassword(parsed.data.password),
+      "Too many attempts",
+    );
+    if (hashed instanceof Response) return hashed;
+    const { hash, salt } = hashed;
     const now = nowIso();
     db.exec("BEGIN IMMEDIATE");
     try {

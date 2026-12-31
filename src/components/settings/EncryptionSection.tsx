@@ -167,13 +167,9 @@ function ChangePassphraseCard({
   const [currentPassphrase, setCurrentPassphrase] = useState("");
   const {
     passphrase: newPassphrase,
-    setPassphrase: setNewPassphrase,
-    confirmPassphrase,
-    setConfirmPassphrase,
-    tooShort,
-    weak,
-    mismatch,
-    showMismatch,
+    canSubmit,
+    fieldProps,
+    verifyNotBreached,
     reset: resetNewPassphrase,
   } = useNewPassphraseForm();
   const [submitting, setSubmitting] = useState(false);
@@ -181,11 +177,12 @@ function ChangePassphraseCard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentPassphrase || !newPassphrase || tooShort || mismatch) return;
+    if (!currentPassphrase || !canSubmit) return;
 
     setSubmitting(true);
     setError(null);
     try {
+      if (!(await verifyNotBreached())) return;
       await changePassphrase(userId, currentPassphrase, newPassphrase);
       notify.success("Passphrase changed");
       setCurrentPassphrase("");
@@ -228,13 +225,7 @@ function ChangePassphraseCard({
             passphraseLabel="New Passphrase"
             confirmLabel="Confirm New Passphrase"
             labelClassName="text-[11px] uppercase tracking-wider text-muted-foreground"
-            passphrase={newPassphrase}
-            onPassphraseChange={setNewPassphrase}
-            confirmPassphrase={confirmPassphrase}
-            onConfirmPassphraseChange={setConfirmPassphrase}
-            tooShort={tooShort}
-            weak={weak}
-            showMismatch={showMismatch}
+            {...fieldProps}
             disabled={submitting}
           />
 
@@ -246,13 +237,7 @@ function ChangePassphraseCard({
 
           <Button
             type="submit"
-            disabled={
-              submitting ||
-              !currentPassphrase ||
-              !newPassphrase ||
-              tooShort ||
-              mismatch
-            }
+            disabled={submitting || !currentPassphrase || !canSubmit}
             className="h-11 sm:h-9 px-4 text-xs font-semibold bg-brand hover:bg-brand/90 text-brand-foreground transition-all"
           >
             {submitting ? (
