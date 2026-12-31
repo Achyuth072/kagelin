@@ -74,6 +74,16 @@ Self-hosted Kagelin does not require an email server. To reset the owner passwor
 2. Restart the container and log in with the new password.
 3. **Remove `KAGELIN_RESET_OWNER_PASSWORD`** and restart the container again to clear the UI warning banner.
 
+## Verifying Image Provenance
+
+Published GHCR images include Sigstore-signed SLSA v1.0 Build Provenance attestations (alongside BuildKit SBOM and provenance metadata). Before deploying or upgrading, you can verify that an image was built from this repository's GitHub Actions workflow:
+
+```bash
+gh attestation verify oci://ghcr.io/achyuth072/kagelin:stable --owner achyuth072
+```
+
+> **Origin-trust note:** Browser-delivered web apps inherently trust the origin serving JavaScript on every load (including Kagelin Cloud's Web E2EE client). Self-hosting an attested, digest-pinned image lets you control the exact build your browser loads.
+
 ## Updating & Backups
 
 - **Stop before replacing:** SQLite allows only one writer at a time. Always stop the old container before starting the new one — never run two containers against the same `/data` volume.
