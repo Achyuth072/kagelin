@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import QueryProvider from "@/components/QueryProvider";
 import { TimerProvider } from "@/components/TimerProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import AppShell from "@/components/layout/AppShell";
 

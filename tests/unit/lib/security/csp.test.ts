@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicyHeader } from "@/lib/security/csp";
+import {
+  contentSecurityPolicyHeader,
+  generateCspNonce,
+} from "@/lib/security/csp";
 import nextConfig from "../../../../next.config";
 
 const env = {
@@ -202,6 +205,30 @@ describe("contentSecurityPolicyHeader", () => {
     expect(directiveMap.get("connect-src")).toContain(
       "wss://abcdefgh.supabase.co",
     );
+  });
+
+  it("emits staticFallback script-src without unsafe-inline for self-hosted non-HTML assets while keeping zero-egress connect-src", () => {
+    const directiveMap = policy({
+      selfHosted: true,
+      staticFallback: true,
+      isDev: false,
+    });
+
+    expect(directiveMap.get("script-src")).toEqual([
+      "'self'",
+      "'wasm-unsafe-eval'",
+    ]);
+    expect(directiveMap.get("connect-src")).toEqual(["'self'"]);
+    expect(directiveMap.get("frame-src")).toEqual(["'none'"]);
+  });
+
+  it("generateCspNonce emits distinct 128-bit base64 nonces", () => {
+    const a = generateCspNonce();
+    const b = generateCspNonce();
+
+    expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(b).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(a).not.toBe(b);
   });
 });
 

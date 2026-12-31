@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { contentSecurityPolicyHeader } from "@/lib/security/csp";
+import {
+  contentSecurityPolicyHeader,
+  generateCspNonce,
+} from "@/lib/security/csp";
 
 const GUEST_ROUTE_PREFIXES = [
   "/calendar",
@@ -21,16 +24,8 @@ function isGuestAllowedRoute(pathname: string): boolean {
   );
 }
 
-function generateNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes));
-}
-
-export async function updateSession(
-  request: NextRequest,
-  nonce: string = generateNonce(),
-) {
+export async function updateSession(request: NextRequest) {
+  const nonce = generateCspNonce();
   const cspHeader = contentSecurityPolicyHeader({
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
     mode: process.env.CSP_MODE === "report-only" ? "report-only" : undefined,

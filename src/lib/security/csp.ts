@@ -9,6 +9,12 @@ export interface CspOptions {
 
 const TURNSTILE = "https://challenges.cloudflare.com";
 
+export function generateCspNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes));
+}
+
 function parseUrl(url: string | undefined): URL | null {
   if (!url) return null;
   try {

@@ -85,7 +85,9 @@ test("zero securitypolicyviolation events across core routes, SW registration, a
   expect(swScriptSrc).toContain("'self'");
   expect(swScriptSrc).not.toContain("'unsafe-inline'");
 
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const homeRes = await page.goto("/", { waitUntil: "domcontentloaded" });
+  expect(homeRes).not.toBeNull();
+  assertNonceCsp(homeRes!.headers()["content-security-policy"], "/");
   const swState = await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js");
     const reg = await navigator.serviceWorker.ready;

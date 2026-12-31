@@ -43,7 +43,7 @@ Reports showing a new attack path or higher impact against these are still welco
 - **Self-Hosted mode** stores SQLite data in plaintext by default ([ADR 0027](docs/adr/0027-self-hosted-plaintext-default-encryption.md)).
 - **Cloud structural metadata** (IDs, timestamps, completion flags, scores/priorities, `version` counters, colors, recurrence rules, scheduling metadata, push endpoints) is plaintext by design for indexing and sync.
 - **External CalDAV servers** receive plaintext iCalendar fields per RFC 4791/5545.
-- **Known hardening gaps** already listed in [`THREAT-MODEL.md` §5](docs/security/THREAT-MODEL.md#5-known-hardening-gaps) (Cloud CSP nonces, plaintext IDB caches, unwrapped device master key in IDB, unbound key-wrap envelopes, default Compose hardening, and rate-limiter limitations).
+- **Known hardening gaps** already listed in [`THREAT-MODEL.md` §5](docs/security/THREAT-MODEL.md#5-known-hardening-gaps) (Trusted Types enforcement, plaintext IDB caches, unwrapped device master key in IDB, unbound key-wrap envelopes, default Compose hardening, and rate-limiter limitations).
 
 ## Response & Disclosure
 

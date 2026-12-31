@@ -21,6 +21,7 @@ const COPY_ITEMS = [
   "app",
   "src",
   "public",
+  "instrumentation-client.ts",
   "package.json",
   "next.config.ts",
   "tsconfig.json",

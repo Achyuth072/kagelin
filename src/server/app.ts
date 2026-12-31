@@ -1,10 +1,12 @@
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { Hono } from "hono";
 import type { DatabaseSync } from "node:sqlite";
-import { contentSecurityPolicyHeader } from "@/lib/security/csp";
+import {
+  contentSecurityPolicyHeader,
+  generateCspNonce,
+} from "@/lib/security/csp";
 import { parseTrustProxyHops } from "@/lib/rate-limit";
 import { getSchemaVersion } from "./db/connection";
 import { createTasksRepo } from "./db/repositories/tasks";
@@ -168,7 +170,7 @@ function serveStaticFile(
       }
       const isHtml = ext === ".html";
       if (isHtml) {
-        const nonce = crypto.randomBytes(16).toString("base64");
+        const nonce = generateCspNonce();
         const htmlCsp = contentSecurityPolicyHeader({
           selfHosted: true,
           nonce,
@@ -223,7 +225,7 @@ function serveStaticFile(
 
   const notFound = path.resolve(resolvedRoot, "404.html");
   if (fs.existsSync(notFound)) {
-    const nonce = crypto.randomBytes(16).toString("base64");
+    const nonce = generateCspNonce();
     const htmlCsp = contentSecurityPolicyHeader({ selfHosted: true, nonce });
     const noncedHtml = injectScriptNonce(
       fs.readFileSync(notFound, "utf8"),
@@ -294,7 +296,10 @@ export function createSelfHostedApp(options: SelfHostedAppOptions): Hono {
   };
 
   const app = new Hono();
-  const selfHostedCsp = contentSecurityPolicyHeader({ selfHosted: true });
+  const selfHostedCsp = contentSecurityPolicyHeader({
+    selfHosted: true,
+    staticFallback: true,
+  });
 
   // Global error handler: malformed JSON -> 400 and repo concurrency/conflict errors
   app.onError((err) => {
