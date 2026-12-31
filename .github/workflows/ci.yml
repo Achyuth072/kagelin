@@ -57,6 +57,18 @@ jobs:
 
       - run: npm run build
 
+      - name: Build self-hosted static export
+        run: npm run build:selfhosted
+
+      - name: Verify Capacitor static export
+        run: |
+          TMP_CAP=$(mktemp -d)
+          trap 'rm -rf "$TMP_CAP"' EXIT
+          cp -r app src public package.json next.config.ts tsconfig.json postcss.config.js components.json "$TMP_CAP/"
+          ln -s "$PWD/node_modules" "$TMP_CAP/node_modules"
+          rm -rf "$TMP_CAP/app/api" "$TMP_CAP/app/auth/callback" "$TMP_CAP/app/admin" "$TMP_CAP/proxy.ts"
+          (cd "$TMP_CAP" && NEXT_PUBLIC_IS_CAPACITOR=true npx next build --webpack)
+
   docker-smoke:
     runs-on: ubuntu-latest
     steps:

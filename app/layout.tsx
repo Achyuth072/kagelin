@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import QueryProvider from "@/components/QueryProvider";
 import { TimerProvider } from "@/components/TimerProvider";
-import { ThemeProvider } from "@/components/ThemeProvider";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import AppShell from "@/components/layout/AppShell";
 
@@ -46,11 +46,21 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-export default function RootLayout({
+const isStaticExport =
+  process.env.NEXT_PUBLIC_IS_CAPACITOR === "true" ||
+  process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === "self-hosted";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let nonce: string | undefined;
+  if (!isStaticExport) {
+    const { headers } = await import("next/headers");
+    nonce = (await headers()).get("x-nonce") ?? undefined;
+  }
+
   return (
     <html
       lang="en"
@@ -63,6 +73,7 @@ export default function RootLayout({
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
+          nonce={nonce}
         >
           <QueryProvider>
             <AuthProvider>

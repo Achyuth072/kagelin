@@ -3,6 +3,7 @@ export interface CspOptions {
   mode?: "enforce" | "report-only";
   selfHosted?: boolean;
   nonce?: string;
+  staticFallback?: boolean;
   isDev?: boolean;
 }
 
@@ -44,11 +45,13 @@ export function contentSecurityPolicyHeader(options: CspOptions = {}): {
   const isDev = options.isDev ?? process.env.NODE_ENV === "development";
   const evalKeyword = isDev ? "'unsafe-eval'" : "'wasm-unsafe-eval'";
 
-  const scriptSrc = options.selfHosted
-    ? options.nonce
+  const scriptSrc = options.staticFallback
+    ? ["'self'", evalKeyword]
+    : options.nonce
       ? ["'self'", `'nonce-${options.nonce}'`, "'strict-dynamic'", evalKeyword]
-      : ["'self'", "'unsafe-inline'", evalKeyword]
-    : ["'self'", "'unsafe-inline'", evalKeyword, TURNSTILE];
+      : options.selfHosted
+        ? ["'self'", "'unsafe-inline'", evalKeyword]
+        : ["'self'", "'unsafe-inline'", evalKeyword, TURNSTILE];
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],

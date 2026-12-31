@@ -191,3 +191,50 @@ describe("updateSession guest cookie route scoping", () => {
     },
   );
 });
+
+describe("updateSession CSP nonce propagation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("preserves refreshed cookies, x-nonce, and CSP header when cookies.setAll() runs", async () => {
+    mockGetClaims.mockImplementation(async () => {
+      capturedSetAll!([
+        { name: "sb-x-auth-token", value: "REFRESHED", options: { path: "/" } },
+      ]);
+      return { data: { claims: { sub: "user-1" } }, error: null };
+    });
+
+    const res = await requestAdminMetrics();
+    const csp = res.headers.get("Content-Security-Policy");
+    const forwardedNonce = res.headers.get("x-middleware-request-x-nonce");
+
+    expect(res.status).toBe(200);
+    expect(res.cookies.get("sb-x-auth-token")?.value).toBe("REFRESHED");
+    expect(forwardedNonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    const scriptSrc = csp?.split("; ").find((d) => d.startsWith("script-src "));
+    expect(scriptSrc).toContain(`'nonce-${forwardedNonce}'`);
+    expect(scriptSrc).toContain("'strict-dynamic'");
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+  });
+
+  it("attaches per-request nonce CSP on guest and redirect responses", async () => {
+    const guestRes = await updateSession(
+      new NextRequest("http://localhost:3000/habits", {
+        headers: { cookie: "kanso_guest_mode=true" },
+      }),
+    );
+    const guestNonce = guestRes.headers.get("x-middleware-request-x-nonce");
+    expect(guestNonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(guestRes.headers.get("Content-Security-Policy")).toContain(
+      `'nonce-${guestNonce}'`,
+    );
+
+    mockGetClaims.mockResolvedValue({ data: null, error: null });
+    const redirectRes = await requestAdminMetrics();
+    expect(redirectRes.status).toBe(307);
+    const redirectCsp = redirectRes.headers.get("Content-Security-Policy");
+    expect(redirectCsp).toMatch(/'nonce-[A-Za-z0-9+/]{22}=='/);
+    expect(redirectCsp).not.toContain(`'nonce-${guestNonce}'`);
+  });
+});

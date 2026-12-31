@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contentSecurityPolicyHeader } from "@/lib/security/csp";
+import nextConfig from "../../../../next.config";
 
 const env = {
   supabaseUrl: "https://abcdefgh.supabase.co",
@@ -161,6 +162,47 @@ describe("contentSecurityPolicyHeader", () => {
     expect(scriptSrc).not.toContain("'unsafe-inline'");
     expect(scriptSrc).not.toContain("'unsafe-eval'");
   });
+
+  it("uses nonce + strict-dynamic without unsafe-inline for Cloud SSR when nonce is provided", () => {
+    const directiveMap = policy({
+      ...env,
+      nonce: "cloud-nonce-abc",
+      isDev: false,
+    });
+    const scriptSrc = directiveMap.get("script-src");
+
+    expect(scriptSrc).toEqual([
+      "'self'",
+      "'nonce-cloud-nonce-abc'",
+      "'strict-dynamic'",
+      "'wasm-unsafe-eval'",
+    ]);
+    expect(directiveMap.get("connect-src")).toContain(
+      "https://abcdefgh.supabase.co",
+    );
+  });
+
+  it("emits staticFallback script-src without unsafe-inline while preserving Cloud connect-src and report-only mode", () => {
+    const header = contentSecurityPolicyHeader({
+      ...env,
+      staticFallback: true,
+      mode: "report-only",
+      isDev: false,
+    });
+    const directiveMap = directives(header.value);
+
+    expect(header.key).toBe("Content-Security-Policy-Report-Only");
+    expect(directiveMap.get("script-src")).toEqual([
+      "'self'",
+      "'wasm-unsafe-eval'",
+    ]);
+    expect(directiveMap.get("connect-src")).toContain(
+      "https://abcdefgh.supabase.co",
+    );
+    expect(directiveMap.get("connect-src")).toContain(
+      "wss://abcdefgh.supabase.co",
+    );
+  });
 });
 
 describe("inline script hygiene", () => {
@@ -185,5 +227,57 @@ describe("inline script hygiene", () => {
 
     expect(html).toContain('<script src="/offline-theme.js"></script>');
     expect(html).toContain('<script src="/offline.js" defer></script>');
+  });
+
+  it("has zero app/**/loading.tsx files (preserves Firefox dynamic-streaming CSP compatibility)", () => {
+    const appDir = resolve(root, "app");
+    const loadingFiles: string[] = [];
+
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.name === "loading.tsx") {
+          loadingFiles.push(full);
+        }
+      }
+    };
+
+    walk(appDir);
+    expect(loadingFiles).toEqual([]);
+  });
+});
+
+describe("next.config.ts static-fallback CSP headers", () => {
+  it("omits CSP on /:path* and emits staticFallback CSP on matcher-excluded workers and static HTML/SVG", async () => {
+    const headerRules = await nextConfig.headers?.();
+    expect(headerRules).toBeDefined();
+
+    const catchAll = headerRules!.find((r) => r.source === "/:path*");
+    expect(catchAll).toBeDefined();
+    expect(
+      catchAll!.headers.some((h) =>
+        h.key.toLowerCase().startsWith("content-security-policy"),
+      ),
+    ).toBe(false);
+
+    for (const source of [
+      "/sw.js",
+      "/swe-worker-:hash.js",
+      "/:path*.html",
+      "/:path*.svg",
+    ]) {
+      const rule = headerRules!.find((r) => r.source === source);
+      expect(rule, `missing header rule for ${source}`).toBeDefined();
+      const csp = rule!.headers.find((h) =>
+        h.key.toLowerCase().startsWith("content-security-policy"),
+      );
+      expect(csp, `missing CSP header for ${source}`).toBeDefined();
+      const scriptSrc = directives(csp!.value).get("script-src");
+      expect(scriptSrc).toContain("'self'");
+      expect(scriptSrc).not.toContain("'unsafe-inline'");
+      expect(scriptSrc).not.toContain("'strict-dynamic'");
+    }
   });
 });

@@ -63,7 +63,7 @@ export default defineConfig({
       // written against Firefox's offline/navigation quirks (e.g.
       // offline-fallback.spec.ts) and isn't in scope here.
       name: "firefox",
-      testMatch: "sw-registers-firefox.spec.ts",
+      testMatch: ["sw-registers-firefox.spec.ts", "csp-stage2.spec.ts"],
       use: {
         ...devices["Desktop Firefox"],
         launchOptions: {

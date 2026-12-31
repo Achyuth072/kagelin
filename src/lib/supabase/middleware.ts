@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicyHeader } from "@/lib/security/csp";
 
 const GUEST_ROUTE_PREFIXES = [
   "/calendar",
@@ -20,12 +21,46 @@ function isGuestAllowedRoute(pathname: string): boolean {
   );
 }
 
-export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+function generateNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes));
+}
+
+export async function updateSession(
+  request: NextRequest,
+  nonce: string = generateNonce(),
+) {
+  const cspHeader = contentSecurityPolicyHeader({
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    mode: process.env.CSP_MODE === "report-only" ? "report-only" : undefined,
+    nonce,
+  });
+
+  const createForwardedHeaders = () => {
+    const headers = new Headers(request.headers);
+    headers.set("x-nonce", nonce);
+    headers.set(cspHeader.key, cspHeader.value);
+    return headers;
+  };
+
+  const createNextResponse = () =>
+    NextResponse.next({
+      request: {
+        headers: createForwardedHeaders(),
+      },
+    });
+
+  const withCsp = (response: NextResponse) => {
+    response.headers.set(cspHeader.key, cspHeader.value);
+    return response;
+  };
+
+  let supabaseResponse = createNextResponse();
 
   const isGuest = request.cookies.get("kanso_guest_mode")?.value === "true";
   if (isGuest && isGuestAllowedRoute(request.nextUrl.pathname)) {
-    return supabaseResponse;
+    return withCsp(supabaseResponse);
   }
 
   const supabase = createServerClient(
@@ -40,7 +75,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value),
           );
-          supabaseResponse = NextResponse.next({ request });
+          supabaseResponse = createNextResponse();
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
           );
@@ -98,7 +133,7 @@ export async function updateSession(request: NextRequest) {
       maxAge: 31536000,
       sameSite: "lax",
     });
-    return redirect;
+    return withCsp(redirect);
   }
 
   if (error && !isPublicRoute) {
@@ -109,16 +144,16 @@ export async function updateSession(request: NextRequest) {
       !error.status;
 
     if (isNetworkError) {
-      return supabaseResponse;
+      return withCsp(supabaseResponse);
     }
 
     await supabase.auth.signOut({ scope: "local" });
-    return redirectToLogin();
+    return withCsp(redirectToLogin());
   }
 
   if (!user && !isPublicRoute) {
-    return redirectToLogin();
+    return withCsp(redirectToLogin());
   }
 
-  return supabaseResponse;
+  return withCsp(supabaseResponse);
 }
