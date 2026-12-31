@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.61.4-preview.0",
+    "date": "2026-12-31",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Add per-request CSP nonces and strict-dynamic on Cloud SSR",
+        "Remove inline scripts and switch production CSP to wasm-unsafe-eval"
+      ],
+      "Fixed": [
+        "Include client instrumentation in static builds and align self-hosted CSP"
+      ]
+    }
+  },
+  {
     "version": "1.61.3",
     "date": "2026-12-31",
     "channel": "stable",
@@ -822,24 +836,6 @@
         "Align task/event icon rows, polish full subtask list, and keep split view open on nav",
         "Allow scrolling board past overlay drawer and keep 320px columns",
         "Align tasks split-view animation, unify card surfaces, and polish mobile task interactions"
-      ]
-    }
-  },
-  {
-    "version": "1.56.0-preview.1",
-    "date": "2026-12-03",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add calendar drag-to-timeblock from task rail with 15-min snapping and undo",
-        "Add collapsible calendar task rail and do_date 30m timeblock display",
-        "Add xl+ dual-sheet inspector for calendar events and tasks",
-        "Add customizable mobile left-swipe action",
-        "Add signup confirmation resend with cooldown and put GitHub OAuth first"
-      ],
-      "Fixed": [
-        "Polish calendar dual-sheet inspector, drag preview, and 4-day task rail",
-        "Address calendar timeblock review findings and thin calendar route"
       ]
     }
   }
