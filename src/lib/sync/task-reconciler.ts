@@ -12,6 +12,7 @@ import type { Task } from "@/lib/types/task";
 import { parseVTodo, type ParsedVTodo } from "@/lib/utils/ics-parser";
 import { resolveLWW } from "./conflict";
 import { withCollectionLock } from "./orchestrator";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface TaskReconcileResult {
   created: number;
@@ -232,7 +233,7 @@ export async function reconcileBoundProject(
 
       upsertRows.push(
         parsedVTodoToRow(parsed, {
-          id: existing?.id ?? crypto.randomUUID(),
+          id: existing?.id ?? randomUuid(),
           userId: externalCalendar.user_id,
           projectId,
           remoteCalendarId: externalCalendar.id,

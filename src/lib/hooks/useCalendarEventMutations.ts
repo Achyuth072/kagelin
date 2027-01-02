@@ -26,6 +26,7 @@ import type {
   UpdateCalendarEventInput,
   CalendarEvent,
 } from "@/lib/types/calendar-event";
+import { randomUuid } from "@/lib/utils/uuid";
 
 function collectUniqueEvents(
   snapshots: [readonly unknown[], CalendarEvent[] | undefined][],
@@ -57,7 +58,7 @@ export function useCreateCalendarEvent() {
         queryKey: ["calendar-events"],
       });
       const beforeEvents = collectUniqueEvents(beforeSnapshots);
-      const tempId = input._clientId || crypto.randomUUID();
+      const tempId = input._clientId || randomUuid();
       input._clientId = tempId;
       const now = new Date().toISOString();
 

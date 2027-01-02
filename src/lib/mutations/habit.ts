@@ -13,6 +13,7 @@ import {
   frequencyWindowDays,
   periodForFrequencyDays,
 } from "@/lib/utils/habit-frequency";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface CreateHabitInput {
   name: string;
@@ -135,7 +136,7 @@ export const habitMutations = {
     }
 
     return adapter.habits.createHabit({
-      id: input._clientId || crypto.randomUUID(),
+      id: input._clientId || randomUuid(),
       user_id: userId,
       ...habitData,
       sort_order: nextSortOrder,
@@ -277,7 +278,7 @@ export const habitMutations = {
         value: number;
         notes?: string | null;
       } = {
-        id: existingId ?? crypto.randomUUID(),
+        id: existingId ?? randomUuid(),
         habit_id: habitId,
         date,
         value,
@@ -360,7 +361,7 @@ export const habitMutations = {
       for (const date of dates) {
         const existingId = existingMap.get(`${habitId}:${date}`);
         payloads.push({
-          id: existingId ?? crypto.randomUUID(),
+          id: existingId ?? randomUuid(),
           habit_id: habitId,
           date,
           value: ENTRY_VALUE_REST,

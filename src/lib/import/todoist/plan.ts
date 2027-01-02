@@ -8,6 +8,7 @@ import {
   type ParseTodoistResult,
   type TodoistRow,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export type TodoistProjectStatus = "inbox" | "new" | "merged";
 
@@ -378,7 +379,7 @@ export function buildTodoistImportPlan(
         "list",
       color: PROJECT_COLORS[paletteIndex % PROJECT_COLORS.length].hex,
       existingProjectId,
-      ...(status === "new" ? { clientId: crypto.randomUUID() } : {}),
+      ...(status === "new" ? { clientId: randomUuid() } : {}),
       tasks: kept,
       duplicatesSkipped,
       parentRedirects,

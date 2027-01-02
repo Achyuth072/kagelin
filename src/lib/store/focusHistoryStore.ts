@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { randomUuid } from "@/lib/utils/uuid";
 
 interface FocusSession {
   id: string;
@@ -27,7 +28,7 @@ export const useFocusHistoryStore = create<FocusHistoryState>()(
             ...state.sessions,
             {
               ...session,
-              id: crypto.randomUUID(),
+              id: randomUuid(),
             },
           ],
         })),

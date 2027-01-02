@@ -1,4 +1,5 @@
 import ICAL from "ical.js";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface VEventPatch {
   uid?: string;
@@ -59,7 +60,7 @@ function createFreshCalendar(
   root.updatePropertyWithValue("prodid", "-//Kagelin//CalDAV//EN");
 
   const item = new ICAL.Component([componentType, [], []]);
-  item.updatePropertyWithValue("uid", uid ?? crypto.randomUUID());
+  item.updatePropertyWithValue("uid", uid ?? randomUuid());
   root.addSubcomponent(item);
   return { root, item };
 }
@@ -79,7 +80,7 @@ function parseOrCreateCalendar(
     return { root, item: existing };
   }
   const item = new ICAL.Component([componentType, [], []]);
-  item.updatePropertyWithValue("uid", uid ?? crypto.randomUUID());
+  item.updatePropertyWithValue("uid", uid ?? randomUuid());
   root.addSubcomponent(item);
   return { root, item };
 }

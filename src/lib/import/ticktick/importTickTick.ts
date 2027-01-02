@@ -7,6 +7,7 @@ import type {
   ParentRedirect,
   ExecuteTickTickImportOptions,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export function chunkArray<T>(items: T[], chunkSize = 100): T[][] {
   if (items.length === 0) return [];
@@ -154,7 +155,7 @@ export async function executeTickTickImport(
         const createdProject = await projectMutations.create({
           name: project.name,
           color: project.color,
-          _clientId: project.clientId ?? crypto.randomUUID(),
+          _clientId: project.clientId ?? randomUuid(),
         });
         projectId = createdProject.id;
         createdProjectIds.push(createdProject.id);
@@ -165,7 +166,7 @@ export async function executeTickTickImport(
         Boolean(task.tempParentId),
       );
 
-      const rootClientIds = roots.map(() => crypto.randomUUID());
+      const rootClientIds = roots.map(() => randomUuid());
       const rootInputs = roots.map((task, index) => ({
         content: task.content,
         description: task.description ?? undefined,
@@ -230,7 +231,7 @@ export async function executeTickTickImport(
             completed_at: task.completedAt ?? undefined,
             day_order: task.dayOrder,
             created_at: task.createdAt ?? undefined,
-            _clientId: crypto.randomUUID(),
+            _clientId: randomUuid(),
           };
         });
 

@@ -1,4 +1,5 @@
 import { recordDiagnosticError } from "@/lib/errors/diagnostics";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export type TelemetryConsent = "granted" | "denied" | "unprompted";
 
@@ -131,7 +132,7 @@ export function setTelemetryConsent(status: "granted" | "denied"): void {
       cachedDeviceId = null;
     } else if (status === "granted") {
       const existingId = localStorage.getItem(TELEMETRY_DEVICE_ID_KEY);
-      cachedDeviceId = existingId ?? crypto.randomUUID();
+      cachedDeviceId = existingId ?? randomUuid();
       if (!existingId) {
         localStorage.setItem(TELEMETRY_DEVICE_ID_KEY, cachedDeviceId);
       }
@@ -195,7 +196,7 @@ export function getOrCreateDeviceId(): string | null {
   try {
     let deviceId = localStorage.getItem(TELEMETRY_DEVICE_ID_KEY);
     if (!deviceId) {
-      deviceId = crypto.randomUUID();
+      deviceId = randomUuid();
       localStorage.setItem(TELEMETRY_DEVICE_ID_KEY, deviceId);
     }
     cachedDeviceId = deviceId;

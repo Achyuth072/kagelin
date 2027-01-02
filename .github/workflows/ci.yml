@@ -24,9 +24,11 @@ jobs:
           node-version: "24"
           cache: "npm"
 
-      - run: npm ci
-        env:
-          HUSKY: 0
+      - run: npm ci --ignore-scripts
+
+      - run: npm run copy-wasm
+
+      - run: npm audit signatures
 
       - run: npm run validate
         env:
@@ -42,9 +44,9 @@ jobs:
           node-version: "24"
           cache: "npm"
 
-      - run: npm ci
-        env:
-          HUSKY: 0
+      - run: npm ci --ignore-scripts
+
+      - run: npm run copy-wasm
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -54,6 +56,18 @@ jobs:
             next-${{ hashFiles('package-lock.json') }}-
 
       - run: npm run build
+
+      - name: Build self-hosted static export
+        run: npm run build:selfhosted
+
+      - name: Verify Capacitor static export
+        run: |
+          TMP_CAP=$(mktemp -d)
+          trap 'rm -rf "$TMP_CAP"' EXIT
+          cp -r app src public instrumentation-client.ts package.json next.config.ts tsconfig.json postcss.config.js components.json "$TMP_CAP/"
+          ln -s "$PWD/node_modules" "$TMP_CAP/node_modules"
+          rm -rf "$TMP_CAP/app/api" "$TMP_CAP/app/auth/callback" "$TMP_CAP/app/admin"
+          (cd "$TMP_CAP" && NEXT_PUBLIC_IS_CAPACITOR=true npx next build --webpack)
 
   docker-smoke:
     runs-on: ubuntu-latest

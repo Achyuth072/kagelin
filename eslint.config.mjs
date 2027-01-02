@@ -240,6 +240,23 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": "off",
     },
   },
+  // Client code must not call crypto.randomUUID() directly because browsers
+  // omit it in non-secure HTTP contexts (e.g. self-hosted Docker over LAN IP).
+  {
+    files: ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+    ignores: ["src/server/**", "app/api/**", "src/lib/utils/uuid.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "crypto",
+          property: "randomUUID",
+          message:
+            "Use randomUuid() from '@/lib/utils/uuid' instead — crypto.randomUUID() is unavailable in non-secure HTTP contexts (#342).",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

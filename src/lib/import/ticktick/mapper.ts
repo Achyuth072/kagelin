@@ -1,6 +1,7 @@
 import { extractChecklistItems } from "./parser";
 import { parseTickTickRecurrence } from "./recurrence";
 import type { RawTickTickRow, MappedTickTickTask } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 // TickTick encodes priorities as 0 (None), 1 (Low), 3 (Med), 5 (High), inverted from Kagelin's 1-4 scale.
 export function mapPriority(priorityStr?: string | null): 1 | 2 | 3 | 4 {
@@ -64,7 +65,7 @@ export function mapTickTickTasks(rows: RawTickTickRow[]): MappedTickTickTask[] {
 
   for (const row of rows) {
     rowByTaskId.set(row.taskId, row);
-    tempIdByTaskId.set(row.taskId, crypto.randomUUID());
+    tempIdByTaskId.set(row.taskId, randomUuid());
   }
 
   const mappedTasks: MappedTickTickTask[] = [];
@@ -171,7 +172,7 @@ export function mapTickTickTasks(rows: RawTickTickRow[]): MappedTickTickTask[] {
 
       extractedSteps.forEach((step, stepIdx) => {
         mappedTasks.push({
-          tempId: crypto.randomUUID(),
+          tempId: randomUuid(),
           tempParentId: tempId,
           originalTaskId: `${row.taskId}:step:${stepIdx}`,
           originalParentId: row.taskId,

@@ -4,6 +4,7 @@ import {
   type MicrosoftTasksDataset,
 } from "./types";
 import { chunkArray } from "./executor";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface FetchMicrosoftTasksOptions {
   /**
@@ -416,7 +417,7 @@ export async function fetchMicrosoftTasksDataset(
         const taskId =
           typeof item.id === "string" && item.id.trim()
             ? item.id.trim()
-            : crypto.randomUUID();
+            : randomUuid();
 
         const title =
           typeof item.title === "string" ? item.title : "Untitled Task";
@@ -538,7 +539,7 @@ export async function fetchMicrosoftTasksDataset(
           const task = batch[idx];
           if (task && resp.status === 200 && Array.isArray(resp.body?.value)) {
             task.checklistItems = resp.body.value.map((item) => ({
-              id: item.id || crypto.randomUUID(),
+              id: item.id || randomUuid(),
               displayName: item.displayName || "",
               isChecked: item.isChecked === true,
               createdDateTime: item.createdDateTime,

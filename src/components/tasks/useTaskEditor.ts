@@ -31,6 +31,7 @@ import type {
   TaskEditorState,
   TaskFormValues,
 } from "@/lib/types/task-view";
+import { randomUuid } from "@/lib/utils/uuid";
 
 function toIsoString(
   date: Date | string | null | undefined,
@@ -296,7 +297,7 @@ export function useTaskEditor({
             ? nlpDraft.date
             : data.do_date;
 
-        const clientId = crypto.randomUUID();
+        const clientId = randomUuid();
         const resolvedDayPart =
           data.day_part !== undefined
             ? data.day_part

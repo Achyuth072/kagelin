@@ -1,5 +1,6 @@
 import { get, set } from "idb-keyval";
 import { getDataAdapter } from "@/lib/data";
+import { randomUuid } from "@/lib/utils/uuid";
 
 // Guests persist to their own IndexedDB key rather than the localStorage hot
 // blob (mock-store), so a multi-hundred-KB raw parse doesn't get re-serialized
@@ -38,7 +39,7 @@ export async function persistImportSource(
   if (!userId) throw new Error("Not authenticated");
 
   await adapter.habits.createHabitImport({
-    id: crypto.randomUUID(),
+    id: randomUuid(),
     user_id: userId,
     source_app: payload.source_app,
     file_name: payload.file_name,

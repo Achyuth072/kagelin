@@ -116,6 +116,7 @@ import { matchVaultMetadata } from "@/lib/vault/search";
 import { createStandaloneNote } from "@/lib/vault/standalone";
 import type { VaultFileMeta } from "@/lib/vault/types";
 import { parseNoteDescriptor } from "@/components/notes/NotesList";
+import { randomUuid } from "@/lib/utils/uuid";
 
 interface CommandMenuProps {
   open: boolean;
@@ -732,7 +733,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     if (!stagedBulkPaste || stagedBulkPaste.items.length === 0) return;
     const labelAttachments: Array<{ taskId: string; names: string[] }> = [];
     const payloads = stagedBulkPaste.items.map((item) => {
-      const clientId = crypto.randomUUID();
+      const clientId = randomUuid();
       if (item.parsed.labels.length > 0) {
         labelAttachments.push({ taskId: clientId, names: item.parsed.labels });
       }
@@ -771,7 +772,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       projects,
       dismissedKeys: dismissedQuickCaptureKeys,
     });
-    const clientId = crypto.randomUUID();
+    const clientId = randomUuid();
     if (parsed.labels.length > 0) {
       createTask.mutate(buildQuickTaskCreateInput(parsed, clientId), {
         onSuccess: () => {

@@ -16,6 +16,7 @@ import {
   type CreateProjectInput,
   type UpdateProjectInput,
 } from "@/lib/mutations/project";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export function useCreateProject() {
   const queryClient = useQueryClient();
@@ -30,7 +31,7 @@ export function useCreateProject() {
     ) => {
       await queryClient.cancelQueries({ queryKey: ["projects"] });
 
-      const clientId = newProject._clientId || crypto.randomUUID();
+      const clientId = newProject._clientId || randomUuid();
       newProject._clientId = clientId;
       const now = new Date().toISOString();
 

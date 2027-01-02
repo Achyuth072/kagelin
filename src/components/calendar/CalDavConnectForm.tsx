@@ -34,6 +34,7 @@ import type {
   DiscoveredCalendar,
 } from "@/lib/types/external-calendar";
 import { cn } from "@/lib/utils";
+import { randomUuid } from "@/lib/utils/uuid";
 
 type PresetId = "icloud" | "fastmail" | "nextcloud" | "radicale" | "custom";
 
@@ -246,7 +247,7 @@ export function CalDavConnectForm({
 
         if (sel.syncEvents) {
           await upsertExternalCalendar.mutateAsync({
-            id: crypto.randomUUID(),
+            id: randomUuid(),
             user_id: userId,
             provider: activePreset.apiProvider,
             name: col.displayName,
@@ -271,7 +272,7 @@ export function CalDavConnectForm({
             linkedProjectId = created.id;
           }
           await upsertExternalCalendar.mutateAsync({
-            id: crypto.randomUUID(),
+            id: randomUuid(),
             user_id: userId,
             provider: activePreset.apiProvider,
             name: col.displayName,

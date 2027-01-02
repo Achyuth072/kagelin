@@ -15,6 +15,7 @@ import {
   type RemoteEvent,
 } from "./adapter-interface";
 import { computePullMutations, type PullMutations } from "./pull-merge";
+import { randomUuid } from "@/lib/utils/uuid";
 
 function describeSyncError(e: unknown): string {
   if (isContentKeyUnavailableError(e)) {
@@ -332,7 +333,7 @@ export async function applyPullMutations(
       if (!match) {
         rows.push({
           ...item,
-          id: crypto.randomUUID(),
+          id: randomUuid(),
           user_id: calendar.user_id,
           remote_calendar_id: calendar.id,
         });

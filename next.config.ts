@@ -52,6 +52,15 @@ const nextConfig: NextConfig = {
     ? {}
     : {
         async headers() {
+          const staticFallbackCsp = contentSecurityPolicyHeader({
+            supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+            mode:
+              process.env.CSP_MODE === "report-only"
+                ? "report-only"
+                : undefined,
+            staticFallback: true,
+          });
+
           return [
             {
               source: "/:path*",
@@ -66,14 +75,23 @@ const nextConfig: NextConfig = {
                       },
                     ]
                   : []),
-                contentSecurityPolicyHeader({
-                  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
-                  mode:
-                    process.env.CSP_MODE === "report-only"
-                      ? "report-only"
-                      : undefined,
-                }),
               ],
+            },
+            {
+              source: "/sw.js",
+              headers: [staticFallbackCsp],
+            },
+            {
+              source: "/swe-worker-:hash.js",
+              headers: [staticFallbackCsp],
+            },
+            {
+              source: "/:path*.html",
+              headers: [staticFallbackCsp],
+            },
+            {
+              source: "/:path*.svg",
+              headers: [staticFallbackCsp],
             },
             {
               source: "/changelog.json",

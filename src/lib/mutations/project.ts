@@ -2,6 +2,7 @@ import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { Project } from "@/lib/types/task";
 import { enqueueTaskTombstones } from "./task";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface CreateProjectInput {
   name: string;
@@ -46,7 +47,7 @@ export const projectMutations = {
     if (!userId) throw new Error("Not authenticated");
 
     return adapter.tasks.createProject({
-      id: input._clientId || crypto.randomUUID(),
+      id: input._clientId || randomUuid(),
       user_id: userId,
       name: input.name,
       color: input.color,

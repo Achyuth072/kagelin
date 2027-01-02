@@ -8,6 +8,7 @@ import {
   type ExistingWorkspace,
   type ParentRedirect,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 const INBOX_KEY = "__inbox__";
 
@@ -231,7 +232,7 @@ export function planGoogleTasksImport(
       status,
       color: PROJECT_COLORS[paletteIndex % PROJECT_COLORS.length].hex,
       existingProjectId,
-      ...(status === "new" ? { clientId: crypto.randomUUID() } : {}),
+      ...(status === "new" ? { clientId: randomUuid() } : {}),
       tasks: keptTasks,
       duplicatesSkipped,
       parentRedirects,

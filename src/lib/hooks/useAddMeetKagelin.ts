@@ -12,13 +12,14 @@ import {
 import { handleMutationError } from "@/lib/utils/mutation-error";
 import { runAfterModalBack } from "@/lib/hooks/useBackNavigation";
 import type { Project } from "@/lib/types/task";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export async function addMeetKagelinProject(options?: {
   projectClientId?: string;
 }): Promise<Project> {
   const project = await projectMutations.create({
     ...MEET_KAGELIN_PROJECT,
-    _clientId: options?.projectClientId ?? crypto.randomUUID(),
+    _clientId: options?.projectClientId ?? randomUuid(),
   });
   const today = new Date();
   const createdTaskIds: string[] = [];
@@ -54,7 +55,7 @@ export async function addMeetKagelinProject(options?: {
 let pendingProjectClientId: string | null = null;
 
 function getOrCreatePendingProjectClientId(): string {
-  pendingProjectClientId ??= crypto.randomUUID();
+  pendingProjectClientId ??= randomUuid();
   return pendingProjectClientId;
 }
 

@@ -46,45 +46,34 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-export default function RootLayout({
+const isStaticExport =
+  process.env.NEXT_PUBLIC_IS_CAPACITOR === "true" ||
+  process.env.NEXT_PUBLIC_DEPLOYMENT_MODE === "self-hosted";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let nonce: string | undefined;
+  if (!isStaticExport) {
+    const { headers } = await import("next/headers");
+    nonce = (await headers()).get("x-nonce") ?? undefined;
+  }
+
   return (
     <html
       lang="en"
       className={`${inter.variable} ${jetbrains.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var storage = localStorage.getItem('kanso-ui-state');
-                  if (storage) {
-                    var parsed = JSON.parse(storage);
-                    if (parsed && parsed.state) {
-                      var state = parsed.state;
-                      if (state.viewMode) {
-                        document.documentElement.setAttribute('data-view-mode', state.viewMode);
-                      }
-                    }
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
-      </head>
       <body className="font-sans antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
+          nonce={nonce}
         >
           <QueryProvider>
             <AuthProvider>

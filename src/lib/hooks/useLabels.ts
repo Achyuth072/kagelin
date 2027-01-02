@@ -11,6 +11,7 @@ import {
   isContentKeyUnavailableError,
 } from "@/lib/supabase/wrapClient";
 import { handleMutationError } from "@/lib/utils/mutation-error";
+import { randomUuid } from "@/lib/utils/uuid";
 
 const DEFAULT_LABEL_COLOR = "#D0BCFF";
 
@@ -74,7 +75,7 @@ export function useAttachTaskLabels() {
           let labelId = byLowerName.get(key);
           if (!labelId) {
             const created = mockStore.addLabel({
-              id: crypto.randomUUID(),
+              id: randomUuid(),
               name,
               color: DEFAULT_LABEL_COLOR,
             });
@@ -108,7 +109,7 @@ export function useAttachTaskLabels() {
 
         for (const name of missingNames) {
           const created = await adapter.tasks.createLabel({
-            id: crypto.randomUUID(),
+            id: randomUuid(),
             user_id: userId,
             name,
             color: DEFAULT_LABEL_COLOR,

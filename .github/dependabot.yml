@@ -5,6 +5,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 10
     groups:
       minor-and-patch:

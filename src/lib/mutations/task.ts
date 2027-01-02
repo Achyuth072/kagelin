@@ -10,6 +10,7 @@ import { applyTaskCrudTransition } from "@/lib/sync/crud-state";
 import { notifyLocalEdit } from "@/lib/sync/sync-scheduler";
 import { resolvePostponementPatch } from "@/lib/utils/postpone";
 import { resolveTaskDayPart, syncDayPartWrite } from "@/lib/utils/day-part";
+import { randomUuid } from "@/lib/utils/uuid";
 
 async function getBoundVtodoCalendarMap(
   adapter: ReturnType<typeof getDataAdapter>,
@@ -140,7 +141,7 @@ export const taskMutations = {
           project_id: input.project_id || null,
           parent_id: input.parent_id || null,
           recurrence: input.recurrence || null,
-          recurring_series_id: input.recurrence ? crypto.randomUUID() : null,
+          recurring_series_id: input.recurrence ? randomUuid() : null,
           reminder_days: input.reminder_days ?? 127,
           is_completed: input.is_completed ?? false,
           completed_at: input.completed_at || null,
@@ -174,7 +175,7 @@ export const taskMutations = {
           : undefined;
       if (boundCalId) touchedBound = true;
       return {
-        id: input._clientId || crypto.randomUUID(),
+        id: input._clientId || randomUuid(),
         user_id: userId,
         content: input.content,
         description: input.description || null,
@@ -190,7 +191,7 @@ export const taskMutations = {
         project_id: input.project_id || null,
         parent_id: input.parent_id || null,
         recurrence: input.recurrence || null,
-        recurring_series_id: input.recurrence ? crypto.randomUUID() : null,
+        recurring_series_id: input.recurrence ? randomUuid() : null,
         reminder_days: input.reminder_days ?? 127,
         is_completed: input.is_completed ?? false,
         completed_at: input.completed_at || null,
@@ -202,7 +203,7 @@ export const taskMutations = {
         ...(boundCalId
           ? {
               remote_calendar_id: boundCalId,
-              ics_uid: crypto.randomUUID(),
+              ics_uid: randomUuid(),
               sync_state: "pending_create" as const,
             }
           : {}),
@@ -273,7 +274,7 @@ export const taskMutations = {
         // Self-heal: generate series id if parent lacks one (legacy row)
         let seriesId = updatedTask.recurring_series_id;
         if (!seriesId) {
-          seriesId = crypto.randomUUID();
+          seriesId = randomUuid();
           mockStore.updateTask(id, { recurring_series_id: seriesId });
           updatedTask.recurring_series_id = seriesId;
         }
@@ -336,7 +337,7 @@ export const taskMutations = {
     // version increments once and matches the returned row.
     const seriesId =
       is_completed && recurrenceRule
-        ? (currentTask.recurring_series_id ?? crypto.randomUUID())
+        ? (currentTask.recurring_series_id ?? randomUuid())
         : currentTask.recurring_series_id;
 
     const syncUpdates: Record<string, unknown> = {};
@@ -405,7 +406,7 @@ export const taskMutations = {
 
         try {
           newRecurringTask = await adapter.tasks.createTask({
-            id: crypto.randomUUID(),
+            id: randomUuid(),
             user_id: currentTask.user_id,
             project_id: currentTask.project_id,
             content: currentTask.content,
@@ -457,7 +458,7 @@ export const taskMutations = {
       }
 
       if (updates.recurrence && !existing.recurring_series_id) {
-        updates.recurring_series_id = crypto.randomUUID();
+        updates.recurring_series_id = randomUuid();
       }
 
       const postponePatch = resolvePostponementPatch(existing, updates);
@@ -497,7 +498,7 @@ export const taskMutations = {
     }
 
     if (updates.recurrence && current && !current.recurring_series_id) {
-      updates.recurring_series_id = crypto.randomUUID();
+      updates.recurring_series_id = randomUuid();
     }
 
     const syncUpdates: Record<string, unknown> = { ...updates };
@@ -536,7 +537,7 @@ export const taskMutations = {
           syncUpdates.remote_calendar_id = destCalId;
           syncUpdates.remote_id = null;
           syncUpdates.etag = null;
-          syncUpdates.ics_uid = crypto.randomUUID();
+          syncUpdates.ics_uid = randomUuid();
           syncUpdates.sync_state = "pending_create";
           shouldNotifySync = true;
         } else if (current.remote_calendar_id) {
@@ -713,7 +714,7 @@ export const taskMutations = {
             remote_calendar_id: destCalId,
             remote_id: null,
             etag: null,
-            ics_uid: crypto.randomUUID(),
+            ics_uid: randomUuid(),
             sync_state: "pending_create",
           });
           shouldNotifySync = true;
@@ -873,7 +874,7 @@ export const taskMutations = {
     const nextDayOrder = (await adapter.tasks.getMaxDayOrder(userId)) + 1;
 
     const duplicatedTask = await adapter.tasks.createTask({
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       user_id: userId,
       ...toDuplicatePayload(sourceTask, sourceTask.parent_id || null),
       ...overrides,
@@ -886,7 +887,7 @@ export const taskMutations = {
     ) => {
       for (const { subtask, children } of trees) {
         const newSubtask = await adapter.tasks.createTask({
-          id: crypto.randomUUID(),
+          id: randomUuid(),
           user_id: userId,
           ...toDuplicatePayload(subtask, newParentId),
           day_order: subtask.day_order ?? 0,

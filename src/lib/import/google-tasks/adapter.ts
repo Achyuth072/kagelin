@@ -3,6 +3,7 @@ import {
   type GoogleTaskResource,
   type GoogleTasksDataset,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface FetchGoogleTasksOptions {
   baseUrl?: string;
@@ -305,7 +306,7 @@ export async function fetchGoogleTasksDataset(
         const taskId =
           typeof item.id === "string" && item.id.trim()
             ? item.id.trim()
-            : crypto.randomUUID();
+            : randomUuid();
 
         tasks.push({
           id: taskId,

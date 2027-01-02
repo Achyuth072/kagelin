@@ -3,6 +3,7 @@ import {
   type GoogleTaskListResource,
   type GoogleTaskResource,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export function parseTakeoutJson(jsonContent: string): GoogleTasksDataset {
   let cleanContent = jsonContent;
@@ -55,7 +56,7 @@ export function parseTakeoutJson(jsonContent: string): GoogleTasksDataset {
 
     const listId = isDefault
       ? "@default"
-      : rawId || rawName || rawTitle || crypto.randomUUID();
+      : rawId || rawName || rawTitle || randomUuid();
 
     let title = rawTitle || rawName;
     if (isDefault) {
@@ -85,7 +86,7 @@ export function parseTakeoutJson(jsonContent: string): GoogleTasksDataset {
       const taskId =
         typeof itemObj.id === "string" && itemObj.id.trim()
           ? itemObj.id.trim()
-          : crypto.randomUUID();
+          : randomUuid();
 
       const taskTitle = typeof itemObj.title === "string" ? itemObj.title : "";
 

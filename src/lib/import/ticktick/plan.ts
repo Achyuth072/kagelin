@@ -7,6 +7,7 @@ import type {
   ParentRedirect,
   PlanTickTickImportOptions,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 const INBOX_KEY = "inbox";
 
@@ -357,7 +358,7 @@ export function planTickTickImport(
       status,
       isInbox: group.isInbox,
       existingProjectId,
-      ...(status === "new" ? { clientId: crypto.randomUUID() } : {}),
+      ...(status === "new" ? { clientId: randomUuid() } : {}),
       color: assignedColor,
       tasks: [...keptRoots, ...keptSteps],
       duplicatesSkipped,
