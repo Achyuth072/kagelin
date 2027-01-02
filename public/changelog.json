@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.61.4",
+    "date": "2027-01-02",
+    "channel": "stable",
+    "sections": {
+      "Added": [
+        "Verifiable Sigstore build provenance for Docker images"
+      ],
+      "Improved": [
+        "Stricter per-request CSP protection on Cloud and self-hosted"
+      ],
+      "Fixed": [
+        "Creating items over HTTP LAN when randomUUID is unavailable"
+      ]
+    }
+  },
+  {
     "version": "1.61.4-preview.1",
     "date": "2027-01-02",
     "channel": "preview",
@@ -810,24 +826,6 @@
       ],
       "Fixed": [
         "Address mobile compact habits review findings"
-      ]
-    }
-  },
-  {
-    "version": "1.56.0-preview.3",
-    "date": "2026-12-04",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Add mobile thumb-zone temporal preset chips to TaskSheet",
-        "Guest offline-first mutations and sidebar queue counter",
-        "Support multi-line quick-capture paste in Command Menu",
-        "Support multi-line checklist paste in steps and task editor",
-        "Live j/k inspector sync, 220ms completion settle, and non-selectable toasts"
-      ],
-      "Fixed": [
-        "Enforce 44px mobile preset touch targets, 500-char paste limit, and review cleanups",
-        "Update checkbox styles for tasks"
       ]
     }
   }
