@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.62.0-preview.0",
+    "date": "2027-01-02",
+    "channel": "preview",
+    "sections": {
+      "Added": [
+        "Upgrade Close-the-Day closure to full-canvas rest, folio receipt, and matte pill",
+        "Add Close-the-Day closure feel and persisted post-close state"
+      ],
+      "Improved": [
+        "Lazy-load AppShell on bare routes, scope React Compiler/cpus to prod, allow 127.0.0.1 HMR"
+      ],
+      "Fixed": [
+        "Surface post-close today tasks, fix Ctrl+K Escape, dedupe closed heading, and raise mobile CTAs"
+      ]
+    }
+  },
+  {
     "version": "1.61.4",
     "date": "2027-01-02",
     "channel": "stable",
@@ -804,28 +821,6 @@
       ],
       "Fixed": [
         "Update ProjectChip styles for improved visual consistency"
-      ]
-    }
-  },
-  {
-    "version": "1.56.0-preview.4",
-    "date": "2026-12-04",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Improve mobile compact row ergonomics and unify insights sheet tap",
-        "Add mobile summary strip, pending filter, and sticky timeline header",
-        "Add dual-sheet habit inspector with URL reflection and docs",
-        "Add docked habits context rail and >=1280px compact split slot",
-        "Adaptive 7d/14d/21d rolling horizon in compact habits ledger",
-        "Align task checkbox and habit controls with DESIGN.md ink weight and touch targets",
-        "Typography sweep, task temporal dimming, and warm paper contrast pass"
-      ],
-      "Improved": [
-        "Address habits compact layout review findings"
-      ],
-      "Fixed": [
-        "Address mobile compact habits review findings"
       ]
     }
   }
