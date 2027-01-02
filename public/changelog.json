@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.61.4-preview.1",
+    "date": "2027-01-02",
+    "channel": "preview",
+    "sections": {
+      "Fixed": [
+        "Fall back to crypto.getRandomValues when crypto.randomUUID is unavailable (#342)"
+      ]
+    }
+  },
+  {
     "version": "1.61.4-preview.0",
     "date": "2026-12-31",
     "channel": "preview",
@@ -818,24 +828,6 @@
       "Fixed": [
         "Enforce 44px mobile preset touch targets, 500-char paste limit, and review cleanups",
         "Update checkbox styles for tasks"
-      ]
-    }
-  },
-  {
-    "version": "1.56.0-preview.2",
-    "date": "2026-12-03",
-    "channel": "preview",
-    "sections": {
-      "Added": [
-        "Polish task cards, inline subtasks, board layout, mobile focus swipe, and day context rail"
-      ],
-      "Improved": [
-        "Address tasks polish code review, add warning tokens, and update docs"
-      ],
-      "Fixed": [
-        "Align task/event icon rows, polish full subtask list, and keep split view open on nav",
-        "Allow scrolling board past overlay drawer and keep 320px columns",
-        "Align tasks split-view animation, unify card surfaces, and polish mobile task interactions"
       ]
     }
   }
