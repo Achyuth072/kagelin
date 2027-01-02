@@ -33,7 +33,7 @@ Test only against instances and accounts you own.
 - **Cloud E2EE & key lifecycle:** flaws in `XChaCha20-Poly1305` encryption, row-bound AAD, Argon2id key derivation, key wrapping/rotation, or lock/sign-out key purge.
 - **Auth, authorization & isolation:** Postgres RLS bypasses, unintended RPC `EXECUTE` grants, or self-hosted session/CSRF/password-auth flaws.
 - **Proxies, SSRF & parsers:** SSRF or DNS-rebinding bypasses in WebDAV, CalDAV, Web Push, or webhook dispatch; XML parser abuse; stream/redirect cap bypasses.
-- **Client & Service Worker:** XSS, CSP bypasses (especially self-hosted nonce-based CSP), or Service Worker open redirects and cache leakage.
+- **Client & Service Worker:** XSS, CSP bypasses (especially Cloud and self-hosted nonce-based CSP), or Service Worker open redirects and cache leakage.
 
 ### Out of Scope / Documented Tradeoffs
 

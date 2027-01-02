@@ -50,11 +50,16 @@ describe("ActivityHeatmap", () => {
   });
 
   it("should render ActivityCalendar when data loaded", () => {
+    const today = new Date();
     const mockData = Array.from({ length: 365 }, (_, i) => {
-      const date = new Date(2026, 0, 1);
-      date.setDate(date.getDate() + i);
+      const date = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() - (364 - i),
+      );
+      const formatted = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
       return {
-        date: date.toISOString().split("T")[0],
+        date: formatted,
         combined: Math.random() * 10,
         focus: Math.random() * 5,
         tasks: Math.floor(Math.random() * 5),
