@@ -257,7 +257,7 @@ function DailyBriefStripView({
           }}
           className={cn(
             PILL_CLASS,
-            isDayClosed && "border-brand/30 bg-brand/5",
+            isDayClosed && "bg-secondary border-border-strong",
           )}
         >
           {isDayClosed ? (

@@ -555,6 +555,8 @@ describe("DailyBriefStrip", () => {
 
     const settledPill = screen.getByRole("button", { name: "Day closed" });
     expect(settledPill).toBeInTheDocument();
+    expect(settledPill).toHaveClass("bg-secondary", "border-border-strong");
+    expect(settledPill).not.toHaveClass("bg-brand/5");
 
     fireEvent.click(settledPill);
     expect(useUiStore.getState().dayCutOpen).toBe(true);
