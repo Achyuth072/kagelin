@@ -22,6 +22,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getDataAdapter } from "@/lib/data";
 import { mockStore } from "@/lib/mock/mock-store";
 import type { ImportProgress } from "@/lib/import/progress";
+import { randomUuid } from "@/lib/utils/uuid";
 
 const ENTRY_CHUNK_SIZE = 500;
 
@@ -142,7 +143,7 @@ export function useUhabitsImport() {
         const remapped = entries
           .filter((e) => habitIdMap.has(e.habit_id))
           .map((e) => ({
-            id: crypto.randomUUID(),
+            id: randomUuid(),
             habit_id: habitIdMap.get(e.habit_id)!,
             date: e.date,
             value: e.value,

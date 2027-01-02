@@ -1,6 +1,7 @@
 import type { TodoistRow } from "./types";
 import { parseTodoistDateAndRecurrence } from "./recurrence";
 import type { RecurrenceRule } from "@/lib/utils/recurrence";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface MappedTodoistTask {
   tempId: string;
@@ -68,7 +69,7 @@ export function mapTodoistRowsToKagelin(
     }
 
     if (row.type === "task") {
-      const tempId = crypto.randomUUID();
+      const tempId = randomUuid();
       const rawIndent = Number.isFinite(row.indent)
         ? Math.trunc(row.indent)
         : 1;

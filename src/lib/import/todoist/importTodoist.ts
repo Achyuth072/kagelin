@@ -16,6 +16,7 @@ import { projectMutations } from "@/lib/mutations/project";
 import { persistImportSource } from "@/lib/mutations/importSource";
 import type { ImportProgress } from "@/lib/import/progress";
 import type { Task } from "@/lib/types/task";
+import { randomUuid } from "@/lib/utils/uuid";
 
 const GUEST_MODE_KEY = "kanso_guest_mode";
 
@@ -133,7 +134,7 @@ async function createMappedTasks(
   const subtasks = tasks.filter((task) => task.tempParentId);
 
   // Client-generated ids keep the mapping to the source rows.
-  const rootClientIds = roots.map(() => crypto.randomUUID());
+  const rootClientIds = roots.map(() => randomUuid());
   onProgress?.({
     phase: "Importing tasks",
     done: createdTaskIds.length,
@@ -169,7 +170,7 @@ async function createMappedTasks(
         task,
         projectId,
         resolveParentId(task.tempParentId, rootIdByTempId, parentRedirects),
-        crypto.randomUUID(),
+        randomUuid(),
       ),
     ),
   );
@@ -294,7 +295,7 @@ export async function executeTodoistArchiveImport(
           name: project.name,
           color: project.color,
           viewStyle: project.viewStyle,
-          _clientId: project.clientId ?? crypto.randomUUID(),
+          _clientId: project.clientId ?? randomUuid(),
         });
         projectId = created.id;
         createdProjectIds.push(created.id);

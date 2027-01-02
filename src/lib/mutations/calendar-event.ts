@@ -6,6 +6,7 @@ import type {
 } from "@/lib/types/calendar-event";
 import { applyCrudTransition } from "@/lib/sync/crud-state";
 import { mockStore } from "@/lib/mock/mock-store";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export const calendarEventMutations = {
   create: async (
@@ -42,7 +43,7 @@ export const calendarEventMutations = {
     const userId = await adapter.auth.getUserId();
     if (!userId) throw new Error("Not authenticated");
 
-    const eventId = input._clientId || crypto.randomUUID();
+    const eventId = input._clientId || randomUuid();
 
     // Default-new-event target (55-DESIGN): a brand-new Kagelin event has no home,
     // so it round-trips through the first-connected bidirectional calendar.

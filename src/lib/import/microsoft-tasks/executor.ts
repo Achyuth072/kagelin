@@ -6,6 +6,7 @@ import type {
   ParentRedirect,
   ExecuteMicrosoftTasksImportOptions,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 /**
  * Split an array of items into batches of at most `chunkSize`.
@@ -155,7 +156,7 @@ export async function executeMicrosoftTasksImport(
         const createdProject = await projectMutations.create({
           name: project.name,
           color: project.color,
-          _clientId: project.clientId ?? crypto.randomUUID(),
+          _clientId: project.clientId ?? randomUuid(),
         });
         projectId = createdProject.id;
         createdProjectIds.push(createdProject.id);
@@ -165,7 +166,7 @@ export async function executeMicrosoftTasksImport(
       const steps = eligibleTasks.filter((task) => Boolean(task.tempParentId));
 
       // 1. Create root tasks first (in chunks of <= 100)
-      const rootClientIds = roots.map(() => crypto.randomUUID());
+      const rootClientIds = roots.map(() => randomUuid());
       const rootInputs = roots.map((task, index) => ({
         content: task.content,
         description: task.description ?? undefined,
@@ -220,7 +221,7 @@ export async function executeMicrosoftTasksImport(
               is_completed: task.isCompleted,
               completed_at: task.completedAt ?? undefined,
               day_order: task.dayOrder,
-              _clientId: crypto.randomUUID(),
+              _clientId: randomUuid(),
             };
           })
           .filter(

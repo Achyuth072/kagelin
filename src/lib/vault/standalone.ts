@@ -8,6 +8,7 @@ import {
   slugifyNoteTitle,
 } from "@/lib/vault/paths";
 import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface CreatedStandaloneNote {
   meta: VaultFileMeta;
@@ -29,7 +30,7 @@ export async function createStandaloneNote(
   );
   const now = new Date().toISOString();
   const frontmatter: NoteFrontmatter = {
-    id: crypto.randomUUID(),
+    id: randomUuid(),
     title,
     created_at: now,
     updated_at: now,

@@ -13,6 +13,7 @@ import type { CreateHabitInput } from "../mutations/habit";
 import { PROJECT_COLORS } from "../constants/colors";
 import { periodForFrequencyDays } from "../utils/habit-frequency";
 import { shouldDefaultAllowFocusTimer } from "../utils/habit-focus";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export interface UhabitsRawSource {
   habits: Record<string, unknown>[];
@@ -288,7 +289,7 @@ export function mapUhabitsToKanso(
   const idMap = new Map<number, string>();
 
   uhHabits.forEach((rawHabit) => {
-    const id = crypto.randomUUID();
+    const id = randomUuid();
     idMap.set(rawHabit.id as number, id);
 
     const frequency = mapFrequency(
@@ -384,7 +385,7 @@ export function mapUhabitsToKanso(
     if (mappedValue === null && !notes) return;
 
     rawEntries.push({
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       habit_id: habitId,
       date: new Date(rawRepetition.timestamp as number)
         .toISOString()

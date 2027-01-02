@@ -17,6 +17,7 @@ import {
   VaultInvalidPathError,
   type NoteVaultAdapter,
 } from "@/lib/vault/types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export const VAULT_LAST_EXPORT_DATE_KEY = "kanso_last_vault_export_date";
 
@@ -129,10 +130,7 @@ function buildImportedConflictPath(
 function refreshFrontmatterId(content: string): string {
   const parsed = parseFrontmatter(content);
   if (!parsed.frontmatter.id) return content;
-  const nextId =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+  const nextId = randomUuid();
   return serializeFrontmatter(
     { ...parsed.frontmatter, id: nextId },
     parsed.body,

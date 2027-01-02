@@ -98,6 +98,7 @@ function rollbackTasksSnapshot(
 }
 
 import { taskMatchesSlice, type TaskSliceParams } from "@/lib/utils/task-slice";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export { taskMatchesSlice, type TaskSliceParams };
 
@@ -312,7 +313,7 @@ export function useCreateTask() {
 
       const clientId =
         (newTask as CreateTaskInput & { _clientId?: string })._clientId ||
-        crypto.randomUUID();
+        randomUuid();
       (newTask as CreateTaskInput & { _clientId?: string })._clientId =
         clientId;
 
@@ -391,7 +392,7 @@ export function useCreateTasks() {
 
       newTasks.forEach((newTask, index) => {
         const taskWithId = newTask as CreateTaskInput & { _clientId?: string };
-        const clientId = taskWithId._clientId || crypto.randomUUID();
+        const clientId = taskWithId._clientId || randomUuid();
         taskWithId._clientId = clientId;
         clientIds.push(clientId);
         items.push({ clientId, parentId: newTask.parent_id ?? null });
@@ -935,7 +936,7 @@ export function useDuplicateTask() {
     }) => taskMutations.duplicate(sourceTask, overrides),
     onMutate: async ({ sourceTask, overrides }) => {
       const snapshot = await prepareTasksSnapshot(queryClient);
-      const tempId = crypto.randomUUID();
+      const tempId = randomUuid();
       const now = new Date().toISOString();
 
       const optimisticDuplicate: Task = {
@@ -948,7 +949,7 @@ export function useDuplicateTask() {
         ...overrides,
         subtasks: (sourceTask.subtasks || []).map((st) => ({
           ...st,
-          id: crypto.randomUUID(),
+          id: randomUuid(),
         })),
       };
 

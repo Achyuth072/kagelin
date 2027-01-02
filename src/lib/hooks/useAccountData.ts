@@ -11,6 +11,7 @@ import { unrestorableRowIds } from "@/lib/backup/cloud-data";
 import { pickBackupProfile } from "@/lib/backup/types";
 import { useLocationHistoryStore } from "@/lib/store/locationHistoryStore";
 import { notify } from "@/lib/notify";
+import { randomUuid } from "@/lib/utils/uuid";
 
 // Self-hosted inserts row by row, so a subtask must follow its parent.
 export function parentsFirst<
@@ -74,7 +75,7 @@ export function useAccountData() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const remapAndPrepare = (items: any[], type: string) => {
         const kept = items.filter((item) => !unrestorable.has(item.id));
-        for (const item of kept) idMap.set(item.id, crypto.randomUUID());
+        for (const item of kept) idMap.set(item.id, randomUuid());
         return kept.map((item) => {
           const newItem = { ...item, id: idMap.get(item.id) };
 

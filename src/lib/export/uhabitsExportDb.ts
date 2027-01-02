@@ -14,6 +14,7 @@ import {
   type RawLoopHabit,
   type UhabitsExportOptions,
 } from "@/lib/export/uhabitsShared";
+import { randomUuid } from "@/lib/utils/uuid";
 
 export function dateStringToUtcMidnightMs(dateStr: string): number {
   const [yearStr, monthStr, dayStr] = dateStr.split("-");
@@ -235,7 +236,7 @@ export async function exportToUhabitsDb(
     const uuid =
       sourceUuid && uuidOwner.get(sourceUuid) === habit.id
         ? sourceUuid
-        : normalizeUuid(crypto.randomUUID());
+        : normalizeUuid(randomUuid());
 
     const position =
       typeof habit.sort_order === "number"

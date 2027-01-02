@@ -3,6 +3,7 @@ import type {
   CalendarProvider,
   DiscoveredCalendar,
 } from "@/lib/types/external-calendar";
+import { randomUuid } from "@/lib/utils/uuid";
 
 // Pre-encrypts name because API route service-role writes bypass client encryption.
 export async function connectCalendars(
@@ -11,7 +12,7 @@ export async function connectCalendars(
 ): Promise<void> {
   const calendars = await Promise.all(
     picked.map(async (calendar) => {
-      const id = crypto.randomUUID();
+      const id = randomUuid();
       const { name } = (await encryptPayload("external_calendars", {
         id,
         name: calendar.displayName,

@@ -4,6 +4,7 @@ import {
   type MicrosoftTaskResource,
   type MicrosoftChecklistItem,
 } from "./types";
+import { randomUuid } from "@/lib/utils/uuid";
 
 /**
  * Tokenizes CSV string into 2D string array, safely handling quotes and CRLF.
@@ -138,9 +139,7 @@ function normalizeTaskResource(
   raw: Record<string, unknown>,
 ): MicrosoftTaskResource {
   const id =
-    typeof raw.id === "string" && raw.id.trim()
-      ? raw.id.trim()
-      : crypto.randomUUID();
+    typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : randomUuid();
 
   const title =
     typeof raw.title === "string" && raw.title.trim()
@@ -204,7 +203,7 @@ function normalizeTaskResource(
           id:
             typeof itemObj.id === "string" && itemObj.id.trim()
               ? itemObj.id.trim()
-              : crypto.randomUUID(),
+              : randomUuid(),
           displayName:
             typeof itemObj.displayName === "string"
               ? itemObj.displayName
@@ -251,7 +250,7 @@ function normalizeListResource(
 ): MicrosoftTaskListResource {
   if (!rawList || typeof rawList !== "object") {
     return {
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       displayName: "Tasks",
       isOwner: true,
       isShared: false,
@@ -264,7 +263,7 @@ function normalizeListResource(
   const listId =
     typeof listObj.id === "string" && listObj.id.trim()
       ? listObj.id.trim()
-      : crypto.randomUUID();
+      : randomUuid();
   const displayName =
     typeof listObj.displayName === "string" && listObj.displayName.trim()
       ? listObj.displayName.trim()
@@ -560,7 +559,7 @@ export function parseOutlookTasksCsv(
     if (categoryName) {
       let catList = listsByDisplayName.get(categoryName.toLowerCase());
       if (!catList) {
-        const catListId = `cat-${crypto.randomUUID()}`;
+        const catListId = `cat-${randomUuid()}`;
         catList = {
           id: catListId,
           displayName: categoryName,
@@ -630,7 +629,7 @@ export function parseOutlookTasksCsv(
       : undefined;
 
     const task: MicrosoftTaskResource = {
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       title: subject,
       body,
       importance,

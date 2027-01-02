@@ -24,6 +24,7 @@ import type {
   UpdateHabitInput,
   ApplyRestSeasonInput,
 } from "@/lib/mutations/habit";
+import { randomUuid } from "@/lib/utils/uuid";
 export type { ApplyRestSeasonInput };
 
 export function useCreateHabit() {
@@ -47,7 +48,7 @@ export function useCreateHabit() {
         -1,
       );
 
-      const tempId = input._clientId || crypto.randomUUID();
+      const tempId = input._clientId || randomUuid();
       input._clientId = tempId;
       const today = format(new Date(), "yyyy-MM-dd");
       input.start_date = input.start_date ?? today;
@@ -372,7 +373,7 @@ export function useMarkHabitComplete() {
               return { ...habit, entries: updatedEntries };
             } else {
               const newEntry: HabitEntry = {
-                id: crypto.randomUUID(),
+                id: randomUuid(),
                 habit_id: habitId,
                 date,
                 value,
@@ -476,7 +477,7 @@ export function useApplyRestSeason() {
                 };
               } else {
                 updatedEntries.push({
-                  id: crypto.randomUUID(),
+                  id: randomUuid(),
                   habit_id: habit.id,
                   date,
                   value: ENTRY_VALUE_REST,

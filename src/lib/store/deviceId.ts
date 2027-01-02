@@ -1,5 +1,7 @@
 "use client";
 
+import { randomUuid } from "@/lib/utils/uuid";
+
 /**
  * deviceId — a stable identifier for this browser/device, persisted in
  * localStorage. Used as the focus timer's `source_device_id`: the device that
@@ -14,7 +16,7 @@ export function getDeviceId(): string {
 
   let id = window.localStorage.getItem(DEVICE_ID_KEY);
   if (!id) {
-    id = crypto.randomUUID();
+    id = randomUuid();
     window.localStorage.setItem(DEVICE_ID_KEY, id);
   }
   return id;
