@@ -783,9 +783,11 @@ The 3-step keyboard-first evening ritual for wrapping up Today cleanly:
 Tasks (`Today`, `Tomorrow`, `Someday`, `Drop`), where `Someday` clears only
 `Do Date` and never silently erases a `Due Date` deadline; and (3) confirm or
 pick tomorrow's top anchor Tasks. Completing Step 3 persists a client-local
-settled state (`Day closed`) until local midnight so reopening lands on the
-closing receipt with deliberate re-entry actions. _Avoid_: "Day cut" in
-user-facing copy.
+settled state (`Day closed`) until local midnight, finishing on a full-canvas
+resting screen and reopening (via the Today Bar or `Ctrl/Cmd+K`) to a compact
+closing receipt with deliberate re-entry actions (`Triage N new` for unfinished
+today or overdue tasks, `Edit tomorrow's anchors`, and `Re-run ritual`).
+_Avoid_: "Day cut" in user-facing copy.
 
 ### Timeblock
 
