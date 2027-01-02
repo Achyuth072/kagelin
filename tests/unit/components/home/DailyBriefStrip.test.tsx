@@ -95,6 +95,9 @@ describe("DailyBriefStrip", () => {
       showDailyBrief: true,
       timeFormat: "24h",
       activeDailyNoteDate: null,
+      dayCutOpen: false,
+      dayClosedDate: null,
+      dayClosedAnchorIds: [],
     });
   });
 
@@ -542,5 +545,70 @@ describe("DailyBriefStrip", () => {
 
     fireEvent.click(activeTrigger);
     expect(useUiStore.getState().activeDailyNoteDate).toBeNull();
+  });
+
+  it("switches Close the Day pill to settled Day closed state when closed today, appends new lingering count, and resets on a new day", () => {
+    const todayKey = format(new Date(), "yyyy-MM-dd");
+    useUiStore.getState().markDayClosed(todayKey, ["tmw-1"]);
+
+    const { rerender } = renderWithQuery(<DailyBriefStrip />);
+
+    const settledPill = screen.getByRole("button", { name: "Day closed" });
+    expect(settledPill).toBeInTheDocument();
+
+    fireEvent.click(settledPill);
+    expect(useUiStore.getState().dayCutOpen).toBe(true);
+
+    // Adding a lingering task after closing shows "Day closed · 1 new"
+    mockTasks = [
+      {
+        id: "late-1",
+        user_id: "u1",
+        content: "Late task",
+        description: null,
+        is_completed: false,
+        completed_at: null,
+        priority: 4,
+        project_id: null,
+        day_order: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        due_date: null,
+        do_date: "2026-01-01",
+        is_evening: false,
+        parent_id: null,
+        recurrence: null,
+        recurring_series_id: null,
+        google_event_id: null,
+        google_etag: null,
+      },
+    ];
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Day closed · 1 new" }),
+    ).toBeInTheDocument();
+
+    // Previous day's stamp auto-resets back to "Close the Day · 1"
+    useUiStore.getState().markDayClosed("2025-01-01", []);
+    rerender(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <DailyBriefStrip />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByRole("button", { name: "Close the Day · 1" }),
+    ).toBeInTheDocument();
   });
 });

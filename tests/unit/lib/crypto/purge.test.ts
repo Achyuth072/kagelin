@@ -292,6 +292,17 @@ describe("purgeDeviceContent", () => {
     expect(await rawIcsCache.get("evt-1", '"etag-1"')).toBeNull();
   });
 
+  it("preserves dayClosedDate and dayClosedAnchorIds across E2EE lock purges", async () => {
+    useUiStore.getState().markDayClosed("2027-01-02", ["tmw-1", "tmw-2"]);
+
+    await purgeDeviceContent(new QueryClient());
+    expect(useUiStore.getState().dayClosedDate).toBe("2027-01-02");
+    expect(useUiStore.getState().dayClosedAnchorIds).toEqual([
+      "tmw-1",
+      "tmw-2",
+    ]);
+  });
+
   it("clears DnD live regions without mutating React-managed aria-live containers", async () => {
     const dndRegion = document.createElement("div");
     dndRegion.id = "DndLiveRegion-0";

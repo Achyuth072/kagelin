@@ -138,6 +138,10 @@ interface UiState {
 
   dayCutOpen: boolean;
   setDayCutOpen: (open: boolean) => void;
+  dayClosedDate: string | null;
+  dayClosedAnchorIds: string[];
+  markDayClosed: (dateKey: string, anchorIds: string[]) => void;
+  clearDayClosed: () => void;
 
   activeDailyNoteDate: string | null;
   setActiveDailyNoteDate: (date: string | null) => void;
@@ -349,6 +353,12 @@ export const useUiStore = create<UiState>()(
 
       dayCutOpen: false,
       setDayCutOpen: (open) => set({ dayCutOpen: open }),
+      dayClosedDate: null,
+      dayClosedAnchorIds: [],
+      markDayClosed: (dateKey, anchorIds) =>
+        set({ dayClosedDate: dateKey, dayClosedAnchorIds: [...anchorIds] }),
+      clearDayClosed: () =>
+        set({ dayClosedDate: null, dayClosedAnchorIds: [] }),
 
       activeDailyNoteDate: null,
       setActiveDailyNoteDate: (date) => set({ activeDailyNoteDate: date }),
@@ -472,6 +482,8 @@ export const useUiStore = create<UiState>()(
           setConflictReviewOpen: _setConflictReviewOpen,
           dayCutOpen: _dayCutOpen,
           setDayCutOpen: _setDayCutOpen,
+          markDayClosed: _markDayClosed,
+          clearDayClosed: _clearDayClosed,
           activeDailyNoteDate: _activeDailyNoteDate,
           setActiveDailyNoteDate: _setActiveDailyNoteDate,
           threeStrikePrompt: _threeStrikePrompt,

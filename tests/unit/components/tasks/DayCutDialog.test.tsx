@@ -4,6 +4,7 @@ import { addDays, format } from "date-fns";
 import { DayCutDialog } from "@/components/tasks/DayCutDialog";
 import { buildDayCutUpdate } from "@/lib/utils/day-cut";
 import { notify } from "@/lib/notify";
+import { useUiStore } from "@/lib/store/uiStore";
 import { VaultContext, type VaultContextValue } from "@/lib/vault/provider";
 import type { NoteVaultAdapter, VaultFileMeta } from "@/lib/vault/types";
 import type { Project, Task } from "@/lib/types/task";
@@ -15,12 +16,14 @@ const {
   mockBatchUpdateMutate,
   mockCreateTaskMutate,
   mockMarkHabitCompleteMutate,
+  mockHapticTrigger,
 } = vi.hoisted(() => ({
   mockUpdateTaskMutate: vi.fn(),
   mockDeleteTaskMutate: vi.fn(),
   mockBatchUpdateMutate: vi.fn(),
   mockCreateTaskMutate: vi.fn(),
   mockMarkHabitCompleteMutate: vi.fn(),
+  mockHapticTrigger: vi.fn(),
 }));
 
 let mockTasksData: Task[] = [];
@@ -75,6 +78,10 @@ vi.mock("@/lib/notify", () => ({
     warning: vi.fn(),
     info: vi.fn(),
   },
+}));
+
+vi.mock("@/lib/hooks/useHaptic", () => ({
+  useHaptic: () => ({ trigger: mockHapticTrigger }),
 }));
 
 function makeTask(overrides: Partial<Task>): Task {
@@ -135,6 +142,7 @@ describe("DayCutDialog (Close the Day 3-step ritual)", () => {
     mockTasksData = [];
     mockHabitsData = [];
     mockFocusSeconds = 0;
+    useUiStore.getState().clearDayClosed();
   });
 
   it("renders Step 1 with completed tasks, focus minutes, pending habits check-off, and inline Log a Win", () => {
@@ -550,5 +558,207 @@ describe("DayCutDialog (Close the Day 3-step ritual)", () => {
       );
     });
     expect(markDailyNoteDate).toHaveBeenCalledWith(todayStr, true);
+  });
+
+  it("persists dayClosedDate + anchorIds, fires success haptic, and renders named anchors + habits receipt on close", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    mockFocusSeconds = 1800; // 30m
+    mockTasksData = [
+      makeTask({
+        id: "done-1",
+        content: "Shipped patch",
+        is_completed: true,
+        completed_at: new Date().toISOString(),
+        do_date: todayStr,
+      }),
+      makeTask({
+        id: "tmw-1",
+        content: "Morning deep work",
+        do_date: tomorrowStr,
+        day_order: 1,
+      }),
+      makeTask({
+        id: "tmw-2",
+        content: "Review architecture",
+        do_date: tomorrowStr,
+        day_order: 2,
+      }),
+    ];
+    mockHabitsData = [
+      makeHabit({
+        id: "h-1",
+        name: "Stretch",
+        entries: [
+          {
+            id: "e-1",
+            habit_id: "h-1",
+            date: todayStr,
+            value: 1,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      }),
+      makeHabit({ id: "h-2", name: "Read" }),
+    ];
+
+    render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+
+    // Step 1 -> Step 2 -> Step 3 -> Closed
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(window, { key: "Enter" });
+
+    expect(useUiStore.getState().dayClosedDate).toBe(todayStr);
+    expect(useUiStore.getState().dayClosedAnchorIds).toEqual([
+      "tmw-1",
+      "tmw-2",
+    ]);
+    expect(mockHapticTrigger).toHaveBeenCalledWith("success");
+
+    expect(
+      screen.getByRole("heading", { name: "Day closed." }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/1 completed/)).toBeInTheDocument();
+    expect(screen.getByText(/30m focus/)).toBeInTheDocument();
+    expect(screen.getByText(/1\/2 habits/)).toBeInTheDocument();
+    expect(screen.getByText("Morning deep work")).toBeInTheDocument();
+    expect(screen.getByText("Review architecture")).toBeInTheDocument();
+    expect(
+      screen.getByText("Tomorrow's first step is ready."),
+    ).toBeInTheDocument();
+  });
+
+  it("opens directly to the closed receipt when already closed today and supports deliberate re-entry", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    useUiStore.getState().markDayClosed(todayStr, ["tmw-1"]);
+    mockTasksData = [
+      makeTask({
+        id: "new-lingering",
+        content: "Late-added task",
+        do_date: "2026-01-01",
+      }),
+      makeTask({
+        id: "tmw-1",
+        content: "Morning deep work",
+        do_date: tomorrowStr,
+      }),
+    ];
+
+    render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+
+    // Lands directly on closed receipt, not Step 1
+    expect(screen.getByText("CLOSE THE DAY · COMPLETE")).toBeInTheDocument();
+    expect(screen.getByText("Morning deep work")).toBeInTheDocument();
+
+    // Triage N new -> Step 2
+    fireEvent.click(screen.getByRole("button", { name: "Triage 1 new" }));
+    expect(screen.getByText("CLOSE THE DAY · STEP 2 OF 3")).toBeInTheDocument();
+    expect(screen.getByText("Late-added task")).toBeInTheDocument();
+  });
+
+  it("supports Edit tomorrow's anchors and Re-run ritual from the closed receipt", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
+    useUiStore.getState().markDayClosed(todayStr, ["tmw-1"]);
+    mockTasksData = [
+      makeTask({
+        id: "tmw-1",
+        content: "Morning deep work",
+        do_date: tomorrowStr,
+      }),
+    ];
+
+    const { rerender } = render(
+      <DayCutDialog open={true} onOpenChange={vi.fn()} />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit tomorrow's anchors" }),
+    );
+    expect(screen.getByText("CLOSE THE DAY · STEP 3 OF 3")).toBeInTheDocument();
+
+    // Close and reopen to test Re-run ritual
+    rerender(<DayCutDialog open={false} onOpenChange={vi.fn()} />);
+    rerender(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+    expect(screen.getByText("CLOSE THE DAY · COMPLETE")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Re-run ritual" }));
+    expect(screen.getByText("CLOSE THE DAY · STEP 1 OF 3")).toBeInTheDocument();
+  });
+
+  it("starts fresh on Step 1 when dayClosedDate is from a previous day", () => {
+    useUiStore.getState().markDayClosed("2025-01-01", ["old-anchor"]);
+
+    render(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText("CLOSE THE DAY · STEP 1 OF 3")).toBeInTheDocument();
+  });
+
+  it("preserves locked anchors through Triage N new, preserves intentional 0-anchor edits, and drops rescheduled anchors", () => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const tomorrowStr = format(addDays(new Date(), 1), "yyyy-MM-dd");
+
+    // 1. Intentional 0-anchor close stays 0 when clicking "Edit tomorrow's anchors"
+    useUiStore.getState().markDayClosed(todayStr, []);
+    mockTasksData = [
+      makeTask({
+        id: "tmw-1",
+        content: "Morning deep work",
+        do_date: tomorrowStr,
+      }),
+    ];
+    const { rerender } = render(
+      <DayCutDialog open={true} onOpenChange={vi.fn()} />,
+    );
+    expect(
+      screen.getByText("No anchors picked for tomorrow."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Everything's wrapped for today."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit tomorrow's anchors" }),
+    );
+    expect(screen.getByText("0/3 selected")).toBeInTheDocument();
+
+    // 2. Rescheduled-away anchor drops cleanly from receipt; Triage N new preserves remaining locked anchor
+    useUiStore.getState().markDayClosed(todayStr, ["tmw-1", "moved-away"]);
+    mockTasksData = [
+      makeTask({
+        id: "late-1",
+        content: "Late lingering task",
+        do_date: "2026-01-01",
+      }),
+      makeTask({
+        id: "moved-away",
+        content: "Moved back to today",
+        do_date: todayStr,
+      }),
+      makeTask({
+        id: "tmw-1",
+        content: "Morning deep work",
+        do_date: tomorrowStr,
+      }),
+      makeTask({
+        id: "tmw-2",
+        content: "Unselected tomorrow task",
+        do_date: tomorrowStr,
+      }),
+    ];
+    rerender(<DayCutDialog open={false} onOpenChange={vi.fn()} />);
+    rerender(<DayCutDialog open={true} onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText("Morning deep work")).toBeInTheDocument();
+    expect(screen.queryByText("Moved back to today")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Triage 1 new" }));
+    // Only the 1 lingering task is queued (not the today task)
+    expect(screen.getByText("Late lingering task")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "s" });
+    // Continue to Step 3: tmw-1 stays selected (1/3), not overwritten to 2/3
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByText("1/3 selected")).toBeInTheDocument();
   });
 });

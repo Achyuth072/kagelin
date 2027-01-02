@@ -38,6 +38,7 @@ import {
 import { migrationIntent } from "@/lib/migration/intent";
 import { clearTelemetryQueue } from "@/lib/telemetry/client";
 import { resetTelemetryConsent } from "@/lib/telemetry/store";
+import { useUiStore } from "@/lib/store/uiStore";
 import type { OAuthProviderId } from "@/lib/auth/providers";
 import type {
   User,
@@ -168,6 +169,7 @@ export function AuthProvider({
         }
         resetTelemetryConsent();
         clearTelemetryQueue();
+        useUiStore.getState().clearDayClosed();
       }
       if (cancelled) return;
       setLastSessionUserId(s.user.id);
@@ -200,6 +202,7 @@ export function AuthProvider({
         if (lastRealUserIdRef.current) {
           resetTelemetryConsent();
           clearTelemetryQueue();
+          useUiStore.getState().clearDayClosed();
         }
         lastRealUserIdRef.current = null;
         clearGuestFlag();
@@ -457,6 +460,7 @@ export function AuthProvider({
         clearGuestFlag();
         resetTelemetryConsent();
         clearTelemetryQueue();
+        useUiStore.getState().clearDayClosed();
         setUser(null);
         setIsGuestMode(false);
       } else {
@@ -471,6 +475,7 @@ export function AuthProvider({
           });
           resetTelemetryConsent();
           clearTelemetryQueue();
+          useUiStore.getState().clearDayClosed();
         } finally {
           explicitSignOutRef.current = false;
         }
@@ -495,6 +500,7 @@ export function AuthProvider({
           });
           resetTelemetryConsent();
           clearTelemetryQueue();
+          useUiStore.getState().clearDayClosed();
         }
         return { error: error as AuthError | null };
       } finally {

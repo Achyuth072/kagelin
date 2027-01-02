@@ -7,6 +7,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import {
   BookOpen,
   Calendar,
+  Check,
   CheckCircle2,
   Repeat,
   Scissors,
@@ -128,6 +129,7 @@ function DailyBriefStripView({
   useBackNavigation(habitsOpen && isMobile, () => setHabitsOpen(false));
   const setShowDailyBrief = useUiStore((state) => state.setShowDailyBrief);
   const setDayCutOpen = useUiStore((state) => state.setDayCutOpen);
+  const dayClosedDate = useUiStore((state) => state.dayClosedDate);
   const activeDailyNoteDate = useUiStore((state) => state.activeDailyNoteDate);
   const setActiveDailyNoteDate = useUiStore(
     (state) => state.setActiveDailyNoteDate,
@@ -138,6 +140,7 @@ function DailyBriefStripView({
   const now = useCurrentTime(60_000);
   const { formatTime } = useTimeFormat();
   const todayKey = format(now, "yyyy-MM-dd");
+  const isDayClosed = dayClosedDate === todayKey;
   const hasTodayNote = Boolean(vault?.savedDailyNoteDates.has(todayKey));
   const isDailyNoteOpen = activeDailyNoteDate === todayKey;
 
@@ -252,16 +255,30 @@ function DailyBriefStripView({
             trigger("toggle");
             setDayCutOpen(true);
           }}
-          className={PILL_CLASS}
+          className={cn(
+            PILL_CLASS,
+            isDayClosed && "border-brand/30 bg-brand/5",
+          )}
         >
-          <Scissors
-            className="h-3.5 w-3.5 text-muted-foreground shrink-0"
-            strokeWidth={2.25}
-          />
+          {isDayClosed ? (
+            <Check
+              className="h-3.5 w-3.5 text-brand-text shrink-0"
+              strokeWidth={2.25}
+            />
+          ) : (
+            <Scissors
+              className="h-3.5 w-3.5 text-muted-foreground shrink-0"
+              strokeWidth={2.25}
+            />
+          )}
           <span>
-            {lingeringCount > 0
-              ? `Close the Day · ${lingeringCount}`
-              : "Close the Day"}
+            {isDayClosed
+              ? lingeringCount > 0
+                ? `Day closed · ${lingeringCount} new`
+                : "Day closed"
+              : lingeringCount > 0
+                ? `Close the Day · ${lingeringCount}`
+                : "Close the Day"}
           </span>
         </button>
 

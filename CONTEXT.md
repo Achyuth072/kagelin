@@ -782,7 +782,10 @@ The 3-step keyboard-first evening ritual for wrapping up Today cleanly:
 **Log a Win**; (2) triage lingering past items and Today's remaining incomplete
 Tasks (`Today`, `Tomorrow`, `Someday`, `Drop`), where `Someday` clears only
 `Do Date` and never silently erases a `Due Date` deadline; and (3) confirm or
-pick tomorrow's top anchor Tasks. _Avoid_: "Day cut" in user-facing copy.
+pick tomorrow's top anchor Tasks. Completing Step 3 persists a client-local
+settled state (`Day closed`) until local midnight so reopening lands on the
+closing receipt with deliberate re-entry actions. _Avoid_: "Day cut" in
+user-facing copy.
 
 ### Timeblock
 
