@@ -6,6 +6,7 @@ import { useReducedMotion } from "motion/react";
 import { format } from "date-fns";
 import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ResponsiveDialogTitle } from "@/components/ui/responsive-dialog";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { CollapsibleReveal } from "@/components/ui/collapsible-reveal";
 import { ReadableText } from "@/components/encryption/ReadableText";
@@ -131,9 +132,9 @@ export function DayClosedView({
             <DayClosedSeal size="lg" animate={true} />
           </div>
 
-          <h2 className="mt-6 type-h1 text-foreground">
+          <ResponsiveDialogTitle className="mt-6 type-h1 text-foreground">
             You&apos;re done for today.
-          </h2>
+          </ResponsiveDialogTitle>
           <p className="mt-2 text-sm text-muted-foreground">
             {anchors.length > 0
               ? "Everything unfinished has a home. Tomorrow is already set."
@@ -192,7 +193,11 @@ export function DayClosedView({
           </div>
 
           <div className="mt-8 flex flex-col items-center gap-3">
-            <Button type="button" onClick={onDone} className="px-6 text-xs">
+            <Button
+              type="button"
+              onClick={onDone}
+              className="min-h-11 sm:min-h-9 px-6 text-xs"
+            >
               Return to workspace
             </Button>
             <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-2 gap-y-0 text-xs text-muted-foreground">
@@ -250,7 +255,9 @@ export function DayClosedView({
           <DayClosedSeal size="md" animate={false} />
         </div>
 
-        <h2 className="mt-4 type-h2 text-foreground">Day closed.</h2>
+        <ResponsiveDialogTitle className="mt-4 type-h2 text-foreground">
+          Day closed.
+        </ResponsiveDialogTitle>
         <p className="mt-1 text-xs text-muted-foreground">
           {anchors.length > 0
             ? "Tomorrow's first step is ready."
@@ -336,7 +343,11 @@ export function DayClosedView({
               strokeWidth={2.25}
             />
           </button>
-          <Button type="button" onClick={onDone} className="text-xs px-5">
+          <Button
+            type="button"
+            onClick={onDone}
+            className="min-h-11 sm:min-h-9 text-xs px-5"
+          >
             Done
           </Button>
         </div>

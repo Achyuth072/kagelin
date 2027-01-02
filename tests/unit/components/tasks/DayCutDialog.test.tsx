@@ -364,12 +364,16 @@ describe("DayCutDialog (Close the Day 3-step ritual)", () => {
       do_date: tomorrowStr,
       day_order: 1,
     });
-    expect(screen.getByText("Day closed.")).toBeInTheDocument();
     expect(screen.getByTestId("day-closed-full-canvas")).toBeInTheDocument();
-    expect(screen.getByText("You're done for today.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "You're done for today." }),
+    ).toBeInTheDocument();
 
-    // Enter closes dialog
+    // Enter and Escape both close the dialog
     fireEvent.keyDown(window, { key: "Enter" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    onOpenChange.mockClear();
+    fireEvent.keyDown(window, { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -763,9 +767,11 @@ describe("DayCutDialog (Close the Day 3-step ritual)", () => {
     expect(screen.queryByText("Moved back to today")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Edit or re-run/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Triage 1 new" }));
-    // Only the 1 lingering task is queued (not the today task)
+    fireEvent.click(screen.getByRole("button", { name: "Triage 2 new" }));
+    // Both the overdue lingering task and the newly scheduled today task are queued
     expect(screen.getByText("Late lingering task")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "s" });
+    expect(screen.getByText("Moved back to today")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "s" });
     // Continue to Step 3: tmw-1 stays selected (1/3), not overwritten to 2/3
     fireEvent.keyDown(window, { key: "Enter" });

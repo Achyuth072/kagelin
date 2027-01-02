@@ -34,7 +34,10 @@ import {
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { useBackNavigation } from "@/lib/hooks/useBackNavigation";
 import { categorizeTaskSchedule } from "@/lib/utils/task-metrics";
-import { getLingeringTasks } from "@/lib/utils/day-cut";
+import {
+  getCloseTheDayTriageQueue,
+  getLingeringTasks,
+} from "@/lib/utils/day-cut";
 import {
   deriveDayCapacitySummary,
   formatDayCapacityLabel,
@@ -145,6 +148,9 @@ function DailyBriefStripView({
   const isDailyNoteOpen = activeDailyNoteDate === todayKey;
 
   const lingeringCount = getLingeringTasks(tasks, now).length;
+  const postCloseNewCount = isDayClosed
+    ? getCloseTheDayTriageQueue(tasks, now).length
+    : 0;
   const { doneCount: habitsDone, totalCount: habitsTotal } = selectHabitsToday(
     habits,
     now,
@@ -273,8 +279,8 @@ function DailyBriefStripView({
           )}
           <span>
             {isDayClosed
-              ? lingeringCount > 0
-                ? `Day closed · ${lingeringCount} new`
+              ? postCloseNewCount > 0
+                ? `Day closed · ${postCloseNewCount} new`
                 : "Day closed"
               : lingeringCount > 0
                 ? `Close the Day · ${lingeringCount}`

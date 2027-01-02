@@ -39,7 +39,6 @@ import {
   buildDayCutUpdate,
   getCloseTheDayTriageQueue,
   getCompletedTodayTasks,
-  getLingeringTasks,
   getTomorrowAnchorCandidates,
 } from "@/lib/utils/day-cut";
 import { selectHabitsToday } from "@/lib/utils/habits-today";
@@ -222,7 +221,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
     [habitsToday],
   );
   const lingeringCount = useMemo(
-    () => getLingeringTasks(tasks, now).length,
+    () => getCloseTheDayTriageQueue(tasks, now).length,
     [tasks, now],
   );
 
@@ -413,7 +412,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   const handleTriageNew = useCallback(() => {
     const candidateIds = new Set(tomorrowCandidates.map((t) => t.id));
     const preserved = dayClosedAnchorIds.filter((id) => candidateIds.has(id));
-    setQueue(getLingeringTasks(tasks, now));
+    setQueue(getCloseTheDayTriageQueue(tasks, now));
     setIndex(0);
     setTallies(INITIAL_TALLIES);
     setSelectedAnchorIds(preserved.slice(0, MAX_TOMORROW_ANCHORS));
@@ -442,6 +441,15 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      // Always allow Escape to dismiss the closed screen even if focus was
+      // restored to document.body after transitioning from CommandDialog.
+      if (step === "closed" && e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onOpenChange(false);
+        return;
+      }
 
       // Never hijack Enter or single-key shortcuts when focus is on an interactive control.
       if (
@@ -565,6 +573,7 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
   return (
     <ResponsiveDialogContent
       showClose={!isFullCanvasClosed}
+      showHandle={!isFullCanvasClosed}
       className={cn(
         isFullCanvasClosed
           ? "fixed inset-0 left-0 top-0 translate-x-0 translate-y-0 max-w-none sm:max-w-none w-screen h-dvh max-h-dvh rounded-none border-0 bg-background p-0 shadow-none gap-0 flex flex-col justify-center overflow-y-auto"
@@ -574,14 +583,9 @@ function DayCutDialogContent({ open, onOpenChange }: DayCutDialogProps) {
       )}
     >
       {step === "closed" ? (
-        <>
-          <ResponsiveDialogTitle className="sr-only">
-            Day closed.
-          </ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className="sr-only">
-            Summary of completed work and tomorrow&apos;s locked anchors.
-          </ResponsiveDialogDescription>
-        </>
+        <ResponsiveDialogDescription className="sr-only">
+          Summary of completed work and tomorrow&apos;s locked anchors.
+        </ResponsiveDialogDescription>
       ) : (
         <ResponsiveDialogHeader className="px-6 pt-5 pb-4 border-b border-border text-left">
           <p className="text-[10px] sm:text-xs font-mono uppercase tracking-wider font-semibold text-brand-text">

@@ -151,6 +151,7 @@ type DrawerContentProps = React.ComponentPropsWithoutRef<
   typeof DrawerPrimitive.Popup
 > & {
   overlayClassName?: string;
+  showHandle?: boolean;
   onOpenAutoFocus?: (event: Event) => void;
 };
 
@@ -159,6 +160,7 @@ const DrawerContent = React.forwardRef<HTMLDivElement, DrawerContentProps>(
     {
       className,
       overlayClassName,
+      showHandle = true,
       children,
       onOpenAutoFocus,
       initialFocus,
@@ -220,7 +222,9 @@ const DrawerContent = React.forwardRef<HTMLDivElement, DrawerContentProps>(
             )}
             {...props}
           >
-            <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted shrink-0" />
+            {showHandle && (
+              <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted shrink-0" />
+            )}
             {children}
           </DrawerPrimitive.Popup>
         </DrawerPrimitive.Viewport>

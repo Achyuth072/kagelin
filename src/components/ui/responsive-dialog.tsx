@@ -37,6 +37,7 @@ interface ResponsiveDialogContentProps extends React.HTMLAttributes<HTMLDivEleme
   className?: string;
   overlayClassName?: string;
   showClose?: boolean;
+  showHandle?: boolean;
   children: React.ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
 }
@@ -145,6 +146,7 @@ export const ResponsiveDialogContent = React.forwardRef<
       className,
       overlayClassName,
       showClose = true,
+      showHandle = true,
       children,
       onOpenAutoFocus,
       ...props
@@ -159,6 +161,7 @@ export const ResponsiveDialogContent = React.forwardRef<
           ref={ref}
           className={className}
           overlayClassName={overlayClassName}
+          showHandle={showHandle}
           onOpenAutoFocus={onOpenAutoFocus}
           {...props}
         >
