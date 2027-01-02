@@ -29,19 +29,22 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
   },
-  allowedDevOrigins: process.env.LAN_DEV_ORIGIN
-    ? [process.env.LAN_DEV_ORIGIN]
-    : [],
+  allowedDevOrigins: [
+    "127.0.0.1",
+    ...(process.env.LAN_DEV_ORIGIN ? [process.env.LAN_DEV_ORIGIN] : []),
+  ],
   output: isStaticExport ? "export" : undefined,
   images: {
     unoptimized: isStaticExport,
   },
   turbopack: {},
-  reactCompiler: true,
+  // Keep dev on SWC; lint:strict and prod builds still enforce React Compiler.
+  reactCompiler: process.env.NODE_ENV === "production",
   poweredByHeader: false,
   experimental: {
     agentUpgrade: "security",
-    cpus: 2,
+    // Cap CPUs only in prod builds to avoid WSL2 OOM without throttling dev.
+    ...(process.env.NODE_ENV === "production" ? { cpus: 2 } : {}),
     webpackMemoryOptimizations: true,
     staleTimes: {
       dynamic: 1800,

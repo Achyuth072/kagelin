@@ -540,6 +540,14 @@ function AppShellContent({ children }: AppShellProps) {
   );
 }
 
+export function AuthenticatedAppShell({ children }: AppShellProps) {
+  return (
+    <EncryptionGate>
+      <AppShellContent>{children}</AppShellContent>
+    </EncryptionGate>
+  );
+}
+
 export default function AppShell({ children }: AppShellProps) {
   const { user, loading } = useAuth();
   const pathname = usePathname();
@@ -561,9 +569,7 @@ export default function AppShell({ children }: AppShellProps) {
               {loading || !user || isBareRoute ? (
                 <>{children}</>
               ) : (
-                <EncryptionGate>
-                  <AppShellContent>{children}</AppShellContent>
-                </EncryptionGate>
+                <AuthenticatedAppShell>{children}</AuthenticatedAppShell>
               )}
             </VaultProvider>
           </PiPProvider>

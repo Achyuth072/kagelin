@@ -6,7 +6,7 @@ import QueryProvider from "@/components/QueryProvider";
 import { TimerProvider } from "@/components/TimerProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { MotionProvider } from "@/components/providers/MotionProvider";
-import AppShell from "@/components/layout/AppShell";
+import { AppShellGate } from "@/components/layout/AppShellGate";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -79,7 +79,7 @@ export default async function RootLayout({
             <AuthProvider>
               <TimerProvider>
                 <MotionProvider>
-                  <AppShell>{children}</AppShell>
+                  <AppShellGate>{children}</AppShellGate>
                 </MotionProvider>
               </TimerProvider>
             </AuthProvider>
